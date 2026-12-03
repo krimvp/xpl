@@ -1,0 +1,626 @@
+[
+ {
+  "text": "",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": " ",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "\n",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "{",
+  "error": "patch is not valid JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "[",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "}",
+  "error": "patch is not valid JSON: Unexpected token '}', \"}\" is not valid JSON"
+ },
+ {
+  "text": "]",
+  "error": "patch is not valid JSON: Unexpected token ']', \"]\" is not valid JSON"
+ },
+ {
+  "text": ":",
+  "error": "patch is not valid JSON: Unexpected token ':', \":\" is not valid JSON"
+ },
+ {
+  "text": ",",
+  "error": "patch is not valid JSON: Unexpected token ',', \",\" is not valid JSON"
+ },
+ {
+  "text": "\"",
+  "error": "patch is not valid JSON: Unterminated string in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "\\",
+  "error": "patch is not valid JSON: Unexpected token '\\', \"\\\" is not valid JSON"
+ },
+ {
+  "text": "{}",
+  "value": "{}"
+ },
+ {
+  "text": "[]",
+  "value": "[]"
+ },
+ {
+  "text": "null",
+  "value": "null"
+ },
+ {
+  "text": " true ",
+  "value": "true"
+ },
+ {
+  "text": "false",
+  "value": "false"
+ },
+ {
+  "text": "\"text\"",
+  "value": "\"text\""
+ },
+ {
+  "text": "{}x",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "{} x",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "[] []",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "1 2",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "nul",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "nulll",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "null x",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 5 (line 1 column 6)"
+ },
+ {
+  "text": "tru",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "truex",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "trux",
+  "error": "patch is not valid JSON: Unexpected token 'x', \"trux\" is not valid JSON"
+ },
+ {
+  "text": "falsy",
+  "error": "patch is not valid JSON: Unexpected token 'y', \"falsy\" is not valid JSON"
+ },
+ {
+  "text": "fals",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "t",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "n",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "f",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "NaN",
+  "error": "patch is not valid JSON: \"NaN\" is not valid JSON"
+ },
+ {
+  "text": "Infinity",
+  "error": "patch is not valid JSON: \"Infinity\" is not valid JSON"
+ },
+ {
+  "text": "-Infinity",
+  "error": "patch is not valid JSON: No number after minus sign in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "undefined",
+  "error": "patch is not valid JSON: \"undefined\" is not valid JSON"
+ },
+ {
+  "text": "-",
+  "error": "patch is not valid JSON: No number after minus sign in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "-x",
+  "error": "patch is not valid JSON: No number after minus sign in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "--1",
+  "error": "patch is not valid JSON: No number after minus sign in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "+1",
+  "error": "patch is not valid JSON: Unexpected token '+', \"+1\" is not valid JSON"
+ },
+ {
+  "text": "01",
+  "error": "patch is not valid JSON: Unexpected number in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "00",
+  "error": "patch is not valid JSON: Unexpected number in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "-01",
+  "error": "patch is not valid JSON: Unexpected number in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "0",
+  "value": "0"
+ },
+ {
+  "text": "-0",
+  "value": "0"
+ },
+ {
+  "text": "0.0",
+  "value": "0"
+ },
+ {
+  "text": "1.",
+  "error": "patch is not valid JSON: Unterminated fractional number in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "1.x",
+  "error": "patch is not valid JSON: Unterminated fractional number in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "1.e3",
+  "error": "patch is not valid JSON: Unterminated fractional number in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": ".5",
+  "error": "patch is not valid JSON: Unexpected token '.', \".5\" is not valid JSON"
+ },
+ {
+  "text": "1e",
+  "error": "patch is not valid JSON: Exponent part is missing a number in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "1e+",
+  "error": "patch is not valid JSON: Exponent part is missing a number in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "1e-x",
+  "error": "patch is not valid JSON: Exponent part is missing a number in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "1E5",
+  "value": "100000"
+ },
+ {
+  "text": "1e5x",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "1.5e3",
+  "value": "1500"
+ },
+ {
+  "text": "0x10",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "1_000",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "12a",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "1.0",
+  "value": "1"
+ },
+ {
+  "text": "100",
+  "value": "100"
+ },
+ {
+  "text": "1e21",
+  "value": "1e+21"
+ },
+ {
+  "text": "1e-7",
+  "value": "1e-7"
+ },
+ {
+  "text": "123456789012345678901234567890",
+  "value": "1.2345678901234568e+29"
+ },
+ {
+  "text": "0.1",
+  "value": "0.1"
+ },
+ {
+  "text": "1.5e300",
+  "value": "1.5e+300"
+ },
+ {
+  "text": "-1.25",
+  "value": "-1.25"
+ },
+ {
+  "text": "9007199254740993",
+  "value": "9007199254740992"
+ },
+ {
+  "text": "4.35",
+  "value": "4.35"
+ },
+ {
+  "text": "5e-324",
+  "value": "5e-324"
+ },
+ {
+  "text": "\"abc",
+  "error": "patch is not valid JSON: Unterminated string in JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "\"abc\\",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "\"a\\qb\"",
+  "error": "patch is not valid JSON: Bad escaped character in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "\"a\\",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "\"\\u12\"",
+  "error": "patch is not valid JSON: Bad Unicode escape in JSON at position 5 (line 1 column 6)"
+ },
+ {
+  "text": "\"\\u12G4\"",
+  "error": "patch is not valid JSON: Bad Unicode escape in JSON at position 5 (line 1 column 6)"
+ },
+ {
+  "text": "\"\\u\"",
+  "error": "patch is not valid JSON: Bad Unicode escape in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "\"\\uD83D\\uDE00\"",
+  "value": "\"😀\""
+ },
+ {
+  "text": "\"\\u00e9\\n\\t\\\"\\\\\\/\\b\\f\\r\"",
+  "value": "\"é\\n\\t\\\"\\\\/\\b\\f\\r\""
+ },
+ {
+  "text": "\"a\nb\"",
+  "error": "patch is not valid JSON: Bad control character in string literal in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "\"tab\there\"",
+  "error": "patch is not valid JSON: Bad control character in string literal in JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "\"nul\u0000x\"",
+  "error": "patch is not valid JSON: Bad control character in string literal in JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "\"del ok\"",
+  "value": "\"del ok\""
+ },
+ {
+  "text": "\"\\x41\"",
+  "error": "patch is not valid JSON: Bad escaped character in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "\"\\é\"",
+  "error": "patch is not valid JSON: Bad escaped character in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "\"\\😀\"",
+  "error": "patch is not valid JSON: Unexpected token '�', \"\"\\😀\"\" is not valid JSON"
+ },
+ {
+  "text": "'a'",
+  "error": "patch is not valid JSON: Unexpected token ''', \"'a'\" is not valid JSON"
+ },
+ {
+  "text": "{a:1}",
+  "error": "patch is not valid JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "{'a':1}",
+  "error": "patch is not valid JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "{\"a\"",
+  "error": "patch is not valid JSON: Expected ':' after property name in JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "{\"a\":",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "{\"a\":1",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)"
+ },
+ {
+  "text": "{\"a\":1,",
+  "error": "patch is not valid JSON: Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "{\"a\":1,}",
+  "error": "patch is not valid JSON: Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "{\"a\":1,,}",
+  "error": "patch is not valid JSON: Expected double-quoted property name in JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "{\"a\" 1}",
+  "error": "patch is not valid JSON: Expected ':' after property name in JSON at position 5 (line 1 column 6)"
+ },
+ {
+  "text": "{\"a\":1 \"b\":2}",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "{\"a\":1;\"b\":2}",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)"
+ },
+ {
+  "text": "{\"a\"::1}",
+  "error": "patch is not valid JSON: Unexpected token ':', \"{\"a\"::1}\" is not valid JSON"
+ },
+ {
+  "text": "{,}",
+  "error": "patch is not valid JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "{1:2}",
+  "error": "patch is not valid JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+ },
+ {
+  "text": "{\"a\":}",
+  "error": "patch is not valid JSON: Unexpected token '}', \"{\"a\":}\" is not valid JSON"
+ },
+ {
+  "text": "{\"a\":1}}",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "{\"a\":{\"b\":[1,2,{\"c\":null}]}}",
+  "value": "{\n  \"a\": {\n    \"b\": [\n      1,\n      2,\n      {\n        \"c\": null\n      }\n    ]\n  }\n}"
+ },
+ {
+  "text": "{\"b\":1,\"2\":1,\"a\":1,\"1\":1,\"-1\":1,\"01\":1}",
+  "value": "{\n  \"1\": 1,\n  \"2\": 1,\n  \"b\": 1,\n  \"a\": 1,\n  \"-1\": 1,\n  \"01\": 1\n}"
+ },
+ {
+  "text": "{\"a\":1,\"a\":2,\"b\":3}",
+  "value": "{\n  \"a\": 2,\n  \"b\": 3\n}"
+ },
+ {
+  "text": "{\"__proto__\":1}",
+  "value": "{\n  \"__proto__\": 1\n}"
+ },
+ {
+  "text": "[1,]",
+  "error": "patch is not valid JSON: Unexpected token ']', \"[1,]\" is not valid JSON"
+ },
+ {
+  "text": "[,]",
+  "error": "patch is not valid JSON: Unexpected token ',', \"[,]\" is not valid JSON"
+ },
+ {
+  "text": "[,1]",
+  "error": "patch is not valid JSON: Unexpected token ',', \"[,1]\" is not valid JSON"
+ },
+ {
+  "text": "[1 2]",
+  "error": "patch is not valid JSON: Expected ',' or ']' after array element in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "[1,2",
+  "error": "patch is not valid JSON: Expected ',' or ']' after array element in JSON at position 4 (line 1 column 5)"
+ },
+ {
+  "text": "[1,,2]",
+  "error": "patch is not valid JSON: Unexpected token ',', \"[1,,2]\" is not valid JSON"
+ },
+ {
+  "text": "[\"a\" \"b\"]",
+  "error": "patch is not valid JSON: Expected ',' or ']' after array element in JSON at position 5 (line 1 column 6)"
+ },
+ {
+  "text": "[1}",
+  "error": "patch is not valid JSON: Expected ',' or ']' after array element in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "{\"a\":[1}",
+  "error": "patch is not valid JSON: Expected ',' or ']' after array element in JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "[[[[1]]]",
+  "error": "patch is not valid JSON: Expected ',' or ']' after array element in JSON at position 8 (line 1 column 9)"
+ },
+ {
+  "text": "// comment\n1",
+  "error": "patch is not valid JSON: Unexpected token '/', \"// comment\n1\" is not valid JSON"
+ },
+ {
+  "text": "/* c */ 1",
+  "error": "patch is not valid JSON: Unexpected token '/', \"/* c */ 1\" is not valid JSON"
+ },
+ {
+  "text": "﻿{}",
+  "error": "patch is not valid JSON: Unexpected token '﻿', \"﻿{}\" is not valid JSON"
+ },
+ {
+  "text": " {}",
+  "error": "patch is not valid JSON: Unexpected token ' ', \" {}\" is not valid JSON"
+ },
+ {
+  "text": " {}",
+  "error": "patch is not valid JSON: Unexpected token ' ', \" {}\" is not valid JSON"
+ },
+ {
+  "text": "{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2,\n  ]\n}",
+  "error": "patch is not valid JSON: Unexpected token ']', ...\"\n    2,\n  ]\n}\" is not valid JSON"
+ },
+ {
+  "text": "{\r\n  \"a\": 1,\r\n  \"b\": x\r\n}",
+  "error": "patch is not valid JSON: Unexpected token 'x', ...\",\r\n  \"b\": x\r\n}\" is not valid JSON"
+ },
+ {
+  "text": "{\n\r\"a\": x}",
+  "error": "patch is not valid JSON: Unexpected token 'x', \"{\n\r\"a\": x}\" is not valid JSON"
+ },
+ {
+  "text": "{\r\"a\": x}",
+  "error": "patch is not valid JSON: Unexpected token 'x', \"{\r\"a\": x}\" is not valid JSON"
+ },
+ {
+  "text": "{\"é😀\": x}",
+  "error": "patch is not valid JSON: Unexpected token 'x', \"{\"é😀\": x}\" is not valid JSON"
+ },
+ {
+  "text": "{\"é😀\": \"😀\" x}",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 13 (line 1 column 14)"
+ },
+ {
+  "text": "[\"😀😀😀😀😀😀😀😀😀😀😀😀\", x]",
+  "error": "patch is not valid JSON: Unexpected token 'x', ...\"�😀😀😀\", x]\" is not valid JSON"
+ },
+ {
+  "text": "{\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\": 1, \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\": oops, \"cccccccccccccccccccccccc\": 3}",
+  "error": "patch is not valid JSON: Unexpected token 'o', ...\"bbbbbbb\": oops, \"ccc\"... is not valid JSON"
+ },
+ {
+  "text": "{\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\": 1, \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\": 2, \"c\": 3",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 93 (line 1 column 94)"
+ },
+ {
+  "text": "{\"k\": 1, x",
+  "error": "patch is not valid JSON: Expected double-quoted property name in JSON at position 9 (line 1 column 10)"
+ },
+ {
+  "text": "x                              ",
+  "error": "patch is not valid JSON: Unexpected token 'x', \"x         \"... is not valid JSON"
+ },
+ {
+  "text": "                              x",
+  "error": "patch is not valid JSON: Unexpected token 'x', ...\"          x\" is not valid JSON"
+ },
+ {
+  "text": "                              x                              ",
+  "error": "patch is not valid JSON: Unexpected token 'x', ...\"          x         \"... is not valid JSON"
+ },
+ {
+  "text": "[1,1,1,1,1,1,1,1,1,1,1,1,]",
+  "error": "patch is not valid JSON: Unexpected token ']', ...\"1,1,1,1,1,]\" is not valid JSON"
+ },
+ {
+  "text": "{\"a\": \"éééééééééééé\" x}",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 21 (line 1 column 22)"
+ },
+ {
+  "text": "{\"a\": é}",
+  "error": "patch is not valid JSON: Unexpected token 'é', \"{\"a\": é}\" is not valid JSON"
+ },
+ {
+  "text": "{\"a\": Ā}",
+  "error": "patch is not valid JSON: Unexpected token 'Ā', \"{\"a\": Ā}\" is not valid JSON"
+ },
+ {
+  "text": "{\"a\": 😀}",
+  "error": "patch is not valid JSON: Unexpected token '�', \"{\"a\": 😀}\" is not valid JSON"
+ },
+ {
+  "text": "\"\\u00e9\" é",
+  "error": "patch is not valid JSON: Unexpected non-whitespace character after JSON at position 9 (line 1 column 10)"
+ },
+ {
+  "text": "[1,\u0001]",
+  "error": "patch is not valid JSON: Unexpected token '\u0001', \"[1,\u0001]\" is not valid JSON"
+ },
+ {
+  "text": "[1,\t]",
+  "error": "patch is not valid JSON: Unexpected token '', \"[1,\t]\" is not valid JSON"
+ },
+ {
+  "text": "tré",
+  "error": "patch is not valid JSON: Unexpected token 'é', \"tré\" is not valid JSON"
+ },
+ {
+  "text": "[tr",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "[nul]",
+  "error": "patch is not valid JSON: Unexpected token ']', \"[nul]\" is not valid JSON"
+ },
+ {
+  "text": "[-]",
+  "error": "patch is not valid JSON: No number after minus sign in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "[-,1]",
+  "error": "patch is not valid JSON: No number after minus sign in JSON at position 2 (line 1 column 3)"
+ },
+ {
+  "text": "[1.]",
+  "error": "patch is not valid JSON: Unterminated fractional number in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "[1e]",
+  "error": "patch is not valid JSON: Exponent part is missing a number in JSON at position 3 (line 1 column 4)"
+ },
+ {
+  "text": "[\"\\",
+  "error": "patch is not valid JSON: Unexpected end of JSON input"
+ },
+ {
+  "text": "[\"\\u1",
+  "error": "patch is not valid JSON: Bad Unicode escape in JSON at position 5 (line 1 column 6)"
+ },
+ {
+  "text": "[\"a\\u12",
+  "error": "patch is not valid JSON: Bad Unicode escape in JSON at position 7 (line 1 column 8)"
+ },
+ {
+  "text": "{\"a\":\"b\"",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 8 (line 1 column 9)"
+ },
+ {
+  "text": "{\"a\":\"b\" ",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 9 (line 1 column 10)"
+ },
+ {
+  "text": "{\"a\":\"b\"\n",
+  "error": "patch is not valid JSON: Expected ',' or '}' after property value in JSON at position 9 (line 2 column 1)"
+ }
+]

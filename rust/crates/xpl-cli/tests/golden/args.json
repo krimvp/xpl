@@ -1,0 +1,4827 @@
+{
+ "args": [
+  {
+   "command": "outline",
+   "argv": [],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    "2"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": "2",
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [
+      "2"
+     ],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": 2
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth=2",
+    "--json"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": true,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": "2",
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [
+      "2"
+     ],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": 2
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    "1",
+    "--depth",
+    "2"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": "2",
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [
+      "2"
+     ],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": 2
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind",
+    "class",
+    "--kind",
+    "function,method",
+    "--kind= type , ,enum "
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [
+      "class",
+      "function",
+      "method",
+      "type",
+      "enum"
+     ],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind",
+    ""
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind="
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind"
+   ],
+   "result": {
+    "error": "Option '--kind <value>' argument missing"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind",
+    "--json"
+   ],
+   "result": {
+    "error": "--kind needs a value (got \"--json\"; a value that starts with \"-\" is written --kind=--json)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind",
+    "-x"
+   ],
+   "result": {
+    "error": "--kind needs a value (got \"-x\"; a value that starts with \"-\" is written --kind=-x)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--kind",
+    "-1"
+   ],
+   "result": {
+    "error": "--kind needs a value (got \"-1\"; a value that starts with \"-\" is written --kind=-1)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--limit",
+    "-1"
+   ],
+   "result": {
+    "error": "--limit must be a non-negative integer (got \"-1\")"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--limit=-1"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": "-1"
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": [
+      "-1"
+     ]
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "error": "--limit must be a non-negative integer (got \"-1\")"
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--limit",
+    "-1",
+    "--limit",
+    "5"
+   ],
+   "result": {
+    "error": "--limit must be a non-negative integer (got \"-1\")"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--limit",
+    "5",
+    "--limit",
+    "-7"
+   ],
+   "result": {
+    "error": "--limit needs a value (got \"5\"; a value that starts with \"-\" is written --limit=5)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    "-x"
+   ],
+   "result": {
+    "error": "--depth needs a value (got \"-x\"; a value that starts with \"-\" is written --depth=-x)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    "--"
+   ],
+   "result": {
+    "error": "--depth needs a value (got \"--\"; a value that starts with \"-\" is written --depth=--)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    "-"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": "-",
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [
+      "-"
+     ],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "error": "--depth must be a non-negative integer (got \"-\")"
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth"
+   ],
+   "result": {
+    "error": "Option '--depth <value>' argument missing"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--root"
+   ],
+   "result": {
+    "error": "Option '--root <value>' argument missing"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--root",
+    "--json"
+   ],
+   "result": {
+    "error": "--root needs a value (got \"--json\"; a value that starts with \"-\" is written --root=--json)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--root",
+    "-x"
+   ],
+   "result": {
+    "error": "--root needs a value (got \"-x\"; a value that starts with \"-\" is written --root=-x)"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--root=-x"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": "-x",
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [
+      "-x"
+     ],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "error": "--root must be a non-negative integer (got \"-x\")"
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--root="
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": "",
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "error": "--root must be a non-negative integer (got \"\")"
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--json=1"
+   ],
+   "result": {
+    "error": "Option '--json' does not take an argument"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--json=true",
+    "x"
+   ],
+   "result": {
+    "error": "Option '--json' does not take an argument"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--help=1"
+   ],
+   "result": {
+    "error": "Option '-h, --help' does not take an argument"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-h=1"
+   ],
+   "result": {
+    "error": "unknown option -=. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-h"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": true,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-hv"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": true,
+     "version": true,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-vh",
+    "-h"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": true,
+     "version": true,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-hx"
+   ],
+   "result": {
+    "error": "unknown option -x. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-x"
+   ],
+   "result": {
+    "error": "unknown option -x. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-1"
+   ],
+   "result": {
+    "error": "unknown option -1. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--frobnicate"
+   ],
+   "result": {
+    "error": "unknown option --frobnicate"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depht",
+    "3"
+   ],
+   "result": {
+    "error": "unknown option --depht. Did you mean: --depth?"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--dept"
+   ],
+   "result": {
+    "error": "unknown option --dept. Did you mean: --depth?"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--jsno"
+   ],
+   "result": {
+    "error": "unknown option --jsno. Did you mean: --json?"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--audience",
+    "x"
+   ],
+   "result": {
+    "error": "unknown option --audience"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--Depth",
+    "1"
+   ],
+   "result": {
+    "error": "unknown option --Depth. Did you mean: --depth?"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--no-json"
+   ],
+   "result": {
+    "error": "unknown option --no-json"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--it's"
+   ],
+   "result": {
+    "error": "unknown option --it"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--it's=1"
+   ],
+   "result": {
+    "error": "unknown option --it"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--=x"
+   ],
+   "result": {
+    "error": "unknown option --=x. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "---depth"
+   ],
+   "result": {
+    "error": "unknown option ---depth. Did you mean: --depth?"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--",
+    "--depth",
+    "x"
+   ],
+   "result": {
+    "error": "unexpected argument \"--depth\""
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "a"
+   ],
+   "result": {
+    "error": "unexpected argument \"a\""
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "-"
+   ],
+   "result": {
+    "error": "unexpected argument \"-\""
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    ""
+   ],
+   "result": {
+    "error": "unexpected argument \"\""
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    ""
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": "",
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "error": "--depth must be a non-negative integer (got \"\")"
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--json",
+    "--json"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": true,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--héllo"
+   ],
+   "result": {
+    "error": "unknown option --héllo"
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--depth",
+    "é😀"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": "é😀",
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [
+      "é😀"
+     ],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "error": "--depth must be a non-negative integer (got \"é😀\")"
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "outline",
+   "argv": [
+    "--index",
+    "a",
+    "--index=b"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "under": false,
+     "depth": false,
+     "keys": false,
+     "kind": false,
+     "limit": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": "b",
+     "help": null,
+     "version": null,
+     "under": null,
+     "depth": null,
+     "keys": null,
+     "kind": null,
+     "limit": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [
+      "b"
+     ],
+     "help": [],
+     "version": [],
+     "under": [],
+     "depth": [],
+     "keys": [],
+     "kind": [],
+     "limit": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "error": "--index must be a non-negative integer (got \"b\")"
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "depth": {
+      "value": null
+     },
+     "keys": {
+      "value": null
+     },
+     "kind": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": false,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [],
+   "result": {
+    "error": "missing <pattern>"
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "y"
+   ],
+   "result": {
+    "error": "unexpected argument \"y\""
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "-i",
+    "x"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": true,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "-i"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": true,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "-ii",
+    "x"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": true,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "-ih",
+    "x"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": true,
+     "version": false,
+     "regex": false,
+     "ignore-case": true,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "-ix",
+    "x"
+   ],
+   "result": {
+    "error": "unknown option -x. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "--ignore-case"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": true,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "--ignore-case=1"
+   ],
+   "result": {
+    "error": "Option '-i, --ignore-case' does not take an argument"
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "--under",
+    "a",
+    "x",
+    "--under",
+    "b,c"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": false,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [
+      "a",
+      "b",
+      "c"
+     ],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "--",
+    "-x"
+   ],
+   "result": {
+    "positionals": [
+     "-x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": false,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": null,
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": null
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "-x"
+   ],
+   "result": {
+    "error": "unknown option -x. A value that starts with \"-\" goes after \"--\"."
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "--limit",
+    "0"
+   ],
+   "result": {
+    "positionals": [
+     "x"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "regex": false,
+     "ignore-case": false,
+     "limit": false,
+     "under": false,
+     "code": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "regex": null,
+     "ignore-case": null,
+     "limit": "0",
+     "under": null,
+     "code": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "regex": [],
+     "ignore-case": [],
+     "limit": [
+      "0"
+     ],
+     "under": [],
+     "code": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "regex": {
+      "value": null
+     },
+     "ignore-case": {
+      "value": null
+     },
+     "limit": {
+      "value": 0
+     },
+     "under": {
+      "value": null
+     },
+     "code": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "--limit",
+    "-0"
+   ],
+   "result": {
+    "error": "--limit must be a non-negative integer (got \"-0\")"
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "x",
+    "--",
+    "--json"
+   ],
+   "result": {
+    "error": "unexpected argument \"--json\""
+   }
+  },
+  {
+   "command": "search",
+   "argv": [
+    "--json",
+    "--",
+    "x",
+    "--",
+    "y"
+   ],
+   "result": {
+    "error": "unexpected argument \"--\""
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": null,
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "value": null
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-o",
+    "out.json"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "out.json",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "out.json"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"out.json\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-oout.json"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "out.json",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "out.json"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"out.json\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-o=out.json"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "=out.json",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "=out.json"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"=out.json\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-o"
+   ],
+   "result": {
+    "error": "Option '-o, --out <value>' argument missing"
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-o",
+    "-x"
+   ],
+   "result": {
+    "error": "Option '-o' argument is ambiguous.\nDid you forget to specify the option argument for '-o'?\nTo specify an option argument starting with a dash use '--out=-XYZ' or '-o-XYZ'."
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-o",
+    "-"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "-",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "-"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"-\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-o",
+    "--json"
+   ],
+   "result": {
+    "error": "Option '-o' argument is ambiguous.\nDid you forget to specify the option argument for '-o'?\nTo specify an option argument starting with a dash use '--out=-XYZ' or '-o-XYZ'."
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-ho"
+   ],
+   "result": {
+    "error": "Option '-o, --out <value>' argument missing"
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-ho",
+    "x"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": true,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "x",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "x"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"x\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-oh"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "h",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "h"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"h\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "-hox"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": true,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "x",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "x"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"x\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "--out",
+    "a",
+    "-o",
+    "b"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "b",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "b"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"b\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "--out",
+    "-x"
+   ],
+   "result": {
+    "error": "--out needs a value (got \"-x\"; a value that starts with \"-\" is written --out=-x)"
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "--out=-x"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "since": false,
+     "out": false,
+     "precise": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "since": null,
+     "out": "-x",
+     "precise": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "since": [],
+     "out": [
+      "-x"
+     ],
+     "precise": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "since": {
+      "value": null
+     },
+     "out": {
+      "error": "--out must be a non-negative integer (got \"-x\")"
+     },
+     "precise": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "-o",
+    "-1",
+    "g"
+   ],
+   "result": {
+    "error": "Option '-o' argument is ambiguous.\nDid you forget to specify the option argument for '-o'?\nTo specify an option argument starting with a dash use '--out=-XYZ' or '-o-XYZ'."
+   }
+  },
+  {
+   "command": "update",
+   "argv": [
+    "g",
+    "--out",
+    "-1"
+   ],
+   "result": {
+    "error": "--out needs a value (got \"-1\"; a value that starts with \"-\" is written --out=-1)"
+   }
+  },
+  {
+   "command": "anchors",
+   "argv": [],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "full": false,
+     "max-lines": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "full": null,
+     "max-lines": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "full": [],
+     "max-lines": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "full": {
+      "value": null
+     },
+     "max-lines": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "anchors",
+   "argv": [
+    "g"
+   ],
+   "result": {
+    "positionals": [
+     "g"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "full": false,
+     "max-lines": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "full": null,
+     "max-lines": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "full": [],
+     "max-lines": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "full": {
+      "value": null
+     },
+     "max-lines": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "anchors",
+   "argv": [
+    "g",
+    "a",
+    "b",
+    "c"
+   ],
+   "result": {
+    "positionals": [
+     "g",
+     "a",
+     "b",
+     "c"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "full": false,
+     "max-lines": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "full": null,
+     "max-lines": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "full": [],
+     "max-lines": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "full": {
+      "value": null
+     },
+     "max-lines": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "anchors",
+   "argv": [
+    "g",
+    "--lines",
+    "3",
+    "a",
+    "--",
+    "-b",
+    "--c"
+   ],
+   "result": {
+    "error": "unknown option --lines"
+   }
+  },
+  {
+   "command": "anchors",
+   "argv": [
+    "--lines",
+    "-3"
+   ],
+   "result": {
+    "error": "unknown option --lines"
+   }
+  },
+  {
+   "command": "anchors",
+   "argv": [
+    "--lines=x"
+   ],
+   "result": {
+    "error": "unknown option --lines"
+   }
+  },
+  {
+   "command": "apply",
+   "argv": [],
+   "result": {
+    "error": "missing <explainer>"
+   }
+  },
+  {
+   "command": "apply",
+   "argv": [
+    "g"
+   ],
+   "result": {
+    "error": "missing <patch.json|->"
+   }
+  },
+  {
+   "command": "apply",
+   "argv": [
+    "g",
+    "p.json"
+   ],
+   "result": {
+    "positionals": [
+     "g",
+     "p.json"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "actor": false,
+     "dry-run": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "actor": null,
+     "dry-run": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "actor": [],
+     "dry-run": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "actor": {
+      "value": null
+     },
+     "dry-run": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "apply",
+   "argv": [
+    "g",
+    "-"
+   ],
+   "result": {
+    "positionals": [
+     "g",
+     "-"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "actor": false,
+     "dry-run": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "actor": null,
+     "dry-run": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "actor": [],
+     "dry-run": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "actor": {
+      "value": null
+     },
+     "dry-run": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "apply",
+   "argv": [
+    "g",
+    "p.json",
+    "x"
+   ],
+   "result": {
+    "error": "unexpected argument \"x\""
+   }
+  },
+  {
+   "command": "apply",
+   "argv": [
+    "g",
+    "-",
+    "--dry-run",
+    "--actor",
+    "user"
+   ],
+   "result": {
+    "positionals": [
+     "g",
+     "-"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "actor": false,
+     "dry-run": true
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "actor": "user",
+     "dry-run": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "actor": [
+      "user"
+     ],
+     "dry-run": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "actor": {
+      "error": "--actor must be a non-negative integer (got \"user\")"
+     },
+     "dry-run": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "--port",
+    "0"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "port": false,
+     "host": false,
+     "no-open": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "port": "0",
+     "host": null,
+     "no-open": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "port": [
+      "0"
+     ],
+     "host": [],
+     "no-open": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "port": {
+      "value": 0
+     },
+     "host": {
+      "value": null
+     },
+     "no-open": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "--port",
+    "-1"
+   ],
+   "result": {
+    "error": "--port must be a non-negative integer (got \"-1\")"
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "--port=-1"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "port": false,
+     "host": false,
+     "no-open": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "port": "-1",
+     "host": null,
+     "no-open": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "port": [
+      "-1"
+     ],
+     "host": [],
+     "no-open": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "port": {
+      "error": "--port must be a non-negative integer (got \"-1\")"
+     },
+     "host": {
+      "value": null
+     },
+     "no-open": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "--port",
+    "x"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "port": false,
+     "host": false,
+     "no-open": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "port": "x",
+     "host": null,
+     "no-open": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "port": [
+      "x"
+     ],
+     "host": [],
+     "no-open": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "port": {
+      "error": "--port must be a non-negative integer (got \"x\")"
+     },
+     "host": {
+      "value": null
+     },
+     "no-open": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "--host",
+    "-h"
+   ],
+   "result": {
+    "error": "--host needs a value (got \"-h\"; a value that starts with \"-\" is written --host=-h)"
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "--host=-h"
+   ],
+   "result": {
+    "positionals": [],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "port": false,
+     "host": false,
+     "no-open": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "port": null,
+     "host": "-h",
+     "no-open": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "port": [],
+     "host": [
+      "-h"
+     ],
+     "no-open": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "port": {
+      "value": null
+     },
+     "host": {
+      "error": "--host must be a non-negative integer (got \"-h\")"
+     },
+     "no-open": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "view",
+   "argv": [
+    "a",
+    "b"
+   ],
+   "result": {
+    "error": "unexpected argument \"b\""
+   }
+  },
+  {
+   "command": "live",
+   "argv": [
+    "--quiet",
+    "-5"
+   ],
+   "result": {
+    "error": "unknown option --quiet"
+   }
+  },
+  {
+   "command": "live",
+   "argv": [
+    "--quiet",
+    "5"
+   ],
+   "result": {
+    "error": "unknown option --quiet"
+   }
+  },
+  {
+   "command": "new",
+   "argv": [
+    "demo",
+    "--title",
+    "-x"
+   ],
+   "result": {
+    "error": "--title needs a value (got \"-x\"; a value that starts with \"-\" is written --title=-x)"
+   }
+  },
+  {
+   "command": "new",
+   "argv": [
+    "demo",
+    "--title=-x"
+   ],
+   "result": {
+    "positionals": [
+     "demo"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "title": false,
+     "repo": false,
+     "url": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "title": "-x",
+     "repo": null,
+     "url": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "title": [
+      "-x"
+     ],
+     "repo": [],
+     "url": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "title": {
+      "error": "--title must be a non-negative integer (got \"-x\")"
+     },
+     "repo": {
+      "value": null
+     },
+     "url": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "new",
+   "argv": [
+    "demo",
+    "--title",
+    "A title"
+   ],
+   "result": {
+    "positionals": [
+     "demo"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "title": false,
+     "repo": false,
+     "url": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "title": "A title",
+     "repo": null,
+     "url": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "title": [
+      "A title"
+     ],
+     "repo": [],
+     "url": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "title": {
+      "error": "--title must be a non-negative integer (got \"A title\")"
+     },
+     "repo": {
+      "value": null
+     },
+     "url": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "new",
+   "argv": [
+    "demo",
+    "--title",
+    "-9"
+   ],
+   "result": {
+    "error": "--title needs a value (got \"-9\"; a value that starts with \"-\" is written --title=-9)"
+   }
+  },
+  {
+   "command": "new",
+   "argv": [
+    "--title",
+    "x",
+    "--title",
+    "-y",
+    "demo"
+   ],
+   "result": {
+    "error": "--title needs a value (got \"x\"; a value that starts with \"-\" is written --title=x)"
+   }
+  },
+  {
+   "command": "draft",
+   "argv": [
+    "path"
+   ],
+   "result": {
+    "positionals": [
+     "path"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "out": false,
+     "audience": false,
+     "question": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "out": null,
+     "audience": null,
+     "question": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "out": [],
+     "audience": [],
+     "question": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "out": {
+      "value": null
+     },
+     "audience": {
+      "value": null
+     },
+     "question": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "draft",
+   "argv": [
+    "path",
+    "g",
+    "a",
+    "b"
+   ],
+   "result": {
+    "positionals": [
+     "path",
+     "g",
+     "a",
+     "b"
+    ],
+    "flag": {
+     "root": false,
+     "json": false,
+     "index": false,
+     "help": false,
+     "version": false,
+     "out": false,
+     "audience": false,
+     "question": false
+    },
+    "str": {
+     "root": null,
+     "json": null,
+     "index": null,
+     "help": null,
+     "version": null,
+     "out": null,
+     "audience": null,
+     "question": null
+    },
+    "list": {
+     "root": [],
+     "json": [],
+     "index": [],
+     "help": [],
+     "version": [],
+     "out": [],
+     "audience": [],
+     "question": []
+    },
+    "int": {
+     "root": {
+      "value": null
+     },
+     "json": {
+      "value": null
+     },
+     "index": {
+      "value": null
+     },
+     "help": {
+      "value": null
+     },
+     "version": {
+      "value": null
+     },
+     "out": {
+      "value": null
+     },
+     "audience": {
+      "value": null
+     },
+     "question": {
+      "value": null
+     }
+    }
+   }
+  },
+  {
+   "command": "draft",
+   "argv": [],
+   "result": {
+    "error": "missing <change|repo|path|map|class|states|data>"
+   }
+  },
+  {
+   "command": "draft",
+   "argv": [
+    "-o",
+    "-x",
+    "path"
+   ],
+   "result": {
+    "error": "Option '-o' argument is ambiguous.\nDid you forget to specify the option argument for '-o'?\nTo specify an option argument starting with a dash use '--out=-XYZ' or '-o-XYZ'."
+   }
+  }
+ ],
+ "ints": [
+  {
+   "raw": "0",
+   "min": null,
+   "max": null,
+   "result": {
+    "value": 0
+   }
+  },
+  {
+   "raw": "7",
+   "min": null,
+   "max": null,
+   "result": {
+    "value": 7
+   }
+  },
+  {
+   "raw": " 7 ",
+   "min": null,
+   "max": null,
+   "result": {
+    "value": 7
+   }
+  },
+  {
+   "raw": "07",
+   "min": null,
+   "max": null,
+   "result": {
+    "value": 7
+   }
+  },
+  {
+   "raw": "-7",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"-7\")"
+   }
+  },
+  {
+   "raw": "+7",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"+7\")"
+   }
+  },
+  {
+   "raw": "7.0",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"7.0\")"
+   }
+  },
+  {
+   "raw": "7e2",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"7e2\")"
+   }
+  },
+  {
+   "raw": "",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"\")"
+   }
+  },
+  {
+   "raw": " ",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \" \")"
+   }
+  },
+  {
+   "raw": "x",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"x\")"
+   }
+  },
+  {
+   "raw": "٣",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"٣\")"
+   }
+  },
+  {
+   "raw": "9007199254740991",
+   "min": null,
+   "max": null,
+   "result": {
+    "value": 9007199254740991
+   }
+  },
+  {
+   "raw": "9007199254740992",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"9007199254740992\")"
+   }
+  },
+  {
+   "raw": "99999999999999999999999999",
+   "min": null,
+   "max": null,
+   "result": {
+    "error": "--n must be a non-negative integer (got \"99999999999999999999999999\")"
+   }
+  },
+  {
+   "raw": "0",
+   "min": 1,
+   "max": null,
+   "result": {
+    "error": "--n must be an integer >= 1 (got \"0\")"
+   }
+  },
+  {
+   "raw": "1",
+   "min": 1,
+   "max": null,
+   "result": {
+    "value": 1
+   }
+  },
+  {
+   "raw": "65535",
+   "min": 0,
+   "max": 65535,
+   "result": {
+    "value": 65535
+   }
+  },
+  {
+   "raw": "65536",
+   "min": 0,
+   "max": 65535,
+   "result": {
+    "error": "--n must be an integer between 0 and 65535 (got \"65536\")"
+   }
+  },
+  {
+   "raw": "5",
+   "min": 10,
+   "max": 20,
+   "result": {
+    "error": "--n must be an integer between 10 and 20 (got \"5\")"
+   }
+  },
+  {
+   "raw": "15",
+   "min": null,
+   "max": 20,
+   "result": {
+    "value": 15
+   }
+  },
+  {
+   "raw": "25",
+   "min": null,
+   "max": 20,
+   "result": {
+    "error": "--n must be an integer between 0 and 20 (got \"25\")"
+   }
+  }
+ ],
+ "choices": [
+  {
+   "raw": "auto",
+   "allowed": [
+    "auto",
+    "off",
+    "require"
+   ],
+   "result": {
+    "value": "auto"
+   }
+  },
+  {
+   "raw": "require",
+   "allowed": [
+    "auto",
+    "off",
+    "require"
+   ],
+   "result": {
+    "value": "require"
+   }
+  },
+  {
+   "raw": "",
+   "allowed": [
+    "auto",
+    "off",
+    "require"
+   ],
+   "result": {
+    "error": "--precise must be one of auto, off, require (got \"\")"
+   }
+  },
+  {
+   "raw": "Auto",
+   "allowed": [
+    "auto",
+    "off",
+    "require"
+   ],
+   "result": {
+    "error": "--precise must be one of auto, off, require (got \"Auto\")"
+   }
+  },
+  {
+   "raw": "on",
+   "allowed": [
+    "auto",
+    "off",
+    "require"
+   ],
+   "result": {
+    "error": "--precise must be one of auto, off, require (got \"on\")"
+   }
+  }
+ ],
+ "distances": [
+  {
+   "a": "",
+   "b": "",
+   "distance": 0
+  },
+  {
+   "a": "",
+   "b": "abc",
+   "distance": 3
+  },
+  {
+   "a": "abc",
+   "b": "",
+   "distance": 3
+  },
+  {
+   "a": "index",
+   "b": "indx",
+   "distance": 1
+  },
+  {
+   "a": "index",
+   "b": "index",
+   "distance": 0
+  },
+  {
+   "a": "kitten",
+   "b": "sitting",
+   "distance": 3
+  },
+  {
+   "a": "depth",
+   "b": "depht",
+   "distance": 2
+  },
+  {
+   "a": "a",
+   "b": "b",
+   "distance": 1
+  },
+  {
+   "a": "é",
+   "b": "e",
+   "distance": 1
+  },
+  {
+   "a": "😀",
+   "b": "x",
+   "distance": 2
+  },
+  {
+   "a": "😀",
+   "b": "😁",
+   "distance": 1
+  },
+  {
+   "a": "flaw",
+   "b": "lawn",
+   "distance": 2
+  }
+ ]
+}
