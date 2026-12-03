@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/xpl-core", "crates/xpl-indexer", "crates/xpl-cli"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+xpl-core = { path = "crates/xpl-core" }
+xpl-indexer = { path = "crates/xpl-indexer" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = { version = "2", features = ["serde"] }
+sha2 = "0.10"
+regex = "1"
+fancy-regex = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
