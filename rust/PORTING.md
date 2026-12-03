@@ -10,12 +10,12 @@ same exit codes, the same error text.
 
 ## Layout
 
-| TypeScript             | Rust                                                                        |
-| ---------------------- | --------------------------------------------------------------------------- |
+| TypeScript             | Rust                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------- |
 | `packages/core/src`    | `rust/crates/xpl-core/src` (no filesystem, process, clock or network access) |
-| `packages/indexer/src` | `rust/crates/xpl-indexer/src`                                               |
-| `packages/cli/src`     | `rust/crates/xpl-cli/src` (binary `xpl`)                                    |
-| `packages/*/test`      | `rust/crates/*/tests`                                                       |
+| `packages/indexer/src` | `rust/crates/xpl-indexer/src`                                                |
+| `packages/cli/src`     | `rust/crates/xpl-cli/src` (binary `xpl`)                                     |
+| `packages/*/test`      | `rust/crates/*/tests`                                                        |
 
 One Rust module per TypeScript file, with the same name in snake_case (`index-model.ts` is
 `index_model.rs`; `languages/go.ts` next to `languages/go/` is `languages/go/mod.rs`). Function names are
