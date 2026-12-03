@@ -1,0 +1,570 @@
+//! Port of `packages/core/test/helpers.ts`: what the test files share. Use it with `mod common;`.
+//!
+//! Two families, and every later test file uses both:
+//!
+//! - **Indexes.** [`make_world`] builds a `SymbolIndex` and its `IndexModel` from inline file contents and
+//!   declared symbols and references ([`file`], [`sym`], [`reference`]). Hashes are computed with the real
+//!   `hash_text` / `slice_lines`, so anchors made against a world resolve exactly like they would against a real
+//!   index. [`jobrunner`] is the world most tests start from.
+//! - **Explainers.** [`empty_explainer`], [`group`], [`concept`], [`edge`], [`graph_view`] and
+//!   [`sequence_view`] build typed parts. TypeScript's `over` argument is struct update syntax:
+//!   `Node { summary: Some("...".into()), ..group("grp:a", &["file:a.ts"]) }`. Turn the whole into the stored
+//!   document with `Explainer::from_data(&data)`.
+//!
+//! A third family reads files: [`repo_root`] for fixtures and committed explainers, and [`cases`],
+//! [`golden_indexes`] and [`expected`] for `tests/golden/`, where `regenerate.sh` stores real indexes and what
+//! the TypeScript answers about them.
+//!
+//! Not here yet: `anchor(world, input)`. It needs `make_anchor`; whoever ports `anchors.rs` adds it below.
+//!
+//! Add helpers freely. Do not change what an existing one builds: other test files assert on it.
+
+// each test file is its own crate and uses a part of this
+#![allow(dead_code)]
+
+use std::fs;
+use std::path::PathBuf;
+
+use indexmap::IndexMap;
+use serde_json::Value;
+use xpl_core::{
+    hash_text, slice_lines, split_lines, Anchor, Concept, Edge, EdgeKind, ExplainerData,
+    ExplainerIndex, ExplainerRepo, FileLanguage, GraphView, GraphViewType, IndexModel, IndexedFile,
+    IndexedSymbol, Node, NodeKind, Origin, Provenance, Range, Reference, ReferenceKind, Resolution,
+    Scope, SequenceStep, SequenceView, SequenceViewType, SymbolIndex, SymbolKind, EXPLAINER_SCHEMA,
+    INDEX_SCHEMA,
+};
+
+#[derive(Clone, Debug)]
+pub struct FileDecl {
+    pub path: String,
+    /// Full text. Default: `lines` filler lines.
+    pub text: Option<String>,
+    pub lines: Option<i64>,
+    pub language: Option<FileLanguage>,
+}
+
+/// `{ path }`: ten filler lines of TypeScript, unless `text`, `lines` or `language` say otherwise.
+pub fn file(path: &str) -> FileDecl {
+    FileDecl {
+        path: path.to_string(),
+        text: None,
+        lines: None,
+        language: None,
+    }
+}
+
+impl FileDecl {
+    pub fn text(mut self, text: &str) -> FileDecl {
+        self.text = Some(text.to_string());
+        self
+    }
+    pub fn lines(mut self, lines: i64) -> FileDecl {
+        self.lines = Some(lines);
+        self
+    }
+    pub fn language(mut self, language: FileLanguage) -> FileDecl {
+        self.language = Some(language);
+        self
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct SymbolDecl {
+    /// `"<file>#<symbol path>"`.
+    pub id: String,
+    pub kind: Option<SymbolKind>,
+    /// 1-based inclusive lines.
+    pub start: i64,
+    pub end: i64,
+    /// Parent symbol id; inferred from the path (`A.b` -> `A`) when that symbol is declared.
+    pub parent: Option<String>,
+}
+
+/// `{ id, start, end }`. The kind defaults to "method" with a parent, else "function".
+pub fn sym(id: &str, start: i64, end: i64) -> SymbolDecl {
+    SymbolDecl {
+        id: id.to_string(),
+        kind: None,
+        start,
+        end,
+        parent: None,
+    }
+}
+
+impl SymbolDecl {
+    pub fn kind(mut self, kind: SymbolKind) -> SymbolDecl {
+        self.kind = Some(kind);
+        self
+    }
+    pub fn parent(mut self, parent: &str) -> SymbolDecl {
+        self.parent = Some(parent.to_string());
+        self
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct RefDecl {
+    /// A symbol id, or a module scope `"<file>#"`.
+    pub from: String,
+    pub to: String,
+    pub kind: Option<ReferenceKind>,
+    pub line: i64,
+    pub end_line: Option<i64>,
+    pub resolution: Option<Resolution>,
+}
+
+/// `{ from, to, line }`: a precise call on one line, unless `kind`, `end_line` or `resolution` say otherwise.
+pub fn reference(from: &str, to: &str, line: i64) -> RefDecl {
+    RefDecl {
+        from: from.to_string(),
+        to: to.to_string(),
+        kind: None,
+        line,
+        end_line: None,
+        resolution: None,
+    }
+}
+
+impl RefDecl {
+    pub fn kind(mut self, kind: ReferenceKind) -> RefDecl {
+        self.kind = Some(kind);
+        self
+    }
+    pub fn end_line(mut self, end_line: i64) -> RefDecl {
+        self.end_line = Some(end_line);
+        self
+    }
+    pub fn resolution(mut self, resolution: Resolution) -> RefDecl {
+        self.resolution = Some(resolution);
+        self
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct WorldDecl {
+    pub commit: Option<String>,
+    pub files: Vec<FileDecl>,
+    pub symbols: Vec<SymbolDecl>,
+    pub refs: Vec<RefDecl>,
+}
+
+pub struct World {
+    /// A copy of the index the model was built from. Changing it does not change `model`: build a new
+    /// `IndexModel` from the changed index.
+    pub index: SymbolIndex,
+    pub model: IndexModel,
+    /// Current file texts (replace an entry to simulate an edit, then rebuild the index).
+    pub texts: IndexMap<String, String>,
+}
+
+impl World {
+    /// TypeScript's `getText`: the text of a file, `None` for a file the world does not have.
+    pub fn get_text(&self, file: &str) -> Option<&str> {
+        self.texts.get(file).map(String::as_str)
+    }
+}
+
+/// `total` lines; `overrides` sets given (1-based) lines, the rest are `// <n>` filler.
+pub fn text_with(total: i64, overrides: &[(i64, &str)]) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for n in 1..=total {
+        let given = overrides.iter().find(|(line, _)| *line == n);
+        lines.push(match given {
+            Some((_, text)) => text.to_string(),
+            None => format!("// {n}"),
+        });
+    }
+    lines.join("\n")
+}
+
+/// The file and the symbol path of a symbol id, cut at the first "#".
+pub fn split_id(id: &str) -> (&str, &str) {
+    id.split_once('#')
+        .expect("a symbol id of a test has a # in it")
+}
+
+pub fn make_world(decl: WorldDecl) -> World {
+    let mut texts: IndexMap<String, String> = IndexMap::new();
+    let files: Vec<IndexedFile> = decl
+        .files
+        .iter()
+        .map(|f| {
+            let text = f
+                .text
+                .clone()
+                .unwrap_or_else(|| text_with(f.lines.unwrap_or(10), &[]));
+            let entry = IndexedFile {
+                path: f.path.clone(),
+                language: f.language.unwrap_or(FileLanguage::Typescript),
+                hash: hash_text(&text),
+                lines: split_lines(&text).len() as i64,
+            };
+            texts.insert(f.path.clone(), text);
+            entry
+        })
+        .collect();
+    let declared: Vec<&str> = decl.symbols.iter().map(|s| s.id.as_str()).collect();
+    let symbols: Vec<IndexedSymbol> = decl
+        .symbols
+        .iter()
+        .map(|s| {
+            let (file, path) = split_id(&s.id);
+            let inferred_parent = path
+                .rfind('.')
+                .map(|dot| format!("{file}#{}", &path[..dot]))
+                .filter(|parent| declared.contains(&parent.as_str()));
+            let parent = s.parent.clone().or(inferred_parent);
+            let range = Range::lines(s.start, s.end);
+            let text = texts
+                .get(file)
+                .expect("the file of a declared symbol is declared too");
+            IndexedSymbol {
+                id: s.id.clone(),
+                file: file.to_string(),
+                path: path.to_string(),
+                kind: s.kind.unwrap_or(if parent.is_some() {
+                    SymbolKind::Method
+                } else {
+                    SymbolKind::Function
+                }),
+                range,
+                hash: hash_text(&slice_lines(text, &range)),
+                parent,
+                provider: None,
+            }
+        })
+        .collect();
+    let refs: Vec<Reference> = decl
+        .refs
+        .iter()
+        .map(|r| Reference {
+            provider: None,
+            from: r.from.clone(),
+            to: r.to.clone(),
+            kind: r.kind.unwrap_or(ReferenceKind::Call),
+            site: Range {
+                start_line: r.line,
+                start_col: Some(5),
+                end_line: r.end_line.unwrap_or(r.line),
+                end_col: Some(30),
+            },
+            resolution: r.resolution.unwrap_or(Resolution::Precise),
+        })
+        .collect();
+    let index = SymbolIndex {
+        schema: INDEX_SCHEMA.to_string(),
+        commit: decl.commit.unwrap_or_else(|| "c1".to_string()),
+        tool: "test".to_string(),
+        languages: IndexMap::new(),
+        root: None,
+        files,
+        symbols,
+        refs,
+        providers: None,
+        analysis: None,
+        resources: None,
+        pruned: None,
+    };
+    World {
+        model: IndexModel::new(index.clone()),
+        index,
+        texts,
+    }
+}
+
+// ─── The job runner world (shaped like the handoff example) ─────────────────────────────────────
+
+/// `Runner.dispatch` is lines 42-88 of runner.ts, as in the handoff example. TypeScript's `RUNNER_TEXT`.
+pub fn runner_text() -> String {
+    text_with(
+        100,
+        &[
+            (42, "  async dispatch(): Promise<void> {"),
+            (46, "      const job = await this.queue.pop();"),
+            (60, "        result = await worker.run("),
+            (61, "          job, { timeoutMs: this.config.timeoutMs });"),
+            (
+                72,
+                "      // Retry policy: exponential backoff up to maxRetries, then dead-letter.",
+            ),
+            (73, "      const attempts = job.attempts + 1;"),
+            (74, "      if (attempts <= this.config.retry.maxRetries) {"),
+            (
+                75,
+                "        const backoff = backoffDelay(attempts, this.config.retry);",
+            ),
+            (76, "        await this.queue.requeue("),
+            (77, "          job,"),
+            (78, "          backoff);"),
+            (79, "      } else {"),
+            (
+                80,
+                "        await this.queue.deadLetter(job, result.error);",
+            ),
+            (88, "  }"),
+        ],
+    )
+}
+
+/// TypeScript's `JOBRUNNER`. To change a part, as `jobrunner({ refs })` does:
+/// `make_world(WorldDecl { refs: vec![...], ..jobrunner_decl() })`.
+pub fn jobrunner_decl() -> WorldDecl {
+    let dispatch = "src/runner.ts#Runner.dispatch";
+    WorldDecl {
+        commit: None,
+        files: vec![
+            file("src/runner.ts").text(&runner_text()),
+            file("src/queue.ts").lines(60),
+            file("src/worker.ts").lines(40),
+            file("src/metrics.ts").lines(20),
+            file("src/util/sleep.ts").lines(5),
+            file("config/default.yaml")
+                .lines(20)
+                .language(FileLanguage::Yaml),
+            file("test/retry.test.ts").lines(30),
+        ],
+        symbols: vec![
+            sym("src/runner.ts#Runner", 10, 95).kind(SymbolKind::Class),
+            sym("src/runner.ts#Runner.start", 20, 28),
+            sym("src/runner.ts#Runner.stop", 30, 40),
+            sym("src/runner.ts#Runner.dispatch", 42, 88),
+            sym("src/runner.ts#Runner.log", 90, 93),
+            sym("src/runner.ts#backoffDelay", 97, 100).kind(SymbolKind::Function),
+            sym("src/queue.ts#Queue", 1, 58).kind(SymbolKind::Class),
+            sym("src/queue.ts#Queue.pop", 5, 15),
+            sym("src/queue.ts#Queue.requeue", 17, 30),
+            sym("src/queue.ts#Queue.ack", 32, 40),
+            sym("src/queue.ts#Queue.deadLetter", 42, 55),
+            sym("src/worker.ts#Worker", 1, 38).kind(SymbolKind::Class),
+            sym("src/worker.ts#Worker.run", 5, 36),
+            sym("src/metrics.ts#onJobCompleted", 3, 15).kind(SymbolKind::Function),
+            sym("src/util/sleep.ts#sleep", 1, 5).kind(SymbolKind::Function),
+            sym("config/default.yaml#retry", 13, 16).kind(SymbolKind::Key),
+            sym("config/default.yaml#retry.maxRetries", 14, 14).kind(SymbolKind::Key),
+            sym("config/default.yaml#retry.backoffMs", 15, 15).kind(SymbolKind::Key),
+        ],
+        refs: vec![
+            reference(dispatch, "src/queue.ts#Queue.pop", 46),
+            reference(dispatch, "src/worker.ts#Worker.run", 60).end_line(61),
+            reference(dispatch, "src/queue.ts#Queue.requeue", 76).end_line(78),
+            reference(dispatch, "src/queue.ts#Queue.ack", 68),
+            reference(dispatch, "src/queue.ts#Queue.deadLetter", 80),
+            reference(dispatch, "src/util/sleep.ts#sleep", 48).resolution(Resolution::Heuristic),
+            reference(dispatch, "src/runner.ts#backoffDelay", 75),
+            reference("src/runner.ts#Runner.start", dispatch, 22),
+            reference("src/runner.ts#", "src/queue.ts#Queue", 2).kind(ReferenceKind::Import),
+            reference("src/runner.ts#", "src/worker.ts#Worker", 3).kind(ReferenceKind::Import),
+            reference("src/worker.ts#Worker.run", "src/util/sleep.ts#sleep", 20),
+            reference("src/metrics.ts#onJobCompleted", "src/queue.ts#Queue", 5)
+                .kind(ReferenceKind::TypeRef),
+        ],
+    }
+}
+
+pub fn jobrunner() -> World {
+    make_world(jobrunner_decl())
+}
+
+// ─── Explainer builders ─────────────────────────────────────────────────────────────────────────
+
+/// TypeScript's `LLM`: `{ origin: "llm", commit: "c1" }`.
+pub fn llm() -> Provenance {
+    Provenance {
+        origin: Origin::Llm,
+        commit: Some("c1".to_string()),
+        user_fields: None,
+    }
+}
+
+/// TypeScript's `USER`: `{ origin: "user" }`.
+pub fn user() -> Provenance {
+    Provenance {
+        origin: Origin::User,
+        commit: None,
+        user_fields: None,
+    }
+}
+
+fn ids(values: &[&str]) -> Vec<String> {
+    values.iter().map(|value| value.to_string()).collect()
+}
+
+/// An explainer with nothing in it. `ExplainerData { nodes: vec![...], ..empty_explainer() }` adds parts;
+/// `Explainer::from_data(&data)` is the stored document that `validate`, `apply` and the model take.
+pub fn empty_explainer() -> ExplainerData {
+    ExplainerData {
+        schema: EXPLAINER_SCHEMA.to_string(),
+        title: "Test".to_string(),
+        repo: ExplainerRepo {
+            name: "acme/jobrunner".to_string(),
+            url: None,
+            commit: "c1".to_string(),
+        },
+        index: ExplainerIndex {
+            path: ".explainer/index-c1.json".to_string(),
+            commit: "c1".to_string(),
+        },
+        scope: None,
+        review: None,
+        change: None,
+        nodes: Vec::new(),
+        edges: Vec::new(),
+        concepts: Vec::new(),
+        views: Vec::new(),
+        tours: Vec::new(),
+    }
+}
+
+pub fn group(id: &str, members: &[&str]) -> Node {
+    Node {
+        id: id.to_string(),
+        kind: NodeKind::Group,
+        label: id.strip_prefix("grp:").unwrap_or(id).to_string(),
+        summary: None,
+        detail: None,
+        parent: Some("repo".to_string()),
+        members: Some(ids(members)),
+        role: None,
+        tech: None,
+        opens: None,
+        sketch: None,
+        anchors: Vec::new(),
+        provenance: llm(),
+    }
+}
+
+pub fn concept(id: &str, anchors: Vec<Anchor>) -> Concept {
+    Concept {
+        id: id.to_string(),
+        label: id.strip_prefix("concept:").unwrap_or(id).to_string(),
+        summary: None,
+        detail: None,
+        anchors,
+        related: None,
+        provenance: llm(),
+    }
+}
+
+pub fn edge(id: &str, from: &str, to: &str, anchors: Vec<Anchor>) -> Edge {
+    Edge {
+        id: id.to_string(),
+        from: from.to_string(),
+        to: to.to_string(),
+        kind: EdgeKind::Emits,
+        label: id.strip_prefix("edge:").unwrap_or(id).to_string(),
+        summary: None,
+        detail: None,
+        via: None,
+        anchors,
+        provenance: llm(),
+    }
+}
+
+fn repo_scope() -> Scope {
+    Scope {
+        root: "repo".to_string(),
+        depth: 1,
+        question: None,
+        entry_points: None,
+    }
+}
+
+pub fn graph_view(id: &str, include: &[&str]) -> GraphView {
+    GraphView {
+        id: id.to_string(),
+        r#type: GraphViewType::Graph,
+        title: id.to_string(),
+        scope: repo_scope(),
+        include: ids(include),
+        edge_kinds: None,
+        hidden: None,
+        exclude_files: None,
+        stubs: None,
+        box_text: None,
+        render: None,
+        layout: None,
+        provenance: llm(),
+    }
+}
+
+pub fn sequence_view(id: &str, participants: &[&str], steps: Vec<SequenceStep>) -> SequenceView {
+    SequenceView {
+        id: id.to_string(),
+        r#type: SequenceViewType::Sequence,
+        title: id.to_string(),
+        scope: repo_scope(),
+        participants: ids(participants),
+        steps,
+        frames: None,
+        layout: None,
+        provenance: llm(),
+    }
+}
+
+// ─── Files: the repository and tests/golden ─────────────────────────────────────────────────────
+
+/// The root of the repository (where `fixtures/` and `.explainer/` are).
+pub fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+/// `tests/golden/`: real indexes and what the TypeScript answers about them (see `regenerate.sh` there).
+pub fn golden_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden")
+}
+
+fn golden_json(name: &str) -> Value {
+    let path = golden_dir().join(name);
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// One section of `tests/golden/cases.json`: what `@xpl/core` answers without an index ("util", "text",
+/// "glob", "languages", "ids", "constants").
+pub fn cases(section: &str) -> Value {
+    golden_json("cases.json")[section][0].clone()
+}
+
+/// Every index in `tests/golden/`, as `(name, text of the file)`: `("ts-jobrunner", "{...}\n")`. The seven
+/// fixture indexes are committed. `("xpl", ...)`, the repository's own index, is there only after
+/// `regenerate.sh` ran on this machine (it is about 20 MB and git ignores it).
+pub fn golden_indexes() -> Vec<(String, String)> {
+    let dir = golden_dir();
+    let mut names: Vec<String> = fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter_map(|name| name.strip_suffix(".index.json").map(str::to_string))
+        .collect();
+    names.sort();
+    assert!(names.len() >= 7, "the fixture indexes are committed");
+    names
+        .into_iter()
+        .map(|name| {
+            let path = dir.join(format!("{name}.index.json"));
+            let text =
+                fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            (name, text)
+        })
+        .collect()
+}
+
+/// A golden index, parsed.
+pub fn read_index(text: &str) -> SymbolIndex {
+    serde_json::from_str(text).expect("a golden index parses")
+}
+
+/// `tests/golden/<name>.expected.json`: what `@xpl/core` answers about the index `<name>`.
+pub fn expected(name: &str) -> Value {
+    golden_json(&format!("{name}.expected.json"))
+}
+
+/// The strings of a JSON list.
+pub fn strings(value: &Value) -> Vec<&str> {
+    value
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|item| item.as_str().expect("a string"))
+        .collect()
+}
