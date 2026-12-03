@@ -233,3 +233,43 @@ with a large stack, so ordinary deep code does not get near the limit.
 
 `docs/review-2026-12-03-rust-port-notes.md` lists, with `file:line`, the places where the TypeScript leans
 on JavaScript behaviour. Read the part for your package before you port a file.
+
+### 9. The explainer model borrows, answers every lookup, and says where TypeScript would overflow
+
+`ExplainerModel<'a>` (model.rs) borrows the `Explainer` and the `IndexModel` it is built from:
+`ExplainerModel::new(&explainer, &index)`. Building one cannot fail, on any JSON. Its caches sit behind a
+`Mutex`, so a model is `Send + Sync`.
+
+- **Stored entries are `&'a Value`.** `edge`, `concept`, `view`, `tour`, `step` and the lists
+  (`stored_edges()`, `concepts()`, `views()`, `tours()`, `groups()`) give the entry as the file holds it
+  (Decision 1). The model lists an entry only when it is an object with a string `id`; of two entries with
+  one id the lookups give the first and the lists keep both, as in TypeScript. `sequence.rs`, `flow.rs` and
+  `levels.rs` take a view as `&Value` for the same reason: `validate` calls them on views it has not
+  accepted.
+- **A node is a `ModelNode<'a>`, built on each call.** Its computed fields are typed (`id`, `kind`, `label`,
+  `parent`, `symbol_kind`, `kind_word`, `stored`, `structural`). What a stored node passes through is read
+  by methods that give the value only when it has the type of a valid file: `summary()`, `detail()`,
+  `role()`, `tech()`, `opens()`, `sketch()`, `members()`, `anchors()`, `provenance()`, and `entry()` for the
+  stored node itself. `to_value()` is the object TypeScript builds, key for key, so
+  `node.to_value().get(name)` is TypeScript's `node[name]` for a malformed value. There is no node cache:
+  ask `has_node`, `parent`, `element_type` or `label` when you do not need the node.
+- **A label that is not a string reads as JavaScript prints it** (`util::js_string`): `label` of a group
+  without one is `"undefined"`. `util.rs` also has `js_truthy` and `js_strict_equal` for the places where
+  the TypeScript tests a loose value with `if (x)` or `===`.
+- **Every lookup returns (Decision 7).** Two stored groups that name each other as `parent` make
+  TypeScript's `node`, `hasNode`, `parent`, `element`, `label` and `ancestors` throw
+  `RangeError: Maximum call stack size exceeded` for every group whose parent chain runs into the loop. The
+  Rust model answers instead: such a group is a node, its parent is the group it names, and `ancestors`
+  stops at the first id it has seen. `looping_groups()` lists those groups, and `stack_overflow()` is
+  `Some(Error)` with that message when there is one. `validateExplainer` throws on such an explainer, and
+  `applyPatch` through it (the CLI prints the message and exits with 1): their ports return
+  `model.stack_overflow()` as the error. `deriveGraph` throws only for a view that reaches one of those
+  groups: a port that walks some of the nodes checks `looping_groups()` for the ids it looks up. A group
+  that is its own parent is no loop in TypeScript either: its parent reads as `repo`.
+- **A TypeScript `TypeError` on malformed JSON is an `Err`.** `resolve_frames` and `process_flow` return
+  `Result`: a frame that is `null` gives the message TypeScript throws
+  (`Cannot read properties of null (reading 'fromStep')`). `frame_arms` returns `Result<_, String>`, where
+  `Err` is the text TypeScript returns in place of the list.
+- **`apply` can build its model over the explainer it was given.** TypeScript builds it over the working
+  copy it changes, but only asks `hasNode` and `parent` about structural ids, which the index answers. A
+  model borrows its explainer, so it cannot be built over a value that is being changed.
