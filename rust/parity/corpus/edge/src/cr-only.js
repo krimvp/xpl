@@ -1,0 +1,1 @@
+// Old Mac line ends: CR only.export function crOnly() {  return 1;}export function afterCr() { return crOnly(); }
