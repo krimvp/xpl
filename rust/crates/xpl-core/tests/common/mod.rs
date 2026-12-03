@@ -568,3 +568,108 @@ pub fn strings(value: &Value) -> Vec<&str> {
         .map(|item| item.as_str().expect("a string"))
         .collect()
 }
+
+// ─── Added with model.rs, stubs.rs, levels.rs, sequence.rs and flow.rs ──────────────────────────
+//
+// One block, so that it merges with what other porters add: explainers as the loose JSON the model reads,
+// and `tests/golden/model.cases.json` and `<name>.model.json`.
+
+/// TypeScript's `emptyExplainer(over)` as the stored document: [`empty_explainer`] with the keys of `over`
+/// put over it. `Value::Null` in `over` removes the key (TypeScript's `nodes: undefined`).
+pub fn explainer_with(over: Value) -> xpl_core::Explainer {
+    let mut explainer = xpl_core::Explainer::from_data(&empty_explainer());
+    if let Value::Object(over) = over {
+        for (key, value) in over {
+            if value.is_null() {
+                xpl_core::util::delete_field(&mut explainer.0, &key);
+            } else {
+                xpl_core::util::set_field(&mut explainer.0, &key, value);
+            }
+        }
+    }
+    explainer
+}
+
+/// A typed part ([`group`], [`edge`], ...) as the JSON an explainer stores, to put into [`explainer_with`].
+pub fn stored<T: serde::Serialize>(part: &T) -> Value {
+    serde_json::to_value(part).expect("a typed part is JSON")
+}
+
+/// Two JSON values are the same text: the same values with the keys in the same order.
+#[track_caller]
+pub fn assert_same_json(actual: &Value, expected: &Value, what: &str) {
+    let (actual, expected) = (actual.to_string(), expected.to_string());
+    assert!(
+        actual == expected,
+        "{what}\n   rust: {actual}\n   ts:   {expected}"
+    );
+}
+
+/// One section of `tests/golden/model.cases.json`: "loose" (JavaScript's conversions of loose JSON, labels,
+/// stub policies and ghost keys), "index" (a small index), "wheres" (places in it), "models" (explainers with
+/// malformed entries over that index, and what the TypeScript model answers) and "views" (sequence and flow
+/// views of every shape).
+pub fn model_cases(section: &str) -> Vec<Value> {
+    golden_json("model.cases.json")[section]
+        .as_array()
+        .unwrap_or_else(|| panic!("model.cases.json has a list {section}"))
+        .clone()
+}
+
+/// The small index of `model.cases.json`.
+pub fn small_index() -> IndexModel {
+    let index: SymbolIndex =
+        serde_json::from_value(model_cases("index").remove(0)).expect("the small index");
+    IndexModel::new(index)
+}
+
+/// A committed explainer, the golden index it is built over, and what the TypeScript model answers.
+pub struct GoldenModel {
+    pub name: String,
+    pub explainer: xpl_core::Explainer,
+    pub index: IndexModel,
+    /// `tests/golden/<name>.model.json`.
+    pub answers: Value,
+}
+
+/// The explainers of the ts, py and go fixtures, and xpl's own when `regenerate.sh` built its index and
+/// `xpl.model.json` on this machine (git ignores both).
+pub fn golden_models() -> Vec<GoldenModel> {
+    let dir = golden_dir();
+    let mut found = Vec::new();
+    for (name, index_text) in golden_indexes() {
+        if !dir.join(format!("{name}.model.json")).exists() {
+            continue;
+        }
+        let answers = golden_json(&format!("{name}.model.json"));
+        let path = answers["explainer"][0].as_str().expect("a path");
+        let text =
+            fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        assert_eq!(
+            Some(hash_text(&text).as_str()),
+            answers["explainer"][1].as_str(),
+            "{path} changed after {name}.model.json was written: run tests/golden/regenerate.sh --cases"
+        );
+        let value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
+        found.push(GoldenModel {
+            explainer: xpl_core::Explainer::from_value(value).expect("an explainer is an object"),
+            index: IndexModel::new(read_index(&index_text)),
+            answers,
+            name,
+        });
+    }
+    assert!(
+        found.len() >= 3,
+        "the model answers of the fixtures are committed"
+    );
+    found
+}
+
+/// One section of `tests/golden/feedback.cases.json`: what feedback.ts answers. Every entry is its
+/// arguments, then `{ "ok": result }` or `{ "error": message }`.
+pub fn feedback_cases(section: &str) -> Vec<Value> {
+    golden_json("feedback.cases.json")[section]
+        .as_array()
+        .unwrap_or_else(|| panic!("feedback.cases.json has a list {section}"))
+        .clone()
+}
