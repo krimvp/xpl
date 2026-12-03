@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+build = "build.rs"
 
 [[bin]]
 name = "xpl"
@@ -19,3 +20,8 @@ indexmap.workspace = true
 sha2.workspace = true
 regex.workspace = true
 fancy-regex.workspace = true
+
+[build-dependencies]
+# build.rs reads the version from packages/cli/package.json and hashes the files it embeds
+serde_json.workspace = true
+sha2.workspace = true
