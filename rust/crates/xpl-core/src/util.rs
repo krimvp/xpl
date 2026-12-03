@@ -402,3 +402,55 @@ pub fn str_field<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 pub fn arr(value: Option<&Value>) -> &[Value] {
     value.and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
+
+// ─── JavaScript conversions of loose JSON (Rust only; added with model.rs) ──────────────────────
+//
+// The model and the sequence helpers read explainer entries that validation has not seen yet. Where the
+// TypeScript puts such a value into a template literal or tests it with `if (value)`, these give what
+// JavaScript gives, so a message about a malformed entry reads the same.
+
+/// `String(value)`, or the value in a template literal: `None` (JavaScript's `undefined`) is
+/// `"undefined"`, an object is `"[object Object]"`, a list is its items joined with commas (`null` items
+/// are empty), a number is written as JavaScript writes it.
+pub fn js_string(value: Option<&Value>) -> String {
+    match value {
+        None => "undefined".to_string(),
+        Some(Value::Null) => "null".to_string(),
+        Some(Value::Bool(flag)) => flag.to_string(),
+        Some(Value::Number(number)) => json_number(number),
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| match item {
+                Value::Null => String::new(),
+                other => js_string(Some(other)),
+            })
+            .collect::<Vec<String>>()
+            .join(","),
+        Some(Value::Object(_)) => "[object Object]".to_string(),
+    }
+}
+
+/// `Boolean(value)`: what `if (value)` and `value && ...` test. `None` (`undefined`), `null`, `false`, `0`
+/// and `""` are false; every object and list is true, an empty one too.
+pub fn js_truthy(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(flag)) => *flag,
+        Some(Value::Number(number)) => number.as_f64().is_some_and(|n| n != 0.0),
+        Some(Value::String(text)) => !text.is_empty(),
+        Some(Value::Array(_) | Value::Object(_)) => true,
+    }
+}
+
+/// `a === b` for two JSON values read from different places: equal primitives are equal (`1` and `1.0`
+/// too), `None` (`undefined`) equals `None`, and an object or a list never equals another one.
+pub fn js_strict_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (None, None) | (Some(Value::Null), Some(Value::Null)) => true,
+        (Some(Value::Bool(x)), Some(Value::Bool(y))) => x == y,
+        (Some(Value::Number(x)), Some(Value::Number(y))) => x == y || x.as_f64() == y.as_f64(),
+        (Some(Value::String(x)), Some(Value::String(y))) => x == y,
+        _ => false,
+    }
+}
