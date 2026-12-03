@@ -101,3 +101,121 @@ before you commit.
 ## Decisions
 
 Decisions that every module depends on are recorded here by the person who made them.
+
+### 1. The index is typed, an explainer is a JSON document, and typed structs describe a valid entry
+
+**The index** (`SymbolIndex` and everything in it) is strict serde structs, with the fields in the order
+the indexer writes them. Only xpl writes an index, so its shape is known. `serde_json::to_string(&index)`
+plus `"\n"` gives back the file byte for byte (tested on every fixture and on xpl's own 22 MB index). A key
+the structs do not know is dropped on read. `AnalysisReport` and `AnalysisResult` sit in `Ordered<T>`,
+which remembers the key order it read, because the indexer writes `resolution` and `diagnostics` at
+different positions in different places.
+
+**An explainer** is `Explainer(pub JsonMap)`: the JSON as read. Three facts force this. People and models
+write explainers, and a key xpl does not know must survive a read and a write at every depth. The order of
+keys in a stored entry depends on its history (a field set later goes last). An invalid explainer must
+reach the validator, which reports every problem with its path, where a typed read would stop at the first.
+
+**The typed structs** (`Node`, `Edge`, `GraphView`, `SequenceStep`, `Anchor`, `Tour`, ...) are the shape of
+a valid entry, with the fields in the order `applyPatch` writes a new one. Use them to build an entry
+(`serde_json::to_value(&node)`) and to read one that has been validated
+(`schema::decode::<Node>(&value) -> Option<Node>`). `ExplainerData` is the typed whole
+(`Explainer::from_data`, `Explainer::data()`). Do not read an entry into a struct, change it and write it
+back: that drops unknown keys and reorders the rest.
+
+**A patch from outside** (a model or the viewer wrote it) is a `serde_json::Value`. The typed patch structs
+(`ExplainerPatch`, `PatchNode`, `PatchField<T>` with `Keep` / `Clear` / `Set`) are for Rust code that
+writes a patch.
+
+The rule for `validate.rs`, `apply.rs` and every module that changes an explainer: work on `&Value` and
+`JsonMap` as the TypeScript works on `unknown` and objects.
+
+- Read a field by name with `value.get(field)`, `util::str_field`, `util::arr`. A dynamic field name
+  (`node[field]`) is the same call.
+- Set a field with `util::set_field`: an existing key keeps its place, a new key goes last, as an
+  assignment does in JavaScript.
+- Delete a field with `util::delete_field` (`shift_remove`). Never `Map::remove` or `swap_remove`: they
+  move the last key into the hole and change the file. `rust/clippy.toml` rejects both.
+- Iterate an object with `util::js_entries` where integer-like keys can occur (JavaScript lists them
+  first).
+- An object copied from a patch into the explainer (`scope`, `stubs`, `frames`, `arms`, flow links,
+  `editor`, layout positions) keeps the key order of the patch: clone the `Value`. Nodes, edges, concepts,
+  views, steps, tours and tour steps are created in the order of their struct.
+- Write a file with `util::json_stringify_pretty(&value)` plus `"\n"`, which is `JSON.stringify(x, null, 2)`.
+
+A string union is an enum made by `string_enum!` (`as_str`, `parse`, `ALL`, `Display`, serde). A field that
+is only ever `true` has the type `True`.
+
+`lib.rs` already re-exports every module of `index.ts`. Add `pub` items to your module; do not edit `lib.rs`.
+
+### 2. Ids and paths are `String`
+
+`FilePath`, `SymbolPath`, `SymbolId`, `Hash` and `ElementId` are aliases of `String`. The TypeScript
+builds, cuts and compares them as plain strings everywhere (`id.startsWith("file:")`, `id.slice(4)`), and
+most of them arrive from JSON that is not checked yet. A newtype would need a conversion at each of those
+places and would catch little. The alias names the meaning in a signature. `ids::parse_id` gives the typed
+view (`ParsedId`) where code needs to tell the kinds apart.
+
+### 3. Whole numbers are `i64`, positions in a list are `usize`
+
+Lines, columns, span offsets, counts and depths are `i64`. JavaScript numbers are signed, the TypeScript
+subtracts them freely (`line - 1`, `end - start`), and a validator has to see a negative or huge number
+from a hand-written file and report it. An unsigned or narrow type would fail the read instead.
+`Ref.provider` and other positions in a `Vec` are `usize`. Layout positions and scores are `f64`. A number
+kept as `Value` is written as it was read, except that `util::json_stringify*` writes `12.0` as `12`, as
+`JSON.stringify` does.
+
+`serde_json` is built with `float_roundtrip`. Without it a fraction can come back one bit off
+(`0.9166666666666667` read as `0.9166666666666669`), and a read and a write would change the file.
+
+### 4. UTF-16 helpers live in `util.rs`
+
+Rust strings stay UTF-8. Every position that TypeScript computes from a string index goes through these:
+`utf16_len`, `utf16_to_byte`, `byte_to_utf16`, `utf16_slice`, `js_slice` (negative indices, like
+`s.slice`), `utf16_index_of`, `utf16_last_index_of`, `utf16_at`. Also in `util.rs`: `cmp` (order by UTF-16
+unit), `js_trim`, `js_trim_start`, `js_trim_end`, `is_js_whitespace`, `js_number_to_string`, `json_quote`,
+`json_stringify`.
+
+One case cannot be the same: JavaScript can cut a string between the two halves of a surrogate pair, Rust
+cannot. A cut inside a pair moves back to the start of that character, so the piece that starts there gets
+the whole character and the piece that ends there gets none of it. xpl does not cut there on real input
+(columns come from tree-sitter and from line starts).
+
+Each helper is tested against values that Node printed (`tests/golden/cases.json`, section `util`, made by
+`tests/golden/golden.mts`). Add a case there when you add a helper.
+
+### 5. Regular expressions: `LazyLock<Regex>` with ASCII classes; glob has its own matcher
+
+A fixed pattern is a `static NAME_RE: LazyLock<Regex>` next to its use, written with ASCII classes
+(`[a-z0-9]`, `(?-u:\w)`), as `SLUG_RE` and `STEP_RE` in `ids.rs`. A pattern built from input is compiled
+once per input and kept by the caller, never per call in a loop.
+
+`glob.rs` does not use the `regex` crate. `glob_to_reg_exp` returns a `GlobRegExp`: the pattern cut into
+pieces and matched over UTF-16 units. The reason is that the JavaScript regex it stands for matches by
+UTF-16 unit (`?` is one unit, so half of an emoji) and its `.` stops at four line terminators, and neither
+is cheap to get from `regex`. `GlobRegExp::source()` returns the text TypeScript gives to `new RegExp`, for
+messages. The matcher agrees with the JavaScript regex on 56 patterns times 65 paths (`cases.json`, section
+`glob`). Build a `GlobMatcher` once per pattern list.
+
+### 6. One error type: `xpl_core::Error`
+
+`Error { pub message: String }` is what TypeScript throws as `new Error(message)`. It holds the message and
+nothing else, because the message is what the user sees and what both implementations must print alike.
+A function that throws in TypeScript returns `Result<T, xpl_core::Error>` (`unpack_index`). There is no
+`Result` alias at the crate root, so `Result` always means the standard one. A function that returns
+problems as data in TypeScript (`validate`, `applyPatch`, `normalizeElementId`) returns them as data here
+too, not as an `Err` of this type. The CLI wraps or converts it as it needs.
+
+### Smaller choices the other modules meet
+
+- `asIndexModel` has no port. A function that takes `SymbolIndex | IndexModel` in TypeScript takes
+  `&IndexModel` here. Build the model once (`IndexModel::new(index)`) and pass it down: building it is the
+  slow part.
+- A default argument is a plain argument in Rust. Several optional arguments are an options struct with
+  `Default`, named as in TypeScript (`NormalizeIdOptions`, `DescribeCandidateOptions`).
+- A constant record used as a lookup is a function (`ref_to_edge_kind`, `edge_to_ref_kind`,
+  `code_language_name`).
+- Goldens: `tests/golden/regenerate.sh` builds a fresh index of each fixture with the TypeScript CLI and
+  runs `golden.mts` for the expected values. xpl's own index is too big to commit: the script writes it,
+  git ignores it, and the tests that need it pass without it. `tests/common/mod.rs` reads all of it
+  (`golden_indexes()`, `expected(name)`, `cases(section)`).
