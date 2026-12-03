@@ -19,6 +19,9 @@ indexmap = { version = "2", features = ["serde"] }
 sha2 = "0.10"
 regex = "1"
 fancy-regex = "0.14"
+# localeCompare: Node resolves it to the ICU en-US collation; icu_collator carries the same CLDR data.
+icu_collator = "2"
+icu_locale_core = "2"
 
 [profile.release]
 opt-level = 3

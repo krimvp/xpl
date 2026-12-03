@@ -19,3 +19,4 @@ packages/core/test/types/example.explainer.ts
 
 # Rust build output and generated Cargo files of the port are not prettier input.
 rust/target
+rust/crates/*/tests/golden

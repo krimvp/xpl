@@ -11,6 +11,7 @@ pub mod apply;
 pub mod attention;
 pub mod bundle;
 pub mod change;
+pub mod collate;
 pub mod constants;
 pub mod feedback;
 pub mod flow;

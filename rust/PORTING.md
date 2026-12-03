@@ -52,8 +52,9 @@ it, and `xpl-core` stays pure.
 - **`Map`, `Set` and object keys iterate in insertion order.** Use `IndexMap` / `IndexSet` (or a `Vec`)
   wherever the order can reach output. A `HashMap` is fine only when it is never iterated. Objects with
   integer-like keys iterate those keys first, in numeric order.
-- **`localeCompare`**: read the call site, run it on mixed-case and non-ASCII input, and reproduce what it
-  does for the inputs xpl gives it. Say in a comment what you matched.
+- **`localeCompare`** is `xpl_core::collate::locale_compare`: the ICU `en-US` order, which is what Node
+  gives when `LANG` is unset, `C` or `en_US.UTF-8`. It is not the order of `util::cmp`. The TypeScript
+  output changes under other locales; the port's does not.
 - **Regular expressions.** In JavaScript without the `u` flag, `\d`, `\w` and `\b` are ASCII only; `\s` is
   Unicode white space plus U+FEFF; `.` does not match `\n`, `\r`, U+2028, U+2029. The `regex` crate is
   Unicode by default: write `(?-u:\w)` or an explicit class. Look-behind, look-ahead and back-references
@@ -219,3 +220,16 @@ too, not as an `Err` of this type. The CLI wraps or converts it as it needs.
   runs `golden.mts` for the expected values. xpl's own index is too big to commit: the script writes it,
   git ignores it, and the tests that need it pass without it. `tests/common/mod.rs` reads all of it
   (`golden_indexes()`, `expected(name)`, `cases(section)`).
+
+### 7. Deep recursion must not abort the process
+
+A stack overflow in JavaScript is a `RangeError` that the TypeScript catches in places (a file with
+thousands of nested brackets loses its symbols, the build goes on). In Rust it kills the process. Code that
+recurses over input of unbounded depth (syntax trees, group parents, nested JSON) counts its depth and
+returns the error the TypeScript reports, or loops instead of recursing. The CLI runs its work on a thread
+with a large stack, so ordinary deep code does not get near the limit.
+
+### 8. The review notes
+
+`docs/review-2026-12-03-rust-port-notes.md` lists, with `file:line`, the places where the TypeScript leans
+on JavaScript behaviour. Read the part for your package before you port a file.
