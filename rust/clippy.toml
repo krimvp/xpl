@@ -1,0 +1,8 @@
+# Rules of PORTING.md that clippy can hold (`cargo clippy --all-targets -- -D warnings`).
+disallowed-methods = [
+  { path = "serde_json::Map::remove", reason = "it moves the last key into the hole; JavaScript's `delete` keeps the order: use xpl_core::util::delete_field (shift_remove)" },
+  { path = "serde_json::Map::swap_remove", reason = "it moves the last key into the hole; JavaScript's `delete` keeps the order: use xpl_core::util::delete_field (shift_remove)" },
+  { path = "slice::sort_unstable", reason = "Array.prototype.sort is stable: use sort_by" },
+  { path = "slice::sort_unstable_by", reason = "Array.prototype.sort is stable: use sort_by" },
+  { path = "slice::sort_unstable_by_key", reason = "Array.prototype.sort is stable: use sort_by_key" },
+]

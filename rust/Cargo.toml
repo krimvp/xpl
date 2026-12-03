@@ -12,7 +12,9 @@ rust-version = "1.85"
 xpl-core = { path = "crates/xpl-core" }
 xpl-indexer = { path = "crates/xpl-indexer" }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+# float_roundtrip: read a fraction as JSON.parse does. Without it the last bit can be wrong (0.9166666666666667
+# comes back as 0.9166666666666669), and a file read and written back would change.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 indexmap = { version = "2", features = ["serde"] }
 sha2 = "0.10"
 regex = "1"
