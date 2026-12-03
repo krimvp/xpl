@@ -1,0 +1,315 @@
+{
+ "detect": [
+  {
+   "files": {},
+   "result": {
+    "name": "dir-name",
+    "source": "directory name"
+   }
+  },
+  {
+   "files": {
+    "package.json": "{\"name\":\"@acme/widget\"}"
+   },
+   "result": {
+    "name": "@acme/widget",
+    "source": "package.json"
+   }
+  },
+  {
+   "files": {
+    "package.json": "{\"name\":\"  spaced  \"}",
+    "go.mod": "module example.com/x\n"
+   },
+   "result": {
+    "name": "spaced",
+    "source": "package.json"
+   }
+  },
+  {
+   "files": {
+    "package.json": "{\"name\":\"\"}",
+    "go.mod": "module example.com/jobrunner/v2\n"
+   },
+   "result": {
+    "name": "jobrunner",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "package.json": "{\"name\":7}",
+    "go.mod": "// c\n\tmodule   \"example.com/quoted\"\n"
+   },
+   "result": {
+    "name": "quoted",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "package.json": "not json",
+    "go.mod": "module `example.com/raw/`\r\ngo 1.22\r\n"
+   },
+   "result": {
+    "name": "raw",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "package.json": "[1]",
+    "go.mod": "module v2\n"
+   },
+   "result": {
+    "name": "v2",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "package.json": "null",
+    "go.mod": "module example.com/v3\n"
+   },
+   "result": {
+    "name": "example.com",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "go.mod": "module example.com/a/v10/\n"
+   },
+   "result": {
+    "name": "a",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "go.mod": "module example.com/a/v\n"
+   },
+   "result": {
+    "name": "v",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "go.mod": "module example.com/a/v1x\n"
+   },
+   "result": {
+    "name": "v1x",
+    "source": "go.mod"
+   }
+  },
+  {
+   "files": {
+    "go.mod": "go 1.22\nmodulex a/b\n",
+    "pyproject.toml": "[project]\nname = \"py-thing\"\n"
+   },
+   "result": {
+    "name": "py-thing",
+    "source": "pyproject.toml"
+   }
+  },
+  {
+   "files": {
+    "pyproject.toml": "[tool.x]\nname = \"no\"\n[ project ] # c\nversion = \"1\"\nname = 'single'\n"
+   },
+   "result": {
+    "name": "single",
+    "source": "pyproject.toml"
+   }
+  },
+  {
+   "files": {
+    "pyproject.toml": "[project]\nname = \"\"\n",
+    "Cargo.toml": "[package]\nname=\"crate-name\"\n"
+   },
+   "result": {
+    "name": "crate-name",
+    "source": "Cargo.toml"
+   }
+  },
+  {
+   "files": {
+    "pyproject.toml": "[project]\nname = \"  \"\n",
+    "Cargo.toml": "[package]\nname = bare\n"
+   },
+   "result": {
+    "name": "dir-name",
+    "source": "directory name"
+   }
+  },
+  {
+   "files": {
+    "pyproject.toml": "name = \"top\"\n[[project]]\nname = \"array\"\n"
+   },
+   "result": {
+    "name": "dir-name",
+    "source": "directory name"
+   }
+  },
+  {
+   "files": {
+    "Cargo.toml": "[workspace]\nmembers = []\n[workspace.package]\nname = \"w\"\n"
+   },
+   "result": {
+    "name": "dir-name",
+    "source": "directory name"
+   }
+  },
+  {
+   "files": {
+    "Cargo.toml": "[package]\r\n  name   =   \"crlf\"  # c\r\n"
+   },
+   "result": {
+    "name": "crlf",
+    "source": "Cargo.toml"
+   }
+  },
+  {
+   "files": {
+    "pom.xml": "<project>\n<!-- <artifactId>commented</artifactId> -->\n<parent><artifactId>parent</artifactId></parent>\n<dependencies><dependency><artifactId>dep</artifactId></dependency></dependencies>\n<artifactId> own-artifact </artifactId>\n</project>\n"
+   },
+   "result": {
+    "name": "own-artifact",
+    "source": "pom.xml"
+   }
+  },
+  {
+   "files": {
+    "pom.xml": "<project><build><plugins><artifactId>plugin</artifactId></plugins></build><parentx><artifactId>not-parent</artifactId></parentx></project>"
+   },
+   "result": {
+    "name": "not-parent",
+    "source": "pom.xml"
+   }
+  },
+  {
+   "files": {
+    "pom.xml": "<project><modules><module>a</module></modules></project>"
+   },
+   "result": {
+    "name": "dir-name",
+    "source": "directory name"
+   }
+  },
+  {
+   "files": {},
+   "remotes": [
+    [
+     "origin",
+     "https://example.com/acme/from-origin.git"
+    ]
+   ],
+   "result": {
+    "name": "from-origin",
+    "source": "git remote"
+   }
+  },
+  {
+   "files": {},
+   "remotes": [
+    [
+     "upstream",
+     "git@example.com:acme/from-upstream.git"
+    ],
+    [
+     "zeta",
+     "https://example.com/acme/zeta"
+    ]
+   ],
+   "result": {
+    "name": "from-upstream",
+    "source": "git remote"
+   }
+  },
+  {
+   "files": {
+    "pom.xml": "<project></project>"
+   },
+   "remotes": [
+    [
+     "origin",
+     "/srv/git/local-remote/"
+    ]
+   ],
+   "result": {
+    "name": "local-remote",
+    "source": "git remote"
+   }
+  }
+ ],
+ "remoteBaseName": [
+  {
+   "url": "https://github.com/acme/widgets.git",
+   "name": "widgets"
+  },
+  {
+   "url": "https://github.com/acme/widgets",
+   "name": "widgets"
+  },
+  {
+   "url": "https://github.com/acme/widgets/",
+   "name": "widgets"
+  },
+  {
+   "url": "ssh://git@host:2222/srv/git/widgets.git",
+   "name": "widgets"
+  },
+  {
+   "url": "git@github.com:acme/widgets.git",
+   "name": "widgets"
+  },
+  {
+   "url": "/srv/git/widgets.git",
+   "name": "widgets"
+  },
+  {
+   "url": "C:\\repos\\widgets",
+   "name": "widgets"
+  },
+  {
+   "url": "",
+   "name": null
+  },
+  {
+   "url": "/",
+   "name": null
+  },
+  {
+   "url": "  https://host/a/b.git  \n",
+   "name": "b"
+  },
+  {
+   "url": "widgets",
+   "name": "widgets"
+  },
+  {
+   "url": ".git",
+   "name": null
+  },
+  {
+   "url": "a/.git",
+   "name": null
+  },
+  {
+   "url": "a/b.git/",
+   "name": "b"
+  },
+  {
+   "url": "a/b.git.git",
+   "name": "b.git"
+  },
+  {
+   "url": "host:",
+   "name": null
+  },
+  {
+   "url": "\\\\",
+   "name": null
+  }
+ ]
+}

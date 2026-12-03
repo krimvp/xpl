@@ -273,3 +273,136 @@ on JavaScript behaviour. Read the part for your package before you port a file.
 - **`apply` can build its model over the explainer it was given.** TypeScript builds it over the working
   copy it changes, but only asks `hasNode` and `parent` about structural ids, which the index answers. A
   model borrows its explainer, so it cannot be built over a value that is being changed.
+
+### 10. The command interface
+
+A command file has the same two parts as in TypeScript, in this order: the spec, then `run`.
+
+```rust
+pub fn show_command() -> CommandSpec {
+    CommandSpec::new("show", "xpl show <id> [--refs]", "Show a symbol or a file", run)
+        .details(["..."])
+        .option(OptionDef::boolean("refs", "Also list the references"))
+        .option(OptionDef::string("context", "<n>", "Lines of context").short('c'))
+        .positional(PositionalSpec::new("id"))
+}
+
+pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
+    let id = args.positional(0).unwrap_or_default();
+    let context = args.int("context")?.unwrap_or(3);
+    if ctx.json { ctx.emit(json!({ "id": id })) } else { ctx.out(id) }
+    Ok(0)
+}
+```
+
+- **`CommandSpec`** (`command.rs`) holds what `--help` and `completion` print (`name`, `usage`, `summary`,
+  `details`, `options`, `positionals`) and `run: fn(&Ctx, &Args) -> CliResult`. `cli::commands()` is the
+  table, in the order of `COMMANDS`. A command that runs another one calls its `run` with
+  `Args::new([("out", path.into())], ["map", name])`, as `start` and `update` do in TypeScript.
+- **Options** are a list of `OptionDef`, in the order help prints them. `Args` reads them with the methods of
+  the TypeScript class: `flag`, `str`, `list`, `int`, `int_bounds` (`int(name, { min, max })`), `choice`,
+  and `positional(i)`. `args.rs` is a hand port of the part of `node:util` `parseArgs` the CLI uses; its
+  messages are checked against Node in `tests/golden/args.json`.
+- **Commands are synchronous.** No async runtime. What TypeScript awaits is a blocking call; what it runs
+  beside something else is a thread.
+- **One error type, `CliError`** (`errors.rs`), with the three cases `run()` tells apart in TypeScript.
+  `CliError::new(message)` is `new CliError`: exit code 1, `.code(n)` and `.extra(key, value)` set the rest.
+  `CliError::usage(message)` is `new UsageError`: exit code 2, and the dispatcher adds the usage line.
+  `CliError::other(message)` is anything else TypeScript throws (`new Error`, an error of core): exit code
+  1, and the `--json` object has `ok` and `error` only. `?` turns an `xpl_core::Error` and an `FsError` into
+  `other`, because that is what they are in TypeScript when nobody catches them.
+- **File errors.** There is no `From<std::io::Error>`: its text is not Node's. `fsutil::fs_error(&error,
+"open", path)` makes an `FsError` with Node's `code` and message (`ENOENT: no such file or directory, open
+'/x'`). Where TypeScript catches a file error and writes its own sentence, match on `FsError::code`.
+- **Paths are `String`** (Decision 2). `node_path.rs` has `join`, `resolve`, `dirname`, `basename`,
+  `relative`, `normalize` with Node's results, checked against Node in `tests/golden/node_path.json`. Do not
+  use `std::path` to build a path that is printed or stored: `Path::join` keeps `..`.
+- **`Ctx`** (`context.rs`) has the fields of the TypeScript one: `io`, `root`, `cwd`, `env`, `json`,
+  `index_option`, and `out`, `warn`, `emit`, `warnings()`. `emit` takes `json!({ ... })` and prints
+  `{ ok: true, ...data, warnings? }`. A copy that prints elsewhere (`{ ...ctx, json: false, out, emit }`) is
+  `ctx.with_json(false).with_out(..).with_emit(..)`. `RepoEnv` is the same type.
+
+### 11. A command reads the process only through `Io`
+
+Tests run commands in-process, on parallel threads (`tests/common/mod.rs`, `invoke`). So nothing below
+`cli::run` may read or change what the whole process shares.
+
+| State             | Rule                                                                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Working directory | `ctx.cwd`. Never `std::env::current_dir` or `set_current_dir`. A child process gets `.current_dir(..)`.                                                                                                               |
+| Environment       | `ctx.env` (an `IndexMap`). Never `std::env::var` or `set_var`. A child process gets its variables from `ctx.env`. Two places read the real environment because TypeScript does: `repo_name.rs` (git) and `XPL_DEBUG`. |
+| Output            | `ctx.out`, `ctx.warn`, `ctx.emit`, `ctx.io.err`. Never `println!` or `eprintln!`.                                                                                                                                     |
+| Exit code         | `run` returns it. Never `std::process::exit`. `main` exits with what `cli::run` returned.                                                                                                                             |
+| Standard input    | `ctx.io.read_stdin` when set (tests), else the stdin of the process, read by `apply`.                                                                                                                                 |
+| Terminal          | `ctx.io.is_tty` (is stderr a terminal). Progress stays off without it.                                                                                                                                                |
+| Colours           | None. The CLI prints no colour codes, in TypeScript or here.                                                                                                                                                          |
+| Signals           | `let watch = ctx.io.watch_signals();` then ask `watch.signal().aborted()`, or sleep in `wait_timeout`.                                                                                                                |
+
+`AbortSignal` is a flag, not an event source: `AbortController::abort` sets it, `AbortSignal::any` joins
+several. `watch_signals` is `process.once("SIGINT", stop)` and `process.once("SIGTERM", stop)`: only the
+`Io` of the real process installs handlers, for as long as the watch lives, and a second Ctrl+C ends the
+process. The `Io` of a test follows `io.signal` alone. Without a watch a signal ends the process at once, as
+in Node. The handlers are Unix only; elsewhere Ctrl+C ends the process.
+
+A closed stdout pipe (`xpl ... | head`) ends the process with exit code 0, as `main.ts` does.
+
+### 12. What the binary carries, and where a Rust build answers differently
+
+`packages/cli/build.ts` copies files next to `xpl.mjs`. `crates/xpl-cli/build.rs` compiles them in
+(`include_bytes!`), each with its SHA-256, and `embedded.rs` hands them out:
+
+| TypeScript                               | Rust                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| `version` of `packages/cli/package.json` | `embedded::VERSION`, read by `build.rs` from the same file                        |
+| `dist/viewer.html`                       | `embedded::viewer_html()`, from `packages/viewer/dist/index.html`                 |
+| `dist/skill/code-explainer/**`           | `embedded::skill_files()`, byte for byte                                          |
+| `dist/integrity.json`                    | `embedded::files()`: path, SHA-256 and bytes of every file above                  |
+| `dist/wasm/*.wasm`, `*-tags.scm`         | Nothing here: `xpl-indexer` compiles its grammars and embeds its own `.scm` files |
+
+The viewer page is the one file that is not in git. `XPL_BUILD_VIEWER_HTML=<file>` names a page built
+elsewhere (in a worktree: the one of the main checkout). A **release** build without the page fails with
+`build the viewer first: npm run build`, unless `XPL_BUILD_WITHOUT_VIEWER=1`. A **debug** build
+(`cargo build`, `cargo test`, `cargo clippy`) goes on without it and prints a warning, so the checks run on
+a clone where Node never ran. Tests set `XPL_VIEWER_HTML` to a stub page, as the TypeScript tests do. At run
+time `XPL_VIEWER_HTML` wins; else the page inside is used; `viewerHtmlCandidates` and `findViewerHtml` have
+no port.
+
+A user can tell a Rust build from the TypeScript one in these places, and nowhere else. `--help` of every
+command, `--version` (`0.3.0`) and every error text of the shell are the same bytes (`tests/differential.rs`).
+
+- **`xpl doctor`, the `node` row.** TypeScript prints the Node version. Rust keeps the row and its place:
+  `ok required node: not needed (native binary)`, with an empty `recovery`.
+- **`xpl doctor`, the `artifact` row.** Same shape, `<version>, <n> files verified in <path>`. The path is
+  that of the binary, and `n` counts the embedded files (no `xpl.mjs`, `package.json` or `.wasm`). The check
+  hashes the embedded bytes again. Its recovery is `Reinstall xpl.`
+- **`xpl doctor`, the `grammars` row.** Same text. `XPL_WASM_DIR` has no effect, so the recovery is
+  `Reinstall xpl.`
+- **`xpl doctor`, the platform.** The same names as Node: `linux`, `darwin`, `win32`, and `x64`, `arm64`.
+- **`xpl doctor`, the `update` check.** It asks the npm registry over HTTPS. Rust needs a TLS client for
+  that. Not decided here: whoever ports `doctor` proposes the crate, or the check stays off.
+- **`xpl doctor --help`** still says it checks Node. The text changes when a Rust build ships, in both.
+- **`xpl skill install`.** The installed `bin/xpl` is a Node script that imports `xpl.mjs`. It cannot start
+  a binary. A Rust build writes an `sh` launcher there that runs the binary recorded as `cli` in
+  `xpl-install.json` (the running binary), or `XPL_CLI`. `doctor` runs that launcher directly, not with Node.
+- **`xpl __smoke`.** The first line is `wasm dir: (built in)`.
+- **No viewer page.** A build without one says `the viewer is unavailable: this xpl was built without the
+viewer page. Set XPL_VIEWER_HTML=<file>, or run npm run build in the xpl repository and build xpl again`
+  (with backticks around the npm command), where TypeScript lists the three files it looked for.
+- **`XPL_DEBUG`** prints a Rust backtrace where TypeScript prints a JavaScript stack.
+- **A bug.** A panic prints `xpl: <message>` and exits 1, like the `catch` of `main.ts`. A write error on
+  stdout other than a closed pipe prints `xpl: <error>` and exits 1; Node prints a stack and exits 1.
+- **`parseJson`.** The value is read by `serde_json` and the message is written by a scanner that follows
+  V8's (`fsutil.rs`, checked on 156 texts in `tests/golden/json_parse.json`). Three inputs differ: a lone
+  surrogate escape (`"\ud800"`) and a number beyond a double (`1e999`) are errors in Rust and values in Node,
+  and nesting deeper than 128 is an error in Rust. Half of a surrogate pair inside the text V8 quotes prints
+  as U+FFFD.
+- **Windows.** `node_path.rs` is the POSIX flavour, and the signal handlers are Unix only. A Windows build
+  needs both.
+
+### 13. The big-stack thread
+
+`main` runs `cli::run` on a thread with a 256 MiB stack and exits with the code it returns
+(`cli::run_on_big_stack`). The test helper `invoke` does the same, so a test sees the stack of the real
+command. Memory is taken only as the stack grows. This does not replace Decision 7: code that recurses over
+input still counts its depth. When the thread panics, `main` has already printed `xpl: <message>` and exits
+with 1.

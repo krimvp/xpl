@@ -1,0 +1,151 @@
+{
+ "files": {
+  "file.txt": "text\n",
+  "bom.txt": "﻿bom",
+  "latin1.txt": {
+   "bytes": [
+    97,
+    233,
+    98,
+    255,
+    195
+   ]
+  },
+  "dir/": null
+ },
+ "readTextFile": [
+  {
+   "file": "file.txt",
+   "text": "text\n"
+  },
+  {
+   "file": "bom.txt",
+   "text": "﻿bom"
+  },
+  {
+   "file": "latin1.txt",
+   "text": "a�b��"
+  },
+  {
+   "file": "dir",
+   "error": "cannot read patch <temp>/dir: it is a directory"
+  },
+  {
+   "file": "missing.txt",
+   "error": "cannot read patch <temp>/missing.txt: no such file"
+  },
+  {
+   "file": "file.txt/x",
+   "error": "cannot read patch <temp>/file.txt/x: ENOTDIR: not a directory, open '<temp>/file.txt/x'"
+  },
+  {
+   "file": "dir/missing",
+   "error": "cannot read patch <temp>/dir/missing: no such file"
+  }
+ ],
+ "displayPath": [
+  {
+   "root": "/repo",
+   "path": "/repo",
+   "shown": "."
+  },
+  {
+   "root": "/repo",
+   "path": "/repo/a/b.ts",
+   "shown": "a/b.ts"
+  },
+  {
+   "root": "/repo",
+   "path": "/repo/",
+   "shown": "."
+  },
+  {
+   "root": "/repo",
+   "path": "/other/a",
+   "shown": "/other/a"
+  },
+  {
+   "root": "/repo",
+   "path": "/repo/../x",
+   "shown": "/repo/../x"
+  },
+  {
+   "root": "/repo/a",
+   "path": "/repo",
+   "shown": "/repo"
+  },
+  {
+   "root": "/repo",
+   "path": "/repo/..a",
+   "shown": "/repo/..a"
+  },
+  {
+   "root": "/repo",
+   "path": "/repository",
+   "shown": "/repository"
+  },
+  {
+   "root": "/",
+   "path": "/a",
+   "shown": "a"
+  }
+ ],
+ "toPosix": [
+  {
+   "path": "a/b",
+   "posix": "a/b"
+  },
+  {
+   "path": "a\\b",
+   "posix": "a\\b"
+  },
+  {
+   "path": "",
+   "posix": ""
+  }
+ ],
+ "jsonFile": [
+  {
+   "value": {},
+   "text": "{}\n"
+  },
+  {
+   "value": [],
+   "text": "[]\n"
+  },
+  {
+   "value": {
+    "1": 1.5,
+    "2": "x",
+    "a": 1,
+    "b": [
+     1,
+     {
+      "c": null
+     }
+    ]
+   },
+   "text": "{\n  \"1\": 1.5,\n  \"2\": \"x\",\n  \"a\": 1,\n  \"b\": [\n    1,\n    {\n      \"c\": null\n    }\n  ]\n}\n"
+  },
+  {
+   "value": "é😀 ",
+   "text": "\"é😀 \"\n"
+  },
+  {
+   "value": 1e+21,
+   "text": "1e+21\n"
+  },
+  {
+   "value": [
+    []
+   ],
+   "text": "[\n  []\n]\n"
+  },
+  {
+   "value": {
+    "a": {}
+   },
+   "text": "{\n  \"a\": {}\n}\n"
+  }
+ ]
+}
