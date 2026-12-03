@@ -664,3 +664,12 @@ pub fn golden_models() -> Vec<GoldenModel> {
     );
     found
 }
+
+/// One section of `tests/golden/feedback.cases.json`: what feedback.ts answers. Every entry is its
+/// arguments, then `{ "ok": result }` or `{ "error": message }`.
+pub fn feedback_cases(section: &str) -> Vec<Value> {
+    golden_json("feedback.cases.json")[section]
+        .as_array()
+        .unwrap_or_else(|| panic!("feedback.cases.json has a list {section}"))
+        .clone()
+}

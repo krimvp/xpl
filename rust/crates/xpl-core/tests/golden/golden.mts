@@ -2146,3 +2146,342 @@ for (const [name, path, samples] of EXPLAINERS) {
     ...modelAnswers(JSON.parse(text), JSON.parse(indexText), samples),
   });
 }
+
+// ─── feedback.cases.json: feedback.ts ───────────────────────────────────────────────────────────
+//
+// Every entry is `[...arguments, { ok: result } | { error: message }]`. The arguments are JSON, so no case
+// has `undefined` or `NaN` in it; a missing field is a key that is not there.
+
+function feedbackCases(): Record<string, unknown[]> {
+  const tried = (make: () => unknown) => {
+    try {
+      return { ok: orNull(make()) };
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
+  };
+  const at = "2026-10-05T12:00:00.000Z";
+  const context = { explainerHash: "guide-1", sourceHash: "source-1" };
+  const range = { file: "src/a.ts", fromLine: 1, toLine: 5, side: "head" };
+  const outcome = { status: "pending", revision: 0, reason: "Awaiting an explicit pass.", at };
+  const base = { id: "question-1", elementId: "file:src/a.ts", kind: "explain", note: "What changed?", at, context, outcome };
+  const without = (value: Record<string, unknown>, ...keys: string[]) =>
+    Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+  const sources = [
+    { file: "src/a.ts", side: "head", text: "new();\nmore();\n", hash: core.hashText("new();\nmore();\n") },
+    { file: "src/a.ts", side: "base", text: "old();\n", hash: core.hashText("old();\n") },
+    { file: "src/unused.ts", side: "head", text: "x\r\ny", hash: core.hashText("x\r\ny") },
+  ];
+  const output = {
+    text: "The call changed.",
+    references: [
+      { file: "src/a.ts", side: "base", fromLine: 1, toLine: 1, quote: "old();" },
+      { file: "src/a.ts", side: "head", fromLine: 1, toLine: 2, quote: "new();\nmore();" },
+    ],
+  };
+  const answer = core.validateFeedbackAnswer(output, base, sources, "job-1", at);
+  const long = (n: number) => "x".repeat(n);
+
+  const TIMES = [
+    at,
+    "2026-10-05T12:00:00Z",
+    "2026-10-05T12:00:00+02:00",
+    "2026-10-05T12:00:00.5-11:30",
+    ...["00", "01", "12", "13", "99"].map((m) => `2024-${m}-01T00:00:00Z`),
+    ...["00", "01", "28", "29", "30", "31", "32", "99"].map((d) => `2023-02-${d}T00:00:00Z`),
+    ...["30", "31", "32"].map((d) => `2023-04-${d}T00:00:00Z`),
+    ...["00", "23", "24", "25", "99"].map((h) => `2024-01-01T${h}:00:00Z`),
+    ...["24:00:01", "24:01:00", "24:00:00.000", "24:00:00.001", "24:00:00.0", "24:00:00.0001", "24:00:00.0000000000", "24:00:00.0000000001", "24:00:00.1"].map((t) => `2024-01-01T${t}Z`),
+    "2024-01-01T24:00:00+01:00",
+    "2024-01-01T24:00:00.001-05:30",
+    ...["59", "60", "99"].flatMap((n) => [`2024-01-01T00:${n}:00Z`, `2024-01-01T00:00:${n}Z`]),
+    ...[".0", ".123456789", ".1234567890123456789", ".12345678901234567890"].map((f) => `2024-01-01T00:00:00${f}Z`),
+    ...["+00:00", "-00:00", "+23:59", "+24:00", "-24:00", "+12:60", "+99:99", "-23:59"].map((z) => `2024-01-01T00:00:00${z}`),
+    "0000-01-01T00:00:00Z",
+    "9999-12-31T24:00:00-23:59",
+    "2026-10-05 12:00:00Z",
+    "2026-10-05t12:00:00z",
+    "2026-10-05T12:00Z",
+    "2026-10-05T12:00:00",
+    "2026-10-05T12:00:00.Z",
+    "2026-10-05T12:00:00+0200",
+    "2026-10-05T12:00:00+02",
+    " 2026-10-05T12:00:00Z",
+    "2026-10-05T12:00:00Z\n",
+    "２０２６-10-05T12:00:00Z",
+    "26-10-05T12:00:00Z",
+    "+002026-10-05T12:00:00Z",
+    "2026-10-05",
+    "yesterday",
+    "",
+    " ",
+  ];
+
+  const REQUESTS: unknown[] = [
+    base,
+    { ...base, range },
+    { extra: 1, outcome: { ...outcome, extra: 2 }, context: { ...context, extra: 3 }, range: { ...range, extra: 4 }, explainer: "guide", label: "A box", view: "view:overview", note: " kept as it is ", sourceWarning: "The page was stale.", at, kind: "correct", elementId: "grp:a", id: "q" },
+    { ...base, kind: "expand", outcome: without(outcome, "revision") },
+    { ...base, context: null, outcome: { ...outcome, status: "outdated" } },
+    { ...base, context: null },
+    null,
+    5,
+    "request",
+    [],
+    [base],
+    ...[5, "", " ", "generate", "Correct", "correct ", long(21), null].map((kind) => ({ ...base, kind })),
+    without(base, "kind"),
+    ...[null, [], "pending", 5].map((given) => ({ ...base, outcome: given })),
+    without(base, "outcome"),
+    ...[null, "1", -1, 1.5, 2 ** 53, 2 ** 53 - 1, 3, 1e3, true, []].map((revision) => ({ ...base, outcome: { ...outcome, revision } })),
+    ...["approved", "", 5, "Pending", long(21)].map((status) => ({ ...base, outcome: { ...outcome, status } })),
+    { ...base, outcome: without(outcome, "status") },
+    ...["", " \n\t", long(5000), long(5001), "😀".repeat(2500), "😀".repeat(2501), 5, null, " ﻿ "].map((reason) => ({ ...base, outcome: { ...outcome, reason } })),
+    { ...base, outcome: without(outcome, "reason") },
+    { ...base, outcome: { ...outcome, at: "2026-13-05T12:00:00Z" } },
+    { ...base, outcome: without(outcome, "at") },
+    without(base, "context"),
+    ...[[], "guide-1", 5, {}, { explainerHash: "a" }, { sourceHash: "b" }, { explainerHash: long(201), sourceHash: "b" }, { explainerHash: "a", sourceHash: " " }, { explainerHash: 5, sourceHash: "b" }].map((given) => ({ ...base, context: given })),
+    ...[null, [], "src/a.ts:1-5", 5].map((given) => ({ ...base, range: given })),
+    ...["", "/abs.ts", "a\\b.ts", "a\u0000b", "../outside.ts", "a/./b.ts", "a//b.ts", "a/", ".", "a/..", "..a/b..", long(2000), long(2001), 5, null].map((file) => ({ ...base, range: { ...range, file } })),
+    { ...base, range: without(range, "file") },
+    ...[0, -1, 1.5, "1", null, 6, 5, true].map((fromLine) => ({ ...base, range: { ...range, fromLine } })),
+    ...[0, 2.5, "5", null, 1, 9007199254740992].map((toLine) => ({ ...base, range: { ...range, toLine } })),
+    { ...base, range: without(range, "fromLine") },
+    { ...base, range: without(range, "toLine") },
+    ...["HEAD", "", 5, null, "both"].map((side) => ({ ...base, range: { ...range, side } })),
+    { ...base, range: { ...range, side: "base" } },
+    { ...base, range: without(range, "side") },
+    ...["note", "view", "label", "explainer", "sourceWarning"].flatMap((field) => [
+      { ...base, [field]: null },
+      { ...base, [field]: 5 },
+      { ...base, [field]: "" },
+      { ...base, [field]: " " },
+    ]),
+    { ...base, note: long(5000), sourceWarning: long(5000), view: long(200), label: long(500), explainer: long(200) },
+    { ...base, note: long(5001) },
+    { ...base, sourceWarning: long(5001) },
+    { ...base, view: long(201) },
+    { ...base, label: long(501) },
+    { ...base, explainer: long(201) },
+    without(base, "id"),
+    ...["", " ", 5, null, long(200), long(201)].map((id) => ({ ...base, id })),
+    without(base, "elementId"),
+    ...["", long(500), long(501), 7].map((elementId) => ({ ...base, elementId })),
+    without(base, "at"),
+    { ...base, at: 5 },
+    { ...base, at: long(41) },
+    { ...base, at: `2026-10-05T12:00:00.${"0".repeat(20)}Z` },
+    { ...base, at: `2026-10-05T12:00:00.${"0".repeat(21)}Z` },
+    // answers
+    { ...base, answers: [] },
+    { ...base, answers: [answer] },
+    { ...base, answers: [answer, { ...answer, id: "job-2", extra: true }] },
+    { ...base, answers: [answer, answer] },
+    { ...base, answers: null },
+    { ...base, answers: "none" },
+    { ...base, answers: {} },
+    { ...base, answers: [null] },
+    { ...base, answers: ["job-1"] },
+    { ...base, answers: [without(answer, "context")] },
+    { ...base, answers: [{ ...answer, context: null }] },
+    { ...base, answers: [{ ...answer, context: { explainerHash: "guide-1" } }] },
+    { ...base, answers: [{ ...answer, context: { ...context, sourceHash: "other" } }] },
+    { ...base, answers: [{ ...answer, requestId: "question-2" }] },
+    { ...base, answers: [without(answer, "requestId")] },
+    { ...base, answers: [{ ...answer, requestId: 5 }] },
+    { ...base, answers: [{ ...answer, sources: [{ ...sources[0], text: "forged();" }, sources[1]] }] },
+    { ...base, answers: [without(answer, "sources")] },
+    { ...base, answers: [{ ...answer, sources: [sources[1]] }] },
+    { ...base, answers: [{ ...answer, sources }] },
+    { ...base, answers: [{ ...answer, id: "" }] },
+    { ...base, answers: [{ ...answer, at: "today" }] },
+    { ...base, answers: [{ ...answer, text: " " }] },
+    { ...base, answers: [{ ...answer, references: [] }] },
+    { ...base, answers: [without(answer, "references")] },
+    { ...base, answers: [{ ...answer, references: [{ ...output.references[0], quote: "new();" }] }] },
+    { ...base, context: null, outcome: { ...outcome, status: "outdated" }, answers: [] },
+    { ...base, context: null, outcome: { ...outcome, status: "outdated" }, answers: [answer] },
+    // more than one thing wrong: the first check that fails names the error
+    { ...base, kind: "generate", id: "" },
+    { ...base, id: "", outcome: { ...outcome, reason: "" } },
+    { ...base, id: "", note: "" },
+    { ...base, at: "today", answers: "none" },
+    { ...base, range: { ...range, file: "/abs", fromLine: 0, side: "x" } },
+    { ...base, range: { ...range, fromLine: 0, side: "x" } },
+    { ...base, context: 5, range: null },
+    { ...base, elementId: "", at: "today" },
+    { ...base, outcome: { ...outcome, reason: "", at: "today" } },
+    { ...base, outcome: { ...outcome, status: "approved", revision: -1 } },
+  ];
+
+  const FILES: unknown[] = [
+    { schema: core.FEEDBACK_SCHEMA, requests: [] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [base, { ...base, id: "question-2", range }], extra: true },
+    { schema: "code-explainer/feedback@2", requests: [] },
+    { requests: [] },
+    { schema: core.FEEDBACK_SCHEMA },
+    { schema: core.FEEDBACK_SCHEMA, requests: {} },
+    { schema: core.FEEDBACK_SCHEMA, requests: "none" },
+    null,
+    [],
+    "file",
+    { schema: core.FEEDBACK_SCHEMA, requests: [{ ...base, kind: "generate" }] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [base, { ...base, id: "second", outcome: { ...outcome, reason: "" } }] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [base, base, without(base, "id")] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [{ ...base, id: 5, kind: 5 }] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [{ ...base, id: "", kind: 5 }] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [null] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [base, "request"] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [[base]] },
+    { schema: core.FEEDBACK_SCHEMA, requests: [{ id: "only-an-id" }] },
+  ];
+
+  const SOURCES: unknown[] = [
+    sources,
+    [],
+    [{ ...sources[0], extra: 1, fromLine: 0, toLine: -1 }],
+    null,
+    {},
+    "sources",
+    [null],
+    ["src/a.ts"],
+    [{ ...sources[0], file: "../a.ts" }],
+    [{ ...sources[0], file: "" }],
+    [without(sources[0]!, "file")],
+    [{ ...sources[0], side: "both" }],
+    [without(sources[0]!, "side")],
+    [{ ...sources[0], text: 5 }],
+    [without(sources[0]!, "text")],
+    [{ ...sources[0], text: "forged();" }],
+    [{ ...sources[0], hash: "" }],
+    [without(sources[0]!, "hash")],
+    [{ ...sources[0], hash: 5 }],
+    [sources[0], sources[0]],
+    [sources[0], { ...sources[1], side: "head" }],
+    [sources[0], { ...sources[0], side: "base" }],
+    [{ file: "empty.ts", side: "head", text: "", hash: core.hashText("") }],
+    [{ ...sources[0], file: "/abs", text: 5 }],
+  ];
+
+  const ref = output.references;
+  const ANSWERS: unknown[][] = [
+    [output, "question-1", context, sources, "job-1", at],
+    [output, "question-1", null, sources, "job-1", at],
+    [{ ...output, references: [ref[1]] }, "another request", { explainerHash: "e", sourceHash: "s" }, sources, "job-2", "2026-10-05T12:00:00+02:00"],
+    [null, "question-1", context, sources, "job-1", at],
+    [[output], "question-1", context, sources, "job-1", at],
+    [{ ...output, patch: {} }, "question-1", context, sources, "job-1", at],
+    [{ references: output.references }, "question-1", context, sources, "job-1", at],
+    [{ text: "", references: output.references }, "question-1", context, sources, "job-1", at],
+    [{ text: 5, references: output.references }, "question-1", context, sources, "job-1", at],
+    [{ text: "No references." }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: "src/a.ts" }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: Array.from({ length: 100 }, () => ref[0]) }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: Array.from({ length: 101 }, () => ref[0]) }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [null] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], quote: "new();" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], toLine: 3 }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[1], toLine: 3, quote: "new();\nmore();\n" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[1], toLine: 4 }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[1], fromLine: 2, quote: "more();" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[1], fromLine: 3, toLine: 3, quote: " " }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ file: "src/unused.ts", side: "head", fromLine: 1, toLine: 2, quote: "x\ny" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ file: "src/unused.ts", side: "head", fromLine: 1, toLine: 2, quote: "x\r\ny" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], file: "src/missing.ts" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], file: "../a.ts" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], side: "tail" }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], fromLine: 0 }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [without(ref[0]!, "quote")] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [{ ...ref[0], quote: 5 }] }, "question-1", context, sources, "job-1", at],
+    [{ ...output, references: [ref[0], ref[0]] }, "question-1", context, sources, "job-1", at],
+    [output, "question-1", context, [sources[1]], "job-1", at],
+    [output, "question-1", context, [], "job-1", at],
+    [output, "question-1", context, [{ ...sources[0], text: "forged();" }, sources[1]], "job-1", at],
+    [output, "question-1", context, [...sources, sources[0]], "job-1", at],
+    [output, "question-1", context, sources, "", at],
+    [output, "question-1", context, sources, long(201), at],
+    [output, "question-1", context, sources, "job-1", "today"],
+    [{ ...output, text: " " }, "question-1", context, sources, "", "today"],
+  ];
+
+  // typed requests, as `parseFeedbackRequest` returns them
+  const parsed = (value: unknown) => core.parseFeedbackRequest(value);
+  const first = parsed(base);
+  const answered = parsed({ ...base, answers: [answer] });
+  const second = parsed({ ...base, answers: [{ ...answer, id: "job-2" }] });
+  const newer = parsed({ ...base, outcome: { ...outcome, revision: 1, status: "unresolved", reason: "Needs a guide revision." } });
+  const newest = parsed({ ...base, outcome: { ...outcome, revision: 2, status: "addressed", reason: "Done." } });
+  const sameRevision = parsed({ ...base, outcome: { ...outcome, reason: "Another reason, the same revision." } });
+  const other = parsed({ ...base, id: "question-2" });
+  const third = parsed({ ...base, id: "question-3", note: "What changed?  ", range });
+  const MERGES: unknown[][] = [
+    [],
+    [first],
+    [first, other, third],
+    [third, first, other, first],
+    [newer, answered, answered, first],
+    [first, newer, newest, newer],
+    [newest, first],
+    [first, sameRevision],
+    [sameRevision, first],
+    [answered, second, newer],
+    [second, answered],
+    [first, parsed({ ...base, answers: [] })],
+    [parsed({ ...base, answers: [] })],
+    [first, parsed({ ...base, note: "Another question" })],
+    [first, parsed({ ...base, range })],
+    [first, parsed({ ...base, at: "2026-10-05T12:00:00Z" })],
+    [first, parsed({ ...base, label: "A label" })],
+    [answered, parsed({ ...base, answers: [{ ...answer, text: "Changed answer" }] })],
+    [answered, parsed({ ...base, id: "question-2", answers: [{ ...answer, requestId: "question-2" }] })],
+    [other, answered, parsed({ ...base, id: "question-2", answers: [{ ...answer, requestId: "question-2" }] })],
+  ];
+
+  const pending = [first, other, third, parsed({ ...base, id: "question-4", outcome: { ...outcome, status: "addressed" } })];
+  const ASKED: unknown[] = [
+    first,
+    other,
+    third,
+    parsed({ ...base, id: "new" }),
+    parsed({ ...base, id: "new", note: "  What changed? \n" }),
+    parsed({ ...base, id: "new", note: "What changed" }),
+    parsed({ ...without(base, "note"), id: "new" }),
+    parsed({ ...base, id: "new", range }),
+    parsed({ ...base, id: "new", range: { ...range, toLine: 6 } }),
+    parsed({ ...base, id: "new", kind: "correct" }),
+    parsed({ ...base, id: "new", elementId: "file:src/b.ts" }),
+    parsed({ ...base, id: "new", explainer: "guide" }),
+    parsed({ ...base, id: "new", context: { ...context, sourceHash: "later" } }),
+    parsed({ ...base, id: "new", context: null, outcome: { ...outcome, status: "outdated" } }),
+    parsed({ ...base, id: "new", view: "view:x", label: "L", at: "2027-01-01T00:00:00Z" }),
+    parsed({ ...base, id: "question-4" }),
+  ];
+
+  const stale = parsed({ ...base, sourceWarning: "The index is older than the code." });
+  const legacy = parsed({ ...base, context: null, outcome: { ...outcome, status: "outdated" } });
+  const identities = [context, { ...context, sourceHash: "later" }, { ...context, explainerHash: "later" }];
+  return {
+    times: TIMES.map((text) => [text, tried(() => core.parseFeedbackRequest({ ...base, at: text }).at)]),
+    requests: REQUESTS.map((value) => [value, tried(() => core.parseFeedbackRequest(value))]),
+    files: FILES.map((value) => [value, tried(() => core.parseFeedbackFile(value))]),
+    sources: SOURCES.map((value) => [value, tried(() => core.parseAnswerSources(value))]),
+    answers: ANSWERS.map((args) => [
+      ...args,
+      tried(() => core.validateFeedbackAnswer(args[0], { id: args[1], context: args[2] }, args[3], args[4], args[5])),
+    ]),
+    merges: MERGES.map((requests) => [requests, tried(() => core.mergeFeedbackRequests(requests))]),
+    sameContent: [first, sameRevision, answered, newer, other, third, stale, legacy].flatMap((a, i, all) =>
+      all.slice(i).map((b) => [a, b, core.sameFeedbackContent(a, b)]),
+    ),
+    duplicates: ASKED.map((request) => [pending, request, orNull(core.duplicateRequest(pending, request)?.id)]),
+    contextReasons: [first, stale, legacy].flatMap((request) =>
+      identities.map((current) => [request, current, orNull(core.feedbackContextReason(request, current))]),
+    ),
+    sameContext: [null, ...identities].flatMap((a, _, all) => all.map((b) => [a, b, core.sameFeedbackContext(a, b)])),
+    constants: [[core.FEEDBACK_SCHEMA, core.FEEDBACK_NOT_RECORDED]],
+  };
+}
+
+write("feedback.cases.json", feedbackCases());
