@@ -1,0 +1,132 @@
+{
+  "views": [
+    {
+      "id": "view:dispatch",
+      "type": "sequence",
+      "title": "How a job is dispatched, and what happens when it fails",
+      "scope": {
+        "root": "repo",
+        "depth": 3,
+        "question": "How does a job get from the queue to a worker, and what happens when it fails?",
+        "entryPoints": ["src/runner.ts#Runner.dispatch"]
+      },
+      "participants": [
+        "sym:src/runner.ts#Runner.dispatch",
+        "file:src/queue.ts",
+        "sym:src/worker.ts#Worker"
+      ],
+      "steps": [
+        {
+          "id": "dispatch:1",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "file:src/queue.ts",
+          "label": "pop()",
+          "kind": "call",
+          "summary": "Takes the highest-priority, oldest job that is due; an empty queue makes the loop sleep and retry.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "await this.queue.pop()",
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.pop", "role": "definition" }
+          ]
+        },
+        {
+          "id": "dispatch:2",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/worker.ts#Worker",
+          "label": "run(job)",
+          "kind": "call",
+          "summary": "Runs one attempt on the leased worker, with the configured timeout.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 18, "to": 19 },
+              "role": "call-site"
+            },
+            { "file": "src/worker.ts", "symbol": "Worker.run", "role": "definition" }
+          ]
+        },
+        {
+          "id": "dispatch:3",
+          "from": "sym:src/worker.ts#Worker",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "RunResult",
+          "kind": "return",
+          "summary": "`Worker.run` returns a failure as `{ ok: false, error }` instead of throwing, so the runner decides what to do next.",
+          "anchors": [
+            {
+              "file": "src/worker.ts",
+              "symbol": "Worker.run",
+              "find": "return { ok: true, value, durationMs };",
+              "role": "definition"
+            },
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "if (result.ok) {",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "dispatch:4",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "file:src/queue.ts",
+          "label": "requeue(job, backoff)",
+          "kind": "call",
+          "summary": "While attempts are left, the job goes back on the queue, delayed by backoffDelay(attempts).",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 34, "to": 36 },
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.requeue", "role": "definition" }
+          ]
+        },
+        {
+          "id": "dispatch:5",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "file:src/queue.ts",
+          "label": "deadLetter(job, error)",
+          "kind": "call",
+          "summary": "Once retry.maxRetries requeues are used up, the job is parked in the dead-letter list with its last error.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "await this.queue.deadLetter(job, result.error);",
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.deadLetter", "role": "definition" }
+          ]
+        }
+      ],
+      "frames": [
+        {
+          "id": "frame:dispatch-loop",
+          "kind": "loop",
+          "label": "while the runner is running",
+          "fromStep": "dispatch:1",
+          "toStep": "dispatch:5"
+        },
+        {
+          "id": "frame:failed-attempt",
+          "kind": "alt",
+          "label": "the job failed",
+          "fromStep": "dispatch:4",
+          "toStep": "dispatch:5",
+          "arms": [
+            { "label": "retries left", "fromStep": "dispatch:4", "toStep": "dispatch:4" },
+            { "label": "else", "fromStep": "dispatch:5", "toStep": "dispatch:5" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "nodes": [
+    {
+      "id": "sym:src/runner.ts#Runner.dispatch",
+      "summary": "My own words: the loop that hands each job to a worker."
+    }
+  ],
+  "views": [
+    {
+      "id": "view:overview",
+      "type": "graph",
+      "include": ["grp:scheduling", "file:src/worker.ts"]
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept:mine",
+      "label": "My concept",
+      "summary": "A note the user wrote.",
+      "anchors": [{ "file": "src/queue.ts", "symbol": "Queue.requeue", "role": "definition" }]
+    }
+  ]
+}

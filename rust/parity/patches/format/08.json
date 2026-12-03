@@ -1,0 +1,10 @@
+{
+  "views": [
+    {
+      "id": "view:overview",
+      "type": "graph",
+      "includeAdd": ["file:src/config.ts"],
+      "includeRemove": ["file:src/bus.ts"]
+    }
+  ]
+}

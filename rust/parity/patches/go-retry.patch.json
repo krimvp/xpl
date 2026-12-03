@@ -1,0 +1,618 @@
+{
+  "nodes": [
+    {
+      "id": "grp:retry-engine",
+      "label": "Retry engine",
+      "summary": "The code that decides what happens to a failed job. `runner.go` chooses a retry or the dead-letter list; the queue stores the job again or adds it to that list.",
+      "members": [
+        "file:internal/runner/runner.go",
+        "file:internal/queue/queue.go",
+        "file:internal/queue/deadletter.go"
+      ]
+    },
+    {
+      "id": "grp:retry-config",
+      "label": "Retry settings",
+      "summary": "The three retry numbers start in `config/default.yaml`. `config.Parse` reads them, and `runnerConfig` passes them to the runner.",
+      "members": [
+        "file:config/default.yaml",
+        "file:internal/config/config.go",
+        "sym:cmd/jobrunner/main.go#runnerConfig"
+      ]
+    },
+    {
+      "id": "sym:internal/runner/runner.go#Runner.Dispatch",
+      "summary": "The dispatch loop: pop a job, lease a worker and run the job. Then ack it, requeue it with a delay, or dead-letter it."
+    },
+    {
+      "id": "sym:internal/runner/runner.go#backoffDelay",
+      "summary": "Doubles `BaseDelay` once per earlier failed attempt and caps the result at `MaxDelay`."
+    },
+    {
+      "id": "sym:internal/worker/worker.go#Worker",
+      "summary": "Runs one attempt of a job. A handler error, a panic or a timeout comes back in `Result.Err`, not as an error return."
+    },
+    {
+      "id": "sym:internal/queue/queue.go#Queue",
+      "summary": "In-memory priority queue with an in-flight set. `Requeue`, `Ack` and `DeadLetter` first take the job out of the in-flight set."
+    },
+    {
+      "id": "file:internal/runner/runner.go",
+      "summary": "The dispatch loop and the retry policy. After a failed attempt, the runner requeues the job with a delay or dead-letters it."
+    },
+    {
+      "id": "file:internal/queue/queue.go",
+      "summary": "The in-memory queue: `Push`, `Pop` (highest priority first, skipping jobs that are not due), `Requeue` and `Ack`."
+    },
+    {
+      "id": "file:internal/queue/deadletter.go",
+      "summary": "`Queue.DeadLetter` keeps a job that has no retries left, with its last error. `Queue.Dead` lists those jobs."
+    },
+    {
+      "id": "file:internal/worker/worker.go",
+      "summary": "`Worker.Run` runs one attempt with a timeout and returns the outcome as a `Result`. A success is also published on the bus."
+    },
+    {
+      "id": "file:internal/config/config.go",
+      "summary": "Parses `config/default.yaml` by hand into typed structs. `config.Retry` holds the three retry settings."
+    },
+    {
+      "id": "file:config/default.yaml",
+      "summary": "Default settings. The `retry` block allows 3 retries, with a first delay of 500 ms and a cap of 30 s."
+    },
+    {
+      "id": "sym:cmd/jobrunner/main.go#runnerConfig",
+      "summary": "Copies the retry settings, the idle delay and the worker timeout from the loaded config into `runner.Config`."
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:runner-queue-di",
+      "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+      "to": "sym:internal/queue/queue.go#Queue",
+      "kind": "calls",
+      "label": "JobQueue",
+      "summary": "`Dispatch` calls `r.queue.Requeue`, a method of the `JobQueue` interface. `main.go` passes a `*queue.Queue` to `runner.New`, so in the program the call runs `Queue.Requeue`.",
+      "anchors": [
+        {
+          "file": "internal/runner/runner.go",
+          "symbol": "Runner.Dispatch",
+          "find": "r.queue.Requeue(job, backoff)",
+          "role": "call-site"
+        },
+        {
+          "file": "cmd/jobrunner/main.go",
+          "symbol": "run",
+          "find": "runner.New(q, worker.NewPool(workers...)",
+          "role": "usage"
+        },
+        {
+          "file": "internal/queue/queue.go",
+          "symbol": "Queue.Requeue",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "edge:retry-config-keys",
+      "from": "sym:config/default.yaml#retry",
+      "to": "sym:internal/config/config.go#Parse",
+      "kind": "reads",
+      "label": "retry.*",
+      "summary": "`Parse` reads `retry.maxRetries`, `retry.baseDelayMs` and `retry.maxDelayMs` with `read(r, \"retry\", ...)`.",
+      "anchors": [
+        {
+          "file": "config/default.yaml",
+          "symbol": "retry",
+          "role": "config"
+        },
+        {
+          "file": "internal/config/config.go",
+          "symbol": "Parse",
+          "span": {
+            "from": 18,
+            "to": 22
+          },
+          "role": "call-site"
+        }
+      ]
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept:retry-policy",
+      "label": "Retry policy",
+      "summary": "The runner requeues a failed job while `attempts <= MaxRetries`, with a delay of `BaseDelay * 2^(attempts-1)` capped at `MaxDelay`. When the last retry fails too, the runner dead-letters the job.",
+      "anchors": [
+        {
+          "file": "internal/runner/runner.go",
+          "symbol": "Runner.Dispatch",
+          "span": {
+            "from": 33,
+            "to": 46
+          },
+          "role": "definition"
+        },
+        {
+          "file": "internal/runner/runner.go",
+          "symbol": "backoffDelay",
+          "role": "definition"
+        },
+        {
+          "file": "config/default.yaml",
+          "symbol": "retry",
+          "role": "config"
+        },
+        {
+          "file": "internal/runner/retry_test.go",
+          "symbol": "TestFailsTwiceThenSucceedsIsAckedAfterTwoRequeues",
+          "role": "test"
+        },
+        {
+          "file": "internal/runner/retry_test.go",
+          "symbol": "TestAlwaysFailingJobIsDeadLetteredAfterMaxRetries",
+          "role": "test"
+        }
+      ],
+      "related": [
+        "sym:internal/runner/runner.go#Runner.Dispatch",
+        "grp:retry-engine",
+        "grp:retry-config"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "view:retry-code",
+      "type": "graph",
+      "title": "The code that retries a failed job",
+      "scope": {
+        "root": "repo",
+        "depth": 3,
+        "question": "How does a failed job get retried?",
+        "entryPoints": ["internal/runner/runner.go#Runner.Dispatch"]
+      },
+      "include": [
+        "grp:retry-engine",
+        "file:internal/runner/runner.go",
+        "file:internal/queue/queue.go",
+        "file:internal/queue/deadletter.go",
+        "grp:retry-config",
+        "file:config/default.yaml",
+        "file:internal/config/config.go",
+        "sym:cmd/jobrunner/main.go#runnerConfig"
+      ],
+      "stubs": {
+        "mode": "none"
+      }
+    },
+    {
+      "id": "view:retry",
+      "type": "flow",
+      "title": "What happens to a job after it runs",
+      "scope": {
+        "root": "repo",
+        "depth": 3,
+        "question": "How does a failed job get retried?",
+        "entryPoints": ["internal/runner/runner.go#Runner.Dispatch"]
+      },
+      "participants": [
+        "sym:internal/runner/runner.go#Runner.Dispatch",
+        "sym:internal/worker/worker.go#Worker",
+        "sym:internal/runner/runner.go#backoffDelay",
+        "sym:internal/queue/queue.go#Queue"
+      ],
+      "steps": [
+        {
+          "id": "retry:1",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/queue/queue.go#Queue",
+          "label": "Take the next due job",
+          "kind": "call",
+          "shape": "stage",
+          "summary": "`Queue.Pop` hands out the due job with the highest priority, the oldest first on a tie. A requeued job is not due until its delay has passed.",
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "job, err := r.queue.Pop()",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "Queue.Pop",
+              "role": "definition"
+            },
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "runsBefore",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "retry:2",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/worker/worker.go#Worker",
+          "label": "Run one attempt",
+          "kind": "call",
+          "shape": "stage",
+          "summary": "`Worker.Run` runs the job's handler once, with the configured timeout. A handler error, a panic, a timeout or an unknown job type comes back in `Result.Err`.",
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "result := w.Run(",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/worker/worker.go",
+              "symbol": "Worker.Run",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "retry:3",
+          "from": "sym:internal/worker/worker.go#Worker",
+          "to": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "label": "Did the attempt succeed?",
+          "kind": "return",
+          "shape": "decision",
+          "summary": "`Dispatch` calls `result.OK()`, which is true when `Result.Err` is nil.",
+          "next": [
+            {
+              "step": "retry:4",
+              "label": "yes"
+            },
+            {
+              "step": "retry:5",
+              "label": "no"
+            }
+          ],
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "if result.OK() {",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/worker/worker.go",
+              "symbol": "Worker.Run",
+              "find": "return Result{Err: out.err, Duration: elapsed}",
+              "role": "definition"
+            },
+            {
+              "file": "internal/worker/worker.go",
+              "symbol": "Result.OK",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "retry:4",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/queue/queue.go#Queue",
+          "label": "Mark the job done",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`Queue.Ack` takes the job out of the in-flight set and counts it as acked.",
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "r.queue.Ack(job)",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "Queue.Ack",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "retry:5",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "label": "Retries left?",
+          "kind": "call",
+          "shape": "decision",
+          "summary": "`attempts` is the number of failed attempts, this one included. A retry is left while `attempts` is at most `Retry.MaxRetries`.",
+          "next": [
+            {
+              "step": "retry:6",
+              "label": "yes"
+            },
+            {
+              "step": "retry:8",
+              "label": "no"
+            }
+          ],
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "span": {
+                "from": 34,
+                "to": 35
+              },
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "retry:6",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/runner/runner.go#backoffDelay",
+          "label": "Compute the delay",
+          "kind": "call",
+          "shape": "stage",
+          "summary": "`backoffDelay` doubles `BaseDelay` once per earlier failed attempt and caps it at `MaxDelay`.",
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "backoff := backoffDelay(attempts, r.cfg.Retry)",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "backoffDelay",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "retry:7",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/queue/queue.go#Queue",
+          "label": "Put the job back, delayed",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`Queue.Requeue` adds a copy of the job with `Attempts` + 1 and `AvailableAt` set to now plus the delay.",
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "r.queue.Requeue(job, backoff)",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "Queue.Requeue",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "retry:8",
+          "from": "sym:internal/runner/runner.go#Runner.Dispatch",
+          "to": "sym:internal/queue/queue.go#Queue",
+          "label": "Park it in the dead-letter list",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`Queue.DeadLetter` stores the job with the error of its last attempt.",
+          "anchors": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "r.queue.DeadLetter(job, result.Err)",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/queue/deadletter.go",
+              "symbol": "Queue.DeadLetter",
+              "role": "definition"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour:retry",
+      "title": "How a failed job gets retried",
+      "summary": "This Go job runner keeps jobs in an in-memory queue and runs each one on a worker. When an attempt fails, the runner puts the job back with a delay that doubles each time. When the last of `retry.maxRetries` retries fails too, the runner parks the job in a dead-letter list. This tour follows one failed job and leaves out metrics and the worker pool.",
+      "steps": [
+        {
+          "id": "t1",
+          "view": "view:retry-code",
+          "focus": ["grp:retry-engine"],
+          "note": "### The runner decides, the queue stores the job\n\nThe job runner runs background jobs from an in-memory queue. At the end of `Runner.Dispatch`, the runner chooses between a retry and the dead-letter list. The queue then does what the runner asks.",
+          "code": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "span": {
+                "from": 33,
+                "to": 46
+              },
+              "role": "definition"
+            },
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "Queue.Requeue",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "internal/runner/runner.go"
+          }
+        },
+        {
+          "id": "t2",
+          "view": "view:retry",
+          "focus": ["retry:2"],
+          "note": "### Each pass of the loop runs one attempt\n\n`Worker.Run` waits for the handler or for the timeout, whichever comes first. A failure is returned in `Result.Err`, not as an error, and the runner checks it next.",
+          "code": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "find": "result := w.Run(",
+              "role": "call-site"
+            },
+            {
+              "file": "internal/worker/worker.go",
+              "symbol": "Worker.Run",
+              "span": {
+                "from": 25,
+                "to": 35
+              },
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "internal/runner/runner.go"
+          }
+        },
+        {
+          "id": "t3",
+          "view": "view:retry",
+          "focus": ["retry:6", "concept:retry-policy"],
+          "note": "### Three retries, each waiting twice as long\n\nWith the default `maxRetries: 3`, a job that keeps failing runs four times. The delay doubles after each failure, and the 30 s cap is not reached.\n\n| Retry | Waits |\n| ----- | ----: |\n| 1 | 500 ms |\n| 2 | 1 s |\n| 3 | 2 s |",
+          "code": [
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "Runner.Dispatch",
+              "span": {
+                "from": 34,
+                "to": 35
+              },
+              "role": "call-site"
+            },
+            {
+              "file": "internal/runner/runner.go",
+              "symbol": "backoffDelay",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "internal/runner/runner.go"
+          }
+        },
+        {
+          "id": "t5",
+          "view": "view:retry",
+          "focus": ["retry:7"],
+          "note": "### The queue holds the job back without a timer\n\n`Requeue` does not sleep. `Requeue` sets `AvailableAt` to the time the job is due, and `Pop` skips the job until then.",
+          "code": [
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "Queue.Requeue",
+              "span": {
+                "from": 7,
+                "to": 10
+              },
+              "role": "definition"
+            },
+            {
+              "file": "internal/queue/queue.go",
+              "symbol": "Queue.Pop",
+              "span": {
+                "from": 7,
+                "to": 9
+              },
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "internal/queue/queue.go"
+          }
+        },
+        {
+          "id": "t6",
+          "view": "view:retry",
+          "focus": ["retry:8"],
+          "note": "### With no retries left, the runner parks the job\n\nThe dead-letter list keeps each job with the error of its last attempt. `Queue.Dead` returns a copy of that list.",
+          "code": [
+            {
+              "file": "internal/queue/deadletter.go",
+              "symbol": "Queue.DeadLetter",
+              "role": "definition"
+            },
+            {
+              "file": "internal/queue/deadletter.go",
+              "symbol": "Queue.Dead",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "internal/queue/deadletter.go"
+          }
+        },
+        {
+          "id": "t7",
+          "view": "view:retry-code",
+          "focus": ["edge:retry-config-keys"],
+          "note": "### The numbers come from the YAML file\n\nThe keys are read by their names as strings, so no call connects the YAML file to the runner. `runnerConfig` in `main.go` hands the values on.",
+          "code": [
+            {
+              "file": "internal/config/config.go",
+              "symbol": "Parse",
+              "span": {
+                "from": 18,
+                "to": 22
+              },
+              "role": "call-site"
+            },
+            {
+              "file": "config/default.yaml",
+              "symbol": "retry",
+              "role": "config"
+            }
+          ],
+          "editor": {
+            "primary": "internal/config/config.go"
+          }
+        },
+        {
+          "id": "t8",
+          "view": "view:retry-code",
+          "focus": ["edge:runner-queue-di"],
+          "note": "### The runner calls the queue through an interface\n\n`Runner` holds its queue as an interface. The program passes the real queue; the tests pass a wrapper that records each requeue, ack and dead-letter.",
+          "code": [
+            {
+              "file": "cmd/jobrunner/main.go",
+              "symbol": "run",
+              "find": "runner.New(q, worker.NewPool(workers...)",
+              "role": "usage"
+            },
+            {
+              "file": "internal/runner/retry_test.go",
+              "symbol": "runOne",
+              "find": "r := New(q, pool,",
+              "role": "test"
+            }
+          ],
+          "editor": {
+            "primary": "cmd/jobrunner/main.go"
+          }
+        },
+        {
+          "id": "t9",
+          "view": "view:retry-code",
+          "focus": ["grp:retry-engine"],
+          "note": "### Where to go next\n\nThis tour left out the worker pool and the metrics. \"How does a worker run one attempt?\" follows `Worker.Run` and its timeout. \"How do finished jobs reach the metrics?\" maps the event bus.",
+          "code": [
+            {
+              "file": "internal/worker/worker.go",
+              "symbol": "Worker.Run",
+              "role": "definition"
+            },
+            {
+              "file": "internal/metrics/metrics.go",
+              "symbol": "Metrics.OnJobCompleted",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "internal/worker/worker.go"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "nodes": [
+    {
+      "id": "grp:scheduling",
+      "label": "Scheduling",
+      "summary": "Decides which job runs next (priority, then age) and hands it to a free worker.",
+      "members": ["file:src/runner.ts", "file:src/queue.ts"]
+    }
+  ]
+}

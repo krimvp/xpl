@@ -1,0 +1,630 @@
+{
+  "nodes": [
+    {
+      "id": "grp:operator",
+      "label": "Operator",
+      "role": "person",
+      "tech": "command line",
+      "summary": "Starts the job runner with `python -m jobrunner`, and may pass the path of a settings file.",
+      "anchors": [
+        {
+          "file": "jobrunner/__main__.py",
+          "symbol": "main",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "grp:job-runner",
+      "label": "Job runner",
+      "role": "service",
+      "tech": "Python program",
+      "opens": "view:overview",
+      "summary": "Keeps jobs in a queue in memory, runs each one on a worker, and retries the ones that fail.",
+      "members": [
+        "file:jobrunner/__main__.py",
+        "grp:configuration",
+        "grp:scheduling",
+        "file:jobrunner/worker.py",
+        "grp:events"
+      ]
+    },
+    {
+      "id": "grp:settings-file",
+      "label": "Settings file",
+      "role": "storage",
+      "tech": "YAML",
+      "summary": "Holds the queue, worker, retry and metrics settings that the job runner reads when it starts.",
+      "anchors": [
+        {
+          "file": "config/default.yaml",
+          "role": "config"
+        }
+      ]
+    },
+    {
+      "id": "grp:scheduling",
+      "label": "Scheduling",
+      "summary": "Decides which job runs next and what happens after each attempt: done, retried with a delay, or dead-lettered.",
+      "members": ["file:jobrunner/runner.py", "file:jobrunner/queue.py"],
+      "role": "component"
+    },
+    {
+      "id": "grp:events",
+      "label": "Events and metrics",
+      "summary": "A bus that delivers events by topic name, and the metrics that count finished jobs from those events.",
+      "members": ["file:jobrunner/bus.py", "file:jobrunner/metrics.py"],
+      "role": "component"
+    },
+    {
+      "id": "grp:configuration",
+      "label": "Settings",
+      "summary": "The default settings in YAML, and the loader that turns them into typed config objects.",
+      "members": ["file:config/default.yaml", "file:jobrunner/config.py"],
+      "role": "component"
+    },
+    {
+      "id": "file:jobrunner/__main__.py",
+      "label": "Startup",
+      "summary": "`python -m jobrunner` starts here: `run` loads the settings, connects the parts and runs a short demo.",
+      "role": "component"
+    },
+    {
+      "id": "file:jobrunner/worker.py",
+      "label": "Workers",
+      "summary": "A worker runs one attempt of a job with a timeout and returns the outcome. A pool lends out one free worker at a time.",
+      "role": "component"
+    },
+    {
+      "id": "file:jobrunner/config.py",
+      "summary": "Parses the YAML file with its own small parser. `load_config` checks each number and flag, and builds `QueueConfig`, `WorkersConfig`, `RetryConfig` and `MetricsConfig`."
+    },
+    {
+      "id": "file:jobrunner/metrics.py",
+      "summary": "Counts finished jobs and their run time. `on_job_completed` runs when the bus delivers a `job.completed` event; no code calls it directly."
+    },
+    {
+      "id": "file:jobrunner/queue.py",
+      "summary": "The in-memory job queue: `push`, `pop` (by priority, then age), `requeue` with a delay, `ack` and `dead_letter`."
+    },
+    {
+      "id": "file:jobrunner/runner.py",
+      "summary": "`Runner.dispatch` is the loop that takes a job and runs it on a worker. Then it acks the job, requeues it with a delay, or dead-letters it."
+    },
+    {
+      "id": "sym:jobrunner/__main__.py#run",
+      "summary": "Loads the settings and creates the bus, metrics, workers, queue and runner. Then pushes three demo jobs and waits until the queue is empty."
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:operator-starts",
+      "from": "grp:operator",
+      "to": "file:jobrunner/__main__.py",
+      "kind": "custom",
+      "label": "starts it",
+      "anchors": [
+        {
+          "file": "jobrunner/__main__.py",
+          "symbol": "main",
+          "role": "definition"
+        }
+      ],
+      "summary": "`python -m jobrunner` runs `main`, which takes an optional path to a settings file."
+    },
+    {
+      "id": "edge:reads-settings",
+      "from": "file:jobrunner/config.py",
+      "to": "grp:settings-file",
+      "kind": "custom",
+      "label": "reads settings",
+      "anchors": [
+        {
+          "file": "jobrunner/config.py",
+          "symbol": "load_config",
+          "role": "definition"
+        },
+        {
+          "file": "config/default.yaml",
+          "role": "config"
+        }
+      ],
+      "summary": "`load_config` reads the YAML settings file and checks each value."
+    },
+    {
+      "id": "edge:job-completed",
+      "from": "file:jobrunner/worker.py",
+      "to": "file:jobrunner/metrics.py",
+      "kind": "emits",
+      "label": "job.completed",
+      "summary": "After a successful attempt, `Worker.run` publishes `job.completed` on the bus. `register_metrics` subscribes the metrics handler to that topic.",
+      "anchors": [
+        {
+          "file": "jobrunner/worker.py",
+          "symbol": "Worker.run",
+          "find": "self._bus.emit(\"job.completed\"",
+          "role": "call-site"
+        },
+        {
+          "file": "jobrunner/metrics.py",
+          "symbol": "register_metrics",
+          "find": "bus.on(\"job.completed\"",
+          "role": "call-site"
+        },
+        {
+          "file": "jobrunner/metrics.py",
+          "symbol": "on_job_completed",
+          "role": "definition"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "view:system",
+      "type": "graph",
+      "title": "The job runner and its surroundings",
+      "scope": {
+        "root": "repo",
+        "depth": 1,
+        "question": "Who starts the job runner, and which settings does it read?"
+      },
+      "include": ["grp:operator", "grp:job-runner", "grp:settings-file"],
+      "stubs": {
+        "mode": "none"
+      }
+    },
+    {
+      "id": "view:overview",
+      "type": "graph",
+      "title": "The five parts of the job runner",
+      "scope": {
+        "root": "repo",
+        "depth": 2,
+        "question": "What is this project made of?"
+      },
+      "include": [
+        "file:jobrunner/__main__.py",
+        "grp:configuration",
+        "grp:scheduling",
+        "file:jobrunner/worker.py",
+        "grp:events"
+      ],
+      "excludeFiles": [
+        "**/*_test.go",
+        "**/test/**",
+        "**/tests/**",
+        "**/*.test.*",
+        "**/test_*.py",
+        "**/examples/**",
+        "docs/**"
+      ],
+      "hidden": ["edge:calls:file:jobrunner/worker.py->grp:events"],
+      "stubs": {
+        "mode": "none"
+      }
+    },
+    {
+      "id": "view:startup",
+      "type": "sequence",
+      "title": "How the demo starts and stops",
+      "scope": {
+        "root": "repo",
+        "depth": 2,
+        "question": "How does the program start and get its parts running?",
+        "entryPoints": ["jobrunner/__main__.py#run"]
+      },
+      "participants": [
+        "sym:jobrunner/__main__.py#run",
+        "file:jobrunner/config.py",
+        "file:jobrunner/metrics.py",
+        "file:jobrunner/queue.py",
+        "file:jobrunner/runner.py"
+      ],
+      "steps": [
+        {
+          "id": "startup:1",
+          "from": "sym:jobrunner/__main__.py#run",
+          "to": "file:jobrunner/config.py",
+          "label": "load_config(config_path)",
+          "kind": "call",
+          "summary": "Reads `config/default.yaml`, or the path given on the command line, into typed config objects.",
+          "anchors": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "find": "config = load_config(config_path)",
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/config.py",
+              "symbol": "load_config",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "startup:2",
+          "from": "sym:jobrunner/__main__.py#run",
+          "to": "file:jobrunner/metrics.py",
+          "label": "register_metrics(bus, metrics)",
+          "kind": "call",
+          "summary": "When `metrics.enabled` is true, subscribes the metrics handler to the `job.completed` topic.",
+          "anchors": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "span": {
+                "from": 6,
+                "to": 7
+              },
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/metrics.py",
+              "symbol": "register_metrics",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "startup:3",
+          "from": "sym:jobrunner/__main__.py#run",
+          "to": "file:jobrunner/queue.py",
+          "label": "push(kind, ...)",
+          "kind": "call",
+          "summary": "Adds the three demo jobs: `echo`, `flaky` with priority 5, and `broken`.",
+          "anchors": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "span": {
+                "from": 15,
+                "to": 17
+              },
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/queue.py",
+              "symbol": "Queue.push",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "startup:4",
+          "from": "sym:jobrunner/__main__.py#run",
+          "to": "file:jobrunner/runner.py",
+          "label": "start()",
+          "kind": "async",
+          "summary": "Starts the dispatch loop as a background asyncio task. `run` then checks the queue size until it is 0.",
+          "anchors": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "span": {
+                "from": 19,
+                "to": 21
+              },
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.start",
+              "role": "definition"
+            }
+          ]
+        },
+        {
+          "id": "startup:5",
+          "from": "sym:jobrunner/__main__.py#run",
+          "to": "file:jobrunner/runner.py",
+          "label": "stop()",
+          "kind": "call",
+          "summary": "Ends the loop after the job in progress and waits for the loop's task. If the loop crashed, awaiting the task raises its error.",
+          "anchors": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "find": "await runner.stop()",
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.stop",
+              "role": "definition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "view:completion-path",
+      "type": "graph",
+      "title": "Worker setup and success events",
+      "scope": {
+        "root": "repo",
+        "depth": 2,
+        "question": "Which code wires workers and metrics at startup, and what event follows a successful attempt?"
+      },
+      "include": ["file:jobrunner/__main__.py", "file:jobrunner/worker.py", "grp:events"],
+      "excludeFiles": [
+        "**/*_test.go",
+        "**/test/**",
+        "**/tests/**",
+        "**/*.test.*",
+        "**/test_*.py",
+        "**/examples/**",
+        "docs/**"
+      ],
+      "hidden": ["edge:calls:file:jobrunner/worker.py->grp:events"],
+      "stubs": {
+        "mode": "none"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour:overview",
+      "title": "What the job runner is made of",
+      "summary": "py-jobrunner is a small Python job runner, written as a fixture for the xpl code explainer. The program keeps jobs in an in-memory queue and runs each one on a worker. A failed job is retried with a growing delay, and an event bus tells the metrics when a job finishes. This tour starts with the whole program, then its five parts, then how a short demo starts and stops.",
+      "steps": [
+        {
+          "id": "t0",
+          "view": "view:system",
+          "focus": ["grp:job-runner"],
+          "note": "### A program that runs jobs in the background\n\nAn operator starts the job runner from the command line. The two arrows show who starts the program and which settings file it reads. Zoom into the box to see its five parts.",
+          "code": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "main",
+              "role": "definition"
+            },
+            {
+              "file": "config/default.yaml",
+              "role": "config"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/__main__.py"
+          }
+        },
+        {
+          "id": "t1",
+          "view": "view:overview",
+          "focus": ["file:jobrunner/__main__.py"],
+          "note": "### One function connects the five parts\n\nAt startup, `run` creates each part and hands it to the parts that need it. The call arrows show code links, not the order they run. For example, the runner gets the queue and the worker pool.",
+          "code": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "span": {
+                "from": 1,
+                "to": 12
+              },
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/__main__.py"
+          }
+        },
+        {
+          "id": "t2",
+          "view": "view:overview",
+          "focus": ["grp:configuration"],
+          "note": "### Settings are read and checked first\n\n`load_config` raises an error for a malformed line, a missing setting, or a number or flag of the wrong type. Startup loads the settings before it creates the other parts.",
+          "code": [
+            {
+              "file": "jobrunner/config.py",
+              "symbol": "load_config",
+              "role": "definition"
+            },
+            {
+              "file": "jobrunner/config.py",
+              "symbol": "_lookup",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/config.py"
+          }
+        },
+        {
+          "id": "t3",
+          "view": "view:overview",
+          "focus": ["grp:scheduling"],
+          "note": "### The loop takes a job, runs it, then decides\n\nThe runner acks a successful job. The runner requeues a failed job with a delay while it has retries left, and then moves the job to the dead-letter list.",
+          "code": [
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.dispatch",
+              "span": {
+                "from": 21,
+                "to": 33
+              },
+              "role": "definition"
+            },
+            {
+              "file": "jobrunner/queue.py",
+              "symbol": "Queue.pop",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/runner.py"
+          }
+        },
+        {
+          "id": "t4",
+          "view": "view:overview",
+          "focus": ["file:jobrunner/worker.py"],
+          "note": "### A worker reports failures, it does not raise them\n\nWhen a handler raises an exception or times out, the worker returns a failed result instead. The loop reads that result and decides what to do next.",
+          "code": [
+            {
+              "file": "jobrunner/worker.py",
+              "symbol": "Worker.run",
+              "span": {
+                "from": 8,
+                "to": 16
+              },
+              "role": "definition"
+            },
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.dispatch",
+              "find": "result = await worker.run(job, RunOptions(timeout_ms=self._config.timeout_ms))",
+              "role": "call-site"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/worker.py"
+          }
+        },
+        {
+          "id": "t5",
+          "view": "view:overview",
+          "focus": ["grp:events"],
+          "note": "### Finished jobs reach metrics through the bus\n\nThe worker and the metrics code do not import each other. The worker announces each finished job on the bus under the name `job.completed`, and the metrics listen for it. When metrics are turned off in the settings, nothing listens, and the counters stay at zero.",
+          "code": [
+            {
+              "file": "jobrunner/worker.py",
+              "symbol": "Worker.run",
+              "find": "self._bus.emit(\"job.completed\"",
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/metrics.py",
+              "symbol": "register_metrics",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/worker.py"
+          }
+        },
+        {
+          "id": "t6",
+          "view": "view:startup",
+          "focus": ["startup:4"],
+          "note": "### The runner works in the background\n\n`Runner.start` returns at once. The demo checks the queue size at each idle interval and stops when no job is waiting or running.",
+          "code": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "span": {
+                "from": 19,
+                "to": 21
+              },
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.start",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/__main__.py"
+          }
+        },
+        {
+          "id": "t7",
+          "view": "view:startup",
+          "focus": ["startup:5"],
+          "note": "### Stopping waits for the job in progress\n\n`stop` lets the current job finish. When the loop crashed, `stop` raises that error, so a crash does not go unnoticed.",
+          "code": [
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.stop",
+              "role": "definition"
+            },
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "find": "await runner.stop()",
+              "role": "call-site"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/runner.py"
+          }
+        },
+        {
+          "id": "t8",
+          "view": "view:overview",
+          "focus": ["grp:scheduling", "grp:events"],
+          "note": "### Where to go next\n\nThe second tour, \"How successful attempts reach metrics\", follows a finished job from the workers to the counters. For failures, ask how a failed job gets retried. That answer starts in Scheduling, where the runner chooses a retry or the dead-letter list.",
+          "code": [
+            {
+              "file": "jobrunner/runner.py",
+              "symbol": "Runner.dispatch",
+              "span": {
+                "from": 25,
+                "to": 33
+              },
+              "role": "definition"
+            },
+            {
+              "file": "jobrunner/metrics.py",
+              "symbol": "on_job_completed",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/runner.py"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tour:completion-path",
+      "title": "How successful attempts reach metrics",
+      "summary": "When a worker finishes a job without an error, it announces `job.completed` on the event bus, and the metrics count it. Startup connects the metrics to the bus only when metrics are on in the settings. The worker and the metrics code do not import each other.",
+      "steps": [
+        {
+          "id": "completion:overview",
+          "view": "view:overview",
+          "focus": ["file:jobrunner/__main__.py"],
+          "note": "### Startup connects the workers to the metrics\n\nStartup reads the settings and connects Scheduling, Workers, and Events and metrics. The arrows show code links, not a job that moves between parts.",
+          "code": [
+            {
+              "file": "jobrunner/__main__.py",
+              "symbol": "run",
+              "span": {
+                "from": 1,
+                "to": 12
+              },
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/__main__.py"
+          }
+        },
+        {
+          "id": "completion:event",
+          "view": "view:completion-path",
+          "focus": ["edge:job-completed"],
+          "note": "### A worker announces each success\n\nAfter a successful attempt, the worker sends `job.completed` to Events and metrics. The arrow from Startup shows where startup connects the metrics, not a second event. The five-part map shows the scheduling parts that this map leaves out.",
+          "code": [
+            {
+              "file": "jobrunner/worker.py",
+              "symbol": "Worker.run",
+              "find": "self._bus.emit(\"job.completed\"",
+              "role": "call-site"
+            },
+            {
+              "file": "jobrunner/metrics.py",
+              "symbol": "register_metrics",
+              "role": "definition"
+            }
+          ],
+          "editor": {
+            "primary": "jobrunner/worker.py"
+          }
+        }
+      ]
+    }
+  ]
+}

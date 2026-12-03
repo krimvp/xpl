@@ -1,0 +1,40 @@
+{
+  "nodes": [
+    { "id": "file:src/metrics.ts", "summary": "Counts the jobs completed by workers." },
+    { "id": "file:src/worker.ts", "summary": "Runs the assigned job with a timeout." },
+    { "id": "file:src/queue.ts", "summary": "Stores waiting jobs and schedules retries." }
+  ],
+  "concepts": [
+    {
+      "id": "concept:retry-policy",
+      "summary": "Each failed attempt doubles the wait before the next one, up to maxRetries; then the job goes to the dead-letter list."
+    }
+  ],
+  "views": [
+    {
+      "id": "view:dispatch",
+      "type": "sequence",
+      "stepsUpdate": [
+        { "id": "dispatch:1", "summary": "The runner removes the next waiting job." },
+        { "id": "dispatch:2", "summary": "The worker runs the selected job." },
+        { "id": "dispatch:3", "summary": "The queue schedules a failed job for retry." }
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour:intro",
+      "summary": "The scheduler sends queued jobs to workers. Failed jobs return to the queue with a delay.",
+      "stepsUpdate": [
+        {
+          "id": "t1",
+          "note": "### Scheduling\n\nScheduling is two files. Metrics counts completed work; the worker runs each job."
+        },
+        {
+          "id": "t2",
+          "note": "### Failure handling\n\nThe queue retries failed jobs with backoff."
+        }
+      ]
+    }
+  ]
+}
