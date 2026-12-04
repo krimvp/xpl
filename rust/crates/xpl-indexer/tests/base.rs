@@ -189,7 +189,8 @@ fn the_registry_lists_the_seven_packs_in_the_order_of_typescript() {
         ids,
         ["typescript", "python", "go", "java", "yaml", "json", "toml"]
     );
-    // a language belongs to the pack that lists it, and to no other
+    // A language belongs to the pack that lists it, and to no other. A pack that is not ported yet lists
+    // none, so this loop starts to check a pack on the day it lands.
     for pack in language_packs() {
         for &language in pack.languages() {
             assert_eq!(

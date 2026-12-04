@@ -586,7 +586,7 @@ pub fn read_source(file: &DiscoveredFile) -> Result<String, Error> {
 /// Bytes as text, the way Node's `buffer.toString("utf8")` and `readFileSync(path, "utf8")` give it: every
 /// maximal invalid sequence becomes one U+FFFD, and a leading BOM stays. Every source file, every git output
 /// and every configuration file a pack reads goes through this function, so that columns and hashes are the
-/// ones TypeScript computes (PORTING.md, Decisions 11; tests/files.rs compares it with Node byte for byte).
+/// ones TypeScript computes (PORTING.md, Decisions 11; tests/golden.rs compares it with Node byte for byte).
 pub fn read_utf8(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
