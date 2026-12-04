@@ -1,0 +1,10 @@
+a:
+  b: 1
+  c:
+    - d: 2
+    - e: "é😀"
+# comment
+f: |
+  text
+  more
+g: 3

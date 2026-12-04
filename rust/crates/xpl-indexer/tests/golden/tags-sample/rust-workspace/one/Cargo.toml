@@ -1,0 +1,6 @@
+# the first
+[package]
+version = "1"
+  name   =   "one-crate"
+[lib]
+name = "not_this"

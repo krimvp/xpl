@@ -1,0 +1,11 @@
+a: 1
+a: 2
+a:
+  b: 1
+  b: 2
+a~2: numbered already
+list:
+  - k: 1
+  - k: 2
+list:
+  - k: 3
