@@ -557,10 +557,47 @@ fn command_help(command: &CommandSpec, topic: Option<&str>) -> String {
 
 // ─── Hidden smoke test ──────────────────────────────────────────────────────────────────────────
 
-/// Hidden `xpl __smoke`: parse a tiny snippet with every tree-sitter grammar. It needs the grammars of
-/// `xpl-indexer`, which is not ported yet. Its first line will read `wasm dir: (built in)`.
-fn smoke(_io: &Io) -> CliResult {
-    crate::command::not_ported("__smoke")
+/// Hidden `xpl __smoke`: parse a tiny snippet with every tree-sitter grammar. Proves the grammars built into
+/// the binary work. The first line reads `wasm dir: (built in)` (PORTING.md, "What the binary carries").
+fn smoke(io: &Io) -> CliResult {
+    use xpl_indexer::wasm::create_parser;
+    use xpl_indexer::wasm_files::{GrammarId, GRAMMAR_IDS};
+    use xpl_indexer::SyntaxTree;
+    let sample = |id: GrammarId| match id {
+        GrammarId::Typescript => ("export const a = 1;\n", "program"),
+        GrammarId::Tsx => ("const el = <div />;\n", "program"),
+        GrammarId::Python => ("x = 1\n", "module"),
+        GrammarId::Rust => ("fn main() {}\n", "source_file"),
+        GrammarId::Ruby => ("class Runner; end\n", "program"),
+        GrammarId::Php => ("<?php class Runner {}\n", "program"),
+        GrammarId::Go => ("package main\n", "source_file"),
+        GrammarId::Java => ("class Main {}\n", "program"),
+        GrammarId::Yaml => ("a: 1\n", "stream"),
+        GrammarId::Json => ("{\"a\": 1}\n", "document"),
+        GrammarId::Toml => ("a = 1\n", "document"),
+    };
+    io.out("wasm dir: (built in)");
+    let mut failures = 0;
+    for &id in GRAMMAR_IDS {
+        let (source, root) = sample(id);
+        let mut parser = create_parser(id);
+        let tree = SyntaxTree::parse(&mut parser, source);
+        let actual = tree.as_ref().map(|tree| tree.root_node().kind());
+        let ok = actual == Some(root)
+            && tree
+                .as_ref()
+                .is_some_and(|tree| !tree.root_node().has_error());
+        io.out(&format!(
+            "{} {:<10} root={}",
+            if ok { "ok  " } else { "FAIL" },
+            id.as_str(),
+            actual.unwrap_or("(no tree)")
+        ));
+        if !ok {
+            failures += 1;
+        }
+    }
+    Ok(if failures == 0 { 0 } else { 1 })
 }
 
 // ─── Dispatch ───────────────────────────────────────────────────────────────────────────────────

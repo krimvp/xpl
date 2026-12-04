@@ -68,11 +68,3 @@ impl CommandSpec {
         self
     }
 }
-
-/// The body of a command that is not ported yet: an error that is not a `CliError`, so it prints
-/// `error: xpl <name> is not ported to Rust yet` and exits 1. Whoever ports the command replaces the call.
-pub fn not_ported(name: &str) -> CliResult {
-    Err(crate::errors::CliError::other(format!(
-        "xpl {name} is not ported to Rust yet"
-    )))
-}

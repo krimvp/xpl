@@ -1,8 +1,4 @@
 //! Port of `packages/cli/test/cli.test.ts`.
-//!
-//! One test needs a command that is not ported yet and is `#[ignore]`d with its name: take the attribute
-//! away when the command is there. (Three more were: `xpl outline` is ported, and their index is built by
-//! `common::indexed_copy` until `xpl index` is.)
 
 mod common;
 
@@ -331,7 +327,6 @@ fn usage_errors_missing_argument_unknown_option_bad_value_extra_argument() {
 }
 
 /// In TypeScript this is one more step of the test above. It is the only one the command itself answers.
-// (port/clia) `xpl outline` is ported: no `#[ignore]`
 #[test]
 fn usage_errors_a_bad_value_of_an_option() {
     let bad = run(&["outline", "--depth", "abc"]);
@@ -356,7 +351,6 @@ fn usage_errors_are_json_with_json() {
         .is_some_and(|u| u.contains("xpl show")));
 }
 
-// (port/clia) `xpl outline` is ported: no `#[ignore]`
 #[test]
 fn commands_without_an_index_say_how_to_build_one() {
     let empty = make_temp_dir();
@@ -366,8 +360,6 @@ fn commands_without_an_index_say_how_to_build_one() {
     assert!(result.err.contains("xpl index"));
 }
 
-// (port/clia) `xpl outline` is ported: no `#[ignore]`. The index is built by the TypeScript CLI until
-// `xpl index` is ported; then this is `indexed_fixture` again.
 static INDEXED: LazyLock<String> = LazyLock::new(|| indexed_copy("ts-jobrunner"));
 
 #[test]
@@ -393,7 +385,6 @@ fn global_options_work_before_and_after_the_command() {
 }
 
 #[test]
-#[ignore = "until the indexer is ported: `xpl __smoke` parses with its grammars"]
 fn the_hidden_smoke_command_parses_a_snippet_with_every_grammar() {
     let result = xpl("/", &["__smoke"]);
     assert!(re(r"ok\s+typescript").is_match(&result.out));
