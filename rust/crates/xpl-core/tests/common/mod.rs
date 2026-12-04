@@ -1352,3 +1352,242 @@ pub fn golden_validations() -> Vec<GoldenValidation> {
     eprintln!("compared with TypeScript on {}", names.join(", "));
     found
 }
+
+// ─── Added with apply.rs and user_edits.rs ──────────────────────────────────────────────────────
+//
+// One block, so that it merges with what other porters add: `tests/golden/apply.cases.json` (every call of
+// `applyPatch` and `applyUserEdits` that the TypeScript tests of core, cli and the viewer make; `apply.all.json`
+// holds them all and is ignored by git, `apply.cases.json` all of core's and a sample of the rest) and
+// `<name>.apply.json` (patches on the committed explainers).
+
+/// One call of `applyPatch` or `applyUserEdits` that a TypeScript test made.
+pub struct RecordedApply {
+    /// The test file and the name of the test (`describe > it`).
+    pub file: String,
+    pub test: String,
+    pub explainer: Value,
+    /// The patch (`applyPatch`) or the edits (`applyUserEdits`); `{ "undefined": true }` for `undefined`.
+    pub input: Value,
+    /// A position in [`RecordedApplies::indexes`].
+    pub index: usize,
+    /// `applyPatch` only: the actor as given (`null` when there was none).
+    pub actor: Value,
+    pub texts: std::collections::HashMap<String, Option<String>>,
+    pub at: Option<std::collections::HashMap<String, Option<String>>>,
+    /// `{ ok, ex, issues, changed }` (`ex`: the changes from `explainer`) or `{ throws }`; for `applyUserEdits`
+    /// `{ ex, inverse }` or `{ throws, conflict }`.
+    pub result: Value,
+}
+
+impl RecordedApply {
+    /// A text cache that reads what the call read; every other file has no text.
+    pub fn texts(&self) -> xpl_core::TextCache<'_> {
+        let current = move |file: &str| self.texts.get(file).cloned().flatten();
+        match &self.at {
+            None => xpl_core::TextCache::new(current),
+            Some(at) => {
+                xpl_core::TextCache::with_text_at(current, move |commit: &str, file: &str| {
+                    at.get(&format!("{commit}\0{file}")).cloned().flatten()
+                })
+            }
+        }
+    }
+}
+
+pub struct RecordedApplies {
+    pub indexes: Vec<IndexModel>,
+    pub calls: Vec<RecordedApply>,
+    pub user_edits: Vec<RecordedApply>,
+}
+
+/// `tests/golden/<name>` (`apply.cases.json` or `apply.all.json`), read; `None` when the file is not there.
+pub fn recorded_applies(name: &str) -> Option<RecordedApplies> {
+    if !golden_dir().join(name).exists() {
+        return None;
+    }
+    let cases = golden_json(name);
+    let texts: Vec<&str> = strings(&cases["texts"]);
+    let read = |numbers: &Value| -> std::collections::HashMap<String, Option<String>> {
+        numbers
+            .as_object()
+            .expect("files and texts")
+            .iter()
+            .map(|(file, n)| {
+                let text = n.as_u64().map(|n| texts[n as usize].to_string());
+                (file.clone(), text)
+            })
+            .collect()
+    };
+    let list = |section: &str, actor_at: Option<usize>| -> Vec<RecordedApply> {
+        let mut out: Vec<RecordedApply> = Vec::new();
+        for call in cases[section].as_array().expect("calls") {
+            let base = call[2].as_i64().expect("a base");
+            let explainer = if base < 0 {
+                call[3].clone()
+            } else {
+                changed(&out[base as usize].explainer, &call[3])
+            };
+            let rest = if actor_at.is_some() { 7 } else { 6 };
+            out.push(RecordedApply {
+                file: call[0].as_str().expect("a file").to_string(),
+                test: call[1].as_str().unwrap_or("(outside a test)").to_string(),
+                explainer,
+                input: call[4].clone(),
+                index: call[5].as_u64().expect("an index") as usize,
+                actor: actor_at.map_or(Value::Null, |at| call[at].clone()),
+                texts: read(&call[rest]),
+                at: (!call[rest + 1].is_null()).then(|| read(&call[rest + 1])),
+                result: call[rest + 2].clone(),
+            });
+        }
+        out
+    };
+    Some(RecordedApplies {
+        indexes: cases["indexes"]
+            .as_array()
+            .expect("indexes")
+            .iter()
+            .map(model_of)
+            .collect(),
+        calls: list("calls", Some(6)),
+        user_edits: list("userEdits", None),
+    })
+}
+
+/// What `applyPatch` answers as golden.mts writes it: `{ ok, ex, issues, changed }` with the explainer whole
+/// (the caller turns the golden file's changes into a whole explainer to compare), or `{ throws }`.
+pub fn apply_answer(
+    explainer: &Value,
+    patch: &Value,
+    index: &IndexModel,
+    texts: &xpl_core::TextCache<'_>,
+    actor: xpl_core::Actor,
+) -> Value {
+    let explainer =
+        xpl_core::Explainer::from_value(explainer.clone()).expect("an explainer is an object");
+    let opts = xpl_core::ApplyOptions { actor };
+    match xpl_core::apply_patch(&explainer, patch, index, texts, &opts) {
+        Ok(result) => serde_json::json!({
+            "ok": result.ok,
+            "ex": result.explainer.into_value(),
+            "issues": result.issues,
+            "changed": result.changed,
+        }),
+        Err(error) => serde_json::json!({ "throws": error.message }),
+    }
+}
+
+/// Compares an answer of [`apply_answer`] with what a golden file carries for the same call on `given`: the
+/// explainer as changes from `given` or as the hash of its text, the issues whole or as a hash.
+pub fn same_apply(
+    found: &mut Differences,
+    what: &dyn Fn() -> String,
+    given: &Value,
+    actual: &Value,
+    expected: &Value,
+) {
+    if expected.get("throws").is_some() || actual.get("throws").is_some() {
+        return found.same_text(what, actual, expected);
+    }
+    found.same_text(
+        || format!("{} (ok)", what()),
+        &actual["ok"],
+        &expected["ok"],
+    );
+    found.same_text(
+        || format!("{} (changed)", what()),
+        &actual["changed"],
+        &expected["changed"],
+    );
+    found.carried(
+        || format!("{} (issues)", what()),
+        &actual["issues"],
+        &expected["issues"],
+    );
+    if carried_digest(&expected["ex"]).is_some() {
+        found.carried(
+            || format!("{} (explainer)", what()),
+            &actual["ex"],
+            &expected["ex"],
+        );
+    } else {
+        let whole = changed(given, &expected["ex"]);
+        found.same_text(|| format!("{} (explainer)", what()), &actual["ex"], &whole);
+    }
+}
+
+/// A committed explainer over its golden index, with what apply.ts answers about patches on it
+/// (`tests/golden/<name>.apply.json`) and the texts of the files that are still the ones the index saw.
+pub struct GoldenApply {
+    pub name: String,
+    pub explainer: Value,
+    pub index: IndexModel,
+    pub answers: Value,
+    pub texts: std::collections::HashMap<String, String>,
+}
+
+impl GoldenApply {
+    /// What a reader of golden.mts answers for a file: `real` or `shifted`.
+    pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
+        xpl_core::TextCache::new(move |file| {
+            let text = self.texts.get(file);
+            match reader {
+                "real" => text.cloned(),
+                "shifted" => text.map(|text| format!("// é😀 moved\n{text}")),
+                other => panic!("no reader {other}"),
+            }
+        })
+    }
+}
+
+/// The explainers of the ts, py and go fixtures, and xpl's own when its index and `xpl.apply.json` were built
+/// on this machine (git ignores both) and the explainer and its files are still the ones they were written from.
+pub fn golden_applies() -> Vec<GoldenApply> {
+    let dir = golden_dir();
+    let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
+    let mut found = Vec::new();
+    for (name, index_text) in golden_indexes() {
+        if !dir.join(format!("{name}.apply.json")).exists() {
+            continue;
+        }
+        let answers = golden_json(&format!("{name}.apply.json"));
+        let path = answers["explainer"][0].as_str().expect("a path");
+        let text =
+            fs::read_to_string(checkout.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let index = read_index(&index_text);
+        let root = checkout.join(answers["root"][0].as_str().expect("a directory"));
+        let texts: std::collections::HashMap<String, String> = index
+            .files
+            .iter()
+            .filter_map(|file| {
+                let text =
+                    String::from_utf8_lossy(&fs::read(root.join(&file.path)).ok()?).into_owned();
+                (hash_text(&text) == file.hash).then(|| (file.path.clone(), text))
+            })
+            .collect();
+        let same = Some(hash_text(&text).as_str()) == answers["explainer"][1].as_str()
+            && answers["readable"][0].as_u64() == Some(texts.len() as u64);
+        if !same {
+            assert_eq!(
+                name, "xpl",
+                "{path} or its files changed after {name}.apply.json was written: run tests/golden/regenerate.sh --cases"
+            );
+            eprintln!("xpl.apply.json is left out: {path} or its files are not the ones it was written from");
+            continue;
+        }
+        found.push(GoldenApply {
+            explainer: serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}")),
+            index: IndexModel::new(index),
+            answers,
+            texts,
+            name,
+        });
+    }
+    assert!(
+        found.len() >= 3,
+        "the apply answers of the fixtures are committed"
+    );
+    let names: Vec<&str> = found.iter().map(|source| source.name.as_str()).collect();
+    eprintln!("compared with TypeScript on {}", names.join(", "));
+    found
+}

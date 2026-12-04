@@ -7,3 +7,6 @@ xpl.health.json
 outside/
 xpl.focus.json
 xpl.validate.json
+# Added with apply.rs and user_edits.rs
+apply.all.json
+xpl.apply.json
