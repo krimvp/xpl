@@ -769,3 +769,36 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
   keep TypeScript's order; `filler_hint(word)` and `tool_word_hint(word)` look a word up.
 - **Quotes cut before a surrogate pair** (Decision 4). Where TypeScript cuts inside one, its quote ends in
   half a character and Rust's is one character shorter; the golden test marks those answers `lossy`.
+
+### 27. A bundle is a `JsonMap`; readiness and the bundle data are functions with option structs
+
+`readiness.rs` and `bundle.rs` in core, and `readiness.rs`, `bundle_data.rs` and `guide_library.rs` in the CLI.
+What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
+
+- **`ViewerBundle` and `GuideSnapshot` are `JsonMap`s**, keys in TypeScript's order. Build one with
+  `make_bundle(BundleParts { explainer, index, files, base_files, mode, tour, server })` (`index` is
+  `serde_json::to_value(&*embedded.index)`), then insert what bundle.ts adds after it, in its order:
+  `sourceWarning`, `exportInfo` (`{ status, report }`), `guideId`, `guides`. Source texts are a `JsonMap` of
+  strings, so `json_stringify` writes integer-like paths first, as JavaScript does.
+- **Write a page with `inject_bundle(html, &bundle, &SerializeOptions { pack_index: true })`**, or the
+  script text with `serialize_bundle`. Read one with `fsutil::parse_json(text, ..)` and then
+  `parse_bundle_value`: `parse_bundle(text)` gives serde's message for text that is not JSON.
+- **Readiness:** `check_readiness(&explainer, &index_model, &texts, &ReadinessOptions { scope,
+  source_warning, decision_note, require_review })` returns `Result<ReadinessReport, Error>`; `Err` is what
+  TypeScript throws. `workspace_readiness(env, &loaded, note, require_review)` is the CLI's adapter: it
+  returns `WorkspaceReadiness { ws, explainer, drift, report }`, `explainer` with fresh anchors. An empty
+  `--note` counts as none. `describe_readiness(&report)` is the text.
+- **Bundle data:** `collect_files(&CollectOptions { choice, boundary_max, .. CollectOptions::new(root,
+  &model, texts, &explainer) })` (`new` holds TypeScript's defaults: measured, with stubs) and
+  `embed_index(&EmbedOptions { .. })` return `Result`. `embed_index` borrows the index when nothing is
+  pruned (`Cow`). `collect_base_files` reads `loaded.explainer` in bundle.ts and the fresh one in
+  stage.ts and guide-library.ts: keep each caller's choice. `Drift`, `Boundary`, `ChangedSelection` and
+  `EmbeddedCount` serialise to the objects `--json` prints.
+- **The library:** `local_guide_catalog(env)` returns `LocalGuideCatalog { guides, errors }`, which
+  serialises to the `/api/guides` and `xpl guides --json` objects. `guide_snapshot(env, &loaded,
+  &SnapshotOptions { draft, choice, index_choice, boundary_max, note, require_review })` returns the
+  snapshot or the `CliError` with `readiness` in its extra fields. `LIBRARY_MAX_GUIDES` and
+  `LIBRARY_MAX_BYTES` are `usize`; count a snapshot's bytes with `json_stringify(..).len()`.
+- **Comparison with TypeScript.** `tests/differential_ready.rs` (xpl-cli) builds each guide's bundle the way
+  bundle.ts does and compares its script text with the page of TypeScript's `xpl bundle --draft`, byte for
+  byte: copy its `rust_bundle` when porting the command.
