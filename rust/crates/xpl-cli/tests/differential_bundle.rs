@@ -19,7 +19,7 @@
 //! `XPL_DIFF_FULL` runs every variant on every guide and the error paths on every directory (by default the long
 //! list and the error paths run on `ts-jobrunner`, a short list elsewhere). `XPL_DIFF_ONLY` keeps the directories it names.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -31,8 +31,7 @@ use std::sync::Mutex;
 
 use common::{
     clone_dir, copy_fixture, fixtures_dir, git, index_dir, index_files, indexed_copy_with_guides,
-    make_temp_dir_named, patch_path, read_file, typescript_cli, write_file, xpl_ts, xpl_ts_with,
-    STUB_VIEWER_HTML,
+    make_temp_dir_named, patch_path, read_file, write_file, xpl_ts, xpl_ts_with, STUB_VIEWER_HTML,
 };
 use serde_json::{json, Value};
 
@@ -938,12 +937,8 @@ fn compare_case(script: &str, case: &Case, out: &str) -> Option<String> {
 
 #[test]
 fn bundle_answers_and_writes_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test of bundle skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let only = std::env::var("XPL_DIFF_ONLY").ok();
     let wanted = |name: &str| {

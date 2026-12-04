@@ -21,7 +21,7 @@
 //! By default `ts-jobrunner` runs every case of its first guide and a few of each other guide, and the few on
 //! its broken copies (stale, moved, drifted, gone, no index, a guide that is no JSON, a request queue that is no
 //! JSON); the other fixtures and the real repositories run the few on their first guide. `XPL_DIFF_FULL=1` runs every case, with every flag, everywhere.
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -35,7 +35,7 @@ use std::sync::Mutex;
 
 use common::{
     clone_dir, fixtures_dir, full_index, git, index_dir, index_files, indexed_copy_with_guides,
-    make_temp_dir_named, patch_path, read_file, typescript_cli, write_file, xpl_ts, xpl_ts_with,
+    make_temp_dir_named, patch_path, read_file, write_file, xpl_ts, xpl_ts_with,
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -1328,12 +1328,8 @@ type Counts = BTreeMap<(String, &'static str), (usize, usize)>;
 
 #[test]
 fn apply_new_lint_feedback_revise_and_status_answer_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test of the commands skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let only = std::env::var("XPL_DIFF_ONLY").ok();
     let wanted = |name: &str| {

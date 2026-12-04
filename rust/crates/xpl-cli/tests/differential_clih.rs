@@ -20,7 +20,7 @@
 //! What is not compared, and why: timing (a job's `updatedAt` and how many polls a job takes); the order of the
 //! progress lines of a running job.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 
 use common::{
     fixtures_dir, git, index_dir, index_files, indexed_copy_with_guides, make_temp_dir_named,
-    patch_path, read_file, typescript_cli, write_file, xpl_ts, STUB_VIEWER_HTML,
+    patch_path, read_file, write_file, xpl_ts, STUB_VIEWER_HTML,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -1854,12 +1854,8 @@ struct Job {
 
 #[test]
 fn view_service_live_update_and_start_answer_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test of the server skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let only = std::env::var("XPL_DIFF_ONLY").ok();
     let wanted = |name: &str| {

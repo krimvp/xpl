@@ -19,7 +19,7 @@
 //! The error paths run on copies the test breaks: no index, a stale index, a guide that is not JSON, a guide
 //! with bad metadata, a drifted anchor.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -31,7 +31,7 @@ use std::sync::Mutex;
 
 use common::{
     bundle_script, clone_dir, copy_fixture, fixtures_dir, git, index_dir, index_files,
-    indexed_copy_with_guides, make_temp_dir_named, read_file, typescript_cli, write_file, xpl_ts,
+    indexed_copy_with_guides, make_temp_dir_named, read_file, write_file, xpl_ts,
 };
 use serde_json::{json, Value};
 use xpl_cli::bundle_data::{
@@ -608,14 +608,8 @@ fn compare_bundle(script: &str, case: &BundleCase, out_dir: &str, n: usize) -> O
 
 #[test]
 fn ready_guides_and_the_bundle_data_answer_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!(
-                "differential test of ready and guides skipped: {why}"
-            ));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let only = std::env::var("XPL_DIFF_ONLY").ok();
     let wanted = |name: &str| {

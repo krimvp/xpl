@@ -7,47 +7,22 @@
 //! carries", lists the places that do; they are inside `doctor`, `skill`, `__smoke` and the viewer page.
 //!
 //! The TypeScript CLI is `packages/cli/dist/xpl.mjs` of this checkout (`npm run build` makes it), or the file
-//! `XPL_TS_CLI` names. Without it, or without `node`, the test says so and passes.
+//! `XPL_TS_CLI` names. It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so
+//! and passes.
 
 mod common;
 
 use std::io::Write;
-use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use common::{make_temp_dir, repo_root};
+use common::make_temp_dir;
 use xpl_cli::cli::commands;
-use xpl_cli::node_path::join;
 
 /// A line on the real stderr: the test harness shows it also when the test passes.
 fn say(text: &str) {
     let _ = writeln!(std::io::stderr(), "{text}");
-}
-
-/// The TypeScript CLI to compare with, or why there is none.
-fn typescript_cli() -> Result<String, String> {
-    let node = Command::new("node").arg("--version").output();
-    if !node.is_ok_and(|output| output.status.success()) {
-        return Err("`node` is not installed".to_string());
-    }
-    let built = join(&[&repo_root(), "packages/cli/dist/xpl.mjs"]);
-    let candidates = [
-        std::env::var("XPL_TS_CLI").ok(),
-        Some(built.clone()),
-        // a git worktree has no build of its own: the main checkout of the machine the port is made on
-        Some("/home/user/xpl/packages/cli/dist/xpl.mjs".to_string()),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .find(|path| Path::new(path).is_file())
-        .ok_or_else(|| {
-            format!(
-                "no TypeScript CLI at {built}: run `npm run build`, or set XPL_TS_CLI=<xpl.mjs>"
-            )
-        })
 }
 
 fn cases() -> Vec<Vec<String>> {
@@ -228,12 +203,8 @@ fn first_difference(name: &str, rust: &[u8], node: &[u8]) -> String {
 
 #[test]
 fn the_rust_binary_answers_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let cwd = make_temp_dir();
     let cases = cases();

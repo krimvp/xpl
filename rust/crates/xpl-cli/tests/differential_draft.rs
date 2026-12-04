@@ -18,7 +18,7 @@
 //!
 //! One known difference is left out, see the report of the port: a guide whose `change` is not a change record.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -30,8 +30,8 @@ use std::sync::Mutex;
 
 use common::{
     clone_dir, copy_fixture, edit_file, fixtures_dir, full_index, git, index_dir,
-    indexed_copy_with_guides, make_temp_dir, make_temp_dir_named, read_file, repo_root,
-    typescript_cli, write_file, xpl_ts, xpl_ts_with,
+    indexed_copy_with_guides, make_temp_dir, make_temp_dir_named, read_file, repo_root, write_file,
+    xpl_ts, xpl_ts_with,
 };
 use serde_json::{json, Value};
 use xpl_cli::draft::DraftInput;
@@ -760,12 +760,8 @@ fn compare_live(tsx: &str, repo: &str, corpus: &Corpus, guide: &str) -> Option<R
 
 #[test]
 fn draft_answers_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test of xpl draft skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let only = std::env::var("XPL_DIFF_ONLY").ok();
     let wanted = |name: &str| {

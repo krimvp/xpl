@@ -97,7 +97,12 @@ parse alike.
 ## Checks
 
 From `rust/`: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. All three pass
-before you commit.
+before you commit. `cargo test` needs neither Node nor the TypeScript CLI.
+
+The differential tests (`crates/xpl-cli/tests/differential*.rs`) compare the Rust binary with the TypeScript CLI
+and take most of an hour. `cargo test` skips them and says so; `rust/scripts/diff.sh` runs them (it sets
+`XPL_DIFF=1`, which a test that runs Node also needs). Run it before you merge a change to what a command prints
+or writes.
 
 ## Decisions
 
@@ -702,9 +707,8 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
 - **Git**: `git.rs` runs `git` with the arguments of `git.ts`, as a list, never through a shell.
   `capture_index_inputs` (indexer) and `scip_artifact_provider` are signatures that return an error until
   the index build is ported; `staleness_of` reaches the first one only while a watch service is running.
-- **Tests** start from an index the TypeScript CLI builds until `xpl index` is ported:
-  `common::indexed_copy(fixture)`, `index_dir(dir)`, `build_index(dir, more)`; `xpl_ts(dir, argv)` runs any
-  command that is not ported yet. `build_index` is the one place to change when the index build lands.
+- **Tests** start from an index the Rust CLI builds: `common::indexed_copy(fixture)`, `index_dir(dir)`,
+  `build_index(dir, more)`. `xpl_ts(dir, argv)` runs the TypeScript CLI, for the differential tests only.
   `tests/differential_commands.rs` compares the two binaries on command lines it derives from each index:
   add the command lines of a new read-only command there (`XPL_DIFF_ONLY=ts-jobrunner` runs one directory).
 

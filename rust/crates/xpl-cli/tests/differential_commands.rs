@@ -20,7 +20,7 @@
 //! `symbols` or `refs` are missing or of another type. TypeScript fails somewhere inside the command;
 //! Rust says that the file is not a complete index.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -32,7 +32,7 @@ use std::sync::Mutex;
 
 use common::{
     clone_dir, copy_fixture, fixtures_dir, full_index, git, index_dir, index_files,
-    indexed_copy_with_guides, make_temp_dir_named, read_file, typescript_cli, write_file, xpl_ts,
+    indexed_copy_with_guides, make_temp_dir_named, read_file, write_file, xpl_ts,
 };
 use serde_json::{json, Value};
 use xpl_cli::outline_tree::SYMBOL_KINDS;
@@ -1265,12 +1265,8 @@ const COLUMNS: [&str; 5] = ["outline", "show", "refs", "search", "errors"];
 
 #[test]
 fn outline_show_refs_and_search_answer_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test of the commands skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let only = std::env::var("XPL_DIFF_ONLY").ok();
     let wanted = |name: &str| {

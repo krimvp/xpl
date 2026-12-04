@@ -22,7 +22,7 @@
 //! scenarios there. `XPL_DIFF_ONLY` keeps the directories it names (`ts-jobrunner,pr-ts`); `XPL_DIFF_VERBOSE`
 //! prints the exit codes and the first line of stderr of every scenario.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -36,7 +36,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use common::{
     clone_dir, copy_fixture, fixtures_dir, git, index_dir, make_temp_dir, make_temp_dir_named,
-    read_file, typescript_cli, write_file, xpl, xpl_ts,
+    read_file, write_file, xpl, xpl_ts,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -1303,14 +1303,8 @@ const COLUMNS: [&str; 4] = ["index", "change", "pr", "errors"];
 
 #[test]
 fn index_change_and_pr_prepare_write_and_answer_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!(
-                "differential test of index, change and pr skipped: {why}"
-            ));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let node = String::from_utf8_lossy(
         &Command::new("sh")

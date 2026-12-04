@@ -5,9 +5,8 @@
 //! Nothing here touches the state of the process (working directory, environment), so tests run in parallel
 //! threads: the working directory and the environment of a command are those of its `Io`.
 //!
-//! Not here yet, because what they return is not ported: `bundle_of` (needs `parse_bundle` of core's
-//! bundle.rs) and `full_index`. Whoever ports `xpl bundle` and `xpl index` adds them below.
-//! [`indexed_fixture`] and [`apply_stdin`] are here and fail until `xpl index` and `xpl apply` are ported.
+//! The TypeScript CLI ([`xpl_ts`]) is for the differential tests only, which compare the two and run with
+//! `XPL_DIFF=1` ([`differential_cli`]). Every other test runs without Node.
 //!
 //! Add helpers freely. Do not change what an existing one does: other test files rely on it.
 
@@ -260,6 +259,31 @@ pub fn xpl(root: &str, argv: &[&str]) -> Invocation {
     )
 }
 
+/// [`xpl`] with text on stdin.
+pub fn xpl_with(root: &str, argv: &[&str], stdin: Option<&str>) -> Invocation {
+    invoke(
+        argv,
+        InvokeOptions {
+            cwd: Some(root.to_string()),
+            stdin: stdin.map(str::to_string),
+            ..InvokeOptions::default()
+        },
+    )
+}
+
+/// [`xpl`] with `XPL_VIEWER_HTML` set to the viewer stub, for `bundle`: so the test does not need the viewer
+/// build inside the binary.
+pub fn xpl_with_viewer_stub(root: &str, argv: &[&str]) -> Invocation {
+    invoke(
+        argv,
+        InvokeOptions {
+            cwd: Some(root.to_string()),
+            env: vec![("XPL_VIEWER_HTML".to_string(), Some(write_viewer_stub()))],
+            ..InvokeOptions::default()
+        },
+    )
+}
+
 /// What `xplJson` returns: the invocation, and its stdout parsed. Every `--json` result carries `ok`, and
 /// `warnings` or `error` when there are any, besides the command's own fields.
 #[derive(Clone, Debug)]
@@ -336,12 +360,7 @@ pub fn strings(value: &Value) -> Vec<&str> {
         .unwrap_or_default()
 }
 
-// ─── Added with outline, show, refs and search: the TypeScript CLI, and fixtures it indexes ─────────
-//
-// Until `xpl index` is ported, the index a test starts from is built by the TypeScript CLI ([`build_index`]).
-// Commands that are not ported yet and that a test needs for its starting state run there too ([`xpl_ts`]).
-// When a command is ported, replace its `xpl_ts(` by `xpl(`; for the index that is the one line in
-// [`build_index`], and then [`indexed_copy`] is [`indexed_fixture`].
+// ─── Added with outline, show, refs and search: the TypeScript CLI, and indexed fixtures ────────────
 
 /// The TypeScript CLI (`xpl.mjs`), or why there is none: `packages/cli/dist/xpl.mjs` of this checkout
 /// (`npm run build` makes it), or the file `XPL_TS_CLI` names.
@@ -368,8 +387,39 @@ pub fn typescript_cli() -> Result<String, String> {
         })
 }
 
-/// `xpl <argv>` run by the TypeScript CLI in `root`, for a command that is not ported yet. Panics when
-/// there is no TypeScript CLI. The output is as [`xpl`] gives it: without the final line break.
+/// The TypeScript CLI a differential test compares with, or `None` when it is to be skipped. The differential
+/// tests (`tests/differential*.rs`) run only with `XPL_DIFF=1`: they take most of an hour. Without it this says
+/// so on the real stderr, which the test harness shows also when the test passes. With it, a missing TypeScript
+/// CLI is a failure, not a skip.
+pub fn differential_cli() -> Option<String> {
+    use std::io::Write;
+    if std::env::var("XPL_DIFF").as_deref() != Ok("1") {
+        let _ = writeln!(
+            std::io::stderr(),
+            "skipped: set XPL_DIFF=1 to compare with the TypeScript CLI"
+        );
+        return None;
+    }
+    Some(typescript_cli().unwrap_or_else(|why| panic!("XPL_DIFF=1: {why}")))
+}
+
+/// Whether a test that runs Node may run: with `XPL_DIFF=1` only, as the differential tests, so that a plain
+/// `cargo test` needs no Node. Such a test runs a Node script the product ships (the CI preview script), or a
+/// stub that TypeScript's test writes in JavaScript. Without `XPL_DIFF=1` this says so and the test passes.
+pub fn node_allowed() -> bool {
+    use std::io::Write;
+    if std::env::var("XPL_DIFF").as_deref() == Ok("1") {
+        return true;
+    }
+    let _ = writeln!(
+        std::io::stderr(),
+        "skipped: this test runs Node; set XPL_DIFF=1 to run it"
+    );
+    false
+}
+
+/// `xpl <argv>` run by the TypeScript CLI in `root`: for a differential test, which compares the two. Panics
+/// when there is no TypeScript CLI. The output is as [`xpl`] gives it: without the final line break.
 pub fn xpl_ts(root: &str, argv: &[&str]) -> Invocation {
     xpl_ts_with(root, argv, None)
 }

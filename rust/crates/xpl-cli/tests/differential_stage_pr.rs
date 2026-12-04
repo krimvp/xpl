@@ -21,7 +21,7 @@
 //! change), and the repositories of `XPL_DIFF_REPOS`. The long list of variants and the error paths run on
 //! `ts-jobrunner+ready` (every directory with `XPL_DIFF_FULL`). `XPL_DIFF_ONLY` keeps the directories it names.
 //!
-//! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
+//! It runs only with `XPL_DIFF=1` (`common::differential_cli`); without it the test says so and passes.
 
 mod common;
 
@@ -35,7 +35,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use common::{
     copy_fixture, fixtures_dir, git, index_dir, index_files, indexed_copy_with_guides,
-    make_temp_dir_named, patch_path, read_file, typescript_cli, write_file, xpl_ts, xpl_ts_with,
+    make_temp_dir_named, patch_path, read_file, write_file, xpl_ts, xpl_ts_with,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -1885,12 +1885,8 @@ const COLUMNS: [&str; 3] = ["stage", "pr", "errors"];
 
 #[test]
 fn stage_and_pr_answer_and_write_like_the_typescript_cli() {
-    let script = match typescript_cli() {
-        Ok(script) => script,
-        Err(why) => {
-            say(&format!("differential test of stage and pr skipped: {why}"));
-            return;
-        }
+    let Some(script) = common::differential_cli() else {
+        return;
     };
     let node = node_path();
     let only = std::env::var("XPL_DIFF_ONLY").ok();
