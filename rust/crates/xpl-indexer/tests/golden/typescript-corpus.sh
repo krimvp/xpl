@@ -3,9 +3,11 @@
 #
 #   <name>.facts.json     what the pack extracts from every file (facts.mts)
 #   <name>.answers.json   classifySite at every word, resolveModule for every module (typescript-answers.mts)
+#   ts-modules-cases.json  ts-modules.ts on inputs no repository has, inputs included (ts-modules-cases.mts)
 #
 #   rust/crates/xpl-indexer/tests/golden/typescript-corpus.sh
-#       the two committed corpora, into this directory: typescript-sample/ and fixtures/ts-jobrunner
+#       the two committed corpora, into this directory: typescript-sample/ and fixtures/ts-jobrunner; and
+#       ts-modules-cases.json
 #   rust/crates/xpl-indexer/tests/golden/typescript-corpus.sh --repos [name=checkout ...]
 #       whole repositories, into rust/target/typescript-corpus (or XPL_TS_CORPUS), sources included: this
 #       repository at the commit below as `xpl`, and HEAD of each checkout named
@@ -28,6 +30,7 @@ answers() {
 if [ "${1:-}" != "--repos" ]; then
   answers "$here/typescript-sample" "$here/typescript-sample"
   answers "$root/fixtures/ts-jobrunner" "$here/typescript-jobrunner"
+  (cd "$repo" && XPL_REPO="$repo" npx tsx "$here/ts-modules-cases.mts" "$here/ts-modules-cases.json")
   exit 0
 fi
 shift

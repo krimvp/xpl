@@ -9,8 +9,10 @@
  * `classifySite` only where the pack itself found a site; a SCIP importer asks it at every occurrence, so this
  * asks at the start of every word and every quote, and at a few positions outside the text.
  *
- * The file is one JSON object: `files` is every file of the directory (what the repository view holds), and
- * `rows` has a line per source file, keyed by the path below the directory:
+ * The file is one JSON object: `files` is every file of the directory (what the repository view holds),
+ * `configs` has, for every `tsconfig*.json`, `jsconfig*.json` and `package.json`, what `parseJsonc` reads from
+ * it and what `readProjectConfiguration` does with it (`[path, [<value>] or [], <found>, [<path read>, ...]]`),
+ * and `rows` has a line per source file, keyed by the path below the directory:
  *
  *   "src/queue.ts": { "language": "typescript", "sha": "<of the bytes>", "positions": <how many were asked>,
  *                     "classified": [[line, col, <ClassifiedSite>], ...],
@@ -29,6 +31,7 @@ const src = (path: string) => import(join(repo, "packages/indexer/src", path));
 const files = await src("files.ts");
 const parse = await src("parse.ts");
 const repoView = await src("repo.ts");
+const tsModules = await src("languages/ts-modules.ts");
 
 const [directory, outFile] = process.argv.slice(2) as [string, string];
 const discovery = await files.discoverFiles(directory, { git: undefined });
@@ -70,6 +73,24 @@ function positionsOf(lines: string[]): [number, number][] {
   return positions;
 }
 
+const configs: unknown[] = [];
+for (const path of paths) {
+  if (!/^(tsconfig.*|jsconfig.*|package)\.json$/.test(path.slice(path.lastIndexOf("/") + 1))) continue;
+  const reads: string[] = [];
+  const recording = {
+    root: view.root,
+    files: view.files,
+    filesInDir: (dir: string) => view.filesInDir(dir),
+    readText: (read: string) => {
+      reads.push(read);
+      return view.readText(read);
+    },
+  };
+  const found = tsModules.readProjectConfiguration(recording, path);
+  const parsed = tsModules.parseJsonc(view.readText(path) ?? "");
+  configs.push([path, parsed === undefined ? [] : [parsed], found, reads]);
+}
+
 for (const file of discovery.files) {
   const bytes = readFileSync(file.abs);
   const row = await parse.withParsedFile(
@@ -104,5 +125,5 @@ for (const file of discovery.files) {
   if (row) out.push(`${JSON.stringify(file.path)}:${JSON.stringify(row)}`);
 }
 await pool.dispose();
-writeFileSync(outFile, `{"files":${JSON.stringify(paths)},\n"rows":{\n${out.join(",\n")}\n}}\n`);
+writeFileSync(outFile, `{"files":${JSON.stringify(paths)},\n"configs":${JSON.stringify(configs)},\n"rows":{\n${out.join(",\n")}\n}}\n`);
 console.error(`${out.length} files`);

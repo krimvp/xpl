@@ -7,7 +7,13 @@
 //!   word and quote and a few positions outside the text (`tests/golden/typescript-answers.mts`);
 //! - `resolve_module` for every module the file imports or exports from, and a few no file names (the same
 //!   file), over a repository view of the corpus;
-//! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives.
+//! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives;
+//! - for every `tsconfig*.json`, `jsconfig*.json` and `package.json`: what `parse_jsonc` reads from it, and
+//!   which files `read_project_configuration` reads after it, in order.
+//!
+//! `tests/golden/ts-modules-cases.json` holds inputs no repository has (odd JSON with comments, odd
+//! specifiers, configuration files written to reach every branch) next to TypeScript's answers
+//! (`tests/golden/ts-modules-cases.mts`); one test compares those.
 //!
 //! Two corpora are committed: `tests/golden/typescript-sample/` (the cases a real repository rarely has) and
 //! the `ts-jobrunner` fixture. `tests/golden/typescript-corpus.sh` writes the same for whole repositories
@@ -15,13 +21,20 @@
 
 mod common;
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use serde_json::Value;
+use indexmap::IndexSet;
+use serde_json::{json, Value};
 use xpl_core::{FileLanguage, FilePath};
 use xpl_indexer::files::read_utf8;
+use xpl_indexer::languages::ts_modules::{parse_jsonc, read_project_configuration};
 use xpl_indexer::languages::ts_scope::Parents;
+use xpl_indexer::languages::types::{PackCache, RepoView};
+use xpl_indexer::languages::{LanguagePack, TYPESCRIPT_PACK};
 use xpl_indexer::parse::{parse_file, ParserPool};
 use xpl_indexer::repo::SourceRepoView;
 use xpl_indexer::syntax::Node;
@@ -34,7 +47,51 @@ struct Outcome {
     positions: usize,
     modules: usize,
     nodes: usize,
+    configs: usize,
     differences: Vec<String>,
+}
+
+/// A view that remembers which paths were read, in order.
+struct Recording<'a> {
+    repo: &'a dyn RepoView,
+    reads: RefCell<Vec<String>>,
+}
+
+impl RepoView for Recording<'_> {
+    fn root(&self) -> &str {
+        self.repo.root()
+    }
+
+    fn files(&self) -> &IndexSet<FilePath> {
+        self.repo.files()
+    }
+
+    fn files_in_dir(&self, dir: &str) -> &[FilePath] {
+        self.repo.files_in_dir(dir)
+    }
+
+    fn read_text(&self, path: &str) -> Option<Rc<str>> {
+        self.reads.borrow_mut().push(path.to_string());
+        self.repo.read_text(path)
+    }
+
+    fn cache(&self) -> &PackCache {
+        self.repo.cache()
+    }
+}
+
+/// `value` with every number as a double: `JSON.stringify` writes `1.0` as `1`.
+fn doubles(value: &Value) -> Value {
+    match value {
+        Value::Number(number) => json!(number.as_f64()),
+        Value::Array(items) => Value::Array(items.iter().map(doubles).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| (key.clone(), doubles(item)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
 }
 
 fn read_json(path: &Path) -> Value {
@@ -150,6 +207,26 @@ fn compare(dir: &Path, facts: &Value, answers: &Value) -> Outcome {
     let dense = answers["rows"].as_object().expect("an object");
     let files: Vec<FilePath> = serde_json::from_value(answers["files"].clone()).unwrap();
     let repo = SourceRepoView::new(dir.to_str().unwrap(), &files, None);
+    for item in answers["configs"].as_array().expect("a list") {
+        let path = item[0].as_str().unwrap();
+        outcome.configs += 1;
+        let recording = Recording {
+            repo: &repo,
+            reads: RefCell::new(Vec::new()),
+        };
+        let found = read_project_configuration(&recording, path, &mut HashSet::new());
+        let parsed = parse_jsonc(repo.read_text(path).as_deref().unwrap_or(""));
+        let ours = json!([
+            path,
+            parsed.iter().map(doubles).collect::<Vec<Value>>(),
+            found,
+            recording.reads.into_inner()
+        ]);
+        let theirs = json!([path, doubles(&item[1]), item[2], item[3]]);
+        if let Some(found) = first_difference("configuration", &ours, &theirs) {
+            outcome.differences.push(format!("{path}: {found}"));
+        }
+    }
     for (path, row) in facts.as_object().expect("an object") {
         if row["pack"] != "typescript" {
             continue;
@@ -251,8 +328,8 @@ fn compare(dir: &Path, facts: &Value, answers: &Value) -> Outcome {
 
 fn assert_equal(name: &str, outcome: &Outcome) {
     eprintln!(
-        "{name}: {} files compared, {} equal; {} positions classified, {} modules resolved, {} parents checked",
-        outcome.files, outcome.equal, outcome.positions, outcome.modules, outcome.nodes
+        "{name}: {} files compared, {} equal; {} positions classified, {} modules resolved, {} parents checked, {} configurations read",
+        outcome.files, outcome.equal, outcome.positions, outcome.modules, outcome.nodes, outcome.configs
     );
     assert!(
         outcome.differences.is_empty(),
@@ -284,6 +361,87 @@ fn the_jobrunner_fixture_gives_what_typescript_gives() {
     );
     assert_equal("ts-jobrunner", &outcome);
     assert_eq!(outcome.files, 8);
+}
+
+/// The files of a case, in the order TypeScript had them.
+fn memory_repo(root: &str, files: &Value) -> common::MemoryRepo {
+    let files: Vec<(&str, &str)> = files
+        .as_object()
+        .expect("an object")
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str().unwrap()))
+        .collect();
+    common::MemoryRepo::new(root, &files)
+}
+
+#[test]
+fn the_module_cases_give_what_typescript_gives() {
+    let cases = common::expected("ts-modules-cases.json");
+    let mut differences: Vec<String> = Vec::new();
+
+    let texts = cases["jsonc"].as_array().expect("a list");
+    for item in texts {
+        let text = item[0].as_str().unwrap();
+        let ours: Vec<Value> = parse_jsonc(text).iter().map(doubles).collect();
+        differences.extend(first_difference(
+            &format!("parse_jsonc({text:?})"),
+            &Value::Array(ours),
+            &doubles(&item[1]),
+        ));
+    }
+
+    let mut asked = 0;
+    for (i, case) in cases["resolve"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .enumerate()
+    {
+        // one view for every question of a case, as in TypeScript: what it remembers must not change an answer
+        let repo = memory_repo("/repo", &case["files"]);
+        for ask in case["asks"].as_array().unwrap() {
+            let (spec, from) = (ask[0].as_str().unwrap(), ask[1].as_str().unwrap());
+            let ours = TYPESCRIPT_PACK.resolve_module(spec, from, &repo);
+            differences.extend(first_difference(
+                &format!("case {i}: resolve_module({spec:?}, {from:?})"),
+                &json!(ours),
+                &ask[2],
+            ));
+            asked += 1;
+        }
+    }
+
+    let configurations = cases["configurations"].as_array().expect("a list");
+    for case in configurations {
+        let (root, path) = (
+            case["root"].as_str().unwrap(),
+            case["path"].as_str().unwrap(),
+        );
+        let repo = memory_repo(root, &case["files"]);
+        let recording = Recording {
+            repo: &repo,
+            reads: RefCell::new(Vec::new()),
+        };
+        let found = read_project_configuration(&recording, path, &mut HashSet::new());
+        differences.extend(first_difference(
+            &format!("read_project_configuration({path:?}) below {root:?}"),
+            &json!([found, recording.reads.into_inner()]),
+            &json!([case["found"], case["reads"]]),
+        ));
+    }
+
+    eprintln!(
+        "ts-modules cases: {} texts read, {asked} modules resolved, {} configurations read",
+        texts.len(),
+        configurations.len()
+    );
+    assert!(texts.len() >= 80 && asked >= 5000 && configurations.len() >= 9);
+    assert!(
+        differences.is_empty(),
+        "{} answers differ from TypeScript:\n{}",
+        differences.len(),
+        differences.join("\n")
+    );
 }
 
 /// Where `tests/golden/typescript-corpus.sh` writes: XPL_TS_CORPUS, or `rust/target/typescript-corpus`.
@@ -320,8 +478,8 @@ fn whole_repositories_give_what_typescript_gives() {
             &read_json(&dir.join(format!("{name}.answers.json"))),
         );
         eprintln!(
-            "{name}: {} files compared, {} equal; {} positions classified, {} modules resolved, {} parents checked",
-            outcome.files, outcome.equal, outcome.positions, outcome.modules, outcome.nodes
+            "{name}: {} files compared, {} equal; {} positions classified, {} modules resolved, {} parents checked, {} configurations read",
+            outcome.files, outcome.equal, outcome.positions, outcome.modules, outcome.nodes, outcome.configs
         );
         failed.extend(
             outcome

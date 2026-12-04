@@ -1,1 +1,1 @@
-{ "compilerOptions": { "outDir": "out/nested", "rootDir": "." } }
+{ "extends": ["../../tsconfig.json", "./tsconfig.build", "../beta/tsconfig"], "compilerOptions": { "outDir": "out/nested", "rootDir": "." } }
