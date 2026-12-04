@@ -2,19 +2,16 @@
 //!
 //! The per-language line of `xpl index` is the trust level of every reference the skill will use, so it says
 //! exactly how much of a language the precise tool described. index.test.ts checks the line itself.
-//!
-//! `describeRefs` lives in `commands/build-index.ts`, whose port holds only the command's spec so far. Both
-//! tests wait for it. When it exists, delete the function below and import the real one.
 
 use serde_json::{json, Value};
 
-/// Stands where `xpl_cli::commands::build_index::describe_refs` will be: it takes a language summary.
+/// `describeRefs` of a language summary written as JSON.
 fn describe_refs(summary: Value) -> String {
-    unimplemented!("describe_refs is not ported: {summary}")
+    let info = serde_json::from_value(summary).expect("a language summary");
+    xpl_cli::commands::build_index::describe_refs(&info)
 }
 
 #[test]
-#[ignore = "needs xpl index (describe_refs of commands/build_index.rs)"]
 fn is_the_refs_kind_plus_the_tool_when_precise() {
     assert_eq!(
         describe_refs(json!({ "files": 3, "symbols": 1, "refs": "none" })),
@@ -37,7 +34,6 @@ fn is_the_refs_kind_plus_the_tool_when_precise() {
 }
 
 #[test]
-#[ignore = "needs xpl index (describe_refs of commands/build_index.rs)"]
 fn says_how_many_files_the_precise_tool_described_when_it_left_some_to_the_heuristic_resolver() {
     assert_eq!(
         describe_refs(json!({
