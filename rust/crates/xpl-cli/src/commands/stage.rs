@@ -1,9 +1,14 @@
-//! Port of `packages/cli/src/commands/stage.ts`. Only the spec is ported: `run` is still to do.
+//! Port of `packages/cli/src/commands/stage.ts`.
+
+use serde_json::json;
 
 use crate::args::{Args, OptionDef, PositionalSpec};
-use crate::command::{not_ported, CommandSpec};
+use crate::bundle_data::FilesChoice;
+use crate::command::CommandSpec;
 use crate::context::Ctx;
-use crate::errors::CliResult;
+use crate::errors::{CliError, CliResult};
+use crate::pr_checkout::outside_source_directory;
+use crate::stage::{stage_preview, stage_version, to_json, StageOptions};
 
 pub fn stage_command() -> CommandSpec {
     CommandSpec::new(
@@ -28,6 +33,73 @@ pub fn stage_command() -> CommandSpec {
     .positional(PositionalSpec::new("explainer"))
 }
 
-pub fn run(_ctx: &Ctx, _args: &Args) -> CliResult {
-    not_ported("stage")
+pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
+    // `args.str(name)` tested for truth: an empty value counts as not given
+    let given = |name: &str| args.str(name).filter(|value| !value.is_empty());
+    let Some(dir) = given("dir") else {
+        return Err(CliError::usage("missing --dir <outside-folder>"));
+    };
+    if given("pr-result").is_some() && (given("files").is_some() || given("note").is_some()) {
+        return Err(CliError::usage(
+            "--pr-result keeps its recorded files and note; do not pass --files or --note",
+        ));
+    }
+    let destination = outside_source_directory(ctx, dir)?;
+    let options = StageOptions {
+        files: args
+            .choice("files", &["referenced", "boundary", "all"])?
+            .and_then(FilesChoice::parse),
+        note: args.str("note"),
+        require_review: args.flag("require-review"),
+        pr_result: given("pr-result"),
+    };
+    let name = args.positional(0).unwrap_or_default();
+    let preview = stage_preview(ctx, name, &options)?;
+    if !preview.report.findings.is_empty() {
+        ctx.warn(&format!(
+            "{} reader warnings; inspect xpl ready for details.",
+            preview.report.warnings
+        ));
+    }
+    if !ctx.json {
+        let mut lines = vec!["Included source (what will be staged):".to_string()];
+        lines.extend(
+            preview
+                .included_source
+                .head
+                .iter()
+                .map(|file| format!("  head: {file}")),
+        );
+        lines.extend(
+            preview
+                .included_source
+                .base
+                .iter()
+                .map(|file| format!("  base: {file}")),
+        );
+        ctx.out(&lines.join("\n"));
+    }
+    if args.flag("preview") {
+        if ctx.json {
+            ctx.emit(json!({
+                "preview": true,
+                "destination": destination,
+                "readiness": to_json(&preview.report),
+                "includedSource": to_json(&preview.included_source),
+            }));
+        }
+        return Ok(0);
+    }
+    let result = stage_version(ctx, name, &destination, &options, &preview)?;
+    if ctx.json {
+        let mut data = to_json(&result);
+        data["includedSource"] = to_json(&preview.included_source);
+        ctx.emit(data);
+    } else {
+        ctx.out(&format!(
+            "Current: {}\nVersion retained: {}",
+            result.current, result.directory
+        ));
+    }
+    Ok(0)
 }

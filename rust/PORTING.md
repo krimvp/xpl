@@ -844,3 +844,16 @@ What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
   `note`, `todo` and `tick`: they hold the texts TypeScript prints.
 - **Comparison with TypeScript.** `tests/golden/draft.mts` records the calls and answers per corpus, and
   `tests/draft_golden.rs` replays them and compares the printed patches as text.
+
+### 30. `xpl pr create` and `finish` run the installed launcher directly
+
+Decision 12 makes `bin/xpl` of a Rust build an `sh` launcher. `pr-creation.ts` runs that file with
+`process.execPath`, so a Rust build runs it directly (`pr_creation::installed_command`), as `doctor` does. A
+user sees it in two places, and the differential test (`tests/differential_stage_pr.rs`) replaces both:
+
+- **The handoff.** `command` in `handoff.json` and the printed `invocation` start with the launcher, with no
+  Node path before it.
+- **A failed installed command** reads `<launcher> <subcommand> failed: …` where TypeScript writes
+  `<node> <launcher> failed: …`.
+
+Whoever ports a caller of the installed skill does the same: run `bin/xpl` itself, never with a Node path.
