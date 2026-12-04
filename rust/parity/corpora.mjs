@@ -58,20 +58,27 @@ export function commitAll(dir, message, day) {
   git(dir, ["commit", "-q", "--allow-empty", "-m", message], day);
 }
 
-/** Unpacks `HEAD:<subdir>` of the repository at `source` into `dest` (tracked files only). */
-function archive(source, dest, subdir) {
+/**
+ * The commit of each real repository that the corpus is cut from. xpl is pinned: this repository is the one
+ * under work, so its HEAD grows with the port, and a corpus that moves makes two runs incomparable.
+ */
+const PIN = { xpl: "569f0b9ad26ed1a332634c5ef751802e7cc7314e" };
+
+/** Unpacks `<ref>:<subdir>` of the repository at `source` into `dest` (tracked files only). */
+function archive(source, dest, subdir, ref = "HEAD") {
   mkdirSync(dest, { recursive: true });
   const strip = subdir ? subdir.split("/").length : 0;
   execFileSync(
     "sh",
     [
       "-c",
-      'git -C "$1" archive HEAD $3 | tar -x -C "$2" --strip-components=$4',
+      'git -C "$1" archive "$5" $3 | tar -x -C "$2" --strip-components=$4',
       "sh",
       source,
       dest,
       subdir ?? "",
       String(strip),
+      ref,
     ],
     { env: gitEnv(1), stdio: ["ignore", "ignore", "inherit"] },
   );
@@ -123,9 +130,10 @@ const real = (name) => ({
   big: true,
   available: () => existsSync(join(REAL[name], ".git")),
   build(dir) {
-    archive(REAL[name], dir);
+    const ref = PIN[name] ?? "HEAD";
+    archive(REAL[name], dir, undefined, ref);
     commitAll(dir, "base", 1);
-    return `${REAL[name]} at ${git(REAL[name], ["rev-parse", "--short", "HEAD"])}`;
+    return `${REAL[name]} at ${git(REAL[name], ["rev-parse", "--short", ref])}`;
   },
 });
 
