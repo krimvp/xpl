@@ -11,11 +11,13 @@
 //!   of one of the four kinds that is drawn here and has an end that is no text, no `provenance`, an
 //!   `anchors` that is no list, an anchor that is `null`, or a cached resolution without a range.
 //! - **A set is typed** and serialises to TypeScript's object, with the keys in the order TypeScript writes
-//!   them for that kind of set. A stored edge's `label` and `summary` that are no text read as JavaScript
+//!   them for that kind of set. A stored edge's `id`, `label` and `summary` that are no text read as JavaScript
 //!   prints them; an anchor's `file` too; its cached `startLine` that is no whole number reads as 0.
-//! - **Ids are text.** A concept's `related` that is no list reads as empty, and an entry of it that is no
-//!   text is left out.
+//! - **A concept's `related` is read as TypeScript iterates it**: a text is its characters, an entry of a list
+//!   that is no text is kept, and asking whether it is a node throws what `parseId` throws (see `Selected`);
+//!   a `related` that is neither a list nor a text nor `null` throws that it is not iterable.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use indexmap::{IndexMap, IndexSet};
@@ -29,7 +31,7 @@ use crate::ids::{element_id_for_symbol_id, parse_id, ParsedId};
 use crate::model::ExplainerModel;
 use crate::schema::{AnchorRole, FilePath, ResourceKind, ResourceResolution};
 use crate::string_enum;
-use crate::util::{arr, js_integer, js_string, js_truthy, str_field};
+use crate::util::{js_integer, js_string, js_truthy, str_field};
 use crate::Error;
 
 string_enum! {
@@ -160,9 +162,9 @@ fn target_files(id: &str, model: &ExplainerModel<'_>) -> Result<Vec<FilePath>, E
     Ok(out)
 }
 
-/// TypeScript's `parseId(target)` for an end of a stored edge, which can be anything: the id when it is
+/// TypeScript's `parseId(id)` for an end of a stored edge, which can be anything: the id when it is
 /// text, `None` for an array (it has an `indexOf` and names nothing), and the `TypeError` otherwise.
-fn end_id(end: Option<&Value>) -> Result<Option<&str>, Error> {
+pub(crate) fn end_id(end: Option<&Value>) -> Result<Option<&str>, Error> {
     match end {
         None => Err(Error::new(
             "Cannot read properties of undefined (reading 'indexOf')",
@@ -173,6 +175,46 @@ fn end_id(end: Option<&Value>) -> Result<Option<&str>, Error> {
         Some(Value::String(id)) => Ok(Some(id)),
         Some(Value::Array(_)) => Ok(None),
         Some(_) => Err(Error::new("id.indexOf is not a function")),
+    }
+}
+
+/// An entry of TypeScript's `selected`, a `Set` of the ids asked about and what the `related` of the concepts
+/// among them hold, compared as a `Set` compares (SameValueZero): text and other values that are no object by
+/// value, a list or an object by which entry of the file it is.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Selected<'v> {
+    Id(Cow<'v, str>),
+    /// The bits of the number, with -0 as 0.
+    Number(u64),
+    Bool(bool),
+    Null,
+    List(*const Value),
+    Object(*const Value),
+}
+
+impl<'v> Selected<'v> {
+    fn of(value: &'v Value) -> Selected<'v> {
+        match value {
+            Value::String(id) => Selected::Id(Cow::Borrowed(id)),
+            Value::Number(n) => Selected::Number((n.as_f64().unwrap_or(0.0) + 0.0).to_bits()),
+            Value::Bool(b) => Selected::Bool(*b),
+            Value::Null => Selected::Null,
+            Value::Array(_) => Selected::List(value),
+            Value::Object(_) => Selected::Object(value),
+        }
+    }
+
+    /// `model.hasNode(id)`: the id when it names a node. `parseId` throws for what has no `indexOf`; a list
+    /// has one and is no node.
+    fn node(&self, model: &ExplainerModel<'_>) -> Result<Option<&str>, Error> {
+        match self {
+            Selected::Id(id) => Ok(has_node(model, id)?.then_some(id.as_ref())),
+            Selected::List(_) => Ok(None),
+            Selected::Null => Err(Error::new(
+                "Cannot read properties of null (reading 'indexOf')",
+            )),
+            _ => Err(Error::new("id.indexOf is not a function")),
+        }
     }
 }
 
@@ -276,20 +318,41 @@ pub fn related_files<S: AsRef<str>>(
         .filter(|range| range.role == Some(AnchorRole::Config))
         .map(|range| range.file.as_str())
         .collect();
-    let mut selected: IndexSet<&str> = ids.iter().map(AsRef::as_ref).collect();
+    let mut selected: IndexSet<Selected<'_>> = ids
+        .iter()
+        .map(|id| Selected::Id(Cow::Borrowed(id.as_ref())))
+        .collect();
     for id in ids {
-        let related = model.concept(id.as_ref()).and_then(|c| c.get("related"));
-        selected.extend(arr(related).iter().filter_map(Value::as_str));
+        // `for (const related of model.concept(id)?.related ?? [])`
+        match model.concept(id.as_ref()).and_then(|c| c.get("related")) {
+            None | Some(Value::Null) => {}
+            Some(Value::Array(related)) => selected.extend(related.iter().map(Selected::of)),
+            Some(Value::String(text)) => selected.extend(
+                text.chars()
+                    .map(|c| Selected::Id(Cow::Owned(c.to_string()))),
+            ),
+            Some(other) => {
+                let what = match other {
+                    Value::Number(_) => format!("number {}", js_string(Some(other))),
+                    Value::Bool(_) => format!("boolean {}", js_string(Some(other))),
+                    _ => "object".to_string(),
+                };
+                return Err(Error::new(format!(
+                    "{what} is not iterable (cannot read property Symbol(Symbol.iterator))"
+                )));
+            }
+        }
     }
     // `[...selected].some((id) => id === target || (hasNode(id) && hasNode(target) && subtreeContains(id, target)))`
     let contains = |target: &str| -> Result<bool, Error> {
         for id in &selected {
-            if *id == target
-                || (has_node(model, id)?
-                    && has_node(model, target)?
-                    && model.subtree_contains(id, target))
-            {
+            if matches!(id, Selected::Id(id) if id == target) {
                 return Ok(true);
+            }
+            if let Some(id) = id.node(model)? {
+                if has_node(model, target)? && model.subtree_contains(id, target) {
+                    return Ok(true);
+                }
             }
         }
         Ok(false)
@@ -297,13 +360,14 @@ pub fn related_files<S: AsRef<str>>(
     // The same for an end of a stored edge, which can be anything.
     let contains_end = |end: Option<&Value>| -> Result<bool, Error> {
         for id in &selected {
-            if end.and_then(Value::as_str) == Some(*id) {
+            if end.map(Selected::of).as_ref() == Some(id) {
                 return Ok(true);
             }
-            if has_node(model, id)?
-                && end_is_node(model, end)?.is_some_and(|target| model.subtree_contains(id, target))
-            {
-                return Ok(true);
+            if let Some(id) = id.node(model)? {
+                if end_is_node(model, end)?.is_some_and(|target| model.subtree_contains(id, target))
+                {
+                    return Ok(true);
+                }
             }
         }
         Ok(false)
@@ -374,8 +438,9 @@ pub fn related_files<S: AsRef<str>>(
         };
         let outgoing = contains_end(from)? || configured_file(from)?;
         let incoming = contains_end(to)? || configured_file(to)?;
-        let edge_id = str_field(edge, "id").unwrap_or_default();
-        let named = selected.contains(edge_id);
+        let named = edge
+            .get("id")
+            .is_some_and(|id| selected.contains(&Selected::of(id)));
         if !named && !outgoing && !incoming {
             continue;
         }
@@ -424,7 +489,7 @@ pub fn related_files<S: AsRef<str>>(
             Some(_) => RelatedResolution::Annotated,
         };
         result.push(RelatedFileSet {
-            id: edge_id.to_string(),
+            id: text_of(edge.get("id")),
             kind,
             label,
             files,

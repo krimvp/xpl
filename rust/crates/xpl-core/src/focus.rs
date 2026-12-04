@@ -19,8 +19,8 @@
 //!   (as in anchors.rs); a cached `startLine` or `endLine`, or a `span.from` or `span.to`, that is no whole
 //!   number reads as 0, and a cached column that is no whole number is left out. Two ranges of one
 //!   element that differ only in such junk are one range here.
-//! - **An edge with `via`** whose `from`, `to` or a `via` entry is no text: that end holds no code.
-//!   TypeScript throws a `TypeError` there when the index has a reference to test against it.
+//! - **An edge with `via`** whose `from`, `to` or a `via` entry is no text: that hop holds no code, and gives
+//!   the `TypeError` TypeScript throws when the index has a reference to test against it.
 //! - **`base_anchor_focus`** skips an anchor that is `null`, where TypeScript throws.
 //! - **Nested groups are walked from a list**, not by recursion (Decision 7): a chain of groups, each a
 //!   member of the one before, gives its ranges however long it is, where TypeScript overflows its stack.
@@ -37,7 +37,8 @@ use crate::graph::{
     DerivedGraph, EdgeAnchor,
 };
 use crate::ids::{edge_to_ref_kind, element_id_for_symbol_id, parse_id, ParsedId};
-use crate::model::{ElementRef, ExplainerModel, ModelNode, STACK_OVERFLOW_MESSAGE};
+use crate::model::{CodeLocation, ElementRef, ExplainerModel, ModelNode, STACK_OVERFLOW_MESSAGE};
+use crate::related_files::end_id;
 use crate::schema::{
     Anchor, AnchorAt, AnchorRole, AnchorStatus, EdgeKind, ElementId, FilePath, NodeKind, Range,
     Reference,
@@ -216,7 +217,7 @@ fn own_focus<'m, 'a>(
                 return Ok(Found::Ranges(
                     match opts.derived_edges.and_then(|edges| edges.get(id)) {
                         Some(known) => edge_anchor_ranges(&known.anchors, owner, model),
-                        None => typed_anchor_ranges(&via_anchors_of(edge, model), owner, model),
+                        None => typed_anchor_ranges(&via_anchors_of(edge, model)?, owner, model),
                     },
                 ));
             }
@@ -237,18 +238,56 @@ fn own_focus<'m, 'a>(
     }))
 }
 
-/// `viaAnchors(edge, model)` for a stored edge as the file holds it: an end that is no text holds no code.
-fn via_anchors_of(edge: &Value, model: &ExplainerModel<'_>) -> Vec<Anchor> {
-    let mut path: Vec<Option<&str>> = vec![str_field(edge, "from")];
-    path.extend(arr(edge.get("via")).iter().map(Value::as_str));
-    path.push(str_field(edge, "to"));
+/// `viaAnchors(edge, model)` for a stored edge as the file holds it. A hop with an end that is no text holds no
+/// code, and throws what TypeScript throws for it (see [`junk_hop`]).
+fn via_anchors_of(edge: &Value, model: &ExplainerModel<'_>) -> Result<Vec<Anchor>, Error> {
+    let mut path: Vec<Option<&Value>> = vec![edge.get("from")];
+    path.extend(arr(edge.get("via")).iter().map(Some));
+    path.push(edge.get("to"));
     let mut refs: Vec<&Reference> = Vec::new();
     for hop in path.windows(2) {
-        if let (Some(a), Some(b)) = (hop[0], hop[1]) {
-            refs.extend(hop_refs(model, a, b));
+        match (
+            hop[0].and_then(Value::as_str),
+            hop[1].and_then(Value::as_str),
+        ) {
+            (Some(a), Some(b)) => refs.extend(hop_refs(model, a, b)),
+            _ => junk_hop(model, hop[0], hop[1])?,
         }
     }
-    derived_edge_anchors(&refs, model.index)
+    Ok(derived_edge_anchors(&refs, model.index))
+}
+
+/// What `hopRefs(model, a, b)` throws when `a` or `b` is no text. `containsCode` hands the end to `parseId`,
+/// which throws for what has no `indexOf` (a list has one, and contains nothing). It is asked about `a` for
+/// every reference from a symbol of a known file, and about `b` only for one whose `from` is inside `a` and
+/// whose `to` is in a known file.
+fn junk_hop(model: &ExplainerModel<'_>, a: Option<&Value>, b: Option<&Value>) -> Result<(), Error> {
+    let index = model.index;
+    let refs = index.refs();
+    let known = |id: &str| index.file_of_symbol_id(id).is_some();
+    let a = match end_id(a) {
+        Ok(Some(a)) => a,
+        Ok(None) => return Ok(()),
+        Err(error) if refs.iter().any(|r| known(&r.from)) => return Err(error),
+        Err(_) => return Ok(()),
+    };
+    let Err(error) = end_id(b) else {
+        return Ok(());
+    };
+    let inside_a = |id: &str| {
+        index.file_of_symbol_id(id).is_some_and(|file| {
+            let at = CodeLocation {
+                file,
+                symbol: index.symbol(id).map(|sym| sym.path.as_str()),
+                range: None,
+            };
+            model.contains_code(a, &at)
+        })
+    };
+    if refs.iter().any(|r| inside_a(&r.from) && known(&r.to)) {
+        return Err(error);
+    }
+    Ok(())
 }
 
 /// Ranges of stored anchors.
