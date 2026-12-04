@@ -1,27 +1,27 @@
-//! Port of the `xpl resolve` tests of `packages/cli/test/status-resolve.test.ts`. The tests there that check
-//! `xpl status` alone belong to the port of `status`; the ones that mix `status`, `apply` and `resolve` are
-//! here, ignored until those commands are ported.
+//! Port of the `xpl resolve` tests of `packages/cli/test/status-resolve.test.ts`, and of the ones that mix
+//! `status`, `apply` and `resolve`. The tests there that check `xpl status` alone are in `status_resolve.rs`.
 //!
-//! `xpl new`, `xpl apply` and `xpl index` are not ported yet: the starting state is made by the TypeScript CLI.
+//! `xpl index` is not ported yet: the starting state is indexed by the TypeScript CLI.
 
 mod common;
 
 use std::sync::LazyLock;
 
 use common::{
-    build_index, clone_dir, edit_file, indexed_copy, invoke, patch_path, read_file, read_json, xpl,
-    xpl_ts, InvokeOptions,
+    apply_stdin, build_index, clone_dir, edit_file, indexed_copy, invoke, patch_path, read_file,
+    read_json, xpl, xpl_json, InvokeOptions,
 };
+use serde_json::json;
 
 const EXPLAINER: &str = ".explainer/demo.explainer.json";
 
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = indexed_copy("ts-jobrunner");
     assert_eq!(
-        xpl_ts(&demo, &["new", "demo", "--title", "Job runner"]).code,
+        xpl(&demo, &["new", "demo", "--title", "Job runner"]).code,
         0
     );
-    assert_eq!(xpl_ts(&demo, &["apply", "demo", &patch_path()]).code, 0);
+    assert_eq!(xpl(&demo, &["apply", "demo", &patch_path()]).code, 0);
     demo
 });
 
@@ -30,21 +30,126 @@ fn reindex(dir: &str) {
     assert_eq!(result.code, 0, "{}", result.err);
 }
 
+/// The skill's flow after the code changed: index, then resolve --write (status reads what that saved).
+fn regenerate(dir: &str) {
+    reindex(dir);
+    let result = xpl(dir, &["resolve", "demo", "--write"]);
+    assert_eq!(result.code, 0, "{}", result.err);
+}
+
+fn requeue_edit(text: &str) -> String {
+    text.replacen(
+        "await this.queue.requeue(",
+        "await this.queue.requeueLater(",
+        1,
+    )
+}
+
 // ─── xpl status: drifted steps name their view ──────────────────────────────────────────────────
 
 #[test]
-#[ignore = "needs xpl status"]
-fn status_and_resolve_print_dispatch_3_step_in_view_dispatch() {}
+fn status_and_resolve_print_dispatch_3_step_in_view_dispatch() {
+    let dir = clone_dir(&DEMO);
+    edit_file(&dir, "src/runner.ts", requeue_edit);
+    regenerate(&dir);
+    for command in ["status", "resolve"] {
+        let out = xpl(&dir, &[command, "demo"]).out;
+        assert!(
+            out.contains("  dispatch:3  (step in view:dispatch)"),
+            "{command}: {out}"
+        );
+    }
+    let json = xpl_json(&dir, &["resolve", "demo"]).json;
+    let drifted = json["drifted"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["elementId"] == "dispatch:3")
+        .unwrap();
+    assert_eq!(drifted["view"], "view:dispatch");
+}
 
 // ─── a renamed symbol: Runner.dispatch becomes Runner.run ───────────────────────────────────────
 
-#[test]
-#[ignore = "needs xpl status"]
-fn resolve_validate_and_status_all_suggest_runner_run_as_an_id_and_as_anchor_fields() {}
+static RENAMED: LazyLock<String> = LazyLock::new(|| {
+    let dir = clone_dir(&DEMO);
+    edit_file(&dir, "src/runner.ts", |text| {
+        text.replacen("async dispatch(", "async run(", 1)
+    });
+    regenerate(&dir);
+    dir
+});
 
 #[test]
-#[ignore = "needs xpl apply"]
-fn the_patch_that_follows_the_rename_is_accepted_and_the_same_patch_with_the_old_name_is_not() {}
+fn resolve_validate_and_status_all_suggest_runner_run_as_an_id_and_as_anchor_fields() {
+    let dir = clone_dir(&RENAMED);
+    let both =
+        r#"sym:src/runner.ts#Runner.run (anchor: file: "src/runner.ts", symbol: "Runner.run""#;
+    // the anchor of the overlay is a whole symbol: found by its size
+    let resolve = xpl(&dir, &["resolve", "demo"]);
+    assert!(
+        resolve.out.contains(&format!("Did you mean: {both})")),
+        "{}",
+        resolve.out
+    );
+    // the anchors that were spans: found by their text, with the offsets they have in Runner.run
+    assert!(resolve.out.contains(&format!(
+        "the anchored lines now sit in {both}, span: {{from: 34, to: 36}})"
+    )));
+    let validate = xpl(&dir, &["validate", "demo"]);
+    assert_eq!(validate.code, 1);
+    assert!(validate.out.contains(both));
+    // the ids that pointed at the old symbol (participants, step ends, the overlay) get the id form
+    let status = xpl(&dir, &["status", "demo"]);
+    assert!(status.out.contains("broken references"));
+    assert!(status
+        .out
+        .contains("Did you mean: sym:src/runner.ts#Runner.run?"));
+    assert!(status.out.contains(both));
+    // and it is the first candidate everywhere
+    let json = xpl_json(&dir, &["status", "demo"]).json;
+    for issue in json["broken"].as_array().unwrap() {
+        assert!(
+            issue["message"].as_str().unwrap().contains("Runner.run"),
+            "{}",
+            issue["path"]
+        );
+    }
+}
+
+#[test]
+fn the_patch_that_follows_the_rename_is_accepted_and_the_same_patch_with_the_old_name_is_not() {
+    let stale = apply_stdin(
+        &clone_dir(&RENAMED),
+        &json!({
+            "concepts": [{
+                "id": "concept:retry-policy",
+                "anchors": [{ "file": "src/runner.ts", "symbol": "Runner.dispatch", "find": "await this.queue.requeue(", "role": "call-site" }],
+            }],
+        }),
+        &[],
+    );
+    assert_eq!(stale.code, 1);
+    assert!(stale
+        .out
+        .contains(r#"symbol "Runner.dispatch" not found in src/runner.ts"#));
+    assert!(stale
+        .out
+        .contains("Did you mean: sym:src/runner.ts#Runner.run (anchor: file:"));
+    let fixed = apply_stdin(
+        &clone_dir(&RENAMED),
+        &json!({
+            "concepts": [{
+                "id": "concept:retry-policy",
+                "anchors": [{ "file": "src/runner.ts", "symbol": "Runner.run", "find": "await this.queue.requeue(", "role": "call-site" }],
+                // the concept was touched, so the ids it holds must be right too
+                "related": ["sym:src/runner.ts#Runner.run", "file:src/queue.ts"],
+            }],
+        }),
+        &[],
+    );
+    assert_eq!(fixed.code, 0, "{}", fixed.out);
+}
 
 // ─── xpl resolve --write on a stale index ───────────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
-//! Port of `packages/cli/test/single-guide-default.test.ts`. Every test runs `lint`, `ready`, `status`,
-//! `bundle` and `draft` besides the commands ported so far, so each is ignored until those are ported.
-//! `xpl new` runs in the TypeScript CLI until it is ported.
+//! Port of `packages/cli/test/single-guide-default.test.ts`. The first three tests run `bundle` and `draft`
+//! besides the commands ported so far, so each is ignored until those are ported.
+//! `xpl index` runs in the TypeScript CLI until it is ported.
 
 mod common;
 
@@ -23,7 +23,7 @@ const READS: [&[&str]; 8] = [
 // ─── commands with no explainer argument ────────────────────────────────────────────────────────
 
 #[test]
-#[ignore = "needs xpl lint, ready, status, bundle, draft"]
+#[ignore = "needs xpl bundle, draft"]
 fn uses_the_only_explainer_and_reports_which_one_was_selected() {
     let dir = indexed_copy("ts-jobrunner");
     assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
@@ -51,7 +51,7 @@ fn uses_the_only_explainer_and_reports_which_one_was_selected() {
 }
 
 #[test]
-#[ignore = "needs xpl lint, ready, status, bundle, draft"]
+#[ignore = "needs xpl bundle, draft"]
 fn lists_choices_when_several_explainers_exist() {
     let dir = indexed_copy("ts-jobrunner");
     assert_eq!(xpl_ts(&dir, &["new", "alpha"]).code, 0);
@@ -65,7 +65,7 @@ fn lists_choices_when_several_explainers_exist() {
 }
 
 #[test]
-#[ignore = "needs xpl lint, ready, status, bundle, draft"]
+#[ignore = "needs xpl bundle, draft"]
 fn points_to_creation_when_there_is_no_explainer() {
     let dir = indexed_copy("ts-jobrunner");
     for argv in READS {
@@ -76,10 +76,9 @@ fn points_to_creation_when_there_is_no_explainer() {
 }
 
 #[test]
-#[ignore = "needs xpl new, apply"]
 fn keeps_the_commands_that_create_or_patch_a_guide_explicit() {
     let dir = indexed_copy("ts-jobrunner");
-    assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "demo"]).code, 0);
     for argv in [&["apply"][..], &["new"]] {
         let result = xpl(&dir, argv);
         assert_eq!(result.code, 2, "{}", argv[0]);
