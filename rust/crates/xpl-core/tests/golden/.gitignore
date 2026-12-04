@@ -8,3 +8,4 @@ outside/
 xpl.focus.json
 xpl.validate.json
 xpl.lint.json
+xpl.readiness.json

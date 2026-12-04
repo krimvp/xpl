@@ -7664,3 +7664,374 @@ afterAll(() => flush(${JSON.stringify(calls)}));`,
   }
 }
 
+
+// ─── Added with readiness.rs and bundle.rs ──────────────────────────────────────────────────────
+//
+// readiness.cases.json  values    long values (over 300 characters of JSON) the other sections share, once each:
+//                                 a value `{"$v": n}` anywhere below stands for `values[n]`
+//                       calls     the calls of checkReadiness, artifactIdentity, viewContentStatuses,
+//                                 serializeBundle, injectBundle and parseBundle that the unit tests of packages/core
+//                                 (all of them) and packages/cli (the first three of each function in each file)
+//                                 make, recorded by running them, with what each read and answered
+//                       live      checkReadiness of the live guides of `live/<fixture>.json` (they carry a change)
+//                       parse     parseBundle of pages a hand can make, and Date.parse of `createdAt` texts
+// <name>.readiness.json the committed explainers: identity, view statuses, readiness with three readers, before
+//                       and after their anchors are re-resolved (as `xpl ready` does), of explainers changed one
+//                       field at a time, and the bundle written plain and packed and read back
+//
+// `XPL_READINESS_RECORDED=<file>` replays calls recorded by an earlier run instead of running the tests again.
+
+const READY_LONG = 300;
+
+/** The JSON of `value` with every long part put in `table` (`{"$v": n}`); equal parts share one entry. */
+function readyShare(table: { index: Map<string, number>; values: unknown[] }) {
+  const share = (value: unknown): unknown => {
+    let out = value;
+    if (Array.isArray(value)) out = value.map(share);
+    else if (isObject(value)) out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, share(v)]));
+    const text = JSON.stringify(out);
+    if (text === undefined || text.length <= READY_LONG) return out;
+    let at = table.index.get(text);
+    if (at === undefined) {
+      at = table.values.length;
+      table.values.push(out);
+      table.index.set(text, at);
+    }
+    return { $v: at };
+  };
+  return share;
+}
+
+/** Runs the unit tests of core and cli with the functions of readiness.ts and bundle.ts wrapped; one call a line. */
+async function recordReadinessCalls(): Promise<any[]> {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  let text: string;
+  if (process.env.XPL_READINESS_RECORDED) text = readFileSync(process.env.XPL_READINESS_RECORDED, "utf8");
+  else {
+    const dir = mkdtempSync(join(tmpdir(), "xpl-readiness-"));
+    try {
+      writeFileSync(
+        join(dir, "setup.ts"),
+        `import { vi, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const { repo } = vi.hoisted(() => ({ repo: process.env.XPL_REPO! }));
+const record = (fn: string, data: Record<string, unknown>) => {
+  const state = expect.getState();
+  const file = state.testPath ? state.testPath.slice(repo.length + 1) : "(outside a test)";
+  appendFileSync(process.env.XPL_READINESS_CALLS!, JSON.stringify({ fn, file, test: state.currentTestName ?? null, ...data }) + "\\n");
+};
+const outcome = (run: () => unknown): [unknown, Record<string, unknown>] => {
+  try { const r = run(); return [r, { result: JSON.parse(JSON.stringify(r) ?? "null") }]; } catch (e) { return [e, { throws: String((e as Error)?.message) }]; }
+};
+const pass = (value: unknown, answer: Record<string, unknown>) => { if (answer.throws !== undefined) throw value; return value; };
+const copy = (value: unknown) => JSON.parse(JSON.stringify(value) ?? "null");
+vi.mock(process.env.XPL_REPO + "/packages/core/src/readiness.ts", async (importOriginal) => {
+  const orig: any = await importOriginal();
+  const anchors: any = await import(repo + "/packages/core/src/anchors.ts");
+  const im: any = await import(repo + "/packages/core/src/index-model.ts");
+  return {
+    ...orig,
+    checkReadiness(explainer: any, index: any, source: any, options: any) {
+      const cache = anchors.toTextCache(source);
+      const texts: Record<string, string | null> = {};
+      const at: Record<string, string | null> = {};
+      const read = cache.getText, readAt = cache.getTextAt;
+      const recorded = new anchors.TextCache(
+        (file: string) => { const text = read(file); texts[file] = text ?? null; return text; },
+        readAt === undefined ? undefined : (commit: string, file: string) => { const text = readAt(commit, file); at[commit + "\\0" + file] = text ?? null; return text; },
+      );
+      const before = copy(explainer);
+      const [value, answer] = outcome(() => orig.checkReadiness(explainer, index, recorded, options));
+      record("checkReadiness", { explainer: before, index: im.asIndexModel(index).index, options: options ?? null, texts, at: readAt === undefined ? null : at, ...answer });
+      return pass(value, answer);
+    },
+    artifactIdentity(explainer: any, index: any) {
+      const [value, answer] = outcome(() => orig.artifactIdentity(explainer, index));
+      record("artifactIdentity", { explainer: copy(explainer), index: copy(index), ...answer });
+      return pass(value, answer);
+    },
+    viewContentStatuses(model: any) {
+      const [value, answer] = outcome(() => orig.viewContentStatuses(model));
+      record("viewContentStatuses", { explainer: copy(model.explainer), index: model.index.index, ...answer });
+      return pass(value, answer);
+    },
+  };
+});
+vi.mock(process.env.XPL_REPO + "/packages/core/src/bundle.ts", async (importOriginal) => {
+  const orig: any = await importOriginal();
+  return {
+    ...orig,
+    serializeBundle(bundle: any, options?: any) {
+      const input = copy(bundle);
+      const [value, answer] = outcome(() => orig.serializeBundle(bundle, options));
+      record("serializeBundle", { bundle: input, options: options ?? null, ...answer });
+      return pass(value, answer);
+    },
+    injectBundle(html: string, bundle: any, options?: any) {
+      const input = copy(bundle);
+      const [value, answer] = outcome(() => orig.injectBundle(html, bundle, options));
+      record("injectBundle", { html, bundle: input, options: options ?? null, ...answer });
+      return pass(value, answer);
+    },
+    parseBundle(text: string) {
+      const [value, answer] = outcome(() => orig.parseBundle(text));
+      record("parseBundle", { text, ...answer });
+      return pass(value, answer);
+    },
+  };
+});
+`,
+      );
+      writeFileSync(
+        join(dir, "vitest.config.mjs"),
+        `export default { test: { root: process.env.XPL_REPO, include: ["packages/core/test/**/*.test.ts", "packages/cli/test/**/*.test.ts"], setupFiles: [${json(join(dir, "setup.ts"))}], environment: "node", testTimeout: 180000, hookTimeout: 180000 } };\n`,
+      );
+      const calls = join(dir, "calls.jsonl");
+      writeFileSync(calls, "");
+      try {
+        execFileSync("npx", ["vitest", "run", "--config", join(dir, "vitest.config.mjs")], {
+          cwd: repo,
+          env: { ...process.env, XPL_REPO: repo, XPL_READINESS_CALLS: calls },
+          stdio: ["ignore", "ignore", "inherit"],
+        });
+      } catch {
+        // a failing test still made its calls; the calls are what is kept
+      }
+      text = readFileSync(calls, "utf8");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const byFile = new Map<string, any[]>();
+  // the test files run side by side: each file's calls are in order, the files are not
+  for (const line of text.split("\n")) {
+    if (line === "") continue;
+    const call = JSON.parse(line);
+    const key = `${call.file}\0${call.fn}`;
+    byFile.set(key, [...(byFile.get(key) ?? []), call]);
+  }
+  return [...byFile.keys()].sort().flatMap((key) => {
+    const calls = byFile.get(key)!;
+    return key.startsWith("packages/cli/") ? calls.slice(0, 3) : calls;
+  });
+}
+
+/** `/<script id="xpl-data"[^>]*>([\s\S]*?)<\/script>/` of a page. */
+const readyScript = (html: string): string | undefined =>
+  /<script id="xpl-data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1];
+
+/** Longer answers are carried as their hash (`XPL_GOLDEN_WHOLE=1000000` keeps them whole, to read a difference). */
+const READY_WHOLE = Number(process.env.XPL_GOLDEN_WHOLE ?? CARRY_WHOLE);
+/** What a call answers as a golden file carries it: the value or `{ throws }`, long ones as their hash. */
+const readyAnswer = (make: () => unknown, limit = READY_WHOLE): unknown =>
+  carry(safe(make), process.env.XPL_GOLDEN_WHOLE ? READY_WHOLE : limit);
+
+/** The options of `checkReadiness` the real explainers are checked with. */
+const READY_OPTIONS: Record<string, unknown>[] = [
+  { scope: "workspace" },
+  { scope: "embedded-snapshot", decisionNote: "  The empty box is intentional.  ", requireReview: true },
+  { scope: "workspace", sourceWarning: "the index is older than the working tree" },
+];
+
+{
+  const table = { index: new Map<string, number>(), values: [] as unknown[] };
+  const share = readyShare(table);
+  const recorded = await recordReadinessCalls();
+  // a page read back: by the call that wrote it, when that call is kept
+  const scripts = new Map<string, number>();
+  const calls: unknown[] = [];
+  let skipped = 0;
+  for (const call of recorded) {
+    const texts = Object.values(call.texts ?? {}) as (string | null)[];
+    // a test of oversized files reads a text of megabytes: such a call is left out
+    if (texts.some((text) => text !== null && text.length > 200_000)) {
+      skipped++;
+      continue;
+    }
+    const { fn, file, test, result, throws, ...args } = call;
+    const answer = throws !== undefined ? { throws } : carry(result, READY_WHOLE);
+    if (fn === "injectBundle" && throws === undefined) {
+      const script = readyScript(result);
+      if (script !== undefined && !scripts.has(script)) scripts.set(script, calls.length);
+    }
+    if (fn === "parseBundle" && scripts.has(args.text)) args.text = { fromInject: scripts.get(args.text) };
+    calls.push(share({ fn, file, test, ...args, answer }));
+  }
+
+  // the live guides of three fixtures: the code at head, and the code of the base read as none or as the head's
+  const live: unknown[] = [];
+  for (const name of readdirSync(join(out, "live")).filter((f) => /^[\w-]+\.json$/.test(f) && !f.endsWith(".patch.json")).sort()) {
+    const kept = JSON.parse(readFileSync(join(out, "live", name), "utf8"));
+    const [index, texts] = [kept.index[0], kept.texts[0]];
+    const m = new core.IndexModel(index);
+    kept.guides.forEach((guide: any, g: number) => {
+      for (const base of ["none", "head"]) {
+        const reader = new core.TextCache(
+          (file: string) => texts[file],
+          (commit: string, file: string) => (base === "head" && commit === guide.explainer.change?.base ? texts[file] : undefined),
+        );
+        live.push({
+          live: name,
+          guide: g,
+          base,
+          answer: readyAnswer(() => core.checkReadiness(guide.explainer, m.index, reader, { scope: "workspace", requireReview: true })),
+          statuses: readyAnswer(() => core.viewContentStatuses(new core.ExplainerModel(guide.explainer, m))),
+        });
+      }
+    });
+  }
+
+  // pages a hand can make
+  const page = { schema: core.BUNDLE_SCHEMA, explainer: { title: "x" }, index: {}, files: {} };
+  const version = (over: Record<string, unknown>) => ({
+    version: "version-a",
+    createdAt: "2026-10-05T00:00:00.000Z",
+    commits: { index: "commit" },
+    identity: { explainerHash: "hash", sourceHash: "source" },
+    includedSource: { head: ["a.ts"], base: [] },
+    ...over,
+  });
+  const published = (current: unknown, previous: unknown[] = [], over: Record<string, unknown> = {}) => ({ ...page, publication: { current, previous }, ...over });
+  const snapshot = (over: Record<string, unknown>) => ({ guideId: "other", explainer: { title: "y" }, index: { a: 1 }, files: {}, ...over });
+  const feedback = { schema: core.FEEDBACK_SCHEMA, requests: [] };
+  const odd: unknown[] = [
+    "[]", "null", "5", '"x"', "{}", '{"schema":5}', '{"schema":[1,2]}', '{"schema":{}}', '{"schema":null}',
+    page, { ...page, extra: [1, { b: 2 }], "1": "first" },
+    { ...page, launch: "?mode=present" }, { ...page, launch: 5 }, { ...page, launch: null },
+    { ...page, feedback }, { ...page, feedback: { schema: "nope", requests: [] } }, { ...page, feedback: null },
+    { ...page, feedback: { ...feedback, requests: [{ id: "r1" }] } },
+    published(version({})), published(version({}), [version({ version: "version-b" })]),
+    published(version({}), [version({})]), published(version({}), "x" as any), published(null), published(5),
+    { ...page, publication: null }, { ...page, publication: "x" },
+    published(version({}), [], { server: { api: "/api" } }), published(version({}), [], { server: null }), published(version({}), [], { server: "" }),
+    ...["unchecked", "current", "out-of-date", "reviewed", 5].map((status) => published(version({ review: { status, required: false } }))),
+    published(version({ review: null })), published(version({ review: "x" })), published(version({ review: {} })),
+    ...[{ version: 5 }, { version: "version-" }, { version: "Version-a" }, { version: "version-a_b-C9" }, { createdAt: 5 }, { createdAt: "yesterday" },
+      { commits: null }, { commits: { index: 5 } }, { commits: "x" }, { identity: null }, { identity: { explainerHash: "h" } },
+      { identity: { explainerHash: "h", sourceHash: 1 } }, { includedSource: { head: [], base: [5] } }, { includedSource: { head: "a" , base: [] } },
+      { includedSource: null }].map((over) => published(version(over))),
+    published(0), published(""), published([]),
+    { ...page, guides: "x" }, { ...page, guides: {} }, { ...page, guides: [] }, { ...page, guides: [null] }, { ...page, guides: [5] },
+    { ...page, guides: [snapshot({})] }, { ...page, guides: [snapshot({}), snapshot({})] }, { ...page, guides: [snapshot({ guideId: "current" })] },
+    { ...page, guideId: "x", guides: [snapshot({ guideId: "current" })] }, { ...page, guideId: 5, guides: [snapshot({ guideId: "5" })] },
+    { ...page, guideId: null, guides: [snapshot({ guideId: "current" })] }, { ...page, guides: [snapshot({ guideId: "" })] },
+    { ...page, guides: [snapshot({ guideId: 5 })] }, { ...page, guides: [snapshot({ files: [] })] }, { ...page, guides: [snapshot({ files: null })] },
+    { ...page, guides: [snapshot({ files: "x" })] }, { ...page, guides: [snapshot({ index: 0 })] }, { ...page, guides: [snapshot({ explainer: "" })] },
+    { ...page, guides: [snapshot({ server: null })] }, { ...page, guides: [snapshot({ guides: null })] },
+    { ...page, guides: [snapshot({ feedback })] }, { ...page, guides: [snapshot({ feedback: 5 })] },
+    { ...page, guides: [snapshot({ index: core.packIndex(JSON.parse(readFileSync(join(out, "ts-jobrunner.index.json"), "utf8"))) })] },
+  ];
+  const parse = odd.map((input) => {
+    const text = typeof input === "string" ? input : JSON.stringify(input);
+    return { text, answer: readyAnswer(() => core.parseBundle(text)) };
+  });
+  const dates = [
+    "2026", "2026-10", "2026-10-04", "2026-10-04T12:00", "2026-10-04T12:00:00", "2026-10-04T12:00:00Z", "2026-10-04T12:00:00.5Z",
+    "2026-10-04T12:00:00.123456789Z", "2026-10-04t12:00:00z", "2026-10-04T12:00:00+02:00", "2026-10-04T12:00:00-23:59",
+    "2026-10-04T12:00:00+24:00", "2026-10-04T12:00:00+23:60", "2026-02-30", "2026-02-31T00:00:00Z", "2026-02-32", "2026-13-01",
+    "2026-00-10", "2026-10-00", "2026-10-04T24:00:00Z", "2026-10-04T24:00:00.000Z", "2026-10-04T24:00:00.001Z", "2026-10-04T24:01Z",
+    "2026-10-04T23:60Z", "2026-10-04T12:00:60Z", "2026-10-04T12Z", "2026-10-04T12:00:00.Z", "2026-10-04Z", "2026Z",
+    "+275760-09-13T00:00:00Z", "+275760-09-13T00:00:00.001Z", "-271821-04-20T00:00:00Z", "-271821-04-19T23:59:59.999Z",
+    "+002026-10-04", "-002026-10-04T00:00:00Z", "2026-10-04T12:00:00Zjunk", "2026-10-04T12:00:00 ", "x", "", "version",
+    "2026-10-05T00:00:00.000Z", "\t2026-10-04", "2026-10-4", "20261004",
+  ];
+  write("readiness.cases.json", {
+    values: table.values,
+    // { fn, file, test, ...arguments, answer }: an answer is the result or { throws }, a long one { digest }
+    calls,
+    // { live, guide, base, answer, statuses }
+    live,
+    // [text, answer]
+    parse: parse.map(({ text, answer }) => [text, answer]),
+    // [text, Number.isFinite(Date.parse(text))]
+    dates: dates.map((text) => [text, Number.isFinite(Date.parse(text))]),
+    skipped: [skipped],
+  });
+
+  for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+    if (explainerPath === undefined) continue;
+    let indexText: string;
+    try {
+      indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+    } catch {
+      continue; // xpl's own index is only there after a full `regenerate.sh`
+    }
+    const text = readFileSync(join(repo, explainerPath), "utf8");
+    const explainer = JSON.parse(text);
+    const index = JSON.parse(indexText);
+    const m = new core.IndexModel(index);
+    const real: Record<string, string> = {};
+    for (const file of m.files as any[]) {
+      try {
+        const found = readFileSync(join(repo, root, file.path), "utf8");
+        if (core.hashText(found) === file.hash) real[file.path] = found;
+      } catch {
+        // not in this checkout
+      }
+    }
+    const READERS: Record<string, (file: string) => string | undefined> = {
+      real: (file) => real[file],
+      none: () => undefined,
+      shifted: (file) => (real[file] === undefined ? undefined : SHIFT_LINE + real[file]),
+    };
+    const big = name === "xpl";
+    const readiness: unknown[] = [];
+    let ms = Infinity;
+    for (const reader of big ? ["real", "shifted"] : Object.keys(READERS)) {
+      // as `xpl ready` checks it: the anchors re-resolved against the code first (`freshAnchors`)
+      for (const fresh of [false, true]) {
+        const texts = new core.TextCache(READERS[reader]!);
+        const checked = fresh
+          ? core.reresolveExplainer(explainer, m, texts, explainer.index?.path ? { indexPath: explainer.index.path } : {}).explainer
+          : explainer;
+        (big ? READY_OPTIONS.slice(0, 1) : READY_OPTIONS).forEach((options, o) => {
+          const start = performance.now();
+          const answer = readyAnswer(() => core.checkReadiness(checked, index, new core.TextCache(READERS[reader]!), options));
+          if (reader === "real" && !fresh && o === 0) ms = Math.min(ms, performance.now() - start);
+          readiness.push([reader, fresh, o, fresh ? readyAnswer(() => checked) : 0, answer]);
+        });
+      }
+    }
+    if (big) {
+      // the best of three, as the Rust test times it
+      for (let run = 0; run < 2; run++) {
+        const start = performance.now();
+        core.checkReadiness(explainer, index, new core.TextCache(READERS.real!), READY_OPTIONS[0]);
+        ms = Math.min(ms, performance.now() - start);
+      }
+    }
+    const mutated = sample(mutationsOf(explainer), big ? 20 : 120).map((ops) => [
+      ops,
+      readyAnswer(() => core.checkReadiness(changed(explainer, ops), index, new core.TextCache(READERS.real!), READY_OPTIONS[0])),
+    ]);
+    // the bundle `xpl bundle --embed-index full` writes, without the parts the CLI adds
+    const files = core.referencedFiles(explainer, m).filter((path: string) => real[path] !== undefined);
+    const bundle = { schema: core.BUNDLE_SCHEMA, explainer, index, files: Object.fromEntries(files.map((path: string) => [path, real[path]])) };
+    const packed = core.serializeBundle(bundle, { packIndex: true });
+    const html = "<html><head><title>x</title></head><body></body></html>";
+    write(`${name}.readiness.json`, {
+      explainer: [explainerPath, core.hashText(text)],
+      root: [root],
+      readable: [Object.keys(real).length],
+      identity: [core.artifactIdentity(explainer, index)],
+      statuses: [readyAnswer(() => core.viewContentStatuses(new core.ExplainerModel(explainer, m)), 0)],
+      // [reader, re-resolved, options (a position in the list of golden.mts), the re-resolved explainer or 0, answer]
+      readiness,
+      options: READY_OPTIONS,
+      // [changes, answer], with the real texts and the first options
+      mutations: mutated,
+      // the bundle's files, and the bundle written plain, packed, read back, and in a page
+      bundle: [
+        files,
+        readyAnswer(() => core.serializeBundle(bundle), 0),
+        readyAnswer(() => packed, 0),
+        readyAnswer(() => core.parseBundle(packed), 0),
+        readyAnswer(() => core.injectBundle(html, bundle, { packIndex: true }), 0),
+      ],
+      // how long TypeScript took to check it, for the Rust test to print next to its own time
+      ms: [ms],
+    });
+  }
+}

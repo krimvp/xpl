@@ -1352,3 +1352,142 @@ pub fn golden_validations() -> Vec<GoldenValidation> {
     eprintln!("compared with TypeScript on {}", names.join(", "));
     found
 }
+
+// ─── Added with readiness.rs and bundle.rs ──────────────────────────────────────────────────────
+//
+// One block, so that it merges with what other porters add: `tests/golden/readiness.cases.json` and
+// `<name>.readiness.json`.
+
+/// `value` with every `{"$v": n}` replaced by `values[n]`, itself expanded (golden.mts, `readyShare`).
+pub fn unshare(value: &Value, values: &[Value], memo: &mut Vec<Option<Value>>) -> Value {
+    match value {
+        Value::Object(map) if map.len() == 1 && map.contains_key("$v") => {
+            let n = map["$v"].as_u64().expect("a position") as usize;
+            if memo.len() < values.len() {
+                memo.resize(values.len(), None);
+            }
+            if let Some(done) = &memo[n] {
+                return done.clone();
+            }
+            let done = unshare(&values[n], values, memo);
+            memo[n] = Some(done.clone());
+            done
+        }
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, item)| (key.clone(), unshare(item, values, memo)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(
+            items
+                .iter()
+                .map(|item| unshare(item, values, memo))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
+/// `tests/golden/readiness.cases.json`, with the shared values put back in place.
+pub fn readiness_cases() -> Value {
+    let cases = golden_json("readiness.cases.json");
+    let values = cases["values"].as_array().expect("values").clone();
+    let mut memo = Vec::new();
+    let mut out = serde_json::Map::new();
+    for (key, part) in cases.as_object().expect("an object") {
+        if key != "values" {
+            out.insert(key.clone(), unshare(part, &values, &mut memo));
+        }
+    }
+    Value::Object(out)
+}
+
+/// `ReadinessOptions` as golden.mts passes them (`{ scope, sourceWarning?, decisionNote?, requireReview? }`).
+pub fn readiness_options(options: &Value) -> xpl_core::ReadinessOptions {
+    let text = |key: &str| options.get(key).and_then(Value::as_str).map(str::to_string);
+    xpl_core::ReadinessOptions {
+        scope: xpl_core::ReadinessScope::parse(options["scope"].as_str().expect("a scope"))
+            .expect("a known scope"),
+        source_warning: text("sourceWarning"),
+        decision_note: text("decisionNote"),
+        require_review: options.get("requireReview") == Some(&Value::Bool(true)),
+    }
+}
+
+/// A committed explainer over its golden index, with what readiness.ts and bundle.ts answer about it
+/// (`tests/golden/<name>.readiness.json`) and the texts of the files that are still the ones the index saw.
+pub struct GoldenReadiness {
+    pub name: String,
+    pub explainer: xpl_core::Explainer,
+    pub index: SymbolIndex,
+    pub model: IndexModel,
+    pub answers: Value,
+    pub texts: std::collections::HashMap<String, String>,
+}
+
+impl GoldenReadiness {
+    /// What a reader of golden.mts answers for a file: `real`, `none` or `shifted`.
+    pub fn read(&self, reader: &str, file: &str) -> Option<String> {
+        let text = self.texts.get(file);
+        match reader {
+            "real" => text.cloned(),
+            "none" => None,
+            "shifted" => text.map(|text| format!("// é😀 moved\n{text}")),
+            other => panic!("no reader {other}"),
+        }
+    }
+}
+
+/// The explainers of the ts, py and go fixtures, and xpl's own when its index and `xpl.readiness.json` were
+/// built on this machine (git ignores both) and the explainer and its files are still the ones they were
+/// written from. The files are read from this checkout, or from the one `XPL_REPO` names.
+pub fn golden_readiness() -> Vec<GoldenReadiness> {
+    let dir = golden_dir();
+    let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
+    let mut found = Vec::new();
+    for (name, index_text) in golden_indexes() {
+        if !dir.join(format!("{name}.readiness.json")).exists() {
+            continue;
+        }
+        let answers = golden_json(&format!("{name}.readiness.json"));
+        let path = answers["explainer"][0].as_str().expect("a path");
+        let text =
+            fs::read_to_string(checkout.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let index = read_index(&index_text);
+        let root = checkout.join(answers["root"][0].as_str().expect("a directory"));
+        let texts: std::collections::HashMap<String, String> = index
+            .files
+            .iter()
+            .filter_map(|file| {
+                let text =
+                    String::from_utf8_lossy(&fs::read(root.join(&file.path)).ok()?).into_owned();
+                (hash_text(&text) == file.hash).then(|| (file.path.clone(), text))
+            })
+            .collect();
+        let same = Some(hash_text(&text).as_str()) == answers["explainer"][1].as_str()
+            && answers["readable"][0].as_u64() == Some(texts.len() as u64);
+        if !same {
+            assert_eq!(
+                name, "xpl",
+                "{path} or its files changed after {name}.readiness.json was written: run tests/golden/regenerate.sh --cases"
+            );
+            eprintln!("xpl.readiness.json is left out: {path} or its files are not the ones it was written from");
+            continue;
+        }
+        found.push(GoldenReadiness {
+            explainer: serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}")),
+            model: IndexModel::new(index.clone()),
+            index,
+            answers,
+            texts,
+            name,
+        });
+    }
+    assert!(
+        found.len() >= 3,
+        "the readiness answers of the fixtures are committed"
+    );
+    let names: Vec<&str> = found.iter().map(|source| source.name.as_str()).collect();
+    eprintln!("compared with TypeScript on {}", names.join(", "));
+    found
+}
