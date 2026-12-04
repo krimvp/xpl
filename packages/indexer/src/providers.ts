@@ -121,6 +121,9 @@ export function normalizeColumn(
     return undefined;
   const line = lines[row];
   if (line === undefined) return undefined;
+  // A UTF-16 offset is already the column: only check it, without walking the line (lines can be 1 MB).
+  if (encoding === "utf16")
+    return offset > line.length || splitsSurrogatePair(line, offset) ? undefined : offset;
   let units = 0;
   let utf16 = 0;
   for (const character of line) {
@@ -134,6 +137,12 @@ export function normalizeColumn(
     utf16 += character.length;
   }
   return units === offset ? utf16 : undefined;
+}
+
+function splitsSurrogatePair(line: string, offset: number): boolean {
+  const before = line.charCodeAt(offset - 1);
+  const after = line.charCodeAt(offset);
+  return before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff;
 }
 
 /** Strict conversion: invalid columns, split Unicode characters and empty ranges are not evidence. */

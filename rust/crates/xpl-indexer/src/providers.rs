@@ -2,7 +2,7 @@
 //!
 //! Source-backed provider facts. No parser or language pack is part of this interface.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -216,14 +216,88 @@ pub fn normalize_column<S: AsRef<str>>(
 
 /// Strict conversion: invalid columns, split Unicode characters and empty ranges are not evidence.
 pub fn normalize_provider_range<S: AsRef<str>>(lines: &[S], range: &ProviderRange) -> Option<Span> {
+    range_with(lines, range, |row, offset| {
+        normalize_column(lines, row, offset, range.encoding)
+    })
+}
+
+/// `normalize_provider_range` with `column` in place of `normalize_column`.
+fn range_with<S: AsRef<str>>(
+    lines: &[S],
+    range: &ProviderRange,
+    column: impl Fn(i64, i64) -> Option<usize>,
+) -> Option<Span> {
     let (sr, sc) = range.start;
     let (er, ec) = range.end;
-    let start = normalize_column(lines, sr, sc, range.encoding)?;
-    let end = normalize_column(lines, er, ec, range.encoding)?;
+    let start = column(sr, sc)?;
+    let end = column(er, ec)?;
     if er < sr || (er == sr && end <= start) {
         return None;
     }
     Some(points_to_span(sr as usize, start, er as usize, end, lines))
+}
+
+/// One file's lines, with the byte offset of each UTF-16 column of a line measured on its first use.
+/// TypeScript takes a UTF-16 column as it is. Here lines are UTF-8, and a minified JSON file puts 2000 keys
+/// on one 700 KB line: walking that line again for each key was quadratic.
+struct LineColumns<'a> {
+    lines: &'a [&'a str],
+    /// `None` for an ASCII line, where the byte offset is the column.
+    offsets: Vec<OnceCell<Option<Box<[u32]>>>>,
+}
+
+impl<'a> LineColumns<'a> {
+    fn new(lines: &'a [&'a str]) -> LineColumns<'a> {
+        LineColumns {
+            lines,
+            offsets: lines.iter().map(|_| OnceCell::new()).collect(),
+        }
+    }
+
+    /// The byte offset of UTF-16 `column` on line `row`; `None` past the line or inside a surrogate pair.
+    fn byte(&self, row: usize, column: usize) -> Option<usize> {
+        let line = self.lines.get(row)?;
+        let offsets = self.offsets[row].get_or_init(|| {
+            (!line.is_ascii()).then(|| {
+                let mut offsets = Vec::with_capacity(line.len() + 1);
+                for (byte, character) in line.char_indices() {
+                    offsets.push(byte as u32);
+                    if character.len_utf16() == 2 {
+                        offsets.push(u32::MAX);
+                    }
+                }
+                offsets.push(line.len() as u32);
+                offsets.into()
+            })
+        });
+        match offsets {
+            None => (column <= line.len()).then_some(column),
+            Some(offsets) => offsets
+                .get(column)
+                .filter(|&&byte| byte != u32::MAX)
+                .map(|&byte| byte as usize),
+        }
+    }
+
+    /// `normalize_provider_range`.
+    fn range(&self, range: &ProviderRange) -> Option<Span> {
+        range_with(self.lines, range, |row, offset| match range.encoding {
+            ColumnEncoding::Utf16 => {
+                let (row, offset) = (usize::try_from(row).ok()?, usize::try_from(offset).ok()?);
+                self.byte(row, offset).map(|_| offset)
+            }
+            encoding => normalize_column(self.lines, row, offset, encoding),
+        })
+    }
+
+    /// `utf16_slice` of line `row`.
+    fn slice(&self, row: usize, start: usize, end: usize) -> Option<&'a str> {
+        let line = self.lines.get(row)?;
+        Some(match (self.byte(row, start), self.byte(row, end)) {
+            (Some(from), Some(to)) if from <= to => &line[from..to],
+            _ => utf16_slice(line, start, end),
+        })
+    }
 }
 
 /// `split_lines` of a source's text by path, split once on first use: what TypeScript's `sourceLines(sources)`
@@ -375,11 +449,15 @@ pub fn normalize_provider(
     fn reject(rejected: &mut HashMap<String, Vec<String>>, file: &str, message: String) {
         rejected.entry(file.to_string()).or_default().push(message);
     }
+    let columns: HashMap<&str, LineColumns> = source_lines
+        .iter()
+        .map(|(&path, lines)| (path, LineColumns::new(lines)))
+        .collect();
     let mut checked: HashMap<String, bool> = HashMap::new();
     // The lines of a file whose snapshot the provider read as it is now; `None` rejects the file.
     let mut fresh = |file: &str,
                      rejected: &mut HashMap<String, Vec<String>>|
-     -> Option<&Vec<&str>> {
+     -> Option<&LineColumns> {
         let ok = match checked.get(file) {
             Some(ok) => *ok,
             None => {
@@ -400,7 +478,7 @@ pub fn normalize_provider(
             }
         };
         if ok {
-            source_lines.get(file)
+            columns.get(file)
         } else {
             None
         }
@@ -424,13 +502,13 @@ pub fn normalize_provider(
         return Err(Error::new("duplicate provider declaration identity"));
     }
     for fact in &output.declarations {
-        let Some(lines) = fresh(&fact.file, &mut rejected) else {
+        let Some(columns) = fresh(&fact.file, &mut rejected) else {
             continue;
         };
         let identifier = fact
             .identifier
             .as_ref()
-            .and_then(|range| normalize_provider_range(lines, range));
+            .and_then(|range| columns.range(range));
         if fact.identifier.is_some() && identifier.is_none() {
             reject(
                 &mut rejected,
@@ -441,15 +519,14 @@ pub fn normalize_provider(
         }
         if let Some(identifier) = identifier {
             let spelling = (identifier.start_line == identifier.end_line)
-                .then(|| lines.get(identifier.start_line as usize - 1))
-                .flatten()
-                .map(|line| {
-                    utf16_slice(
-                        line,
+                .then(|| {
+                    columns.slice(
+                        identifier.start_line as usize - 1,
                         identifier.start_col as usize - 1,
                         identifier.end_col as usize,
                     )
-                });
+                })
+                .flatten();
             if spelling != Some(fact.name.as_str()) {
                 reject(
                     &mut rejected,
@@ -472,7 +549,7 @@ pub fn normalize_provider(
             );
             continue;
         };
-        let span = normalize_provider_range(lines, declaration).filter(|span| {
+        let span = columns.range(declaration).filter(|span| {
             identifier.is_none_or(|identifier| {
                 span_contains(span, identifier.start_line, identifier.start_col)
                     && span_contains(span, identifier.end_line, identifier.end_col)
@@ -567,12 +644,12 @@ pub fn normalize_provider(
     known.extend(input.sources.iter().map(|s| format!("{}#", s.path)));
     let mut refs: Vec<Reference> = Vec::new();
     for fact in &output.relationships {
-        let Some(lines) = fresh(&fact.file, &mut rejected) else {
+        let Some(columns) = fresh(&fact.file, &mut rejected) else {
             continue;
         };
         let from = identities.get(&fact.from).unwrap_or(&fact.from);
         let to = identities.get(&fact.to).unwrap_or(&fact.to);
-        let site = normalize_provider_range(lines, &fact.evidence);
+        let site = columns.range(&fact.evidence);
         let kind = RELATIONSHIP_CAPABILITIES
             .iter()
             .any(|capability| capability.as_str() == fact.kind)

@@ -130,19 +130,23 @@ it.each(["utf8", "utf16", "utf32"] as const)(
 );
 
 it.each([
-  ["past the source", [0, 99], [0, 100]],
-  ["inside a UTF-8 character", [0, 17], [0, 18]],
-  ["empty evidence", [0, 31], [0, 31]],
-  ["reversed lines", [1, 0], [0, 32]],
-] as const)("rejects %s instead of clamping it into checked evidence", (_, start, end) => {
-  const facts = output();
-  facts.declarations = [
-    { ...facts.declarations[0]!, identifier: { start, end, encoding: "utf8" } },
-  ];
-  const result = normalizeProvider(input, facts);
-  expect(result.entries).toEqual([]);
-  expect(result.analysis[0]?.results[0]?.analyzedFiles).toEqual([]);
-});
+  ["past the source", [0, 99], [0, 100], "utf8"],
+  ["inside a UTF-8 character", [0, 17], [0, 18], "utf8"],
+  ["empty evidence", [0, 31], [0, 31], "utf8"],
+  ["reversed lines", [1, 0], [0, 32], "utf8"],
+  ["past the line in UTF-16", [0, 46], [0, 47], "utf16"],
+  ["inside a UTF-16 surrogate pair", [0, 16], [0, 17], "utf16"],
+] as const)(
+  "rejects %s instead of clamping it into checked evidence",
+  (_, start, end, encoding) => {
+    const facts = output();
+    facts.declarations = [{ ...facts.declarations[0]!, identifier: { start, end, encoding } }];
+    const result = normalizeProvider(input, facts);
+    expect(result.entries).toEqual([]);
+    expect(result.analysis[0]?.results[0]?.analyzedFiles).toEqual([]);
+    expect(result.analysis[0]?.diagnostics).toEqual(["f: invalid identifier range"]);
+  },
+);
 
 it("identifier-only facts cannot establish a checked full-declaration anchor", () => {
   const facts = output();

@@ -587,6 +587,27 @@ fn indexes_1000_files_in_seconds() {
     assert!(elapsed.as_millis() < 20_000, "{elapsed:?}");
 }
 
+#[test]
+fn indexes_json_files_with_thousands_of_keys_on_one_long_line_in_seconds() {
+    // Minified golden files: the index keeps 2000 keys of each, all on one 700 KB line.
+    let keys: Vec<String> = (0..16_000)
+        .map(|i| format!(r#""key{i}":{{"a":{i},"b":"{}"}}"#, "x".repeat(20)))
+        .collect();
+    let text = format!("{{{}}}\n", keys.join(","));
+    let names: Vec<String> = (0..6).map(|i| format!("golden/case{i}.json")).collect();
+    let files: Vec<(&str, &str)> = names.iter().map(|p| (p.as_str(), text.as_str())).collect();
+    let dir = make_dir(&files);
+    let started = Instant::now();
+    let index = off(dir.path());
+    let elapsed = started.elapsed();
+    let first = index
+        .symbols
+        .iter()
+        .filter(|s| s.file == "golden/case0.json");
+    assert_eq!(first.count(), 2000);
+    assert!(elapsed.as_millis() < 8_000, "{elapsed:?}");
+}
+
 // ─── writeIndex ───
 
 fn read(path: impl AsRef<Path>) -> String {

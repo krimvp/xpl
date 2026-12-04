@@ -139,18 +139,25 @@ fn it_keeps_canonical_declaration_ids_and_hashes_whatever_the_position_encoding(
 
 #[test]
 fn it_rejects_bad_evidence_instead_of_clamping_it_into_checked_evidence() {
-    for (name, start, end) in [
-        ("past the source", [0, 99], [0, 100]),
-        ("inside a UTF-8 character", [0, 17], [0, 18]),
-        ("empty evidence", [0, 31], [0, 31]),
-        ("reversed lines", [1, 0], [0, 32]),
+    for (name, start, end, encoding) in [
+        ("past the source", [0, 99], [0, 100], "utf8"),
+        ("inside a UTF-8 character", [0, 17], [0, 18], "utf8"),
+        ("empty evidence", [0, 31], [0, 31], "utf8"),
+        ("reversed lines", [1, 0], [0, 32], "utf8"),
+        ("past the line in UTF-16", [0, 46], [0, 47], "utf16"),
+        ("inside a UTF-16 surrogate pair", [0, 16], [0, 17], "utf16"),
     ] {
         let mut facts = output();
         facts["declarations"][0]["identifier"] =
-            json!({ "start": start, "end": end, "encoding": "utf8" });
+            json!({ "start": start, "end": end, "encoding": encoding });
         let result = normalize(&input(), &facts);
         assert!(result.entries.is_empty(), "{name}");
         assert!(analyzed(&result).is_empty(), "{name}");
+        assert_eq!(
+            diagnostics(&result),
+            ["f: invalid identifier range"],
+            "{name}"
+        );
     }
 }
 
