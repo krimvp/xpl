@@ -10,9 +10,13 @@
 #   real.json
 #       only with --tools: the three real indexers on copies of the jobrunner fixtures (needs npx, go and
 #       the network; several minutes on a cold cache)
+#   tools.json
+#       runCommand on shell commands and the three runners with a fake npx or go on PATH (tools.mts)
+#
+# repo.mts records a real tool on any repository, for a record kept out of git (XPL_SCIP_RECORDS).
 #
 # It needs a checkout with node_modules (`npm install`): this one, or the one XPL_REPO names (a git worktree
-# has none of its own). tests/scip_replay.rs and tests/scip_extra.rs read the files.
+# has none of its own). tests/scip_replay.rs, tests/scip_extra.rs and tests/scip_run.rs read the files.
 #
 #   rust/crates/xpl-indexer/tests/golden/scip/regenerate.sh            # everything but real.json
 #   rust/crates/xpl-indexer/tests/golden/scip/regenerate.sh --tools    # real.json too
@@ -32,3 +36,4 @@ done
 
 if [ "${1:-}" = "--tools" ]; then rm -f "$here/real.json"; fi
 (cd "$repo" && XPL_REPO="$repo" npx tsx "$here/extra.mts" "$here" "$@")
+(cd "$repo" && XPL_REPO="$repo" npx tsx "$here/tools.mts" "$here")
