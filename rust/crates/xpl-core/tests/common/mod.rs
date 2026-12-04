@@ -1111,3 +1111,244 @@ pub fn derive_in(world: World, include: &[&str], over: Value, ex: Value) -> Deri
 pub fn derive(include: &[&str], over: Value, ex: Value) -> Derived {
     derive_in(jobrunner(), include, over, ex)
 }
+
+// ─── Added with validate.rs ─────────────────────────────────────────────────────────────────────
+//
+// One block, so that it merges with what other porters add: `tests/golden/validate.cases.json` (every call of
+// `validateExplainer` the TypeScript tests of core make, and mutations of some) and `<name>.validate.json`.
+
+/// `value` with the changes of a golden file made (`changed()` in golden.mts): `["s", path, value]` sets,
+/// `["d", path]` deletes (a list item is cut out), `["p", path, items]` appends to a list.
+pub fn changed(value: &Value, ops: &Value) -> Value {
+    let mut root = value.clone();
+    for op in ops.as_array().expect("a list of changes") {
+        let kind = op[0].as_str().expect("a kind of change");
+        let path = op[1].as_array().expect("a path");
+        let Some((last, parents)) = path.split_last() else {
+            root = op[2].clone();
+            continue;
+        };
+        let mut at = &mut root;
+        for seg in parents {
+            at = match seg {
+                Value::String(key) => at.get_mut(key.as_str()),
+                seg => at.get_mut(seg.as_u64().expect("a position") as usize),
+            }
+            .unwrap_or_else(|| panic!("{seg} is in the value"));
+        }
+        match (kind, at, last) {
+            ("s", Value::Object(map), Value::String(key)) => {
+                map.insert(key.clone(), op[2].clone());
+            }
+            ("s", Value::Array(list), n) => {
+                list[n.as_u64().expect("a position") as usize] = op[2].clone()
+            }
+            ("d", Value::Object(map), Value::String(key)) => {
+                map.shift_remove(key);
+            }
+            ("d", Value::Array(list), n) => {
+                list.remove(n.as_u64().expect("a position") as usize);
+            }
+            ("p", at, last) => {
+                let list = match last {
+                    Value::String(key) => at.get_mut(key.as_str()),
+                    n => at.get_mut(n.as_u64().expect("a position") as usize),
+                };
+                list.and_then(Value::as_array_mut)
+                    .expect("a list to append to")
+                    .extend(op[2].as_array().expect("items").iter().cloned());
+            }
+            (kind, at, last) => panic!("cannot {kind} {last} in {at}"),
+        }
+    }
+    root
+}
+
+/// One call of `validateExplainer` that a TypeScript test made.
+pub struct ValidateCall {
+    /// The test file and the name of the test (`describe > it`).
+    pub file: String,
+    pub test: String,
+    pub explainer: Value,
+    /// A position in [`ValidateCalls::indexes`].
+    pub index: usize,
+    pub opts: xpl_core::ValidateOptions,
+    /// The current texts it read (`None`: there was none), and the texts of other commits (`commit\0file`), when
+    /// it could read them.
+    pub texts: std::collections::HashMap<String, Option<String>>,
+    pub at: Option<std::collections::HashMap<String, Option<String>>>,
+    pub issues: Value,
+}
+
+impl ValidateCall {
+    /// A text cache that reads what the call read; every other file has no text.
+    pub fn texts(&self) -> xpl_core::TextCache<'_> {
+        let current = move |file: &str| self.texts.get(file).cloned().flatten();
+        match &self.at {
+            None => xpl_core::TextCache::new(current),
+            Some(at) => {
+                xpl_core::TextCache::with_text_at(current, move |commit: &str, file: &str| {
+                    at.get(&format!("{commit}\0{file}")).cloned().flatten()
+                })
+            }
+        }
+    }
+}
+
+pub struct ValidateCalls {
+    pub indexes: Vec<IndexModel>,
+    pub calls: Vec<ValidateCall>,
+    /// `[call, changes, strict issues, lenient issues or 0]`.
+    pub mutations: Vec<Value>,
+}
+
+/// `tests/golden/validate.cases.json`, read.
+pub fn validate_calls() -> ValidateCalls {
+    let cases = golden_json("validate.cases.json");
+    let texts: Vec<&str> = strings(&cases["texts"]);
+    let read = |numbers: &Value| -> std::collections::HashMap<String, Option<String>> {
+        numbers
+            .as_object()
+            .expect("files and texts")
+            .iter()
+            .map(|(file, n)| {
+                let text = n.as_u64().map(|n| texts[n as usize].to_string());
+                (file.clone(), text)
+            })
+            .collect()
+    };
+    let mut calls: Vec<ValidateCall> = Vec::new();
+    for call in cases["calls"].as_array().expect("calls") {
+        let base = call[2].as_i64().expect("a base");
+        let explainer = if base < 0 {
+            call[3].clone()
+        } else {
+            changed(&calls[base as usize].explainer, &call[3])
+        };
+        let opts = &call[5];
+        calls.push(ValidateCall {
+            file: call[0].as_str().expect("a file").to_string(),
+            test: call[1].as_str().unwrap_or("(outside a test)").to_string(),
+            explainer,
+            index: call[4].as_u64().expect("an index") as usize,
+            opts: xpl_core::ValidateOptions {
+                mode: opts["mode"]
+                    .as_str()
+                    .map(|mode| xpl_core::ValidateMode::parse(mode).expect("a mode")),
+                assume_ids: match &opts["assumeIds"] {
+                    Value::Null => Vec::new(),
+                    ids => strings(ids).into_iter().map(str::to_string).collect(),
+                },
+            },
+            texts: read(&call[6]),
+            at: (!call[7].is_null()).then(|| read(&call[7])),
+            issues: call[8].clone(),
+        });
+    }
+    ValidateCalls {
+        indexes: cases["indexes"]
+            .as_array()
+            .expect("indexes")
+            .iter()
+            .map(model_of)
+            .collect(),
+        calls,
+        mutations: cases["mutations"].as_array().expect("mutations").clone(),
+    }
+}
+
+/// What `validateExplainer` answers as golden.mts writes it: the issues, or `{ "throws": message }`.
+pub fn validate_answer(
+    explainer: &Value,
+    index: &IndexModel,
+    texts: &xpl_core::TextCache<'_>,
+    mode: Option<xpl_core::ValidateMode>,
+    assume_ids: &[String],
+) -> Value {
+    let opts = xpl_core::ValidateOptions {
+        mode,
+        assume_ids: assume_ids.to_vec(),
+    };
+    match xpl_core::validate_json(explainer, index, texts, &opts) {
+        Ok(issues) => serde_json::to_value(issues).expect("issues are JSON"),
+        Err(error) => serde_json::json!({ "throws": error.message }),
+    }
+}
+
+/// A committed explainer over its golden index, with what validate.ts answers about it
+/// (`tests/golden/<name>.validate.json`) and the texts of the files that are still the ones the index saw.
+pub struct GoldenValidation {
+    pub name: String,
+    pub explainer: Value,
+    pub index: IndexModel,
+    pub answers: Value,
+    pub texts: std::collections::HashMap<String, String>,
+}
+
+impl GoldenValidation {
+    /// What a reader of golden.mts answers for a file: `real`, `none` or `shifted`, as [`GoldenSource::read`].
+    pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
+        xpl_core::TextCache::new(move |file| {
+            let text = self.texts.get(file);
+            match reader {
+                "real" => text.cloned(),
+                "none" => None,
+                "shifted" => text.map(|text| format!("// é😀 moved\n{text}")),
+                other => panic!("no reader {other}"),
+            }
+        })
+    }
+}
+
+/// The explainers of the ts, py and go fixtures, and xpl's own when its index and `xpl.validate.json` were
+/// built on this machine (git ignores both) and the explainer and its files are still the ones they were
+/// written from. The files are read from this checkout, or from the one `XPL_REPO` names.
+pub fn golden_validations() -> Vec<GoldenValidation> {
+    let dir = golden_dir();
+    let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
+    let mut found = Vec::new();
+    for (name, index_text) in golden_indexes() {
+        if !dir.join(format!("{name}.validate.json")).exists() {
+            continue;
+        }
+        let answers = golden_json(&format!("{name}.validate.json"));
+        let path = answers["explainer"][0].as_str().expect("a path");
+        let text =
+            fs::read_to_string(checkout.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let index = read_index(&index_text);
+        let root = checkout.join(answers["root"][0].as_str().expect("a directory"));
+        let texts: std::collections::HashMap<String, String> = index
+            .files
+            .iter()
+            .filter_map(|file| {
+                let text =
+                    String::from_utf8_lossy(&fs::read(root.join(&file.path)).ok()?).into_owned();
+                (hash_text(&text) == file.hash).then(|| (file.path.clone(), text))
+            })
+            .collect();
+        let same = Some(hash_text(&text).as_str()) == answers["explainer"][1].as_str()
+            && answers["readable"][0].as_u64() == Some(texts.len() as u64);
+        if !same {
+            assert_eq!(
+                name, "xpl",
+                "{path} or its files changed after {name}.validate.json was written: run tests/golden/regenerate.sh --cases"
+            );
+            eprintln!("xpl.validate.json is left out: {path} or its files are not the ones it was written from");
+            continue;
+        }
+        found.push(GoldenValidation {
+            explainer: serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}")),
+            index: IndexModel::new(index),
+            answers,
+            texts,
+            name,
+        });
+    }
+    assert!(
+        found.len() >= 3,
+        "the validation answers of the fixtures are committed"
+    );
+    let names: Vec<&str> = found.iter().map(|source| source.name.as_str()).collect();
+    eprintln!("compared with TypeScript on {}", names.join(", "));
+    found
+}

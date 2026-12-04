@@ -5079,3 +5079,326 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
     ...graphAnswers(explainer, index, m, views, name === "xpl" ? 60 : 40),
   });
 }
+
+// ─── Added with validate.rs ─────────────────────────────────────────────────────────────────────
+//
+// validate.cases.json   calls     every call of validateExplainer that the unit tests of packages/core make,
+//                                 recorded by running them (`apply.test.ts` validates through applyPatch):
+//                                 the explainer, the index, the options, the texts it read and the issues
+//                       mutations explainers of those calls changed one field at a time, and the issues
+// <name>.validate.json  the committed explainers over their index, as they are and changed one field at a time
+//
+// An explainer is carried as the changes from an earlier one: `["s", path, value]` sets, `["d", path]` deletes
+// (a list item is cut out), `["p", path, items]` appends to a list. A path is a list of keys and positions.
+
+type Seg = string | number;
+type Op = ["s", Seg[], unknown] | ["d", Seg[]] | ["p", Seg[], unknown[]];
+
+const json = (value: unknown): string => JSON.stringify(value) ?? "undefined";
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The changes that make `b` of `a`, keeping the order of the keys of `b`. */
+function changes(a: unknown, b: unknown, path: Seg[] = [], ops: Op[] = []): Op[] {
+  if (json(a) === json(b)) return ops;
+  if (isObject(a) && isObject(b)) {
+    const kept = Object.keys(b).filter((k) => k in a);
+    const added = Object.keys(b).filter((k) => !(k in a));
+    const inOrder = json(Object.keys(a).filter((k) => k in b)) === json(kept) && json(Object.keys(b)) === json([...kept, ...added]);
+    if (inOrder) {
+      for (const k of Object.keys(a)) if (!(k in b)) ops.push(["d", [...path, k]]);
+      for (const k of kept) changes(a[k], b[k], [...path, k], ops);
+      for (const k of added) ops.push(["s", [...path, k], b[k]]);
+      return ops;
+    }
+  } else if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length === b.length) {
+      a.forEach((item, n) => changes(item, b[n], [...path, n], ops));
+      return ops;
+    }
+    if (b.length > a.length && a.every((item, n) => json(item) === json(b[n]))) {
+      ops.push(["p", path, b.slice(a.length)]);
+      return ops;
+    }
+  }
+  ops.push(["s", path, b]);
+  return ops;
+}
+
+/** `value` with the changes made, as a new value. */
+function changed(value: unknown, ops: Op[]): any {
+  let root: any = structuredClone(value);
+  for (const op of ops) {
+    const path = op[1];
+    if (path.length === 0) {
+      root = structuredClone(op[2]);
+      continue;
+    }
+    const parent = path.slice(0, -1).reduce((at: any, seg) => at[seg], root);
+    const last = path[path.length - 1]!;
+    if (op[0] === "s") parent[last] = structuredClone(op[2]);
+    else if (op[0] === "d") Array.isArray(parent) ? parent.splice(last as number, 1) : delete parent[last];
+    else parent[last].push(...structuredClone(op[2]));
+  }
+  return root;
+}
+
+/** Runs the unit tests of core with validateExplainer wrapped, and returns every call in a stable order. */
+async function recordValidateCalls(): Promise<any[]> {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "xpl-validate-"));
+  try {
+    writeFileSync(
+      join(dir, "setup.ts"),
+      `import { vi, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const { repo } = vi.hoisted(() => ({ repo: process.env.XPL_REPO! }));
+vi.mock(process.env.XPL_REPO + "/packages/core/src/validate.ts", async (importOriginal) => {
+  const orig: any = await importOriginal();
+  const anchors: any = await import(repo + "/packages/core/src/anchors.ts");
+  const im: any = await import(repo + "/packages/core/src/index-model.ts");
+  return {
+    ...orig,
+    validateExplainer(explainer: any, index: any, getText: any, opts?: any) {
+      const cache = anchors.toTextCache(getText);
+      const texts: Record<string, string | null> = {};
+      const at: Record<string, string | null> = {};
+      const read = cache.getText, readAt = cache.getTextAt;
+      const recorded = new anchors.TextCache(
+        (file: string) => { const text = read(file); texts[file] = text ?? null; return text; },
+        readAt === undefined ? undefined : (commit: string, file: string) => { const text = readAt(commit, file); at[commit + "\\0" + file] = text ?? null; return text; },
+      );
+      const before = JSON.stringify(explainer);
+      const result = orig.validateExplainer(explainer, index, recorded, opts);
+      const state = expect.getState();
+      appendFileSync(process.env.XPL_VALIDATE_CALLS!, JSON.stringify({
+        file: state.testPath!.slice(repo.length + 1), test: state.currentTestName,
+        explainer: before === undefined ? null : JSON.parse(before), index: im.asIndexModel(index).index,
+        opts: opts === undefined ? null : { ...opts, ...(opts.assumeIds === undefined ? {} : { assumeIds: [...opts.assumeIds] }) }, texts, at: readAt === undefined ? null : at, result,
+      }) + "\\n");
+      return result;
+    },
+  };
+});
+`,
+    );
+    writeFileSync(
+      join(dir, "vitest.config.mjs"),
+      `export default { test: { root: process.env.XPL_REPO, include: ["packages/core/test/**/*.test.ts"], setupFiles: [${json(join(dir, "setup.ts"))}], environment: "node", testTimeout: 90000 } };\n`,
+    );
+    const calls = join(dir, "calls.jsonl");
+    writeFileSync(calls, "");
+    execFileSync("npx", ["vitest", "run", "--config", join(dir, "vitest.config.mjs")], {
+      cwd: repo,
+      env: { ...process.env, XPL_REPO: repo, XPL_VALIDATE_CALLS: calls },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    const lines = readFileSync(calls, "utf8").split("\n").filter((line) => line !== "");
+    const byFile = new Map<string, any[]>();
+    // the test files run side by side: each file's calls are in order, the files are not
+    for (const line of lines) {
+      const call = JSON.parse(line);
+      byFile.set(call.file, [...(byFile.get(call.file) ?? []), call]);
+    }
+    return [...byFile.keys()].sort().flatMap((file) => byFile.get(file)!);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The issues of a mutation are carried as their hash, all but an empty list (`XPL_GOLDEN_WHOLE=1000000` keeps them
+ * whole, to read a difference).
+ */
+const ISSUES_WHOLE = Number(process.env.XPL_GOLDEN_WHOLE ?? 2);
+
+/** A reader over the texts a recorded call read: any other file has no text. */
+function recordedReader(texts: Record<string, string | null>, at: Record<string, string | null> | null) {
+  return new core.TextCache(
+    (file: string) => texts[file] ?? undefined,
+    at === null ? undefined : (commit: string, file: string) => at[`${commit}\0${file}`] ?? undefined,
+  );
+}
+
+/**
+ * The changes a mutation run tries on an explainer: every field removed, null, of the wrong type, empty, an
+ * unknown id, a dangling or drifted anchor; a list emptied, its first item twice or cut out; an unknown field in
+ * every object; group parents that loop.
+ */
+function mutationsOf(ex: any, deep = 0): Op[][] {
+  const out: Op[][] = [[["s", ["zzUnknown"], 1]]];
+  const wrong = (v: unknown): unknown =>
+    typeof v === "string" ? 5 : typeof v === "number" ? "1" : typeof v === "boolean" ? "true" : Array.isArray(v) ? {} : v === null ? "x" : [];
+  const walk = (value: unknown, path: Seg[]): void => {
+    const entries: [Seg, unknown][] = Array.isArray(value) ? value.map((v, n) => [n, v]) : isObject(value) ? Object.entries(value) : [];
+    for (const [seg, child] of entries) {
+      const at = [...path, seg];
+      if (!Array.isArray(value)) out.push([["d", at]]);
+      out.push([["s", at, null]], [["s", at, wrong(child)]]);
+      if (typeof child === "string") {
+        out.push([["s", at, ""]]);
+        if (/^[a-z]+:|#/.test(child)) out.push([["s", at, `${child}zz`]]);
+        if (seg === "hash") out.push([["s", at, "sha256:000000000000"]]);
+        if (seg === "file") out.push([["s", at, "src/nope.ts"]]);
+      }
+      if (typeof child === "number") out.push([["s", at, -1]], [["s", at, 1.5]]);
+      if (Array.isArray(child)) {
+        out.push([["s", at, []]]);
+        if (child.length > 0) out.push([["p", at, [child[0]]]], [["d", [...at, 0]]]);
+      }
+      if (isObject(child)) out.push([["s", [...at, "zzUnknown"], 1]]);
+      walk(child, at);
+    }
+  };
+  walk(ex, []);
+  const groups: number[] = (Array.isArray(ex?.nodes) ? ex.nodes : []).flatMap((n: any, i: number) =>
+    typeof n?.id === "string" && n.id.startsWith("grp:") ? [i] : [],
+  );
+  for (const i of groups) out.push([["s", ["nodes", i, "parent"], ex.nodes[i].id]]);
+  if (groups.length >= 2) {
+    const [a, b] = groups as [number, number];
+    out.push([
+      ["s", ["nodes", a, "parent"], ex.nodes[b].id],
+      ["s", ["nodes", b, "parent"], ex.nodes[a].id],
+    ]);
+  }
+  // groups whose parents loop, named by a view, a member list and an edge; and a chain of groups `deep` long
+  // that each hold the next, with a member that holds the first again
+  const box = (id: string, parent: string, members: string[]) => ({ id, kind: "group", parent, label: id, members, provenance: { origin: "llm" } });
+  const graph = (Array.isArray(ex?.views) ? ex.views : []).findIndex((v: any) => Array.isArray(v?.include));
+  const loop: Op[] = [["p", ["nodes"], [box("grp:zza", "grp:zzb", []), box("grp:zzb", "grp:zza", [])]]];
+  out.push(loop);
+  if (graph >= 0) out.push([...loop, ["p", ["views", graph, "include"], ["grp:zza"]]]);
+  if (groups.length > 0) {
+    out.push([...loop, ["p", ["nodes", groups[0]!, "members"], ["grp:zzb"]]]);
+    out.push([["p", ["nodes"], [box("grp:zzc", ex.nodes[groups[0]!].id, [])]], ["s", ["nodes", groups[0]!, "parent"], "grp:zzc"]]);
+  }
+  out.push([...loop, ["p", ["edges"], [{ id: "edge:zz", from: "grp:zza", to: "repo", kind: "calls", label: "x", anchors: [], provenance: { origin: "user" } }]]]);
+  if (deep > 0) {
+    const chain = Array.from({ length: deep }, (_, n) => box(`grp:d${n}`, n === 0 ? "repo" : `grp:d${n - 1}`, [n + 1 < deep ? `grp:d${n + 1}` : "grp:d0"]));
+    out.push([["p", ["nodes"], chain]]);
+  }
+  return out;
+}
+
+/** Strict issues, and lenient ones (0 when they are the same). */
+function bothModes(ex: unknown, index: any, texts: () => any): [unknown, unknown] {
+  const strict = safe(() => core.validateExplainer(ex, index, texts(), { mode: "strict" }));
+  const lenient = safe(() => core.validateExplainer(ex, index, texts(), { mode: "lenient" }));
+  return [carry(strict, ISSUES_WHOLE), json(lenient) === json(strict) ? 0 : carry(lenient, ISSUES_WHOLE)];
+}
+
+{
+  const recorded = await recordValidateCalls();
+  const indexes: string[] = [];
+  const texts: string[] = [];
+  const textNo = (text: string | null): number | null => {
+    if (text === null) return null;
+    if (!texts.includes(text)) texts.push(text);
+    return texts.indexOf(text);
+  };
+  const numbered = (read: Record<string, string | null> | null) =>
+    read === null ? null : Object.fromEntries(Object.entries(read).map(([file, text]) => [file, textNo(text)]));
+  const calls = recorded.map((call, n) => {
+    const index = json(call.index);
+    if (!indexes.includes(index)) indexes.push(index);
+    // the shortest way to write the explainer: whole, or as changes from one of the five calls before it
+    let base = -1;
+    let explainer: unknown = call.explainer;
+    for (let back = Math.max(0, n - 5); back < n; back++) {
+      if (recorded[back].file !== call.file) continue;
+      const ops = changes(recorded[back].explainer, call.explainer);
+      if (json(ops).length < json(explainer).length) [base, explainer] = [back, ops];
+    }
+    return [call.file, call.test, base, explainer, indexes.indexOf(index), call.opts, numbered(call.texts), numbered(call.at), call.result];
+  });
+
+  // mutations of a few of them: the baseline of validate.test.ts, and explainers with a change record, a review
+  // and a flow view
+  const firstWith = (test: (call: any) => boolean): number => recorded.findIndex(test);
+  const bases = [
+    firstWith((c) => c.file.endsWith("validate.test.ts")),
+    firstWith((c) => isObject(c.explainer?.change) && c.result.length === 0),
+    firstWith((c) => isObject(c.explainer?.review) && c.result.length === 0),
+    firstWith((c) => (c.explainer?.views ?? []).some((v: any) => v?.type === "flow" && (v.steps ?? []).some((s: any) => s?.next))),
+  ].filter((n) => n >= 0);
+  const mutations: unknown[] = [];
+  for (const n of bases) {
+    const call = recorded[n];
+    const m = new core.IndexModel(call.index);
+    // on the baseline of validate.test.ts: values that are no text where TypeScript calls a method of an id
+    const odd = [5, null, true, {}, [], "delete"];
+    const methods: Op[][] =
+      n !== bases[0]
+        ? []
+        : odd.flatMap((value): Op[][] => [
+            [["s", ["edges", 0, "via"], ["file:src/queue.ts"]], value === "delete" ? ["d", ["edges", 0, "id"]] : ["s", ["edges", 0, "id"], value]],
+            [
+              ["s", ["views", 1, "type"], "flow"],
+              ["s", ["views", 1, "participants"], ["file:src/worker.ts", value, "sym:src/runner.ts#Runner.dispatch", "file:src/queue.ts"]],
+              ["s", ["views", 1, "steps", 0, "from"], "file:src/queue.ts"],
+            ],
+            [value === "delete" ? ["d", ["views", 1, "id"]] : ["s", ["views", 1, "id"], value]],
+          ]);
+    for (const ops of [...mutationsOf(call.explainer, n === bases[0] ? 300 : 0), ...methods]) {
+      const ex = changed(call.explainer, ops);
+      mutations.push([n, ops, ...bothModes(ex, m, () => recordedReader(call.texts, call.at))]);
+    }
+  }
+  write("validate.cases.json", {
+    indexes: indexes.map((index) => JSON.parse(index)),
+    texts,
+    // [test file, test name, base call or -1, explainer or its changes from the base, index, options, texts read
+    //  (file -> number in texts, or null), texts of other commits read (commit\0file -> number) or null, issues]
+    calls,
+    // [call, changes, strict issues, lenient issues or 0 when the same]
+    mutations,
+  });
+}
+
+for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+  if (explainerPath === undefined) continue;
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  const text = readFileSync(join(repo, explainerPath), "utf8");
+  const explainer = JSON.parse(text);
+  const m = new core.IndexModel(JSON.parse(indexText));
+  const real: Record<string, string> = {};
+  for (const file of m.files as any[]) {
+    try {
+      const found = readFileSync(join(repo, root, file.path), "utf8");
+      if (core.hashText(found) === file.hash) real[file.path] = found;
+    } catch {
+      // not in this checkout
+    }
+  }
+  const READERS: Record<string, (file: string) => string | undefined> = {
+    real: (file) => real[file],
+    none: () => undefined,
+    shifted: (file) => (real[file] === undefined ? undefined : SHIFT_LINE + real[file]),
+  };
+  const others = SOURCE_ROOTS.filter(([other]) => other !== name && other !== "xpl").map(([other]) => other);
+  const all = mutationsOf(explainer);
+  // xpl's explainer is large and its index slow to search: a sample of its mutations
+  const tried = name === "xpl" ? sample(all, 400) : all;
+  write(`${name}.validate.json`, {
+    explainer: [explainerPath, core.hashText(text)],
+    root: [root],
+    readable: [Object.keys(real).length],
+    // [reader, strict issues, lenient issues or 0]
+    readers: Object.keys(READERS).map((which) => [which, ...bothModes(explainer, m, () => new core.TextCache(READERS[which]!))]),
+    // the explainer over the index of another fixture: [index name, strict issues, lenient issues or 0], read with no texts
+    otherIndexes: others.map((other) => {
+      const otherIndex = JSON.parse(readFileSync(join(out, `${other}.index.json`), "utf8"));
+      return [other, ...bothModes(explainer, new core.IndexModel(otherIndex), () => new core.TextCache(() => undefined))];
+    }),
+    // [changes, strict issues, lenient issues or 0], read with the real texts
+    mutations: tried.map((ops) => [ops, ...bothModes(changed(explainer, ops), m, () => new core.TextCache(READERS.real!))]),
+  });
+}
