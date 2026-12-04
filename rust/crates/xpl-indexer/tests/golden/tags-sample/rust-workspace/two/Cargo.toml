@@ -1,0 +1,5 @@
+[dependencies]
+one-crate = "1"
+
+[package]
+name = "two"

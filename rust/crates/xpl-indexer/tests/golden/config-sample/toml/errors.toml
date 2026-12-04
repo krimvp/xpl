@@ -1,0 +1,18 @@
+ok = 1
+= "no key"
+novalue =
+bad key = 2
+[unclosed
+after = 3
+[t]
+x = [1, 2
+y = { a = 1
+z = "unterminated
+w = 4
+[[]]
+[]
+k = 5
+[t..u]
+m = 6
+a. = 7
+.b = 8

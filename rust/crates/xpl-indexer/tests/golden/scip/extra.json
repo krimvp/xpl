@@ -1,0 +1,4066 @@
+{
+ "hostile": [
+  {
+   "name": "empty",
+   "parts": [
+    [
+     "",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "truncated varint",
+   "parts": [
+    [
+     "CIA=",
+     1
+    ]
+   ],
+   "error": "truncated varint (at byte 2)",
+   "isProtoError": true
+  },
+  {
+   "name": "varint of eleven bytes",
+   "parts": [
+    [
+     "CP//////////////",
+     1
+    ]
+   ],
+   "error": "varint longer than 10 bytes (at byte 11)",
+   "isProtoError": true
+  },
+  {
+   "name": "varint of ten bytes, all bits",
+   "parts": [
+    [
+     "CP///////////wE=",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "varint of ten bytes, too large",
+   "parts": [
+    [
+     "CP///////////38=",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "length past the end",
+   "parts": [
+    [
+     "CgUB",
+     1
+    ]
+   ],
+   "error": "nested message of 5 bytes overruns its parent (at byte 2)",
+   "isProtoError": true
+  },
+  {
+   "name": "length 2^63",
+   "parts": [
+    [
+     "CoCAgICAgICAgAE=",
+     1
+    ]
+   ],
+   "error": "nested message of 9223372036854776000 bytes overruns its parent (at byte 11)",
+   "isProtoError": true
+  },
+  {
+   "name": "length 2^53 + 1",
+   "parts": [
+    [
+     "CoGAgICAgIAQ",
+     1
+    ]
+   ],
+   "error": "nested message of 9007199254740992 bytes overruns its parent (at byte 9)",
+   "isProtoError": true
+  },
+  {
+   "name": "length 2^32",
+   "parts": [
+    [
+     "EoCAgIAQAA==",
+     1
+    ]
+   ],
+   "error": "nested message of 4294967296 bytes overruns its parent (at byte 6)",
+   "isProtoError": true
+  },
+  {
+   "name": "tag with wire type 6",
+   "parts": [
+    [
+     "Dg==",
+     1
+    ]
+   ],
+   "error": "unsupported wire type 6 (at byte 1)",
+   "isProtoError": true
+  },
+  {
+   "name": "tag with wire type 7",
+   "parts": [
+    [
+     "DwA=",
+     1
+    ]
+   ],
+   "error": "unsupported wire type 7 (at byte 1)",
+   "isProtoError": true
+  },
+  {
+   "name": "field 0",
+   "parts": [
+    [
+     "AAA=",
+     1
+    ]
+   ],
+   "error": "invalid field number 0 (at byte 0)",
+   "isProtoError": true
+  },
+  {
+   "name": "a huge field number",
+   "parts": [
+    [
+     "goCAgICAgIAQAA==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "fixed64 cut short",
+   "parts": [
+    [
+     "CQEC",
+     1
+    ]
+   ],
+   "error": "truncated field (at byte 1)",
+   "isProtoError": true
+  },
+  {
+   "name": "fixed32 cut short",
+   "parts": [
+    [
+     "DQE=",
+     1
+    ]
+   ],
+   "error": "truncated field (at byte 1)",
+   "isProtoError": true
+  },
+  {
+   "name": "fixed64 and fixed32 skipped",
+   "parts": [
+    [
+     "CQEBAQEBAQEBDQICAgISBgoEYS50cw==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a group skipped",
+   "parts": [
+    [
+     "CwgBDBIGCgRhLnRz",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "groups 64 deep",
+   "parts": [
+    [
+     "CwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw=",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "groups 65 deep",
+   "parts": [
+    [
+     "CwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA==",
+     1
+    ]
+   ],
+   "error": "groups nested too deeply (at byte 65)",
+   "isProtoError": true
+  },
+  {
+   "name": "a group that never ends",
+   "parts": [
+    [
+     "CwgB",
+     1
+    ]
+   ],
+   "error": "unterminated group (at byte 3)",
+   "isProtoError": true
+  },
+  {
+   "name": "an end group alone",
+   "parts": [
+    [
+     "DA==",
+     1
+    ]
+   ],
+   "error": "unsupported wire type 4 (at byte 1)",
+   "isProtoError": true
+  },
+  {
+   "name": "an end group of another field",
+   "parts": [
+    [
+     "CxQ=",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a document cut inside an occurrence",
+   "parts": [
+    [
+     "Eg0KBGEudHMSBQoDAA==",
+     1
+    ]
+   ],
+   "error": "nested message of 13 bytes overruns its parent (at byte 2)",
+   "isProtoError": true
+  },
+  {
+   "name": "a negative range",
+   "parts": [
+    [
+     "EhkKBGEudHMSEQoM////////////AQAFEgFz",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [],
+        "range": [
+         -1,
+         0,
+         5
+        ],
+        "symbol": "s",
+        "symbolRoles": 0
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "range numbers above 2^31",
+   "parts": [
+    [
+     "EhoKBGEudHMSEgoQgICAgAiHgICAEIGAgICAAQ==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [],
+        "range": [
+         -2147483648,
+         7,
+         1
+        ],
+        "symbol": "",
+        "symbolRoles": 0
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "range numbers above 2^53",
+   "parts": [
+    [
+     "EiYKBGEudHMSHgocgYCAgICAgBCFgICAgICAgIAB////////////AQ==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [],
+        "range": [
+         1,
+         5,
+         -1
+        ],
+        "symbol": "",
+        "symbolRoles": 0
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a range that is not packed",
+   "parts": [
+    [
+     "Eg4KBGEudHMSBggDCAQICQ==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [],
+        "range": [
+         3,
+         4,
+         9
+        ],
+        "symbol": "",
+        "symbolRoles": 0
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a packed range cut inside a number",
+   "parts": [
+    [
+     "EgwKBGEudHMSBAoCAYA=",
+     1
+    ]
+   ],
+   "error": "truncated varint (at byte 14)",
+   "isProtoError": true
+  },
+  {
+   "name": "roles above 2^32",
+   "parts": [
+    [
+     "EhQKBGEudHMSDAoDAAABGImAgICAAQ==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [],
+        "range": [
+         0,
+         0,
+         1
+        ],
+        "symbol": "",
+        "symbolRoles": 9
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "negative roles",
+   "parts": [
+    [
+     "EhgKBGEudHMSEAoDAAABGP7//////////wE=",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [],
+        "range": [
+         0,
+         0,
+         1
+        ],
+        "symbol": "",
+        "symbolRoles": -2
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "position encoding above 2^53",
+   "parts": [
+    [
+     "EhEKBGEudHMwg4CAgICAgICAAQ==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 3,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a symbol kind of -1",
+   "parts": [
+    [
+     "EhYKBGEudHMaDgoBcyj///////////8B",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": [
+       {
+        "displayName": "",
+        "enclosingSymbol": "",
+        "kind": -1,
+        "relationships": [],
+        "symbol": "s"
+       }
+      ]
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "text that is not UTF-8",
+   "parts": [
+    [
+     "EgwKCmH//sMo7aCA8J8=",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "a���(����",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "text with a byte order mark and a NUL",
+   "parts": [
+    [
+     "Eg4KBu+7v2EAYioE77u/eA==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "﻿a\u0000b",
+      "symbols": [],
+      "text": "﻿x"
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a string field sent as a number",
+   "parts": [
+    [
+     "EgQIByAJ",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "a number field sent as bytes",
+   "parts": [
+    [
+     "CgUiAwECAxIDMgEB",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "metadata twice",
+   "parts": [
+    [
+     "ChUSCAoDb25lEgExGglmaWxlOi8vL2EKCRIFCgN0d28gAg==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 2,
+     "toolName": "two",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "unknown fields of every wire type",
+   "parts": [
+    [
+     "0AUF2QUHBwcHBwcHB+IFAwECA+0FBwcHBxIMCgRhLnRzmAYBkgYAGgoKCGV4dGVybmFs",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": []
+     }
+    ],
+    "externalSymbols": [
+     {
+      "displayName": "",
+      "enclosingSymbol": "",
+      "kind": 0,
+      "relationships": [],
+      "symbol": "external"
+     }
+    ],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "an empty text",
+   "parts": [
+    [
+     "EggKBGEudHMqAA==",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": [],
+      "text": ""
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "relationships and enclosing ranges",
+   "parts": [
+    [
+     "EjoKBGEudHMSEQoEAQIDBBIBcxgBOgQAAAkBGh8KAXMiCwoBdBABGAEgAigAKAcyBG5hbWVCBW93bmVy",
+     1
+    ]
+   ],
+   "index": {
+    "documents": [
+     {
+      "language": "",
+      "occurrences": [
+       {
+        "enclosingRange": [
+         0,
+         0,
+         9,
+         1
+        ],
+        "range": [
+         1,
+         2,
+         3,
+         4
+        ],
+        "symbol": "s",
+        "symbolRoles": 1
+       }
+      ],
+      "positionEncoding": 0,
+      "relativePath": "a.ts",
+      "symbols": [
+       {
+        "displayName": "name",
+        "enclosingSymbol": "owner",
+        "kind": 7,
+        "relationships": [
+         {
+          "isDefinition": false,
+          "isImplementation": true,
+          "isReference": true,
+          "isTypeDefinition": true,
+          "symbol": "t"
+         }
+        ],
+        "symbol": "s"
+       }
+      ]
+     }
+    ],
+    "externalSymbols": [],
+    "metadata": {
+     "projectRoot": "",
+     "textDocumentEncoding": 0,
+     "toolName": "",
+     "toolVersion": ""
+    }
+   }
+  },
+  {
+   "name": "groups 100000 deep",
+   "parts": [
+    [
+     "Cw==",
+     100000
+    ]
+   ],
+   "error": "groups nested too deeply (at byte 65)",
+   "isProtoError": true
+  },
+  {
+   "name": "100000 empty documents",
+   "parts": [
+    [
+     "EgA=",
+     100000
+    ]
+   ],
+   "sha": "0aaf9501abaf43506305493c867595e7013b39040c98472f0409e519cc16fb6f"
+  },
+  {
+   "name": "a range of 200000 numbers",
+   "parts": [
+    [
+     "Es6aDAoEYS50cxLEmgwKwJoM",
+     1
+    ],
+    [
+     "AQ==",
+     200000
+    ]
+   ],
+   "sha": "110dd6ac133dcd2a64290991192032a86651f6d64e97e890456d83e301f6273c"
+  }
+ ],
+ "node": {
+  "fileURLToPath": [
+   [
+    "file:///a/b",
+    {
+     "value": "/a/b"
+    }
+   ],
+   [
+    "file:/a/b",
+    {
+     "value": "/a/b"
+    }
+   ],
+   [
+    "file:a/b",
+    {
+     "value": "/a/b"
+    }
+   ],
+   [
+    "file://localhost/a",
+    {
+     "value": "/a"
+    }
+   ],
+   [
+    "file://LOCALHOST/a",
+    {
+     "value": "/a"
+    }
+   ],
+   [
+    "file://host/a",
+    {
+     "error": "File URL host must be \"localhost\" or empty on linux"
+    }
+   ],
+   [
+    "file:///a%20b/%C3%A9",
+    {
+     "value": "/a b/é"
+    }
+   ],
+   [
+    "file:///a/../b/./c",
+    {
+     "value": "/b/c"
+    }
+   ],
+   [
+    "file:///a/%2e%2e/b",
+    {
+     "value": "/b"
+    }
+   ],
+   [
+    "file:///a/b/",
+    {
+     "value": "/a/b/"
+    }
+   ],
+   [
+    "file:///",
+    {
+     "value": "/"
+    }
+   ],
+   [
+    "file:",
+    {
+     "value": "/"
+    }
+   ],
+   [
+    "file://",
+    {
+     "value": "/"
+    }
+   ],
+   [
+    "file:///a?b#c",
+    {
+     "value": "/a"
+    }
+   ],
+   [
+    "file:///%zz",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file:///%E0%A4%A",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file:///%ff",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file:///a%",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file:///a%2",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file:///%ed%a0%80",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file:///%c0%af",
+    {
+     "error": "URI malformed"
+    }
+   ],
+   [
+    "file://C:/x",
+    {
+     "value": "/C:/x"
+    }
+   ],
+   [
+    "file:///C:/x/../../y",
+    {
+     "value": "/C:/y"
+    }
+   ],
+   [
+    "file:///c|/x",
+    {
+     "value": "/c:/x"
+    }
+   ],
+   [
+    "file:\\\\\\a\\b",
+    {
+     "value": "/a/b"
+    }
+   ],
+   [
+    "file:///a\tb\nc",
+    {
+     "value": "/abc"
+    }
+   ],
+   [
+    "file:///a  ",
+    {
+     "value": "/a"
+    }
+   ],
+   [
+    "file://[::1]/a",
+    {
+     "error": "File URL host must be \"localhost\" or empty on linux"
+    }
+   ],
+   [
+    "file://1.2.3.4/a",
+    {
+     "error": "File URL host must be \"localhost\" or empty on linux"
+    }
+   ],
+   [
+    "file://[::g]/a",
+    {
+     "error": "Invalid URL"
+    }
+   ],
+   [
+    "file://1.2.3.999/a",
+    {
+     "error": "Invalid URL"
+    }
+   ],
+   [
+    "file://a b/c",
+    {
+     "error": "Invalid URL"
+    }
+   ],
+   [
+    "file://%00/a",
+    {
+     "error": "Invalid URL"
+    }
+   ],
+   [
+    "file://x:80/a",
+    {
+     "error": "Invalid URL"
+    }
+   ],
+   [
+    "file://u@h/a",
+    {
+     "error": "Invalid URL"
+    }
+   ],
+   [
+    "file:///a%25b",
+    {
+     "value": "/a%b"
+    }
+   ],
+   [
+    "file:///a/..",
+    {
+     "value": "/"
+    }
+   ],
+   [
+    "file:///..",
+    {
+     "value": "/"
+    }
+   ],
+   [
+    "file:///a/.",
+    {
+     "value": "/a/"
+    }
+   ],
+   [
+    "file:///a//b",
+    {
+     "value": "/a//b"
+    }
+   ],
+   [
+    "file:////a",
+    {
+     "value": "//a"
+    }
+   ],
+   [
+    "file:///a%5Cb\\c",
+    {
+     "value": "/a\\b/c"
+    }
+   ],
+   [
+    "file:///a%2fb",
+    {
+     "error": "File URL path must not include encoded / characters"
+    }
+   ],
+   [
+    "file:///a%2Fb",
+    {
+     "error": "File URL path must not include encoded / characters"
+    }
+   ],
+   [
+    "file:///é/😀",
+    {
+     "value": "/é/😀"
+    }
+   ],
+   [
+    "file:///a%F0%9F%98%80",
+    {
+     "value": "/a😀"
+    }
+   ],
+   [
+    "file:///a;b=c/d",
+    {
+     "value": "/a;b=c/d"
+    }
+   ],
+   [
+    "file:///a/%2E/b",
+    {
+     "value": "/a/b"
+    }
+   ],
+   [
+    "file:///a/.%2e/b",
+    {
+     "value": "/b"
+    }
+   ],
+   [
+    "file:///tmp/x y",
+    {
+     "value": "/tmp/x y"
+    }
+   ],
+   [
+    "file:///tmp/x%0Ay",
+    {
+     "value": "/tmp/x\ny"
+    }
+   ],
+   [
+    "file:///a#frag",
+    {
+     "value": "/a"
+    }
+   ],
+   [
+    "file:///a?query",
+    {
+     "value": "/a"
+    }
+   ]
+  ],
+  "jsonParse": [
+   [
+    "\"a\"",
+    {
+     "units": [
+      97
+     ]
+    }
+   ],
+   [
+    "\"\"",
+    {
+     "units": []
+    }
+   ],
+   [
+    "\"a b\"",
+    {
+     "units": [
+      97,
+      32,
+      98
+     ]
+    }
+   ],
+   [
+    "\"a\\nb\"",
+    {
+     "units": [
+      97,
+      10,
+      98
+     ]
+    }
+   ],
+   [
+    "\"a\\tb\\r\\b\\f\\/\\\\\\\"\"",
+    {
+     "units": [
+      97,
+      9,
+      98,
+      13,
+      8,
+      12,
+      47,
+      92,
+      34
+     ]
+    }
+   ],
+   [
+    "\"\\u00e9\\u4e2d\"",
+    {
+     "units": [
+      233,
+      20013
+     ]
+    }
+   ],
+   [
+    "\"\\ud83d\\ude00\"",
+    {
+     "units": [
+      55357,
+      56832
+     ]
+    }
+   ],
+   [
+    "\"\\ud800\"",
+    {
+     "units": [
+      55296
+     ]
+    }
+   ],
+   [
+    "\"\\udc00x\"",
+    {
+     "units": [
+      56320,
+      120
+     ]
+    }
+   ],
+   [
+    "\"\\q\"",
+    {
+     "error": "Bad escaped character in JSON at position 2 (line 1 column 3)"
+    }
+   ],
+   [
+    "\"\\x41\"",
+    {
+     "error": "Bad escaped character in JSON at position 2 (line 1 column 3)"
+    }
+   ],
+   [
+    "\"\\u12\"",
+    {
+     "error": "Bad Unicode escape in JSON at position 5 (line 1 column 6)"
+    }
+   ],
+   [
+    "\"\\u12g4\"",
+    {
+     "error": "Bad Unicode escape in JSON at position 5 (line 1 column 6)"
+    }
+   ],
+   [
+    "\"\\u\"",
+    {
+     "error": "Bad Unicode escape in JSON at position 3 (line 1 column 4)"
+    }
+   ],
+   [
+    "\"a\nb\"",
+    {
+     "error": "Bad control character in string literal in JSON at position 2 (line 1 column 3)"
+    }
+   ],
+   [
+    "\"a\tb\"",
+    {
+     "error": "Bad control character in string literal in JSON at position 2 (line 1 column 3)"
+    }
+   ],
+   [
+    "\"a\u0000b\"",
+    {
+     "error": "Bad control character in string literal in JSON at position 2 (line 1 column 3)"
+    }
+   ],
+   [
+    "\"a",
+    {
+     "error": "Unterminated string in JSON at position 2 (line 1 column 3)"
+    }
+   ],
+   [
+    "\"a\\",
+    {
+     "error": "Unexpected end of JSON input"
+    }
+   ],
+   [
+    "\"a\\\"",
+    {
+     "error": "Unterminated string in JSON at position 4 (line 1 column 5)"
+    }
+   ],
+   [
+    "\"a\"b",
+    {
+     "error": "Unexpected non-whitespace character after JSON at position 3 (line 1 column 4)"
+    }
+   ],
+   [
+    "\"a\" ",
+    {
+     "units": [
+      97
+     ]
+    }
+   ],
+   [
+    "\"a\" b",
+    {
+     "error": "Unexpected non-whitespace character after JSON at position 4 (line 1 column 5)"
+    }
+   ],
+   [
+    "\"é😀\"",
+    {
+     "units": [
+      233,
+      55357,
+      56832
+     ]
+    }
+   ],
+   [
+    "\"  \"",
+    {
+     "units": [
+      8232,
+      8233
+     ]
+    }
+   ],
+   [
+    "\"\\u0041\\U0041\"",
+    {
+     "error": "Bad escaped character in JSON at position 8 (line 1 column 9)"
+    }
+   ],
+   [
+    "\"\"",
+    {
+     "units": [
+      127
+     ]
+    }
+   ],
+   [
+    "\"a\\ b\"",
+    {
+     "error": "Bad escaped character in JSON at position 3 (line 1 column 4)"
+    }
+   ],
+   [
+    "\"../x y\"",
+    {
+     "units": [
+      46,
+      46,
+      47,
+      120,
+      32,
+      121
+     ]
+    }
+   ],
+   [
+    "\"./local dir\"",
+    {
+     "units": [
+      46,
+      47,
+      108,
+      111,
+      99,
+      97,
+      108,
+      32,
+      100,
+      105,
+      114
+     ]
+    }
+   ],
+   [
+    "\"\\uD83D\"",
+    {
+     "units": [
+      55357
+     ]
+    }
+   ],
+   [
+    "\"😀\\q\"",
+    {
+     "error": "Bad escaped character in JSON at position 4 (line 1 column 5)"
+    }
+   ],
+   [
+    "\"a\\\n\"",
+    {
+     "error": "Bad escaped character in JSON at position 3 (line 1 column 4)"
+    }
+   ],
+   [
+    "\"ab\\u00zz\"",
+    {
+     "error": "Bad Unicode escape in JSON at position 7 (line 1 column 8)"
+    }
+   ],
+   [
+    "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\q\"",
+    {
+     "error": "Bad escaped character in JSON at position 302 (line 1 column 303)"
+    }
+   ]
+  ],
+  "number": [
+   [
+    "",
+    "0"
+   ],
+   [
+    " ",
+    "0"
+   ],
+   [
+    " 12 ",
+    "12"
+   ],
+   [
+    "0x10",
+    "16"
+   ],
+   [
+    "-0x10",
+    "NaN"
+   ],
+   [
+    "+0x10",
+    "NaN"
+   ],
+   [
+    "1.",
+    "1"
+   ],
+   [
+    ".5",
+    "0.5"
+   ],
+   [
+    "5.e3",
+    "5000"
+   ],
+   [
+    "Infinity",
+    "Infinity"
+   ],
+   [
+    "-Infinity",
+    "-Infinity"
+   ],
+   [
+    "+Infinity",
+    "Infinity"
+   ],
+   [
+    "infinity",
+    "NaN"
+   ],
+   [
+    "inf",
+    "NaN"
+   ],
+   [
+    "nan",
+    "NaN"
+   ],
+   [
+    "NaN",
+    "NaN"
+   ],
+   [
+    "1_000",
+    "NaN"
+   ],
+   [
+    "1e",
+    "NaN"
+   ],
+   [
+    "e5",
+    "NaN"
+   ],
+   [
+    ".",
+    "NaN"
+   ],
+   [
+    "0x",
+    "NaN"
+   ],
+   [
+    "12px",
+    "NaN"
+   ],
+   [
+    "0b11",
+    "3"
+   ],
+   [
+    "0o17",
+    "15"
+   ],
+   [
+    "1e400",
+    "Infinity"
+   ],
+   [
+    "-1e400",
+    "-Infinity"
+   ],
+   [
+    "600000",
+    "600000"
+   ],
+   [
+    "0.5",
+    "0.5"
+   ],
+   [
+    "-5",
+    "-5"
+   ],
+   [
+    "+7",
+    "7"
+   ],
+   [
+    "1e3",
+    "1000"
+   ],
+   [
+    "1E3",
+    "1000"
+   ],
+   [
+    "0012",
+    "12"
+   ],
+   [
+    "\t42\n",
+    "42"
+   ],
+   [
+    "﻿7",
+    "7"
+   ],
+   [
+    " 9",
+    "9"
+   ],
+   [
+    "1 2",
+    "NaN"
+   ],
+   [
+    "0B11",
+    "3"
+   ],
+   [
+    "0O17",
+    "15"
+   ],
+   [
+    "0X1f",
+    "31"
+   ],
+   [
+    "00x1",
+    "NaN"
+   ],
+   [
+    "1e-400",
+    "0"
+   ],
+   [
+    "9007199254740993",
+    "9007199254740992"
+   ],
+   [
+    "0.1e1",
+    "1"
+   ],
+   [
+    "--1",
+    "NaN"
+   ],
+   [
+    "1.5.2",
+    "NaN"
+   ],
+   [
+    "0b",
+    "NaN"
+   ],
+   [
+    "0b12",
+    "NaN"
+   ],
+   [
+    "0o8",
+    "NaN"
+   ],
+   [
+    ".e1",
+    "NaN"
+   ],
+   [
+    "1.e",
+    "NaN"
+   ]
+  ],
+  "normalize": [
+   [
+    "",
+    "."
+   ],
+   [
+    ".",
+    "."
+   ],
+   [
+    "..",
+    ".."
+   ],
+   [
+    "/",
+    "/"
+   ],
+   [
+    "//",
+    "/"
+   ],
+   [
+    "a",
+    "a"
+   ],
+   [
+    "a/",
+    "a/"
+   ],
+   [
+    "/a",
+    "/a"
+   ],
+   [
+    "/a/",
+    "/a/"
+   ],
+   [
+    "a/b",
+    "a/b"
+   ],
+   [
+    "/a/b/c.ts",
+    "/a/b/c.ts"
+   ],
+   [
+    "a//b",
+    "a/b"
+   ],
+   [
+    "a/./b",
+    "a/b"
+   ],
+   [
+    "a/../b",
+    "b"
+   ],
+   [
+    "../a",
+    "../a"
+   ],
+   [
+    "../../a/b",
+    "../../a/b"
+   ],
+   [
+    "/..",
+    "/"
+   ],
+   [
+    "/../a",
+    "/a"
+   ],
+   [
+    "a/..",
+    "."
+   ],
+   [
+    "a/../..",
+    ".."
+   ],
+   [
+    "./a",
+    "a"
+   ],
+   [
+    "a/b/../../c",
+    "c"
+   ],
+   [
+    "a\\b",
+    "a\\b"
+   ],
+   [
+    "/a/b/.",
+    "/a/b"
+   ],
+   [
+    "/a/b/..",
+    "/a"
+   ],
+   [
+    ".a",
+    ".a"
+   ],
+   [
+    "a.b.c",
+    "a.b.c"
+   ],
+   [
+    "/a.b/c",
+    "/a.b/c"
+   ],
+   [
+    "///a///b///",
+    "/a/b/"
+   ],
+   [
+    "é/😀",
+    "é/😀"
+   ],
+   [
+    "a/b/",
+    "a/b/"
+   ],
+   [
+    "./",
+    "./"
+   ],
+   [
+    "../",
+    "../"
+   ],
+   [
+    "/a/../../b",
+    "/b"
+   ]
+  ],
+  "dirname": [
+   [
+    "",
+    "."
+   ],
+   [
+    ".",
+    "."
+   ],
+   [
+    "..",
+    "."
+   ],
+   [
+    "/",
+    "/"
+   ],
+   [
+    "//",
+    "/"
+   ],
+   [
+    "a",
+    "."
+   ],
+   [
+    "a/",
+    "."
+   ],
+   [
+    "/a",
+    "/"
+   ],
+   [
+    "/a/",
+    "/"
+   ],
+   [
+    "a/b",
+    "a"
+   ],
+   [
+    "/a/b/c.ts",
+    "/a/b"
+   ],
+   [
+    "a//b",
+    "a/"
+   ],
+   [
+    "a/./b",
+    "a/."
+   ],
+   [
+    "a/../b",
+    "a/.."
+   ],
+   [
+    "../a",
+    ".."
+   ],
+   [
+    "../../a/b",
+    "../../a"
+   ],
+   [
+    "/..",
+    "/"
+   ],
+   [
+    "/../a",
+    "/.."
+   ],
+   [
+    "a/..",
+    "a"
+   ],
+   [
+    "a/../..",
+    "a/.."
+   ],
+   [
+    "./a",
+    "."
+   ],
+   [
+    "a/b/../../c",
+    "a/b/../.."
+   ],
+   [
+    "a\\b",
+    "."
+   ],
+   [
+    "/a/b/.",
+    "/a/b"
+   ],
+   [
+    "/a/b/..",
+    "/a/b"
+   ],
+   [
+    ".a",
+    "."
+   ],
+   [
+    "a.b.c",
+    "."
+   ],
+   [
+    "/a.b/c",
+    "/a.b"
+   ],
+   [
+    "///a///b///",
+    "///a//"
+   ],
+   [
+    "é/😀",
+    "é"
+   ],
+   [
+    "a/b/",
+    "a"
+   ],
+   [
+    "./",
+    "."
+   ],
+   [
+    "../",
+    "."
+   ],
+   [
+    "/a/../../b",
+    "/a/../.."
+   ]
+  ],
+  "basename": [
+   [
+    "",
+    ""
+   ],
+   [
+    ".",
+    "."
+   ],
+   [
+    "..",
+    ".."
+   ],
+   [
+    "/",
+    ""
+   ],
+   [
+    "//",
+    ""
+   ],
+   [
+    "a",
+    "a"
+   ],
+   [
+    "a/",
+    "a"
+   ],
+   [
+    "/a",
+    "a"
+   ],
+   [
+    "/a/",
+    "a"
+   ],
+   [
+    "a/b",
+    "b"
+   ],
+   [
+    "/a/b/c.ts",
+    "c.ts"
+   ],
+   [
+    "a//b",
+    "b"
+   ],
+   [
+    "a/./b",
+    "b"
+   ],
+   [
+    "a/../b",
+    "b"
+   ],
+   [
+    "../a",
+    "a"
+   ],
+   [
+    "../../a/b",
+    "b"
+   ],
+   [
+    "/..",
+    ".."
+   ],
+   [
+    "/../a",
+    "a"
+   ],
+   [
+    "a/..",
+    ".."
+   ],
+   [
+    "a/../..",
+    ".."
+   ],
+   [
+    "./a",
+    "a"
+   ],
+   [
+    "a/b/../../c",
+    "c"
+   ],
+   [
+    "a\\b",
+    "a\\b"
+   ],
+   [
+    "/a/b/.",
+    "."
+   ],
+   [
+    "/a/b/..",
+    ".."
+   ],
+   [
+    ".a",
+    ".a"
+   ],
+   [
+    "a.b.c",
+    "a.b.c"
+   ],
+   [
+    "/a.b/c",
+    "c"
+   ],
+   [
+    "///a///b///",
+    "b"
+   ],
+   [
+    "é/😀",
+    "😀"
+   ],
+   [
+    "a/b/",
+    "b"
+   ],
+   [
+    "./",
+    "."
+   ],
+   [
+    "../",
+    ".."
+   ],
+   [
+    "/a/../../b",
+    "b"
+   ]
+  ],
+  "isAbsolute": [
+   [
+    "",
+    false
+   ],
+   [
+    ".",
+    false
+   ],
+   [
+    "..",
+    false
+   ],
+   [
+    "/",
+    true
+   ],
+   [
+    "//",
+    true
+   ],
+   [
+    "a",
+    false
+   ],
+   [
+    "a/",
+    false
+   ],
+   [
+    "/a",
+    true
+   ],
+   [
+    "/a/",
+    true
+   ],
+   [
+    "a/b",
+    false
+   ],
+   [
+    "/a/b/c.ts",
+    true
+   ],
+   [
+    "a//b",
+    false
+   ],
+   [
+    "a/./b",
+    false
+   ],
+   [
+    "a/../b",
+    false
+   ],
+   [
+    "../a",
+    false
+   ],
+   [
+    "../../a/b",
+    false
+   ],
+   [
+    "/..",
+    true
+   ],
+   [
+    "/../a",
+    true
+   ],
+   [
+    "a/..",
+    false
+   ],
+   [
+    "a/../..",
+    false
+   ],
+   [
+    "./a",
+    false
+   ],
+   [
+    "a/b/../../c",
+    false
+   ],
+   [
+    "a\\b",
+    false
+   ],
+   [
+    "/a/b/.",
+    true
+   ],
+   [
+    "/a/b/..",
+    true
+   ],
+   [
+    ".a",
+    false
+   ],
+   [
+    "a.b.c",
+    false
+   ],
+   [
+    "/a.b/c",
+    true
+   ],
+   [
+    "///a///b///",
+    true
+   ],
+   [
+    "é/😀",
+    false
+   ],
+   [
+    "a/b/",
+    false
+   ],
+   [
+    "./",
+    false
+   ],
+   [
+    "../",
+    false
+   ],
+   [
+    "/a/../../b",
+    true
+   ]
+  ],
+  "relative": [
+   [
+    "/a/b",
+    "/a/b/c",
+    "c"
+   ],
+   [
+    "/a/b",
+    "/a",
+    ".."
+   ],
+   [
+    "/a/b",
+    "/a/c/d",
+    "../c/d"
+   ],
+   [
+    "/a/b",
+    "/a/b",
+    ""
+   ],
+   [
+    "/a/b",
+    "/x",
+    "../../x"
+   ],
+   [
+    "/",
+    "/a",
+    "a"
+   ],
+   [
+    "/a",
+    "/",
+    ".."
+   ],
+   [
+    "/a/b/",
+    "/a/b/c/",
+    "c"
+   ],
+   [
+    "/a/b",
+    "/a/bc",
+    "../bc"
+   ],
+   [
+    "/a/bc",
+    "/a/b",
+    "../b"
+   ],
+   [
+    "/a/b",
+    "/a/b/../c",
+    "../c"
+   ],
+   [
+    "/repo",
+    "/repo/../other/x",
+    "../other/x"
+   ],
+   [
+    "/repo",
+    "/",
+    ".."
+   ],
+   [
+    "/repo/a",
+    "/repo/a b/c",
+    "../a b/c"
+   ],
+   [
+    "/a//b",
+    "/a/b/c",
+    "c"
+   ]
+  ],
+  "resolve": [
+   [
+    [
+     "/a",
+     "b"
+    ],
+    "/a/b"
+   ],
+   [
+    [
+     "/a",
+     "../b"
+    ],
+    "/b"
+   ],
+   [
+    [
+     "/a",
+     "/b"
+    ],
+    "/b"
+   ],
+   [
+    [
+     "/a/b",
+     "..",
+     "c"
+    ],
+    "/a/c"
+   ],
+   [
+    [
+     "/a",
+     ""
+    ],
+    "/a"
+   ],
+   [
+    [
+     "/a",
+     "b",
+     "/c",
+     "d"
+    ],
+    "/c/d"
+   ],
+   [
+    [
+     "/a",
+     "./b/",
+     "."
+    ],
+    "/a/b"
+   ],
+   [
+    [
+     "/",
+     ".."
+    ],
+    "/"
+   ],
+   [
+    [
+     "/a/b/",
+     "../../.."
+    ],
+    "/"
+   ],
+   [
+    [
+     "/a",
+     "b c",
+     "é"
+    ],
+    "/a/b c/é"
+   ],
+   [
+    [
+     "/a",
+     "b\\c"
+    ],
+    "/a/b\\c"
+   ]
+  ],
+  "join": [
+   [
+    [
+     "/a",
+     "b"
+    ],
+    "/a/b"
+   ],
+   [
+    [
+     "/a",
+     "../b"
+    ],
+    "/b"
+   ],
+   [
+    [
+     "/a",
+     "/b"
+    ],
+    "/a/b"
+   ],
+   [
+    [
+     "/a/b",
+     "..",
+     "c"
+    ],
+    "/a/c"
+   ],
+   [
+    [
+     "/a",
+     ""
+    ],
+    "/a"
+   ],
+   [
+    [
+     "/a",
+     "b",
+     "/c",
+     "d"
+    ],
+    "/a/b/c/d"
+   ],
+   [
+    [
+     "/a",
+     "./b/",
+     "."
+    ],
+    "/a/b"
+   ],
+   [
+    [
+     "/",
+     ".."
+    ],
+    "/"
+   ],
+   [
+    [
+     "/a/b/",
+     "../../.."
+    ],
+    "/"
+   ],
+   [
+    [
+     "/a",
+     "b c",
+     "é"
+    ],
+    "/a/b c/é"
+   ],
+   [
+    [
+     "/a",
+     "b\\c"
+    ],
+    "/a/b\\c"
+   ],
+   [
+    [
+     "",
+     ""
+    ],
+    "."
+   ],
+   [
+    [
+     "",
+     "a"
+    ],
+    "a"
+   ],
+   [
+    [
+     "a",
+     ""
+    ],
+    "a"
+   ],
+   [
+    [
+     ".",
+     "a"
+    ],
+    "a"
+   ],
+   [
+    [
+     "a",
+     "..",
+     ".."
+    ],
+    ".."
+   ],
+   [
+    [
+     "",
+     "go.work"
+    ],
+    "go.work"
+   ]
+  ]
+ },
+ "configuration": [
+  {
+   "name": "typescript: projects, extends, references, package.json",
+   "provider": "scip-typescript",
+   "root": "/repo",
+   "paths": [
+    "tsconfig.json",
+    "base.json",
+    "packages/a/tsconfig.json",
+    "packages/a/package.json",
+    "packages/a/src/x.ts",
+    "packages/b/tsconfig.build.json",
+    "packages/b/src/y.ts",
+    "tools/jsconfig.json",
+    "tools/z.js",
+    "node_modules/x/tsconfig.json",
+    "vendor/v/tsconfig.json",
+    "src/y.ts",
+    "cycle/tsconfig.json",
+    "cycle/other.json",
+    "broken/tsconfig.json",
+    "list/tsconfig.json",
+    "both/tsconfig.json",
+    "both/jsconfig.json"
+   ],
+   "texts": {
+    "tsconfig.json": "{\n  // comments and trailing commas\n  \"extends\": \"./base\",\n  \"compilerOptions\": { \"strict\": true, },\n  \"references\": [\n    { \"path\": \"./packages/a\" },\n    { \"path\": \"packages/b/tsconfig.build.json\" },\n    { \"path\": \"/repo/shared\" },\n    { \"path\": \"/elsewhere/project\" },\n    \"not an object\", { \"path\": 5 }, null,\n  ],\n}",
+    "base.json": "{ \"extends\": [\"@tsconfig/node20/tsconfig.json\", \"./missing\", \"../outside/base.json\", \"/repo/shared/abs.json\", \"/elsewhere/abs\"] }",
+    "shared/abs.json": "{ /* block */ \"compilerOptions\": {} }",
+    "shared/tsconfig.json": "{}",
+    "packages/a/tsconfig.json": "{ \"extends\": \"../../base.json\", \"references\": [{ \"path\": \"../b/tsconfig.build.json\" }] }",
+    "packages/a/package.json": "{ \"name\": \"a\" }",
+    "packages/b/tsconfig.build.json": "{ \"extends\": \"./tsconfig.base\" }",
+    "packages/b/tsconfig.base.json": "{}",
+    "tools/jsconfig.json": "{ \"extends\": \"../base.json\" }",
+    "cycle/tsconfig.json": "{ \"extends\": \"./other.json\" }",
+    "cycle/other.json": "{ \"extends\": \"./tsconfig.json\", \"references\": [{ \"path\": \".\" }] }",
+    "broken/tsconfig.json": "{ \"extends\": \"./nowhere\" ",
+    "list/tsconfig.json": "[\"./base.json\"]",
+    "both/tsconfig.json": "﻿{ \"extends\": \"./a,}b.json\" }",
+    "both/jsconfig.json": "{}",
+    "package.json": "{}"
+   },
+   "calls": [
+    {
+     "file": "packages/a/src/x.ts",
+     "reads": [
+      [
+       "tsconfig.json",
+       true
+      ],
+      [
+       "base",
+       false
+      ],
+      [
+       "base.json",
+       true
+      ],
+      [
+       "missing",
+       false
+      ],
+      [
+       "missing.json",
+       false
+      ],
+      [
+       "../outside/base.json",
+       false
+      ],
+      [
+       "shared/abs.json",
+       true
+      ],
+      [
+       "../elsewhere/abs",
+       false
+      ],
+      [
+       "../elsewhere/abs.json",
+       false
+      ],
+      [
+       "packages/a/tsconfig.json",
+       true
+      ],
+      [
+       "packages/b/tsconfig.build.json",
+       true
+      ],
+      [
+       "packages/b/tsconfig.base",
+       false
+      ],
+      [
+       "packages/b/tsconfig.base.json",
+       true
+      ],
+      [
+       "shared/tsconfig.json",
+       true
+      ],
+      [
+       "../elsewhere/project/tsconfig.json",
+       false
+      ],
+      [
+       "both/tsconfig.json",
+       true
+      ],
+      [
+       "both/a}b.json",
+       false
+      ],
+      [
+       "broken/tsconfig.json",
+       true
+      ],
+      [
+       "cycle/tsconfig.json",
+       true
+      ],
+      [
+       "cycle/other.json",
+       true
+      ],
+      [
+       "list/tsconfig.json",
+       true
+      ],
+      [
+       "tools/jsconfig.json",
+       true
+      ],
+      [
+       "packages/a/src/package.json",
+       false
+      ],
+      [
+       "packages/a/package.json",
+       true
+      ]
+     ]
+    },
+    {
+     "file": "src/y.ts",
+     "reads": [
+      [
+       "src/package.json",
+       false
+      ],
+      [
+       "package.json",
+       true
+      ]
+     ]
+    },
+    {
+     "file": "tools/z.js",
+     "reads": [
+      [
+       "tools/package.json",
+       false
+      ]
+     ]
+    },
+    {
+     "file": "packages/b/src/y.ts",
+     "reads": [
+      [
+       "packages/b/src/package.json",
+       false
+      ],
+      [
+       "packages/b/package.json",
+       false
+      ],
+      [
+       "packages/package.json",
+       false
+      ]
+     ]
+    },
+    {
+     "file": "deep/er/still/f.ts",
+     "reads": [
+      [
+       "deep/er/still/package.json",
+       false
+      ],
+      [
+       "deep/er/package.json",
+       false
+      ],
+      [
+       "deep/package.json",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "typescript: no project, no package.json up to the top",
+   "provider": "scip-typescript",
+   "root": "/work/repo",
+   "paths": [
+    "src/a.ts"
+   ],
+   "texts": {},
+   "calls": [
+    {
+     "file": "src/a.ts",
+     "reads": [
+      [
+       "src/package.json",
+       false
+      ],
+      [
+       "package.json",
+       false
+      ],
+      [
+       "../package.json",
+       false
+      ],
+      [
+       "../../package.json",
+       false
+      ]
+     ]
+    },
+    {
+     "file": "src/a.ts",
+     "reads": []
+    }
+   ]
+  },
+  {
+   "name": "python: pyproject at the root",
+   "provider": "scip-python",
+   "root": "/repo",
+   "paths": [
+    "pyproject.toml",
+    "pkg/__init__.py"
+   ],
+   "texts": {
+    "pyproject.toml": "[project]\nname = \"demo\"\n"
+   },
+   "calls": [
+    {
+     "file": "pkg/__init__.py",
+     "reads": [
+      [
+       "pyproject.toml",
+       true
+      ],
+      [
+       "scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "pyrightconfig.json",
+       false
+      ],
+      [
+       "../scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "../pyrightconfig.json",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "python: a pyright config above the root",
+   "provider": "scip-python",
+   "root": "/work/repo",
+   "paths": [
+    "setup.cfg",
+    "a.py"
+   ],
+   "texts": {
+    "setup.cfg": "[metadata]\nname = demo\n",
+    "../pyrightconfig.json": "{}",
+    "pyproject.toml": ""
+   },
+   "calls": [
+    {
+     "file": "a.py",
+     "reads": [
+      [
+       "pyproject.toml",
+       true
+      ],
+      [
+       "setup.cfg",
+       true
+      ],
+      [
+       "scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "pyrightconfig.json",
+       false
+      ],
+      [
+       "../scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "../pyrightconfig.json",
+       true
+      ]
+     ]
+    },
+    {
+     "file": "a.py",
+     "reads": []
+    }
+   ]
+  },
+  {
+   "name": "python: nothing anywhere",
+   "provider": "scip-python",
+   "root": "/a/b/c",
+   "paths": [
+    "a.py"
+   ],
+   "texts": {},
+   "calls": [
+    {
+     "file": "a.py",
+     "reads": [
+      [
+       "pyproject.toml",
+       false
+      ],
+      [
+       "setup.cfg",
+       false
+      ],
+      [
+       "scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "pyrightconfig.json",
+       false
+      ],
+      [
+       "../scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "../pyrightconfig.json",
+       false
+      ],
+      [
+       "../../scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "../../pyrightconfig.json",
+       false
+      ],
+      [
+       "../../../scip-pyrightconfig.json",
+       false
+      ],
+      [
+       "../../../pyrightconfig.json",
+       false
+      ],
+      [
+       "../pyproject.toml",
+       false
+      ],
+      [
+       "../../pyproject.toml",
+       false
+      ],
+      [
+       "../../../pyproject.toml",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: one module with local replacements",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod",
+    "main.go",
+    "local/go.mod",
+    "vendor/x/go.mod",
+    "testdata/go.mod"
+   ],
+   "texts": {
+    "go.mod": "module example.com/app\n\ngo 1.22\n\nreplace example.com/x => ../x // a comment => ./not\nreplace example.com/l => ./local\nreplace example.com/q => \"./quoted dir\"\nreplace example.com/b => `./ticked`\nreplace example.com/y => example.com/z v1.2.3\nreplace (\n\texample.com/c => ./local\n\texample.com/d => /abs/d\n\texample.com/e => ..\n\texample.com/f => .hidden\n)\nreplace example.com/g =>\n",
+    "local/go.mod": "module example.com/l\nreplace example.com/n => ../nested\nreplace example.com/back => ../\n",
+    "nested/go.mod": "module example.com/n\n",
+    "go.sum": "",
+    "../x/go.mod": "module example.com/x\nreplace example.com/far => ../far\n",
+    "vendor/modules.txt": ""
+   },
+   "env": {},
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.work",
+       false
+      ],
+      [
+       "go.sum",
+       true
+      ],
+      [
+       "../x/go.mod",
+       true
+      ],
+      [
+       "../x/go.sum",
+       false
+      ],
+      [
+       "../far/go.mod",
+       false
+      ],
+      [
+       "../far/go.sum",
+       false
+      ],
+      [
+       "local/go.mod",
+       true
+      ],
+      [
+       "local/go.sum",
+       false
+      ],
+      [
+       "nested/go.mod",
+       true
+      ],
+      [
+       "nested/go.sum",
+       false
+      ],
+      [
+       "quoted dir/go.mod",
+       false
+      ],
+      [
+       "quoted dir/go.sum",
+       false
+      ],
+      [
+       "ticked/go.mod",
+       false
+      ],
+      [
+       "ticked/go.sum",
+       false
+      ],
+      [
+       "../abs/d/go.mod",
+       false
+      ],
+      [
+       "../abs/d/go.sum",
+       false
+      ],
+      [
+       "../go.mod",
+       false
+      ],
+      [
+       "../go.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       true
+      ],
+      [
+       "local/go.work",
+       false
+      ],
+      [
+       "local/vendor/modules.txt",
+       false
+      ]
+     ]
+    },
+    {
+     "file": "main.go",
+     "reads": []
+    }
+   ]
+  },
+  {
+   "name": "go: a workspace",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.work",
+    "svc/a/go.mod",
+    "svc/a/sub/go.mod",
+    "svc/b/go.mod",
+    "tools/go.mod",
+    "svc/a/main.go"
+   ],
+   "texts": {
+    "go.work": "go 1.22\n\nuse (\n\t./svc/a\n\t\"./svc/b\" // quoted\n)\nuse ./tools\nreplace example.com/x => ./fork\nuse `./ticked`\nuse",
+    "go.work.sum": "",
+    "svc/a/go.mod": "module a\nreplace b => ../b\n",
+    "svc/a/sub/go.mod": "module sub\n",
+    "svc/b/go.mod": "module b\n",
+    "tools/go.mod": "module tools\n",
+    "fork/go.mod": "module x\n"
+   },
+   "env": {
+    "HOME": "/home/someone"
+   },
+   "calls": [
+    {
+     "file": "svc/a/main.go",
+     "reads": [
+      [
+       "../home/someone/.config/go/env",
+       false
+      ],
+      [
+       "svc/a/go.mod",
+       true
+      ],
+      [
+       "svc/a/go.work",
+       false
+      ],
+      [
+       "svc/go.work",
+       false
+      ],
+      [
+       "go.work",
+       true
+      ],
+      [
+       "go.work.sum",
+       true
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ],
+      [
+       "svc/a/go.sum",
+       false
+      ],
+      [
+       "svc/b/go.mod",
+       true
+      ],
+      [
+       "svc/b/go.sum",
+       false
+      ],
+      [
+       "tools/go.mod",
+       true
+      ],
+      [
+       "tools/go.sum",
+       false
+      ],
+      [
+       "fork/go.mod",
+       true
+      ],
+      [
+       "fork/go.sum",
+       false
+      ],
+      [
+       "ticked/go.mod",
+       false
+      ],
+      [
+       "ticked/go.sum",
+       false
+      ],
+      [
+       "svc/a/sub/go.mod",
+       true
+      ],
+      [
+       "svc/a/sub/go.work",
+       false
+      ],
+      [
+       "svc/b/go.work",
+       false
+      ],
+      [
+       "tools/go.work",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: a workspace block that never closes, and a use of a parenthesis",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.work",
+    "a/go.mod"
+   ],
+   "texts": {
+    "go.work": "use )\nuse (\n./a\n./b",
+    "a/go.mod": "module a\n"
+   },
+   "env": {},
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "a/go.work",
+       false
+      ],
+      [
+       "go.work",
+       true
+      ],
+      [
+       "go.work.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ],
+      [
+       ")/go.mod",
+       false
+      ],
+      [
+       ")/go.sum",
+       false
+      ],
+      [
+       "a/go.sum",
+       false
+      ],
+      [
+       "b/go.mod",
+       false
+      ],
+      [
+       "b/go.sum",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: GOWORK=off",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.work",
+    "a/go.mod",
+    "b/go.mod"
+   ],
+   "texts": {
+    "go.work": "use ./a\n",
+    "a/go.mod": "module a\n",
+    "b/go.mod": "module b\n",
+    "a/vendor/modules.txt": ""
+   },
+   "env": {
+    "GOWORK": "off"
+   },
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "a/go.sum",
+       false
+      ],
+      [
+       "a/vendor/modules.txt",
+       true
+      ],
+      [
+       "b/go.mod",
+       true
+      ],
+      [
+       "b/go.sum",
+       false
+      ],
+      [
+       "b/vendor/modules.txt",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: GOWORK names a file",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "a/go.mod"
+   ],
+   "texts": {
+    "alt/go.work": "use ../a\nuse ../../outside\n",
+    "a/go.mod": "module a\n"
+   },
+   "env": {
+    "GOWORK": "alt/go.work"
+   },
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "alt/go.work",
+       true
+      ],
+      [
+       "alt/go.work.sum",
+       false
+      ],
+      [
+       "alt/vendor/modules.txt",
+       false
+      ],
+      [
+       "a/go.sum",
+       false
+      ],
+      [
+       "../outside/go.mod",
+       false
+      ],
+      [
+       "../outside/go.sum",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: GOWORK=auto and an absolute GOWORK",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "a/go.mod",
+    "a/b/go.mod"
+   ],
+   "texts": {
+    "a/go.work": "use .\n",
+    "a/go.mod": "module a\n",
+    "a/b/go.mod": "module b\n"
+   },
+   "env": {
+    "GOWORK": "auto"
+   },
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "a/go.work",
+       true
+      ],
+      [
+       "a/go.work.sum",
+       false
+      ],
+      [
+       "a/vendor/modules.txt",
+       false
+      ],
+      [
+       "a/go.sum",
+       false
+      ],
+      [
+       "a/b/go.mod",
+       true
+      ],
+      [
+       "a/b/go.work",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: an absolute GOWORK outside the root",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "a/go.mod"
+   ],
+   "texts": {
+    "../shared/go.work": "use /repo/a\n",
+    "a/go.mod": "module a\n"
+   },
+   "env": {
+    "GOWORK": "/shared/go.work"
+   },
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "../shared/go.work",
+       true
+      ],
+      [
+       "../shared/go.work.sum",
+       false
+      ],
+      [
+       "../shared/vendor/modules.txt",
+       false
+      ],
+      [
+       "a/go.sum",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: GOFLAGS with -modfile and -overlay",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod",
+    "svc/go.mod"
+   ],
+   "texts": {
+    "go.mod": "module example.com/app\n\ngo 1.22\n",
+    "svc/go.mod": "module svc\n",
+    "alt.mod": "module alt\nreplace x => ./local\n",
+    "svc/alt.mod": "module svcalt\n",
+    "local/go.mod": "module local\n",
+    "overlay.json": "{ \"Replace\": { \"b.go\": \"backing/b.go\", \"10\": \"ten.go\", \"2\": \"two.go\", \"x.go\": \"\", \"n.go\": 5, \"abs.go\": \"/abs/backing.go\", }, }",
+    "svc/overlay.json": "{ \"Replace\": [\"zero.go\", 1, \"two.go\"] }",
+    "x y.mod": "module spaced\n"
+   },
+   "env": {
+    "GOFLAGS": "-modfile=alt.mod  \"-overlay=overlay.json\" -mod=mod '--modfile=x y.mod' -overlay= \"unclosed -modfile=no.mod --overlay"
+   },
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.work",
+       false
+      ],
+      [
+       "go.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ],
+      [
+       "alt.mod",
+       true
+      ],
+      [
+       "alt.sum",
+       false
+      ],
+      [
+       "local/go.mod",
+       true
+      ],
+      [
+       "local/go.sum",
+       false
+      ],
+      [
+       "overlay.json",
+       true
+      ],
+      [
+       "two.go",
+       false
+      ],
+      [
+       "ten.go",
+       false
+      ],
+      [
+       "backing/b.go",
+       false
+      ],
+      [
+       "../abs/backing.go",
+       false
+      ],
+      [
+       "x y.mod",
+       true
+      ],
+      [
+       "x y.sum",
+       false
+      ],
+      [
+       "",
+       false
+      ],
+      [
+       "no.mod",
+       false
+      ],
+      [
+       "no.sum",
+       false
+      ],
+      [
+       "svc/go.mod",
+       true
+      ],
+      [
+       "svc/go.work",
+       false
+      ],
+      [
+       "svc/go.sum",
+       false
+      ],
+      [
+       "svc/vendor/modules.txt",
+       false
+      ],
+      [
+       "svc/alt.mod",
+       true
+      ],
+      [
+       "svc/alt.sum",
+       false
+      ],
+      [
+       "svc/overlay.json",
+       true
+      ],
+      [
+       "svc/zero.go",
+       false
+      ],
+      [
+       "svc/two.go",
+       false
+      ],
+      [
+       "svc/x y.mod",
+       false
+      ],
+      [
+       "svc/x y.sum",
+       false
+      ],
+      [
+       "svc",
+       false
+      ],
+      [
+       "svc/no.mod",
+       false
+      ],
+      [
+       "svc/no.sum",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: overlays that are not objects",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "a/go.mod",
+    "b/go.mod",
+    "c/go.mod",
+    "d/go.mod",
+    "e/go.mod"
+   ],
+   "texts": {
+    "a/go.mod": "module a\n",
+    "b/go.mod": "module b\n",
+    "c/go.mod": "module c\n",
+    "d/go.mod": "module d\n",
+    "e/go.mod": "module e\n",
+    "a/o.json": "{ \"Replace\": \"xy\" }",
+    "b/o.json": "{ \"Replace\": null }",
+    "c/o.json": "not json",
+    "d/o.json": "[1]",
+    "e/o.json": "{ \"Replace\": { \"k\": \"é😀.go\" } }"
+   },
+   "env": {
+    "GOFLAGS": "-overlay=o.json"
+   },
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "a/go.work",
+       false
+      ],
+      [
+       "go.work",
+       false
+      ],
+      [
+       "a/go.sum",
+       false
+      ],
+      [
+       "a/vendor/modules.txt",
+       false
+      ],
+      [
+       "a/o.json",
+       true
+      ],
+      [
+       "a/x",
+       false
+      ],
+      [
+       "a/y",
+       false
+      ],
+      [
+       "b/go.mod",
+       true
+      ],
+      [
+       "b/go.work",
+       false
+      ],
+      [
+       "b/go.sum",
+       false
+      ],
+      [
+       "b/vendor/modules.txt",
+       false
+      ],
+      [
+       "b/o.json",
+       true
+      ],
+      [
+       "c/go.mod",
+       true
+      ],
+      [
+       "c/go.work",
+       false
+      ],
+      [
+       "c/go.sum",
+       false
+      ],
+      [
+       "c/vendor/modules.txt",
+       false
+      ],
+      [
+       "c/o.json",
+       true
+      ],
+      [
+       "d/go.mod",
+       true
+      ],
+      [
+       "d/go.work",
+       false
+      ],
+      [
+       "d/go.sum",
+       false
+      ],
+      [
+       "d/vendor/modules.txt",
+       false
+      ],
+      [
+       "d/o.json",
+       true
+      ],
+      [
+       "e/go.mod",
+       true
+      ],
+      [
+       "e/go.work",
+       false
+      ],
+      [
+       "e/go.sum",
+       false
+      ],
+      [
+       "e/vendor/modules.txt",
+       false
+      ],
+      [
+       "e/o.json",
+       true
+      ],
+      [
+       "e/é😀.go",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: GOENV and GOROOT files",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod"
+   ],
+   "texts": {
+    "go.mod": "module example.com/app\n\ngo 1.22\n",
+    "goenv": "GOFLAGS=-modfile=alt.mod\nlower=x\nGOWORK=off\r\nGOROOT=/repo/goroot\nNOEQUALS\n=empty\nGOPROXY=a=b\n",
+    "goroot/go.env": "GOFLAGS=-modfile=root.mod\nGOWORK=off\nGOTOOLCHAIN=local\n",
+    "go.work": "use .\n"
+   },
+   "env": {
+    "GOENV": "goenv"
+   },
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "goenv",
+       true
+      ],
+      [
+       "goroot/go.env",
+       true
+      ],
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ],
+      [
+       "alt.mod",
+       false
+      ],
+      [
+       "alt.sum",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: the go/env of the user, and the process wins",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod"
+   ],
+   "texts": {
+    "go.mod": "module example.com/app\n\ngo 1.22\n",
+    "../home/u/.config/go/env": "GOFLAGS=-modfile=user.mod\nGOWORK=off\n",
+    "../opt/go/go.env": "GOFLAGS=-modfile=root.mod\n"
+   },
+   "env": {
+    "HOME": "/home/u",
+    "GOROOT": "/opt/go",
+    "GOWORK": "",
+    "GOFLAGS": ""
+   },
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "../home/u/.config/go/env",
+       true
+      ],
+      [
+       "../opt/go/go.env",
+       true
+      ],
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ],
+      [
+       "user.mod",
+       false
+      ],
+      [
+       "user.sum",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: XDG_CONFIG_HOME and GOENV=off",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod"
+   ],
+   "texts": {
+    "go.mod": "module example.com/app\n\ngo 1.22\n",
+    "../xdg/go/env": "GOWORK=off\n"
+   },
+   "env": {
+    "HOME": "/home/u",
+    "XDG_CONFIG_HOME": "/xdg",
+    "GOENV": "off"
+   },
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.work",
+       false
+      ],
+      [
+       "go.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: XDG_CONFIG_HOME",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod"
+   ],
+   "texts": {
+    "go.mod": "module example.com/app\n\ngo 1.22\n",
+    "../xdg/go/env": "GOWORK=off\n",
+    "go.work": "use .\n"
+   },
+   "env": {
+    "HOME": "/home/u",
+    "XDG_CONFIG_HOME": "/xdg"
+   },
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "../xdg/go/env",
+       true
+      ],
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "go: a quoted path JSON.parse rejects",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.mod",
+    "b/go.mod"
+   ],
+   "texts": {
+    "go.mod": "module a\nreplace x => ./ok\nreplace y => \"./bad\\q\"\nreplace z => ./never\n",
+    "b/go.mod": "module b\n"
+   },
+   "env": {},
+   "calls": [
+    {
+     "file": "main.go",
+     "reads": [
+      [
+       "go.mod",
+       true
+      ],
+      [
+       "go.work",
+       false
+      ],
+      [
+       "go.sum",
+       false
+      ],
+      [
+       "ok/go.mod",
+       false
+      ],
+      [
+       "ok/go.sum",
+       false
+      ]
+     ],
+     "error": "Bad escaped character in JSON at position 7 (line 1 column 8)"
+    },
+    {
+     "file": "main.go",
+     "reads": []
+    }
+   ]
+  },
+  {
+   "name": "go: a quoted path that never closes",
+   "provider": "scip-go",
+   "root": "/repo",
+   "paths": [
+    "go.work",
+    "a/go.mod"
+   ],
+   "texts": {
+    "go.work": "use \"./a\n",
+    "a/go.mod": "module a\n"
+   },
+   "env": {},
+   "calls": [
+    {
+     "file": "a/x.go",
+     "reads": [
+      [
+       "a/go.mod",
+       true
+      ],
+      [
+       "a/go.work",
+       false
+      ],
+      [
+       "go.work",
+       true
+      ],
+      [
+       "go.work.sum",
+       false
+      ],
+      [
+       "vendor/modules.txt",
+       false
+      ]
+     ],
+     "error": "Unterminated string in JSON at position 4 (line 1 column 5)"
+    }
+   ]
+  }
+ ],
+ "decode": [
+  {
+   "test": "ts-jobrunner",
+   "run": 0,
+   "bytes": 127353,
+   "documents": 8,
+   "occurrences": 1383,
+   "symbols": 305,
+   "externalSymbols": 0,
+   "tool": "scip-typescript@0.4.0",
+   "sha": "016a34c5bbc5a60c8fef7a66bfff619d45943ebea0a81476381d8682292e1dd3"
+  },
+  {
+   "test": "py-jobrunner",
+   "run": 0,
+   "bytes": 154996,
+   "documents": 9,
+   "occurrences": 1506,
+   "symbols": 303,
+   "externalSymbols": 55,
+   "tool": "scip-python@0.6.6",
+   "sha": "976a10dbb1dd9328006ed406b0c7a1542796e59d3f6b2cebd5414ffd575f23c9"
+  },
+  {
+   "test": "go-jobrunner",
+   "run": 0,
+   "bytes": 164777,
+   "documents": 11,
+   "occurrences": 1983,
+   "symbols": 429,
+   "externalSymbols": 0,
+   "tool": "scip-go@0.2.7",
+   "sha": "2f00ffe9a6ac95439ca43d42e7b094a31fcf2af040f4d581f7d58e6d487befbf"
+  }
+ ]
+}

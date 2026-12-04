@@ -1,0 +1,17 @@
+{
+  "name": "@sample/alpha",
+  "version": "1.0.0",
+  "exports": {
+    ".": { "import": "./dist/index.js", "types": "./dist/index.d.ts", "require": "./dist/index.cjs", "custom": "./src/custom.ts" },
+    "./feature": "./dist/feature.js",
+    "./sub/*": { "default": "./dist/sub/*.js" },
+    "./internal/*": null,
+    "./package.json": "./package.json",
+    "./deep/nest/*": ["./dist/nest/*.js", { "node": { "import": { "types": { "x": { "y": { "z": { "w": "./too-deep.js" } } } } } } }],
+    "./*": "./dist/*.js",
+    "./sub/*/x": "./dist/sub-x/*.js"
+  },
+  "imports": { "#self": "./src/index.ts", "#self/*": { "node": "./dist/*.js" } },
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.ts"
+}

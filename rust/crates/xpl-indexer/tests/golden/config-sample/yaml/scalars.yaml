@@ -1,0 +1,10 @@
+plain: value # comment
+url: http://example.com:80/a#b
+time: 12:30:45
+colon in: "a: b"
+question: ?not complex
+dash: -not a list
+nulls: ~
+empty:
+bool: yes
+num: 0x1F

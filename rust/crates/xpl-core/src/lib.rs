@@ -45,15 +45,14 @@ pub mod util;
 pub mod validate;
 
 // The order of `index.ts`. A module that is not ported yet exports nothing, which is what the `allow` is for;
-// its name is here already so that the people porting it do not all have to edit this file. `jobs` re-exports
-// a chosen few types in TypeScript: whoever ports it adds that line.
+// its name is here already so that the people porting it do not all have to edit this file.
 #[allow(unused_imports)]
 pub use {
     analysis::*, anchors::*, apply::*, attention::*, bundle::*, change::*, constants::*,
     feedback::*, flow::*, focus::*, glob::*, graph::*, health::*, ids::*, implementations::*,
-    index_model::*, index_pack::*, languages::*, levels::*, lint::*, live::*, model::*, patch::*,
-    prune::*, query::*, readiness::*, related_files::*, review::*, schema::*, sequence::*,
-    source_files::*, stubs::*, text::*, user_edits::*, validate::*,
+    index_model::*, index_pack::*, jobs::*, languages::*, levels::*, lint::*, live::*, model::*,
+    patch::*, prune::*, query::*, readiness::*, related_files::*, review::*, schema::*,
+    sequence::*, source_files::*, stubs::*, text::*, user_edits::*, validate::*,
 };
 
 /// The error of `xpl-core`: what TypeScript throws as `new Error(message)` (PORTING.md, Decisions 6).

@@ -20,6 +20,17 @@
 #       the first lines where the Rust dump of <dir>/<file> differs from web-tree-sitter's
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --facts <dir> <out.json> [pack id...]
 #       what the TypeScript packs extract from the files below <dir> (facts.mts), for a pack's tests
+#   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam
+#       seam-sample.json  what TypeScript's resolver, HTTP pass and resource pass were given and answered
+#                         for the seven fixtures and for seam-edge/ (seam-dump.mts)
+#       seam-cases.json   the same for every `indexFiles` call of the unit tests of those passes
+#                         (seam-cases.mts)
+#       seam-experiment.json  what `TypeScriptResolutionExperiment.resolve` was given and answered, build
+#                         after build, through the mutation sequences of its own test (seam-experiment.mts)
+#       seam-corpus/xpl.json   the same for the whole repository at XPL_SEAM_COMMIT: git ignores it
+#   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam-corpus <name>=<git checkout>...
+#       seam-corpus/<name>.json for the files of HEAD of other repositories (git ignores them); tests/seam.rs
+#       compares every file that is there
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -43,6 +54,32 @@ fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/xpl-indexer-golden.XXXXXX")"
 trap 'rm -rf "${work:?}"' EXIT
+
+if [ "${1:-}" = "--seam" ] || [ "${1:-}" = "--seam-corpus" ]; then
+  seam_commit="${XPL_SEAM_COMMIT:-569f0b9ad26ed1a332634c5ef751802e7cc7314e}"
+  mkdir -p "$here/seam-corpus"
+  archive() { mkdir -p "$work/$1" && git -C "$2" archive "$3" | tar -x -C "$work/$1"; }
+  if [ "$1" = "--seam-corpus" ]; then
+    shift
+    for corpus in "$@"; do
+      name="${corpus%%=*}"
+      archive "$name" "${corpus#*=}" HEAD
+      tsx "$here/seam-dump.mts" "$here/seam-corpus/$name.json" "$name=$work/$name"
+    done
+    exit 0
+  fi
+  archive xpl "$repo" "$seam_commit"
+  cp -r "$here/seam-edge" "$work/seam-edge"
+  sample=()
+  for fixture in "$work"/xpl/fixtures/*/; do
+    sample+=("$(basename "$fixture")=${fixture%/}")
+  done
+  tsx "$here/seam-dump.mts" "$here/seam-sample.json" "${sample[@]}" "seam-edge=$work/seam-edge"
+  tsx "$here/seam-dump.mts" "$here/seam-corpus/xpl.json" "xpl=$work/xpl"
+  tsx "$here/seam-cases.mts" "$here/seam-cases.json"
+  tsx "$here/seam-experiment.mts" "$here/seam-experiment.json"
+  exit 0
+fi
 
 mkdir "$work/xpl"
 git -C "$repo" archive "$commit" | tar -x -C "$work/xpl"

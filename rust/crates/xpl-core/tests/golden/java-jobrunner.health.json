@@ -1,0 +1,17 @@
+{
+"report":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":17,"notes":[]}
+],
+"none":[
+{"findings":[{"check":"unused-file","severity":"low","file":"src/main/java/jobrunner/Main.java","line":1,"title":"Possibly unused file","explanation":"Nothing else in the project refers to this file or names its path, so it may be left over. This is a guess from the index: code loaded through an alias, a pattern, a framework or from outside the project is not seen.","fix":"Check whether anything still uses it, and delete it if nothing does.","heuristic":true}],"counts":{"high":0,"medium":0,"low":1},"files":0,"notes":[]}
+],
+"pruned":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":17,"notes":["The index is cut down to what a guide shows, so the check for possibly unused files was skipped."]}
+],
+"norefs":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":17,"notes":["the index has no references, so xpl did not check for unused files"]}
+],
+"legacy":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":17,"notes":[]}
+]
+}

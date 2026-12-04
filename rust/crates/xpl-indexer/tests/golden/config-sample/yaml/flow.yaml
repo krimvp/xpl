@@ -1,0 +1,15 @@
+flow_map: {a: 1, b: [1, {c: 2}], "d e": {f: {g: 3}}}
+flow_seq: [a: 1, b: 2, {c: 3}, [d: 4], plain]
+multi: {
+  x: 1,   # comment
+  y: [ { z: 2 },
+       { w: 3 } ],
+}
+empty_map: {}
+empty_seq: []
+json_like: {"a": 1, "b": {"c": [1, 2, {"d": null}]}}
+nested_flow_in_block:
+  - {k: v, list: [ {deep: 1} ]}
+  - [ {a: 1}, {a: 2} ]
+single: {only}
+pairs: [ ? x : y, z ]

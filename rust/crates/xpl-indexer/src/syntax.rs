@@ -60,6 +60,10 @@ impl Point {
     }
 }
 
+/// The UTF-16 code units web-tree-sitter 0.27.0 hands the parser at a time: its input buffer of 10 KiB, less
+/// the two bytes of a terminator.
+const INPUT_CHUNK_UNITS: usize = (10 * 1024 - 2) / 2;
+
 /// A parsed file: the native tree and the text it was parsed from.
 pub struct SyntaxTree<'s> {
     tree: tree_sitter::Tree,
@@ -75,7 +79,14 @@ impl<'s> SyntaxTree<'s> {
     /// Parse `source` with a parser from `create_parser`. `None` when the parser has no grammar set.
     pub fn parse(parser: &mut tree_sitter::Parser, source: &'s str) -> Option<SyntaxTree<'s>> {
         let units: Vec<u16> = source.encode_utf16().collect();
-        let tree = parser.parse_utf16_le(&units, None)?;
+        // web-tree-sitter gives the parser the text in pieces of `INPUT_CHUNK_UNITS`, each starting where the
+        // lexer asks. The lexer reads a surrogate pair that the end of a piece cuts in two as two lone
+        // surrogates, which is a syntax error in most grammars. Give the same pieces, for the same tree.
+        let mut read = |offset: usize, _: tree_sitter::Point| {
+            let start = offset.min(units.len());
+            &units[start..(start + INPUT_CHUNK_UNITS).min(units.len())]
+        };
+        let tree = parser.parse_utf16_le_with_options(&mut read, None, None)?;
         let unit_bytes = if source.is_ascii() {
             None
         } else {
