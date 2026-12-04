@@ -767,7 +767,7 @@ fn view_edge_kinds(value: Option<&Value>) -> Result<HashSet<EdgeKind>, Error> {
 
 /// TypeScript's `model.hasNode(id)` for an id the view or an edge names: it does not return for a group
 /// whose `parent` chain loops (PORTING.md, Decision 9).
-fn has_node(model: &ExplainerModel<'_>, id: &str) -> Result<bool, Error> {
+pub(crate) fn has_node(model: &ExplainerModel<'_>, id: &str) -> Result<bool, Error> {
     if overflows(model, id) {
         return Err(Error::new(STACK_OVERFLOW_MESSAGE));
     }
@@ -775,14 +775,14 @@ fn has_node(model: &ExplainerModel<'_>, id: &str) -> Result<bool, Error> {
 }
 
 /// Is `id` one of the groups for which the lookups of the TypeScript model overflow the stack?
-fn overflows(model: &ExplainerModel<'_>, id: &str) -> bool {
+pub(crate) fn overflows(model: &ExplainerModel<'_>, id: &str) -> bool {
     let looping = model.looping_groups();
     !looping.is_empty() && looping.binary_search_by(|group| cmp(group, id)).is_ok()
 }
 
 /// `model.hasNode(edge.from)` for a stored edge, whose ends can be anything: `parseId` throws for what has
 /// no `indexOf`, and an array has one and is no node.
-fn end_is_node<'v>(
+pub(crate) fn end_is_node<'v>(
     model: &ExplainerModel<'_>,
     end: Option<&'v Value>,
 ) -> Result<Option<&'v str>, Error> {
