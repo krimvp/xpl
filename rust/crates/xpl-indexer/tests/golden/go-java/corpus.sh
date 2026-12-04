@@ -9,6 +9,8 @@
 #                             and TypeScript's answers in facts.json and extras.json:
 #       go-std                part of the Go standard library, from $(go env GOROOT)/src
 #       java-libs             the sources of gson, commons-lang3 and guava, from Maven Central
+#       mutants               12 damaged copies of each edge and fixture file and of a few files of the two
+#                             corpora above (mutate.py): missing names, cut-off files, stray tokens
 #       <name>                `git archive HEAD` of each checkout named in XPL_GO_JAVA_REPOS (paths, separated
 #                             by spaces); the name is the directory's
 #
@@ -81,6 +83,20 @@ if [ "$fetched" = 1 ]; then
 else
   rm -rf "${out:?}/java-libs"
   echo "left out java-libs: could not fetch the source jars from $central" >&2
+fi
+
+# Damaged copies of the committed files and of a few real ones: error recovery, which whole files never show.
+if command -v python3 >/dev/null; then
+  src="$(fresh mutants)"
+  roots=("$here/edge" "$repo/fixtures/go-jobrunner" "$repo/fixtures/java-jobrunner")
+  for more in go-std/src/context go-std/src/errors go-std/src/sort java-libs/src/gson-2.11.0/com/google/gson/stream; do
+    [ -d "$out/$more" ] && roots+=("$out/$more")
+  done
+  python3 "$here/mutate.py" "$src" "${roots[@]}"
+  cp "$here/edge/go.mod" "$src/go.mod"
+  finish mutants
+else
+  echo "left out mutants: no python3" >&2
 fi
 
 for checkout in ${XPL_GO_JAVA_REPOS:-}; do

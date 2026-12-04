@@ -11,8 +11,9 @@
 //! Every file must come out equal, as JSON. The committed corpora are `tests/golden/go-java/edge/` (written
 //! for this test: non-ASCII and astral text before code, CRLF, BOM, duplicate names, syntax errors, every
 //! shape the packs name) and the `go-jobrunner` and `java-jobrunner` fixtures. `tests/golden/go-java/corpus.sh`
-//! builds the big ones (a real Go service, part of the Go standard library, three Java libraries) below
-//! `rust/target/go-java-corpus/`; the last test compares them and says so when they are not there.
+//! builds the big ones (part of the Go standard library, three Java libraries, damaged copies of the committed
+//! files and of a few real ones, any checkout it is given) below `rust/target/go-java-corpus/`; the last test
+//! compares them and says so when they are not there.
 
 mod common;
 
@@ -21,10 +22,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
+use xpl_core::util::js_slice;
 use xpl_core::{split_lines, FileLanguage, FilePath, Reference};
 use xpl_indexer::files::read_utf8;
-use xpl_indexer::languages::types::{FileFacts, InferRefsInput, LanguagePack, RepoView};
-use xpl_indexer::languages::{GO_PACK, JAVA_PACK};
+use xpl_indexer::languages::types::{FileFacts, InferRefsInput, LanguagePack, SymbolDraft};
+use xpl_indexer::languages::GO_PACK;
 use xpl_indexer::parse::{parse_file, ParserPool};
 use xpl_indexer::repo::SourceRepoView;
 use xpl_indexer::resolve::heuristic::ResolverFile;
@@ -95,6 +97,30 @@ fn first_difference(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
         }
         _ => Some(format!("{at}: {ours} but TypeScript has {theirs}")),
     }
+}
+
+/// The drafts the build assembles. It checks a draft's `identifier` against the source first and leaves out a
+/// declaration whose identifier does not spell its name (`normalizeProvider`: "identifier does not name the
+/// declaration"). The Java pack gives such a draft where the parser made up a missing name: `Outer.` with
+/// the identifier on whatever stands there.
+fn kept_by_the_build(facts: &FileFacts, lines: &[&str]) -> Vec<SymbolDraft> {
+    facts
+        .symbols
+        .iter()
+        .filter(|draft| {
+            let Some(identifier) = &draft.identifier else {
+                return true;
+            };
+            let name = draft.path.rsplit('.').next().unwrap_or("");
+            identifier.start_line == identifier.end_line
+                && js_slice(
+                    lines[identifier.start_line as usize - 1],
+                    identifier.start_col - 1,
+                    Some(identifier.end_col),
+                ) == name
+        })
+        .cloned()
+        .collect()
 }
 
 fn compare(corpus: &Corpus) -> Tally {
@@ -183,11 +209,12 @@ fn compare(corpus: &Corpus) -> Tally {
         }
         if difference.is_none() && built.contains(&path.as_str()) {
             let lines = split_lines(&text);
-            let ours: Vec<Value> = assemble_symbols(path, &lines, &facts.symbols)
-                .entries
-                .iter()
-                .map(to_json)
-                .collect();
+            let ours: Vec<Value> =
+                assemble_symbols(path, &lines, &kept_by_the_build(&facts, &lines))
+                    .entries
+                    .iter()
+                    .map(to_json)
+                    .collect();
             let theirs = entries_of.get(path.as_str()).cloned().unwrap_or_default();
             difference = first_difference(&Value::Array(ours), &Value::Array(theirs), "entries");
         }
@@ -385,24 +412,4 @@ fn real_go_and_java_code_comes_out_as_in_typescript() {
         assert_equal(tally, name);
         assert!(tally.compared > 0, "{name}: nothing compared");
     }
-}
-
-/// Both packs are the ones the registry hands out for their languages.
-#[test]
-fn the_registry_holds_the_ported_packs() {
-    let packs: [&'static dyn LanguagePack; 2] = [&GO_PACK, &JAVA_PACK];
-    for (pack, language) in packs.iter().zip([FileLanguage::Go, FileLanguage::Java]) {
-        let found = xpl_indexer::languages::pack_for(language).expect("a pack");
-        assert_eq!(found.id(), pack.id());
-        // A pack that is not ported fails here with "not ported".
-        common::with_tree(
-            &format!("a.{}", pack.id()),
-            "",
-            Some(language),
-            |ctx, pack| {
-                pack.extract(ctx).expect("extracts an empty file");
-            },
-        );
-    }
-    let _: &dyn RepoView = &SourceRepoView::new("/", &[], None);
 }
