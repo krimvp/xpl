@@ -1,16 +1,10 @@
-//! Port of `packages/indexer/test/rust-tags.test.ts`, one test per `it`, through `common::index_tags`: the
-//! tags providers, `normalize_provider` and `merge_provider`, without `build_index`.
-//!
-//! Left for the port of `build.ts`, and marked where they belong: `index.languages.rust` (its `refs` and
-//! `tool` come from `summarizeLanguages`; the counts are checked here on the files and symbols), the
-//! "rust (files)" line of `describeAnalysis` (the report of `TreeSitterProvider`), and the rejection of
-//! `precise: "require"`.
+//! Port of `packages/indexer/test/rust-tags.test.ts`, one test per `it`.
 
 mod common;
 
-use common::{index_tags, index_tags_files, repo_root, rows};
+use common::{fixture, index_files, rebuild, require, rows, to_json};
 use serde_json::{json, Value};
-use xpl_core::{describe_analysis, hash_text, FileLanguage, Reference, ReferenceKind, SymbolIndex};
+use xpl_core::{describe_analysis, hash_text, Reference, ReferenceKind, SymbolIndex};
 
 fn details(index: &SymbolIndex) -> Vec<String> {
     describe_analysis(index).details
@@ -51,13 +45,13 @@ fn indexes_rust_tags_with_precise_off_and_keeps_lexical_trait_impl_and_module_pa
         "",
     ]
     .join("\n");
-    let (indexed, _dir) = index_tags_files(&[("a.rs", &source)]);
+    let indexed = index_files(&[("a.rs", &source)]);
     let index = &indexed.index;
     assert_eq!(indexed.warnings, Vec::<String>::new());
-    // index.languages.rust is { files: 1, symbols: 20, refs: "heuristic", tool:
-    // "tree-sitter-rust@0.24.0/query-v6" }: `refs` and `tool` are the build's
-    assert_eq!(index.files.len(), 1);
-    assert_eq!(index.symbols.len(), 20);
+    assert_eq!(
+        to_json(&index.languages)["rust"],
+        json!({ "files": 1, "symbols": 20, "refs": "heuristic", "tool": "tree-sitter-rust@0.24.0/query-v6" })
+    );
     assert_eq!(
         rows(&index.symbols, |s| json!([
             s.path,
@@ -108,7 +102,7 @@ fn indexes_rust_tags_with_precise_off_and_keeps_lexical_trait_impl_and_module_pa
 
 #[test]
 fn anchors_named_rust_fields_and_enum_variants_under_their_source_declarations() {
-    let (indexed, dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "model.rs",
         &[
             "struct Job { id: String, attempts: u8 }",
@@ -141,27 +135,20 @@ fn anchors_named_rust_fields_and_enum_variants_under_their_source_declarations()
             ["model.rs#Pair", "class", { "startLine": 4, "endLine": 4 }, null],
         ])
     );
-    let warm = index_tags(dir.path(), true);
+    let warm = rebuild(indexed.dir.path());
     assert_eq!(warm.extraction.hits, 1);
     assert_eq!(warm.index.symbols, index.symbols);
 }
 
 #[test]
 fn keeps_fixture_macro_definitions_and_physical_impls_without_inventing_expanded_declarations() {
-    let root = repo_root().join("fixtures/rs-jobrunner");
-    let indexed = index_tags(&root.to_string_lossy(), false);
+    let indexed = fixture("rs-jobrunner");
     let index = &indexed.index;
     assert_eq!(indexed.warnings, Vec::<String>::new());
-    // index.languages.rust is { files: 9, symbols: 140, refs: "heuristic", tool:
-    // "tree-sitter-rust@0.24.0/query-v6" }: `refs` and `tool` are the build's
-    let rust = |path: &str| {
-        index
-            .files
-            .iter()
-            .any(|f| f.path == path && f.language == FileLanguage::Rust)
-    };
-    assert_eq!(index.files.iter().filter(|f| rust(&f.path)).count(), 9);
-    assert_eq!(index.symbols.iter().filter(|s| rust(&s.file)).count(), 140);
+    assert_eq!(
+        to_json(&index.languages)["rust"],
+        json!({ "files": 9, "symbols": 140, "refs": "heuristic", "tool": "tree-sitter-rust@0.24.0/query-v6" })
+    );
     let expected = json!([
         ["src/queue.rs#JobQueue", 21, 27, null],
         ["src/queue.rs#Job.id", 6, 6, "src/queue.rs#Job"],
@@ -285,7 +272,7 @@ fn keeps_fixture_macro_definitions_and_physical_impls_without_inventing_expanded
 
 #[test]
 fn reports_syntax_recovery_and_does_not_promise_precise_rust_relationships() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "a.rs",
         "const EMOJI: &str = \"é😀\"; fn valid() {}\nfn broken(\n",
     )]);
@@ -301,31 +288,32 @@ fn reports_syntax_recovery_and_does_not_promise_precise_rust_relationships() {
         indexed.warnings,
         ["1 file(s) have syntax errors; symbols near these lines may be incomplete: a.rs:2"]
     );
-    // the build puts "rust (files): file anchors supported (1/1 files analyzed)." first: the report of
-    // TreeSitterProvider
     let rust_details: Vec<String> = details(index)
         .into_iter()
         .filter(|s| s.starts_with("rust ("))
         .collect();
+    assert_eq!(
+        rust_details[0],
+        "rust (files): file anchors supported (1/1 files analyzed)."
+    );
     let expected = [
         "rust (rust-tags): named symbols, full declaration ranges, nesting partial (1/1 files analyzed)",
         "rust (rust-tags): calls, imports failed (0/1 files analyzed)",
         "rust (rust-tags): inheritance, implementations, type references, reads, writes unsupported (0/1 files analyzed)",
     ];
-    assert_eq!(rust_details.len(), expected.len(), "{rust_details:?}");
-    for (detail, part) in rust_details.iter().zip(expected) {
+    assert_eq!(rust_details.len(), 1 + expected.len(), "{rust_details:?}");
+    for (detail, part) in rust_details[1..].iter().zip(expected) {
         assert!(detail.contains(part), "{detail}");
     }
     assert!(details(index)
         .join("\n")
         .contains("Syntax errors may leave declarations incomplete."));
-    // buildIndex({ root: dir, precise: "require" }) rejects with "no precise provider is available for:
-    // rust": the build's
+    assert!(require(indexed.dir.path()).contains("no precise provider is available for: rust"));
 }
 
 #[test]
 fn keeps_multiline_generic_and_scoped_impl_headers_as_declaration_anchors() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "a.rs",
         &[
             "impl<T> api::Work for api::Runner<",
@@ -358,7 +346,7 @@ fn keeps_multiline_generic_and_scoped_impl_headers_as_declaration_anchors() {
 
 #[test]
 fn groups_matching_tags_coverage_while_keeping_syntax_error_file_scopes_separate() {
-    let (indexed, _dir) = index_tags_files(&[
+    let indexed = index_files(&[
         ("a.rs", "fn a() {}\n"),
         ("b.rs", "fn broken(\n"),
         ("c.rs", "fn c() {}\n"),
@@ -413,7 +401,7 @@ fn groups_matching_tags_coverage_while_keeping_syntax_error_file_scopes_separate
 
 #[test]
 fn resolves_unshadowed_bare_calls_between_same_file_root_functions_as_heuristic() {
-    let (indexed, _dir) = index_tags_files(&[
+    let indexed = index_files(&[
         (
             "main.rs",
             "fn leaf() {}\nfn run() { leaf(); missing(); other::leaf(); }\n",
@@ -437,13 +425,16 @@ fn resolves_unshadowed_bare_calls_between_same_file_root_functions_as_heuristic(
             },
         ])
     );
-    // index.languages.rust?.refs is "heuristic": the build's
+    assert_eq!(
+        to_json(&index.languages)["rust"]["refs"],
+        json!("heuristic")
+    );
     assert!(details(index).join("\n").contains("calls, imports partial"));
 }
 
 #[test]
 fn resolves_source_backed_trait_and_concrete_receiver_calls_across_rust_modules() {
-    let (indexed, dir) = index_tags_files(&[
+    let indexed = index_files(&[
         ("src/lib.rs", "mod queue; mod worker; mod runner;\n"),
         (
             "src/queue.rs",
@@ -486,14 +477,14 @@ fn resolves_source_backed_trait_and_concrete_receiver_calls_across_rust_modules(
             ["src/worker.rs#impl Worker.run", 8, "heuristic"],
         ])
     );
-    let warm = index_tags(dir.path(), true);
+    let warm = rebuild(indexed.dir.path());
     assert_eq!(warm.extraction.hits, 4);
     assert_eq!(warm.index.refs, index.refs);
 }
 
 #[test]
 fn resolves_crate_imports_from_the_crate_root_not_a_nested_module_directory() {
-    let (indexed, _dir) = index_tags_files(&[
+    let indexed = index_files(&[
         ("src/lib.rs", "mod bar; mod foo;\n"),
         (
             "src/bar.rs",
@@ -537,7 +528,7 @@ fn resolves_crate_imports_from_the_crate_root_not_a_nested_module_directory() {
 
 #[test]
 fn records_mod_declarations_and_in_package_use_paths_as_heuristic_imports_of_files_and_items() {
-    let (indexed, _dir) = index_tags_files(&[
+    let indexed = index_files(&[
         ("Cargo.toml", "[package]\nname = \"job-runner\"\n"),
         ("src/lib.rs", "pub mod config;\npub mod jobs;\n"),
         (
@@ -631,7 +622,7 @@ fn records_mod_declarations_and_in_package_use_paths_as_heuristic_imports_of_fil
 
 #[test]
 fn leaves_crate_imports_unresolved_when_no_crate_root_is_indexed() {
-    let (indexed, _dir) = index_tags_files(&[
+    let indexed = index_files(&[
         (
             "src/bar.rs",
             "pub struct Thing; impl Thing { pub fn run(&self) {} }\n",
@@ -656,7 +647,7 @@ fn leaves_crate_imports_unresolved_when_no_crate_root_is_indexed() {
 
 #[test]
 fn omits_ambiguous_impls_receiver_types_and_imports() {
-    let (indexed, _dir) = index_tags_files(&[
+    let indexed = index_files(&[
         (
             "src/a.rs",
             "pub struct Worker; impl Worker { pub fn run(&self) {} }\n",
@@ -726,7 +717,7 @@ fn omits_ambiguous_impls_receiver_types_and_imports() {
 
 #[test]
 fn leaves_shadowing_macro_bodies_and_non_root_dispatch_outside_the_rust_call_slice() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "a.rs",
         &[
             "fn target() {}",
@@ -763,8 +754,7 @@ fn leaves_shadowing_macro_bodies_and_non_root_dispatch_outside_the_rust_call_sli
 
 #[test]
 fn keeps_utf_16_multiline_call_ranges_through_the_extraction_cache() {
-    let (indexed, dir) =
-        index_tags_files(&[("a.rs", "fn leaf() {}\nfn run() { \"é😀\"; leaf(\n); }\n")]);
+    let indexed = index_files(&[("a.rs", "fn leaf() {}\nfn run() { \"é😀\"; leaf(\n); }\n")]);
     let expected = json!([
         {
             "from": "a.rs#run",
@@ -775,14 +765,14 @@ fn keeps_utf_16_multiline_call_ranges_through_the_extraction_cache() {
         },
     ]);
     assert_eq!(fields(&indexed.index.refs), expected);
-    let warm = index_tags(dir.path(), true);
+    let warm = rebuild(indexed.dir.path());
     assert_eq!(fields(&warm.index.refs), expected);
     assert_eq!(warm.extraction.hits, 1);
 }
 
 #[test]
 fn uses_one_rust_identifier_spelling_for_raw_declarations_calls_and_shadowing() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "raw.rs",
         &[
             "fn target() {}",

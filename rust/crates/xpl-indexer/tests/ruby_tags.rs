@@ -1,19 +1,14 @@
-//! Port of `packages/indexer/test/ruby-tags.test.ts`, one test per `it`, through `common::index_tags`: the
-//! tags providers, `normalize_provider` and `merge_provider`, without `build_index`.
-//!
-//! Left for the port of `build.ts`, and marked where they belong: `index.languages.ruby` (its `refs` comes
-//! from `summarizeLanguages`; the counts are checked here on the files and symbols) and the rejection of
-//! `precise: "require"`.
+//! Port of `packages/indexer/test/ruby-tags.test.ts`, one test per `it`.
 
 mod common;
 
-use common::{index_tags, index_tags_files, repo_root, rows};
+use common::{fixture, index_files, rebuild, require, rows, to_json};
 use serde_json::json;
-use xpl_core::{describe_analysis, FileLanguage};
+use xpl_core::describe_analysis;
 
 #[test]
 fn indexes_ruby_constants_under_source_backed_owners_and_omits_unknown_scoped_owners() {
-    let (indexed, dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "jobs.rb",
         &[
             "module Jobs",
@@ -52,14 +47,14 @@ fn indexes_ruby_constants_under_source_backed_owners_and_omits_unknown_scoped_ow
         ])
     );
     assert_eq!(json!(index.refs), json!([]));
-    let warm = index_tags(dir.path(), true);
+    let warm = rebuild(indexed.dir.path());
     assert_eq!(warm.extraction.hits, 1);
     assert_eq!(warm.index.symbols, index.symbols);
 }
 
 #[test]
 fn resolves_rooted_and_nested_ruby_constant_owners_within_the_same_file() {
-    let (indexed, dir) = index_tags_files(&[
+    let indexed = index_files(&[
         (
             "scopes.rb",
             &[
@@ -75,7 +70,7 @@ fn resolves_rooted_and_nested_ruby_constant_owners_within_the_same_file() {
             ]
             .join("\n"),
         ),
-        ("elsewhere.rb", "module Other; end\n"),
+        ("elsewhere.rb", &"module Other; end\n".to_string()),
     ]);
     let index = &indexed.index;
     assert_eq!(
@@ -91,14 +86,14 @@ fn resolves_rooted_and_nested_ruby_constant_owners_within_the_same_file() {
         ])
     );
     assert_eq!(json!(index.refs), json!([]));
-    let warm = index_tags(dir.path(), true);
+    let warm = rebuild(indexed.dir.path());
     assert_eq!(warm.extraction.hits, 2);
     assert_eq!(warm.index.symbols, index.symbols);
 }
 
 #[test]
 fn keeps_a_scoped_constant_under_the_active_reopened_module() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "reopened.rb",
         "module Jobs; end\nmodule Jobs\n  Jobs::VERSION = 1\nend\n",
     )]);
@@ -116,7 +111,7 @@ fn keeps_a_scoped_constant_under_the_active_reopened_module() {
 
 #[test]
 fn uses_established_owners_for_qualified_ruby_module_declarations() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "qualified.rb",
         &[
             "module Top; end",
@@ -146,7 +141,7 @@ fn uses_established_owners_for_qualified_ruby_module_declarations() {
 
 #[test]
 fn omits_children_of_a_qualified_ruby_namespace_whose_owner_is_unknown() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "unknown.rb",
         &[
             "module Missing::Ghost",
@@ -176,7 +171,7 @@ fn omits_children_of_a_qualified_ruby_namespace_whose_owner_is_unknown() {
 
 #[test]
 fn does_not_invent_lexical_ancestors_inside_a_qualified_ruby_module() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "nesting.rb",
         &[
             "module A",
@@ -210,7 +205,7 @@ fn does_not_invent_lexical_ancestors_inside_a_qualified_ruby_module() {
 
 #[test]
 fn keeps_repeated_namespaces_separate_and_reports_syntax_recovery_without_relationship_claims() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "broken.rb",
         "module Jobs; end\nmodule Jobs; end\nclass Broken\n  def run(\n",
     )]);
@@ -231,25 +226,18 @@ fn keeps_repeated_namespaces_separate_and_reports_syntax_recovery_without_relati
         .join("\n")
         .contains("Syntax errors may leave declarations incomplete."));
     assert_eq!(json!(index.refs), json!([]));
-    // buildIndex({ root: dir, precise: "require" }) rejects with "no precise provider is available for:
-    // ruby": the build's
+    assert!(require(indexed.dir.path()).contains("no precise provider is available for: ruby"));
 }
 
 #[test]
 fn indexes_the_runnable_ruby_jobrunner_with_source_backed_methods_and_no_reference_claims() {
-    let root = repo_root().join("fixtures/rb-jobrunner");
-    let indexed = index_tags(&root.to_string_lossy(), false);
+    let indexed = fixture("rb-jobrunner");
     let index = &indexed.index;
     assert_eq!(indexed.warnings, Vec::<String>::new());
-    // index.languages.ruby is { files: 4, symbols: 16, refs: "none" }: `refs` is the build's
-    let ruby = |path: &str| {
-        index
-            .files
-            .iter()
-            .any(|f| f.path == path && f.language == FileLanguage::Ruby)
-    };
-    assert_eq!(index.files.iter().filter(|f| ruby(&f.path)).count(), 4);
-    assert_eq!(index.symbols.iter().filter(|s| ruby(&s.file)).count(), 16);
+    assert_eq!(
+        to_json(&index.languages)["ruby"],
+        json!({ "files": 4, "symbols": 16, "refs": "none" })
+    );
     let lines = rows(&index.symbols, |s| {
         json!([s.id, s.range.start_line, s.range.end_line, s.parent])
     });

@@ -1,15 +1,9 @@
 //! Port of `packages/indexer/test/python-types.test.ts`.
-//!
-//! Left for whoever ports `build.ts` and the resolver: the three tests of "Python type facts drive the
-//! heuristic resolver" ("resolves calls through parameter, field, local and return types", "`self.queue =
-//! queue or Queue()` types the field, and a builtin-typed local is not guessed from its name", "a
-//! dataclass-style field and an unannotated `self.x = param` both give the receiver's type"). They read
-//! `index.refs`.
 
 mod common;
 mod python_support;
 
-use common::extract;
+use common::{extract, index_files};
 use python_support::src;
 use serde_json::json;
 use xpl_indexer::languages::types::{TypeFact, TypeFactKind};
@@ -566,4 +560,117 @@ fn class_level_statements_are_fields_never_locals() {
     ]);
     let all: Vec<String> = all_facts_of(&source).iter().map(show).collect();
     assert_eq!(all, ["local A.m.y: C", "field A.x: B"]);
+}
+
+// ─── Python type facts drive the heuristic resolver ───
+
+fn driving_files() -> Vec<(&'static str, String)> {
+    vec![
+        (
+            "pool.py",
+            src(&[
+                "class Worker:",
+                "    async def run(self, job) -> None: ...",
+                "class WorkerPool:",
+                "    async def lease(self) -> Worker: ...",
+                "    def maybe(self) -> Optional[Worker]: ...",
+                "    def later(self) -> Awaitable[Worker]: ...",
+                "    def workers(self) -> Iterator[Worker]: ...",
+                "class Queue:",
+                "    async def pop(self) -> 'Job | None': ...",
+                "    def push(self, job) -> Self: ...",
+                "    @classmethod",
+                "    def make(cls):",
+                "        return cls()",
+                "class Cache: ...",
+                "class Registry:",
+                "    def get_cache(self):",
+                "        return Cache()",
+            ]),
+        ),
+        (
+            "run.py",
+            src(&[
+                "from pool import Queue, WorkerPool, Worker, Registry", // 1
+                "",                                                     // 2
+                "class Runner:",                                        // 3
+                "    queue: Queue",                                     // 4
+                "    def __init__(self, pool: WorkerPool, reg: Registry) -> None:", // 5
+                "        self.pool = pool",                             // 6
+                "        self.fresh = Queue()",                         // 7
+                "        self.reg = reg",                               // 8
+                "",                                                     // 9
+                "    async def go(self, other: Worker):",               // 10
+                "        w = await self.pool.lease()",                  // 11
+                "        await w.run(1)",                               // 12
+                "        self.pool.maybe().run(2)",                     // 13
+                "        self.pool.later().run(3)",                     // 14
+                "        self.fresh.push(1).push(2)",                   // 15
+                "        self.queue.push(3)",                           // 16
+                "        other.run(4)",                                 // 17
+                "        q = Queue.make()",                             // 18
+                "        q.push(5)",                                    // 19
+                "        c = self.reg.get_cache()",                     // 20
+                "        c.missing()",                                  // 21
+            ]),
+        ),
+    ]
+}
+
+#[test]
+fn resolves_calls_through_parameter_field_local_and_return_types() {
+    let index = index_files(&driving_files());
+    let calls = |to: &str| -> Vec<i64> {
+        index
+            .refs
+            .iter()
+            .filter(|r| r.from == "run.py#Runner.go" && r.to == to && r.kind.as_str() == "call")
+            .map(|r| r.site.start_line)
+            .collect()
+    };
+    assert_eq!(calls("pool.py#WorkerPool.lease"), [11]);
+    assert_eq!(calls("pool.py#Worker.run"), [12, 13, 14, 17]);
+    assert_eq!(calls("pool.py#WorkerPool.maybe"), [13]);
+    assert_eq!(calls("pool.py#WorkerPool.later"), [14]);
+    assert_eq!(calls("pool.py#Queue.push"), [15, 15, 16, 19]); // push(1).push(2) is Self-typed
+    assert_eq!(calls("pool.py#Queue.make"), [18]);
+    assert_eq!(calls("pool.py#Registry.get_cache"), [20]);
+}
+
+#[test]
+fn self_queue_queue_or_queue_types_the_field_and_a_builtin_typed_local_is_not_guessed_from_its_name(
+) {
+    let index = index_files(&[
+        (
+            "q.py",
+            src(&[
+                "class Queue:",
+                "    def pop(self): ...",
+                "class Stack:",
+                "    def append(self, x): ...",
+            ]),
+        ),
+        (
+            "use.py",
+            src(&[
+                "from q import Queue, Stack",
+                "class Runner:",
+                "    def __init__(self, queue: Queue | None = None):",
+                "        self.queue = queue or Queue()",
+                "    def go(self):",
+                "        self.queue.pop()",
+                "        stack = list()",
+                "        stack.append(1)",
+            ]),
+        ),
+    ]);
+    assert!(index.has_ref("use.py#Runner.go", "q.py#Queue.pop", Some("call")));
+    // without the builtin type, `stack.append` would be guessed to be `Stack.append`
+    assert!(!index.has_ref("use.py#Runner.go", "q.py#Stack.append", Some("call")));
+}
+
+#[test]
+fn a_dataclass_style_field_and_an_unannotated_self_x_param_both_give_the_receivers_type() {
+    let index = index_files(&driving_files());
+    assert!(index.has_ref("run.py#Runner.go", "pool.py#Queue.push", Some("call")));
 }

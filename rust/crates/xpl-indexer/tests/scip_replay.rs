@@ -7,8 +7,10 @@
 //! wrote it down while the vitest file ran) and compares everything that came back: the whole result as JSON,
 //! the warnings, the `classify` and `readText` calls, and for a tool run the command, its arguments, working
 //! directory, environment and the files written for it. That covers the literals of the TypeScript
-//! assertions that are about `mapScip` and the providers; what they assert about the built index belongs to
-//! the port of `build.ts`.
+//! assertions that are about `mapScip` and the providers. What `java-scip.test.ts` and the `buildIndex`
+//! block of `scip-run.test.ts` assert about the built index is tested on `build_index` in tests/java_scip.rs
+//! and tests/scip_run.rs. What `scip-map.test.ts` and `scip-artifact.test.ts` assert about the built index
+//! is not ported yet.
 //!
 //! `tests/golden/scip/regenerate.sh` rewrites the recorded cases.
 
@@ -936,7 +938,8 @@ fn artifact_omits_unchecked_parents_while_keeping_independently_checked_nesting_
 // ─── packages/indexer/test/java-scip.test.ts ───
 //
 // Its `beforeAll` builds the index of fixtures/java-jobrunner with the recorded scip-java artifact; three of
-// the four tests then assert on that index. Here the provider call of `beforeAll` is replayed once.
+// the four tests then assert on that index (tests/java_scip.rs). Here the provider call of `beforeAll` is
+// replayed once.
 
 #[test]
 fn java_the_recorded_scip_java_artifact_gives_the_provider_output_typescript_gives() {

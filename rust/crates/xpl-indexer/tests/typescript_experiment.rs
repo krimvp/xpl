@@ -6,8 +6,10 @@
 //! of the port, with a pack that answers what TypeScript's answered, and expects the same references in
 //! order and the same report.
 //!
-//! The tests of TypeScript that reach the experiment through `buildIndex` are not ported here:
-//! `semantic-invalidation.test.ts` and four of `extraction-cache.test.ts`. They wait for `build_index`.
+//! The second part is the port of `semantic-invalidation.test.ts`, which reaches the experiment through
+//! `build_index`. Its mutation sequences are `mutationScenarios` of scripts/semantic-invalidation-scenarios.ts,
+//! written to `tests/golden/mutation-scenarios.json` by `regenerate.sh --seam`. The tests of
+//! `extraction-cache.test.ts` that use the experiment are in tests/extraction_cache.rs.
 
 mod common;
 
@@ -119,4 +121,204 @@ fn every_recorded_sequence_of_builds_gives_what_typescript_gives() {
             "no build of the recording reports the fallback {fallback:?}"
         );
     }
+}
+
+// ─── semantic-invalidation.test.ts: whole builds ───
+
+/// `buildIndex({ root, precise: "off", experimentalResolution })`, or a clean build without the cache.
+fn build_experiment(
+    root: &str,
+    experiment: Option<&mut TypeScriptResolutionExperiment>,
+    cache: bool,
+) -> xpl_indexer::build::BuildIndexResult {
+    xpl_indexer::build::build_index(xpl_indexer::build::BuildIndexOptions {
+        precise: Some("off"),
+        cache,
+        experimental_resolution: experiment,
+        ..xpl_indexer::build::BuildIndexOptions::new(root)
+    })
+    .expect("the build succeeds")
+}
+
+fn index_json(built: &xpl_indexer::build::BuildIndexResult) -> String {
+    serde_json::to_string(&built.index).unwrap()
+}
+
+fn calls_from(index: &xpl_core::SymbolIndex, from: &str) -> Vec<String> {
+    index
+        .refs
+        .iter()
+        .filter(|r| r.kind.as_str() == "call" && r.from == from)
+        .map(|r| r.to.clone())
+        .collect()
+}
+
+/// `mutate(root, files)`: write each file, or remove it where the text is null.
+fn mutate(root: &str, files: &Value) {
+    for (path, text) in files.as_object().into_iter().flatten() {
+        let target = std::path::Path::new(root).join(path);
+        match text.as_str() {
+            None => {
+                let _ = std::fs::remove_file(&target);
+            }
+            Some(text) => {
+                std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+                std::fs::write(&target, text).unwrap();
+            }
+        }
+    }
+}
+
+/// `runMutationSequence(makeDir(), scenario)` for the scenario `name`.
+fn run_mutation_sequence(name: &str) {
+    let scenarios = common::expected("mutation-scenarios.json");
+    let scenario = scenarios
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == name)
+        .unwrap_or_else(|| panic!("no scenario {name}"));
+    let dir = common::empty_dir();
+    let root = dir.path();
+    mutate(root, &scenario["files"]);
+    if scenario["git"] == true {
+        common::git(root, &["init", "-q"]);
+    }
+    let mut experiment = TypeScriptResolutionExperiment::new();
+    for mutation in scenario["mutations"].as_array().unwrap() {
+        let step = format!("{name}/{}", mutation["name"].as_str().unwrap());
+        mutate(root, &mutation["files"]);
+        let incremental = build_experiment(root, Some(&mut experiment), true);
+        let clean = build_experiment(root, None, false);
+        assert_eq!(
+            index_json(&incremental),
+            index_json(&clean),
+            "{step}: whole index"
+        );
+        assert_eq!(incremental.warnings, clean.warnings, "{step}: warnings");
+        for (from, targets) in mutation["calls"].as_object().unwrap() {
+            let targets: Vec<String> = serde_json::from_value(targets.clone()).unwrap();
+            assert_eq!(
+                calls_from(&incremental.index, from),
+                targets,
+                "{step}: {from}"
+            );
+        }
+        if let Some(fallback) = mutation["fallback"].as_str() {
+            assert_eq!(experiment.report.fallback, fallback, "{step}: fallback");
+        }
+    }
+}
+
+#[test]
+fn matches_every_whole_clean_index_through_declarations_and_reexports_mutations() {
+    run_mutation_sequence("declarations-and-reexports");
+}
+
+#[test]
+fn matches_every_whole_clean_index_through_types_and_inheritance_mutations() {
+    run_mutation_sequence("types-and-inheritance");
+}
+
+#[test]
+fn matches_every_whole_clean_index_through_configuration_mutations() {
+    run_mutation_sequence("configuration");
+}
+
+#[test]
+fn matches_every_whole_clean_index_through_discovery_and_absent_targets_mutations() {
+    run_mutation_sequence("discovery-and-absent-targets");
+}
+
+#[test]
+fn matches_every_whole_clean_index_through_name_candidates_without_import_edges_mutations() {
+    run_mutation_sequence("name-candidates-without-import-edges");
+}
+
+#[test]
+fn matches_every_whole_clean_index_through_unknown_coverage_and_diagnostics_mutations() {
+    run_mutation_sequence("unknown-coverage-and-diagnostics");
+}
+
+#[test]
+fn reuses_unchanged_typescript_references_and_invalidates_an_unchanged_caller_after_declaration_removal(
+) {
+    let dir = common::make_dir(&[
+        ("lib/a.ts", "export function run() {}"),
+        (
+            "app/caller.ts",
+            "import { run } from \"../lib/a\"; export function caller() { run(); }",
+        ),
+        ("isolated/a.ts", "export function isolated() {}"),
+    ]);
+    let root = dir.path();
+    let mut experiment = TypeScriptResolutionExperiment::new();
+    let calls = |index: &xpl_core::SymbolIndex| -> Vec<String> {
+        index
+            .refs
+            .iter()
+            .filter(|r| r.kind.as_str() == "call")
+            .map(|r| r.to.clone())
+            .collect()
+    };
+    let first = build_experiment(root, Some(&mut experiment), true);
+    assert_eq!(calls(&first.index), ["lib/a.ts#run"]);
+    let warm = build_experiment(root, Some(&mut experiment), true);
+    assert_eq!(
+        experiment.report.reused_files,
+        ["app/caller.ts", "isolated/a.ts", "lib/a.ts"]
+    );
+    assert_eq!(index_json(&warm), index_json(&first));
+    common::write_files(root, &[("lib/a.ts", "export function removed() {}")]);
+    let changed = build_experiment(root, Some(&mut experiment), true);
+    assert_eq!(
+        experiment.report.resolved_files,
+        ["app/caller.ts", "lib/a.ts"]
+    );
+    assert_eq!(experiment.report.reused_files, ["isolated/a.ts"]);
+    assert_eq!(calls(&changed.index), Vec::<String>::new());
+    let clean = build_experiment(root, None, false);
+    assert_eq!(index_json(&changed), index_json(&clean));
+    assert_eq!(changed.warnings, clean.warnings);
+}
+
+/// `it.each(["disabled", "directory alias"])("uses full resolution when extraction identity is %s")`.
+fn uses_full_resolution_when_extraction_identity_is(mode: &str) {
+    let dir = common::make_repo(
+        &[
+            ("a.ts", "export function run() { run(); }"),
+            ("shared/source.ts", "export const source = 1;"),
+        ],
+        true,
+    );
+    let root = dir.path();
+    let mut experiment = TypeScriptResolutionExperiment::new();
+    build_experiment(root, Some(&mut experiment), true);
+    build_experiment(root, Some(&mut experiment), true);
+    assert_eq!(experiment.report.resolved_files, Vec::<String>::new());
+    if mode == "directory alias" {
+        // Point the cache parent at a source directory. No semantic identity may survive the bypass.
+        let cache = dir.join(".explainer/cache");
+        std::fs::remove_dir_all(&cache).unwrap();
+        std::os::unix::fs::symlink(dir.join("shared"), &cache).unwrap();
+    }
+    let fresh = build_experiment(root, Some(&mut experiment), mode != "disabled");
+    assert_eq!(
+        experiment.report.fallback,
+        "extraction identity unavailable"
+    );
+    assert_eq!(experiment.report.reused_files, Vec::<String>::new());
+    let clean = build_experiment(root, None, false);
+    assert_eq!(index_json(&fresh), index_json(&clean));
+    assert_eq!(fresh.warnings, clean.warnings);
+}
+
+#[test]
+fn uses_full_resolution_when_extraction_identity_is_disabled() {
+    uses_full_resolution_when_extraction_identity_is("disabled");
+}
+
+#[test]
+fn uses_full_resolution_when_extraction_identity_is_directory_alias() {
+    uses_full_resolution_when_extraction_identity_is("directory alias");
 }

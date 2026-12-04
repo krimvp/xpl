@@ -1,0 +1,31 @@
+{
+  "root": "/tmp/xpl-indexer-golden.k2OiGk/fixtures/py-jobrunner-scip",
+  "warnings": [],
+  "exclusions": {
+    "scope": "walked files",
+    "reasons": []
+  },
+  "extraction": {
+    "enabled": false,
+    "scope": "file-local tree-sitter and tags; excludes resolution and semantic tools",
+    "hits": 0,
+    "misses": 11,
+    "writeFailures": 0
+  },
+  "cache": [
+    {
+      "enabled": true,
+      "scope": "file-local tree-sitter and tags; excludes resolution and semantic tools",
+      "hits": 0,
+      "misses": 11,
+      "writeFailures": 0
+    },
+    {
+      "enabled": true,
+      "scope": "file-local tree-sitter and tags; excludes resolution and semantic tools",
+      "hits": 11,
+      "misses": 0,
+      "writeFailures": 0
+    }
+  ]
+}

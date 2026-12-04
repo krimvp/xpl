@@ -23,11 +23,11 @@
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam
 #       seam-sample.json  what TypeScript's resolver, HTTP pass and resource pass were given and answered
 #                         for the seven fixtures and for seam-edge/ (seam-dump.mts)
-#       seam-cases.json   the same for every `indexFiles` call of the unit tests of those passes
-#                         (seam-cases.mts)
 #       seam-experiment.json  what `TypeScriptResolutionExperiment.resolve` was given and answered, build
 #                         after build, through the mutation sequences of its own test (seam-experiment.mts)
 #       seam-corpus/xpl.json   the same for the whole repository at XPL_SEAM_COMMIT: git ignores it
+#       mutation-scenarios.json  `mutationScenarios` of scripts/semantic-invalidation-scenarios.ts, for
+#                         tests/typescript_experiment.rs to run through `build_index`
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam-corpus <name>=<git checkout>...
 #       seam-corpus/<name>.json for the files of HEAD of other repositories (git ignores them); tests/seam.rs
 #       compares every file that is there
@@ -55,6 +55,52 @@ fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/xpl-indexer-golden.XXXXXX")"
 trap 'rm -rf "${work:?}"' EXIT
 
+# ─── build_index goldens (tests/build_golden.rs) ─────────────────────────────────────────────────
+#   regenerate.sh --build
+#       build/<fixture>.index.json and .meta.json: TypeScript's buildIndex of each fixture of HEAD, copied out;
+#       build/<fixture>-scip.*.json: the ts, py and go fixtures with the SCIP runs of scip/real.json played back
+#   regenerate.sh --build-corpus <name>=<git checkout>[@<rev>]...
+#       build-corpus/<name>.*.json (git ignores them) for the files of <rev> (default HEAD), extracted to
+#       $XPL_CORPUS_DIR/<name> (default /tmp/xpl-build-corpora) and committed to a fresh git repository there,
+#       so that discovery and the commit id go through git. The Rust test builds the same directory.
+if [ "${1:-}" = "--build" ]; then
+  mkdir -p "$here/build"
+  git -C "$repo" archive HEAD fixtures | tar -x -C "$work"
+  fixtures=()
+  for fixture in "$work"/fixtures/*/; do
+    fixtures+=("$(basename "$fixture")=${fixture%/}")
+  done
+  for fixture in ts-jobrunner py-jobrunner go-jobrunner; do
+    cp -r "$work/fixtures/$fixture" "$work/fixtures/$fixture-scip"
+    fixtures+=("--scip" "$here/scip/real.json" "$fixture-scip=$work/fixtures/$fixture-scip")
+  done
+  tsx "$here/build-index.mts" "$here/build" "${fixtures[@]}"
+  exit 0
+fi
+if [ "${1:-}" = "--build-corpus" ]; then
+  shift
+  corpora_dir="${XPL_CORPUS_DIR:-/tmp/xpl-build-corpora}"
+  mkdir -p "$here/build-corpus" "$corpora_dir"
+  corpora=()
+  for corpus in "$@"; do
+    name="${corpus%%=*}"
+    source="${corpus#*=}"
+    rev=HEAD
+    case "$source" in *@*) rev="${source##*@}"; source="${source%@*}";; esac
+    dir="$corpora_dir/$name"
+    rm -rf "$dir" && mkdir -p "$dir"
+    git -C "$source" archive "$rev" | tar -x -C "$dir"
+    (cd "$dir" && git init -q -b main && git add -A \
+      && GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com \
+         GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z \
+         git commit -q -m corpus)
+    corpora+=("$name=$dir")
+  done
+  tsx "$here/build-index.mts" "$here/build-corpus" "${corpora[@]}"
+  exit 0
+fi
+# ─── end of the build_index goldens ──────────────────────────────────────────────────────────────
+
 if [ "${1:-}" = "--seam" ] || [ "${1:-}" = "--seam-corpus" ]; then
   seam_commit="${XPL_SEAM_COMMIT:-569f0b9ad26ed1a332634c5ef751802e7cc7314e}"
   mkdir -p "$here/seam-corpus"
@@ -76,8 +122,9 @@ if [ "${1:-}" = "--seam" ] || [ "${1:-}" = "--seam-corpus" ]; then
   done
   tsx "$here/seam-dump.mts" "$here/seam-sample.json" "${sample[@]}" "seam-edge=$work/seam-edge"
   tsx "$here/seam-dump.mts" "$here/seam-corpus/xpl.json" "xpl=$work/xpl"
-  tsx "$here/seam-cases.mts" "$here/seam-cases.json"
   tsx "$here/seam-experiment.mts" "$here/seam-experiment.json"
+  tsx -e 'import("./scripts/semantic-invalidation-scenarios.ts").then((m) => process.stdout.write(JSON.stringify(m.mutationScenarios, null, 1) + "\n"))' \
+    > "$here/mutation-scenarios.json"
   exit 0
 fi
 

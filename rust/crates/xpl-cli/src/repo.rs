@@ -432,12 +432,12 @@ pub fn staleness_of(
                     Some(scip) => Some(scip_providers(scip)?),
                     None => None,
                 };
-                let inputs = capture_index_inputs(&CaptureOptions {
+                let inputs = capture_index_inputs(CaptureOptions {
                     root: &env.root,
                     git_options: None,
                     input_paths: &input_paths,
-                    precise: watched.precise,
-                    providers: providers.as_deref(),
+                    precise: watched.precise.map(|precise| precise.as_str()),
+                    providers,
                 })?;
                 Ok(inputs.fingerprint)
             };

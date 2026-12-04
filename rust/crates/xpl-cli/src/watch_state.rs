@@ -10,7 +10,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use xpl_core::util::{js_integer, set_field, JsonMap};
 use xpl_core::{string_enum, SymbolIndex};
-use xpl_indexer::PreciseMode;
 
 use crate::errors::{CliError, CliResult};
 use crate::fsutil::{
@@ -66,6 +65,15 @@ pub struct WatchState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub precise: Option<PreciseMode>,
     pub error: Option<String>,
+}
+
+string_enum! {
+    /// `"off" | "auto" | "require"`: which semantic providers a build runs (`--precise`).
+    pub enum PreciseMode {
+        Off = "off",
+        Auto = "auto",
+        Require = "require",
+    }
 }
 
 static DIGEST_RE: LazyLock<Regex> =

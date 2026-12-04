@@ -1,23 +1,9 @@
 //! Port of `packages/indexer/test/typescript-reads.test.ts`: `read` sites of the TypeScript / JavaScript pack:
 //! what is a read, which bare names are local, which member accesses can be resolved.
-//!
-//! Left for whoever ports the resolver and `build.rs`: the seven cases of "read references: heuristic
-//! resolution" (they read `refTriples(index, "read")`):
-//! - "module variables: same file, imported, through a namespace import and a re-export; from the module
-//!   scope at the top level"
-//! - "fields and properties: this.f, this.f.g through declared types, typed parameters and locals, statics,
-//!   interface properties"
-//! - "function and method values are reads; classes and enums remain type references; unknown members are
-//!   not guessed"
-//! - "re-exported function values and variables are reads; classes remain type references"
-//! - "locals, parameters and shadowed names are not reads of the module variable of the same name"
-//! - "a read is not a write, a call or the recursion of its own symbol; the initialiser of a variable reads
-//!   from it"
-//! - "test blocks read like any function: from the test, to the variables of the code under test"
 
 mod common;
 
-use common::covered;
+use common::{covered, index_files};
 use xpl_indexer::languages::types::SiteKind;
 
 fn src(lines: &[&str]) -> String {
@@ -372,6 +358,225 @@ fn a_local_of_a_known_type_is_a_candidate_only_where_that_local_is_visible() {
             "6: read c.x «c.x»",
             "7: read c «c»",
             "7: read c.x «c.x»",
+        ]
+    );
+}
+
+// ─── read references: heuristic resolution ───
+
+fn read_refs(files: &[(&str, String)]) -> Vec<String> {
+    index_files(files).ref_triples(Some("read"))
+}
+
+#[test]
+fn module_variables_same_file_imported_through_a_namespace_import_and_a_re_export_from_the_module_scope_at_the_top_level(
+) {
+    assert_eq!(
+        read_refs(&[
+            (
+                "config.ts",
+                src(&[
+                    "export const LIMIT = 3;",
+                    "export let counter = 0;",
+                    "export function fn() {}",
+                ]),
+            ),
+            ("index.ts", "export * from './config';\n".to_string()),
+            (
+                "a.ts",
+                src(&[
+                    "import { LIMIT, fn } from './config';",
+                    "import * as cfg from './index';",
+                    "const local = LIMIT;",
+                    "export function f() {",
+                    "  fn;",
+                    "  return LIMIT + cfg.counter + local;",
+                    "}",
+                ]),
+            ),
+        ]),
+        [
+            "a.ts#local -> config.ts#LIMIT (read)", // the initialiser of a variable is inside its symbol
+            "a.ts#f -> config.ts#fn (read)",
+            "a.ts#f -> config.ts#LIMIT (read)",
+            "a.ts#f -> config.ts#counter (read)",
+            "a.ts#f -> a.ts#local (read)",
+        ]
+    );
+}
+
+#[test]
+fn fields_and_properties_this_f_this_f_g_through_declared_types_typed_parameters_and_locals_statics_interface_properties(
+) {
+    assert_eq!(
+        read_refs(&[
+            (
+                "types.ts",
+                src(&[
+                    "export interface Options { retries: number; nested: { depth: number }; inner: Inner }",
+                    "export interface Inner { depth: number }",
+                    "export class Pool { size = 0; static shared = 1; }",
+                ]),
+            ),
+            (
+                "a.ts",
+                src(&[
+                    "import { Pool, Options } from './types';",
+                    "export class Runner {",
+                    "  private pool: Pool = new Pool();",
+                    "  opts: Options;",
+                    "  run(o: Options) {",
+                    "    const p = new Pool();",
+                    "    return this.pool.size + this.opts.inner.depth + o.retries + p.size + Pool.shared;",
+                    "  }",
+                    "}",
+                ]),
+            ),
+        ]),
+        [
+            "a.ts#Runner.run -> a.ts#Runner.pool (read)",
+            "a.ts#Runner.run -> types.ts#Pool.size (read)",
+            "a.ts#Runner.run -> a.ts#Runner.opts (read)",
+            "a.ts#Runner.run -> types.ts#Options.inner (read)",
+            "a.ts#Runner.run -> types.ts#Inner.depth (read)",
+            "a.ts#Runner.run -> types.ts#Options.retries (read)",
+            "a.ts#Runner.run -> types.ts#Pool.size (read)",
+            "a.ts#Runner.run -> types.ts#Pool.shared (read)",
+        ]
+    );
+}
+
+#[test]
+fn function_and_method_values_are_reads_classes_and_enums_remain_type_references_unknown_members_are_not_guessed(
+) {
+    assert_eq!(
+        read_refs(&[(
+            "a.ts",
+            src(&[
+                "function helper() {}",
+                "class Klass { method() {} field = 1; handler = () => {}; }",
+                "enum Color { Red }",
+                "const value = 1;",
+                "export function f(k: Klass, unknown) {",
+                "  const cb = helper;",
+                "  const m = k.method;",
+                "  const h = k.handler;",
+                "  const c = Klass;",
+                "  const r = Color.Red;",
+                "  unknown.field;",
+                "  return [value, k.field];",
+                "}",
+            ]),
+        )]),
+        [
+            "a.ts#f -> a.ts#helper (read)",
+            "a.ts#f -> a.ts#Klass.method (read)",
+            "a.ts#f -> a.ts#Klass.handler (read)",
+            "a.ts#f -> a.ts#value (read)",
+            "a.ts#f -> a.ts#Klass.field (read)",
+        ]
+    );
+}
+
+#[test]
+fn re_exported_function_values_and_variables_are_reads_classes_remain_type_references() {
+    assert_eq!(
+        read_refs(&[
+            (
+                "lib/index.ts",
+                src(&[
+                    "export { LIMIT } from './consts';",
+                    "export { Klass } from './klass';",
+                    "export { helper as aid } from './fn';",
+                ]),
+            ),
+            ("lib/consts.ts", "export const LIMIT = 1;\n".to_string()),
+            (
+                "lib/klass.ts",
+                "export class Klass { static shared = 1; }\n".to_string(),
+            ),
+            ("lib/fn.ts", "export function helper() {}\n".to_string()),
+            (
+                "use.ts",
+                src(&[
+                    "import * as lib from './lib/index';",
+                    "import { Klass, aid, LIMIT } from './lib/index';",
+                    "export const all = [lib.LIMIT, lib.Klass, lib.aid, Klass.shared, Klass, aid, LIMIT];",
+                ]),
+            ),
+        ]),
+        [
+            "use.ts#all -> lib/consts.ts#LIMIT (read)",
+            "use.ts#all -> lib/fn.ts#helper (read)",
+            "use.ts#all -> lib/klass.ts#Klass.shared (read)",
+            "use.ts#all -> lib/fn.ts#helper (read)",
+            "use.ts#all -> lib/consts.ts#LIMIT (read)",
+        ]
+    );
+}
+
+#[test]
+fn locals_parameters_and_shadowed_names_are_not_reads_of_the_module_variable_of_the_same_name() {
+    assert_eq!(
+        read_refs(&[(
+            "a.ts",
+            src(&[
+                "const limit = 1;",
+                "export function byParam(limit: number) { return limit; }",
+                "export function byLocal() { const limit = 2; return limit; }",
+                "export function byLoop() { for (const limit of [1]) use(limit); }",
+                "export function shared() { return limit; }",
+            ]),
+        )]),
+        ["a.ts#shared -> a.ts#limit (read)"]
+    );
+}
+
+#[test]
+fn a_read_is_not_a_write_a_call_or_the_recursion_of_its_own_symbol_the_initialiser_of_a_variable_reads_from_it(
+) {
+    assert_eq!(
+        read_refs(&[(
+            "a.ts",
+            src(&[
+                "let total = 0;",
+                "const base = 10;",
+                "const derived = base * 2;",
+                "export function f() { total += base; total = 1; total++; return total; }",
+            ]),
+        )]),
+        [
+            "a.ts#derived -> a.ts#base (read)",
+            "a.ts#f -> a.ts#base (read)",
+            "a.ts#f -> a.ts#total (read)",
+        ]
+    );
+}
+
+#[test]
+fn test_blocks_read_like_any_function_from_the_test_to_the_variables_of_the_code_under_test() {
+    assert_eq!(
+        read_refs(&[
+            (
+                "src.ts",
+                "export const LIMIT = 1;\nexport class Q { size = 0; }\n".to_string(),
+            ),
+            (
+                "src.test.ts",
+                src(&[
+                    "import { LIMIT, Q } from './src';",
+                    "describe('Q', () => {",
+                    "  it('has a size', () => {",
+                    "    const q = new Q();",
+                    "    expect(q.size).toBe(LIMIT);",
+                    "  });",
+                    "});",
+                ]),
+            ),
+        ]),
+        [
+            "src.test.ts#Q.has a size -> src.ts#Q.size (read)",
+            "src.test.ts#Q.has a size -> src.ts#LIMIT (read)",
         ]
     );
 }

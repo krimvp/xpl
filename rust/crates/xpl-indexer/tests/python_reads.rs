@@ -2,18 +2,11 @@
 //!
 //! `read` sites of the Python pack: names and attributes in value positions, minus targets, callees,
 //! annotations, imports, bases and everything a function, lambda, comprehension or class binds locally.
-//!
-//! Left for whoever ports `build.ts` and the resolver: the six tests of "Python read references: heuristic
-//! resolution" ("module variables (same file, imported, through a module), class attributes, and typed
-//! receivers", "instance attributes `__init__` sets are fields that reads link to; ...", "function and method
-//! values are reads; classes remain type references", "the nearest member of a name decides: ...",
-//! "re-exported variables and function values are reads; ...", "test functions and classes read like any
-//! other symbol"). They read `refTriples(index, "read")`.
 
 mod common;
 mod python_support;
 
-use common::{extract, with_tree};
+use common::{extract, index_files, with_tree};
 use python_support::{chain, covered, src};
 use xpl_indexer::languages::types::{ClassifiedSite, SiteKind, Span};
 
@@ -355,4 +348,190 @@ fn every_read_extract_emits_is_classified_at_the_same_site() {
             );
         }
     });
+}
+
+// ─── Python read references: heuristic resolution ───
+
+fn read_refs(files: &[(&str, String)]) -> Vec<String> {
+    index_files(files).ref_triples(Some("read"))
+}
+
+#[test]
+fn module_variables_same_file_imported_through_a_module_class_attributes_and_typed_receivers() {
+    assert_eq!(
+        read_refs(&[
+            ("pkg/__init__.py", String::new()),
+            (
+                "pkg/config.py",
+                src(&["LIMIT = 3", "counter = 0", "def fn(): pass"]),
+            ),
+            (
+                "pkg/model.py",
+                src(&[
+                    "class Opts:",
+                    "    retries: int = 3",
+                    "    name = 'x'",
+                    "class Pool:",
+                    "    size = 0",
+                    "    shared = 1",
+                ]),
+            ),
+            (
+                "pkg/run.py",
+                src(&[
+                    "from . import config",
+                    "from .config import LIMIT, fn",
+                    "from .model import Opts, Pool",
+                    "LOCAL = LIMIT",
+                    "class Runner:",
+                    "    pool: Pool",
+                    "    def run(self, o: Opts):",
+                    "        fn",
+                    "        p = Pool()",
+                    "        return LIMIT + config.counter + o.retries + self.pool.size + p.size + Pool.shared",
+                ]),
+            ),
+        ]),
+        [
+            "pkg/run.py#LOCAL -> pkg/config.py#LIMIT (read)",
+            "pkg/run.py#Runner.run -> pkg/config.py#fn (read)",
+            "pkg/run.py#Runner.run -> pkg/config.py#LIMIT (read)",
+            "pkg/run.py#Runner.run -> pkg/config.py#counter (read)",
+            "pkg/run.py#Runner.run -> pkg/model.py#Opts.retries (read)",
+            "pkg/run.py#Runner.run -> pkg/run.py#Runner.pool (read)",
+            "pkg/run.py#Runner.run -> pkg/model.py#Pool.size (read)",
+            "pkg/run.py#Runner.run -> pkg/model.py#Pool.size (read)",
+            "pkg/run.py#Runner.run -> pkg/model.py#Pool.shared (read)",
+        ]
+    );
+}
+
+#[test]
+fn instance_attributes_init_sets_are_fields_that_reads_link_to_ones_set_only_in_other_methods_are_not_symbols_and_link_nothing(
+) {
+    assert_eq!(
+        read_refs(&[(
+            "a.py",
+            src(&[
+                "class A:",
+                "    declared: int = 0",
+                "    def __init__(self):",
+                "        self.dynamic = 1",
+                "    def later(self):",
+                "        self.late = 2",
+                "    def m(self):",
+                "        return self.dynamic + self.declared + self.late",
+            ]),
+        )]),
+        [
+            "a.py#A.m -> a.py#A.dynamic (read)",
+            "a.py#A.m -> a.py#A.declared (read)"
+        ]
+    );
+}
+
+#[test]
+fn function_and_method_values_are_reads_classes_remain_type_references() {
+    assert_eq!(
+        read_refs(&[(
+            "a.py",
+            src(&[
+                "def helper(): pass",
+                "class K:",
+                "    def method(self): pass",
+                "    value = 1",
+                "VALUE = 2",
+                "def f(k: K):",
+                "    return [helper, K, k.method, VALUE, k.value]",
+            ]),
+        )]),
+        [
+            "a.py#f -> a.py#helper (read)",
+            "a.py#f -> a.py#K.method (read)",
+            "a.py#f -> a.py#VALUE (read)",
+            "a.py#f -> a.py#K.value (read)",
+        ]
+    );
+}
+
+#[test]
+fn the_nearest_member_of_a_name_decides_a_property_overriding_a_base_classs_attribute_is_not_a_variable(
+) {
+    assert_eq!(
+        read_refs(&[(
+            "a.py",
+            src(&[
+                "class Base:",
+                "    name: str",
+                "    kind: str = 'base'",
+                "class Child(Base):",
+                "    @property",
+                "    def name(self):",
+                "        return 'child'",
+                "    def show(self):",
+                "        return self.name, self.kind",
+            ]),
+        )]),
+        [
+            "a.py#Child.show -> a.py#Child.name (read)",
+            "a.py#Child.show -> a.py#Base.kind (read)",
+        ]
+    );
+}
+
+#[test]
+fn re_exported_variables_and_function_values_are_reads_classes_remain_type_references() {
+    assert_eq!(
+        read_refs(&[
+            (
+                "pkg/__init__.py",
+                src(&[
+                    "from .globals import request as request",
+                    "from .app import App as App",
+                    "from .helpers import url_for as url_for",
+                ]),
+            ),
+            ("pkg/globals.py", "request = object()\n".to_string()),
+            (
+                "pkg/app.py",
+                "class App:\n    default_config = {}\n".to_string(),
+            ),
+            ("pkg/helpers.py", "def url_for(): pass\n".to_string()),
+            (
+                "use.py",
+                src(&[
+                    "import pkg",
+                    "from pkg import App, request",
+                    "def f():",
+                    "    return [pkg.request, pkg.App, pkg.url_for, App.default_config, request, App]",
+                ]),
+            ),
+        ]),
+        [
+            "use.py#f -> pkg/globals.py#request (read)",
+            "use.py#f -> pkg/helpers.py#url_for (read)",
+            "use.py#f -> pkg/app.py#App.default_config (read)",
+            "use.py#f -> pkg/globals.py#request (read)",
+        ]
+    );
+}
+
+#[test]
+fn test_functions_and_classes_read_like_any_other_symbol() {
+    assert_eq!(
+        read_refs(&[
+            ("src.py", "LIMIT = 1\n".to_string()),
+            (
+                "test_src.py",
+                src(&[
+                    "import unittest",
+                    "from src import LIMIT",
+                    "class T(unittest.TestCase):",
+                    "    def test_limit(self):",
+                    "        self.assertEqual(LIMIT, 1)",
+                ]),
+            ),
+        ]),
+        ["test_src.py#T.test_limit -> src.py#LIMIT (read)"]
+    );
 }
