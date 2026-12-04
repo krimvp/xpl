@@ -396,10 +396,11 @@ impl<'a> ExplainerModel<'a> {
                 }
             }
         }
+        let mut loops: HashMap<&str, bool> = HashMap::new();
         let looping_groups = group_ids
             .iter()
             .copied()
-            .filter(|id| parent_chain_loops(&group_nodes, id))
+            .filter(|id| parent_chain_loops(&group_nodes, id, &mut loops))
             .collect();
 
         ExplainerModel {
@@ -959,23 +960,39 @@ fn records(list: &[Value]) -> impl Iterator<Item = (&str, &Value)> {
 /// Does the `parent` chain of this group come back to a group it has passed? The chain goes on while the
 /// parent is another stored group: that is where TypeScript's `parent` asks `hasNode`, which builds the
 /// parent's node, which asks for its parent.
-fn parent_chain_loops(groups: &HashMap<&str, Group<'_>>, id: &str) -> bool {
-    let mut seen: HashSet<&str> = HashSet::from([id]);
+///
+/// Every group on the chain gets the same answer, kept in `known`, so a long chain is walked once.
+fn parent_chain_loops<'g>(
+    groups: &HashMap<&'g str, Group<'_>>,
+    id: &'g str,
+    known: &mut HashMap<&'g str, bool>,
+) -> bool {
+    let mut seen: Vec<&'g str> = vec![id];
+    let mut on_chain: HashSet<&'g str> = HashSet::from([id]);
     let mut cur = id;
-    loop {
-        let Some(group) = groups.get(cur) else {
-            return false;
+    let answer = loop {
+        if let Some(&answer) = known.get(cur) {
+            break answer;
+        }
+        let Some((&key, group)) = groups.get_key_value(cur) else {
+            break false;
         };
         match str_field(group.entry, "parent") {
-            Some(parent) if parent != cur && groups.contains_key(parent) => {
-                if !seen.insert(parent) {
-                    return true;
+            Some(parent) if parent != key && groups.contains_key(parent) => {
+                let (&parent, _) = groups.get_key_value(parent).expect("checked above");
+                if !on_chain.insert(parent) {
+                    break true;
                 }
+                seen.push(parent);
                 cur = parent;
             }
-            _ => return false,
+            _ => break false,
         }
+    };
+    for group in seen {
+        known.insert(group, answer);
     }
+    answer
 }
 
 /// `symbol === path || symbol.startsWith(`${path}.`)`.
