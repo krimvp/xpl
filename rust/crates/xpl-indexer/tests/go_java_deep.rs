@@ -70,16 +70,17 @@ fn go_code_nested_thousands_deep_is_extracted_or_refused() {
         },
         |n| format!("package p\nvar x = {}\n", nested("f(", "", ")", n)),
     ];
-    let mut answered = 0;
+    let (mut answered, mut near_the_limit) = (0, 0);
     for (i, shape) in shapes.iter().enumerate() {
-        // well inside the limit, close to it, and far past it
+        // well inside the limit, deep, as deep as the limit lets a file be, and far past it
         assert!(answers("a.go", shape(300)), "shape {i} at 300");
         answered += usize::from(answers("a.go", shape(1300)));
+        near_the_limit += usize::from(answers("a.go", shape(3900)));
         assert!(!answers("a.go", shape(20_000)), "shape {i} at 20000");
     }
     assert!(
-        answered >= 5,
-        "{answered} shapes are extracted at 1300 levels"
+        answered >= 5 && near_the_limit >= 2,
+        "{answered} shapes are extracted at 1300 levels, {near_the_limit} at 3900"
     );
 }
 
@@ -97,15 +98,16 @@ fn java_code_nested_thousands_deep_is_extracted_or_refused() {
         Box::new(|n| class(format!("int x = {};", nested("f(", "", ")", n)))),
         Box::new(|n| class(format!("{} x;", nested("List<", "String", ">", n)))),
     ];
-    let mut answered = 0;
+    let (mut answered, mut near_the_limit) = (0, 0);
     for (i, shape) in shapes.iter().enumerate() {
         assert!(answers("A.java", shape(300)), "shape {i} at 300");
         answered += usize::from(answers("A.java", shape(1300)));
+        near_the_limit += usize::from(answers("A.java", shape(3900)));
         assert!(!answers("A.java", shape(20_000)), "shape {i} at 20000");
     }
     assert!(
-        answered >= 5,
-        "{answered} shapes are extracted at 1300 levels"
+        answered >= 5 && near_the_limit >= 2,
+        "{answered} shapes are extracted at 1300 levels, {near_the_limit} at 3900"
     );
 }
 
