@@ -34,7 +34,8 @@ impl<'a> SourceRepoView<'a> {
         let files: IndexSet<FilePath> = paths.iter().cloned().collect();
         let mut dirs: HashMap<String, Vec<FilePath>> = HashMap::new();
         for path in paths {
-            dirs.entry(posix_dirname(path).to_string())
+            let dir = posix_dirname(path);
+            dirs.entry(if dir == "." { "" } else { dir }.to_string())
                 .or_default()
                 .push(path.clone());
         }
@@ -94,7 +95,7 @@ impl RepoView for SourceRepoView<'_> {
     }
 }
 
-/// `posix.dirname(path)`, with `""` where Node says `"."`.
+/// `posix.dirname(path)`, with `""` where Node says `"."` for a path without a directory.
 fn posix_dirname(path: &str) -> &str {
     let bytes = path.as_bytes();
     let has_root = bytes.first() == Some(&b'/');

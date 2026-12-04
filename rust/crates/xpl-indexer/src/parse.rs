@@ -97,18 +97,30 @@ pub fn parse_file<'s>(
     let Some(pack) = pack_for_file(file, language) else {
         return Ok(None);
     };
+    parse_with(pool, pack, file, language, source).map(Some)
+}
+
+/// Rust only: `parse_file` for a caller that holds the pack already (the tests of a pack, before and after
+/// it is registered).
+pub fn parse_with<'s>(
+    pool: &ParserPool,
+    pack: &'static dyn LanguagePack,
+    file: &'s str,
+    language: FileLanguage,
+    source: &'s str,
+) -> Result<ParsedFile<'s>, Error> {
     let tree = pool.parse(pack.grammar_for(language), source)?;
     if let Some(limit) = pack.max_tree_depth() {
         check_tree_depth(&tree, limit)?;
     }
-    Ok(Some(ParsedFile {
+    Ok(ParsedFile {
         file,
         language,
         source,
         lines: split_lines(source),
         tree,
         pack,
-    }))
+    })
 }
 
 /// `parse_file`, run `f` on the context. `None` if there is no pack.

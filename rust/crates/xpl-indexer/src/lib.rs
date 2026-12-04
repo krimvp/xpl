@@ -54,7 +54,7 @@ pub use {
         TypeFact, GO_PACK, JAVA_PACK, JSON_PACK, PYTHON_PACK, TOML_PACK, TYPESCRIPT_PACK,
         YAML_PACK,
     },
-    crate::parse::{parse_file, with_parsed_file, ParsedFile, ParserPool},
+    crate::parse::{parse_file, parse_with, with_parsed_file, ParsedFile, ParserPool},
     crate::progress::IndexProgress,
     crate::providers::{
         index_providers, merge_provider, normalize_provider, provider_range, register_provider,

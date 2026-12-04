@@ -8,6 +8,7 @@
 
 use std::collections::HashMap;
 
+use serde::{Deserialize, Serialize};
 use xpl_core::{module_scope_id, FilePath, IndexedSymbol, Range, SymbolId};
 
 use crate::ast::{compare_pos, Span, SpanIndex};
@@ -15,17 +16,26 @@ use crate::hash::FileHasher;
 use crate::languages::types::SymbolDraft;
 
 /// An indexed symbol with the columns the index itself does not store.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// As JSON it is the object TypeScript holds (`symbol`, `span`, `identifier`, `basePath`, `anchorOnly`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SymbolEntry {
     pub symbol: IndexedSymbol,
     /// Full extent including columns.
     pub span: Span,
     /// Source-checked declaration identifier, when the provider supplied one. Not stored in the index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub identifier: Option<Span>,
     /// The pack's pre-dedup path (`symbol.path` without a `~N` suffix).
     pub base_path: String,
     /// `SymbolDraft.anchor_only`: never looked up by name, never the target of a reference.
+    #[serde(default, skip_serializing_if = "is_false")]
     pub anchor_only: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -44,7 +44,7 @@ pub struct ProviderRange {
     pub encoding: ColumnEncoding,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProviderSource {
     pub path: String,
     pub language: FileLanguage,
@@ -148,7 +148,8 @@ pub struct BlindSpot {
     pub col: i64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ProviderOutput {
     pub provider: String,
     pub version: String,
@@ -160,6 +161,7 @@ pub struct ProviderOutput {
     pub relationships: Vec<ProviderRelationship>,
     pub analysis: Vec<Ordered<AnalysisReport>>,
     /// Occurrences that were observed but unresolved; the smallest enclosing heuristic hint survives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blind: Option<Vec<BlindSpot>>,
 }
 
@@ -695,7 +697,7 @@ pub struct PreviousFacts<'a> {
 }
 
 /// What `merge_provider` returns.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MergedFacts {
     pub entries: Vec<SymbolEntry>,
     pub refs: Vec<Reference>,
@@ -887,22 +889,28 @@ pub fn merge_provider(
 }
 
 /// `RelationshipResult.coverage[kind]`: an `AnalysisResult` without its `capabilities`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RelationshipCoverage {
     pub status: AnalysisStatus,
     pub analyzed_files: Vec<String>,
     pub limitations: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolution: Option<Resolution>,
 }
 
 /// Plain relationship result shared by the SCIP tool adapters before conversion to provider facts.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RelationshipResult {
     pub resolution: Resolution,
     pub refs: Vec<Reference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coverage: Option<HashMap<ReferenceKind, RelationshipCoverage>>,
     pub tool: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blind: Option<Vec<BlindSpot>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub described_files: Option<Vec<String>>,
 }
 

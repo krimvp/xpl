@@ -59,7 +59,7 @@ pub fn grammar_id(id: &str) -> Result<GrammarId, Error> {
 /// A new parser with the grammar for `id` already set. Dropping it frees it.
 pub fn create_parser(id: GrammarId) -> Parser {
     let mut parser = Parser::new();
-    // The grammar crates are pinned to versions this runtime reads; `tests/wasm.rs` parses with each one.
+    // The grammar crates are pinned to versions this runtime reads; `tests/syntax.rs` parses with each one.
     let set = parser.set_language(&load_language(id));
     debug_assert!(
         set.is_ok(),
