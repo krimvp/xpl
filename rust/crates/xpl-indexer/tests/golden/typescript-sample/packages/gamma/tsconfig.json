@@ -1,0 +1,1 @@
+{ "extends": "./base" /* base.json is found by adding .json */, "references": { "path": "x" } }
