@@ -646,3 +646,599 @@ pub fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
         .join()
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
+
+// ─── SCIP (port/iscip) ──────────────────────────────────────────────────────────────────────────
+//
+// Everything below is for the tests of `src/scip/`: one block, in a module of its own.
+
+/// Ports of `packages/indexer/test/scip-encode.ts` and `scip-dsl.ts` (a protobuf writer, encoders for the SCIP
+/// messages, `⟦x⟧` markers), and what replays a case recorded from TypeScript by `tests/golden/scip/record.ts`.
+pub mod scip {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    use serde_json::Value;
+    use xpl_core::{Error, FileLanguage, IndexedFile, IndexedSymbol, ReferenceKind};
+    use xpl_indexer::languages::types::Span;
+    use xpl_indexer::providers::{
+        ClassificationRequest, ClassifiedReference, ColumnEncoding, ProviderClassification,
+        ProviderInput, ProviderSource,
+    };
+    use xpl_indexer::scip::map::ScipSource;
+    use xpl_indexer::scip::proto::{decode_index, SymbolRole};
+    use xpl_indexer::symbols::{SymbolEntry, SymbolLookup};
+
+    // ── scip-encode.ts ──────────────────────────────────────────────────────────────────────────
+
+    /// Growable byte buffer with the protobuf primitives.
+    #[derive(Default)]
+    pub struct Writer {
+        bytes: Vec<u8>,
+    }
+
+    impl Writer {
+        pub fn new() -> Writer {
+            Writer::default()
+        }
+
+        /// Unsigned varint.
+        pub fn varint(&mut self, value: u64) -> &mut Writer {
+            let mut v = value;
+            while v >= 0x80 {
+                self.bytes.push((v % 0x80) as u8 | 0x80);
+                v /= 0x80;
+            }
+            self.bytes.push(v as u8);
+            self
+        }
+
+        /// `int32`: negative values are sign-extended to ten bytes.
+        pub fn int32(&mut self, value: i64) -> &mut Writer {
+            self.varint(value as u64)
+        }
+
+        pub fn tag(&mut self, field: u64, wire_type: u64) -> &mut Writer {
+            self.varint(field * 8 + wire_type)
+        }
+
+        pub fn raw(&mut self, bytes: &[u8]) -> &mut Writer {
+            self.bytes.extend_from_slice(bytes);
+            self
+        }
+
+        /// A varint field (`int32`, `bool`, `enum`).
+        pub fn field(&mut self, field: u64, value: i64) -> &mut Writer {
+            self.tag(field, 0).int32(value)
+        }
+
+        /// A length-delimited field holding raw bytes.
+        pub fn bytes_field(&mut self, field: u64, payload: &[u8]) -> &mut Writer {
+            self.tag(field, 2).varint(payload.len() as u64).raw(payload)
+        }
+
+        pub fn string(&mut self, field: u64, value: &str) -> &mut Writer {
+            self.bytes_field(field, value.as_bytes())
+        }
+
+        pub fn message(&mut self, field: u64, build: impl FnOnce(&mut Writer)) -> &mut Writer {
+            let mut inner = Writer::new();
+            build(&mut inner);
+            self.bytes_field(field, &inner.finish())
+        }
+
+        /// `repeated int32` in the packed encoding.
+        pub fn packed(&mut self, field: u64, values: &[i64]) -> &mut Writer {
+            let mut inner = Writer::new();
+            for v in values {
+                inner.int32(*v);
+            }
+            self.bytes_field(field, &inner.finish())
+        }
+
+        pub fn finish(&self) -> Vec<u8> {
+            self.bytes.clone()
+        }
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct RelationshipSpec {
+        pub symbol: String,
+        pub is_reference: bool,
+        pub is_implementation: bool,
+        pub is_type_definition: bool,
+        pub is_definition: bool,
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct SymbolInfoSpec {
+        pub symbol: String,
+        pub kind: Option<i64>,
+        pub display_name: Option<String>,
+        pub enclosing_symbol: Option<String>,
+        pub relationships: Vec<RelationshipSpec>,
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct OccurrenceSpec {
+        /// `[line, startChar, endChar]` or `[startLine, startChar, endLine, endChar]`.
+        pub range: Vec<i64>,
+        pub symbol: Option<String>,
+        pub roles: Option<i64>,
+        pub enclosing_range: Option<Vec<i64>>,
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct DocumentSpec {
+        pub text: Option<String>,
+        pub path: String,
+        pub language: Option<String>,
+        pub position_encoding: Option<i64>,
+        pub occurrences: Vec<OccurrenceSpec>,
+        pub symbols: Vec<SymbolInfoSpec>,
+    }
+
+    #[derive(Clone, Debug, Default)]
+    pub struct IndexSpec {
+        /// Name and version.
+        pub tool: Option<(String, String)>,
+        pub project_root: Option<String>,
+        pub text_encoding: Option<i64>,
+        pub documents: Vec<DocumentSpec>,
+        pub external_symbols: Vec<SymbolInfoSpec>,
+    }
+
+    fn relationship(w: &mut Writer, rel: &RelationshipSpec) {
+        w.string(1, &rel.symbol);
+        if rel.is_reference {
+            w.field(2, 1);
+        }
+        if rel.is_implementation {
+            w.field(3, 1);
+        }
+        if rel.is_type_definition {
+            w.field(4, 1);
+        }
+        if rel.is_definition {
+            w.field(5, 1);
+        }
+    }
+
+    fn symbol_info(w: &mut Writer, info: &SymbolInfoSpec) {
+        w.string(1, &info.symbol);
+        for rel in &info.relationships {
+            w.message(4, |m| relationship(m, rel));
+        }
+        if let Some(kind) = info.kind {
+            w.field(5, kind);
+        }
+        if let Some(name) = &info.display_name {
+            w.string(6, name);
+        }
+        if let Some(symbol) = &info.enclosing_symbol {
+            w.string(8, symbol);
+        }
+    }
+
+    fn occurrence(w: &mut Writer, occ: &OccurrenceSpec) {
+        w.packed(1, &occ.range);
+        if let Some(symbol) = &occ.symbol {
+            w.string(2, symbol);
+        }
+        if let Some(roles) = occ.roles {
+            w.field(3, roles);
+        }
+        if let Some(range) = &occ.enclosing_range {
+            w.packed(7, range);
+        }
+    }
+
+    fn document(w: &mut Writer, doc: &DocumentSpec) {
+        w.string(1, &doc.path);
+        for occ in &doc.occurrences {
+            w.message(2, |m| occurrence(m, occ));
+        }
+        for info in &doc.symbols {
+            w.message(3, |m| symbol_info(m, info));
+        }
+        if let Some(language) = &doc.language {
+            w.string(4, language);
+        }
+        if let Some(text) = &doc.text {
+            w.string(5, text);
+        }
+        if let Some(encoding) = doc.position_encoding {
+            w.field(6, encoding);
+        }
+    }
+
+    /// Serialize an index the way the SCIP indexers do (metadata first, fields in field-number order).
+    pub fn encode_index(spec: &IndexSpec) -> Vec<u8> {
+        let mut w = Writer::new();
+        w.message(1, |m| {
+            if let Some((name, version)) = &spec.tool {
+                m.message(2, |t| {
+                    t.string(1, name);
+                    t.string(2, version);
+                });
+            }
+            if let Some(root) = &spec.project_root {
+                m.string(3, root);
+            }
+            if let Some(encoding) = spec.text_encoding {
+                m.field(4, encoding);
+            }
+        });
+        for doc in &spec.documents {
+            w.message(2, |m| document(m, doc));
+        }
+        for info in &spec.external_symbols {
+            w.message(3, |m| symbol_info(m, info));
+        }
+        w.finish()
+    }
+
+    // ── scip-dsl.ts ─────────────────────────────────────────────────────────────────────────────
+
+    pub const DEF: i64 = SymbolRole::Definition;
+
+    /// A marked range: 0-based line, UTF-16 columns, end exclusive.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct MarkedRange {
+        pub line: usize,
+        pub start: usize,
+        pub end: usize,
+    }
+
+    #[derive(Clone, Debug)]
+    pub struct Marked {
+        /// The source with the markers removed.
+        pub text: String,
+        /// Marked ranges in order of appearance.
+        pub ranges: Vec<MarkedRange>,
+        pub lines: Vec<String>,
+    }
+
+    /// `⟦x⟧` marks a range in the source; the markers are removed from the text.
+    pub fn marked(source: &str) -> Marked {
+        let mut ranges: Vec<MarkedRange> = Vec::new();
+        let mut open: Vec<usize> = Vec::new();
+        let mut text = String::new();
+        let mut line = 0;
+        let mut col = 0;
+        for ch in source.chars() {
+            if ch == '⟦' {
+                open.push(ranges.len());
+                ranges.push(MarkedRange {
+                    line,
+                    start: col,
+                    end: col,
+                });
+            } else if ch == '⟧' {
+                let index = open.pop().expect("a marker to close");
+                ranges[index].end = col;
+            } else {
+                text.push(ch);
+                if ch == '\n' {
+                    line += 1;
+                    col = 0;
+                } else {
+                    col += ch.len_utf16();
+                }
+            }
+        }
+        let lines = text.split('\n').map(str::to_string).collect();
+        Marked {
+            text,
+            ranges,
+            lines,
+        }
+    }
+
+    /// The length of the first `units` UTF-16 code units of `line`, counted in `encoding`.
+    fn convert(line: &str, units: usize, encoding: ColumnEncoding) -> i64 {
+        let all: Vec<u16> = line.encode_utf16().collect();
+        let prefix = String::from_utf16_lossy(&all[..units]);
+        (match encoding {
+            ColumnEncoding::Utf16 => units,
+            ColumnEncoding::Utf8 => prefix.len(),
+            ColumnEncoding::Utf32 => prefix.chars().count(),
+        }) as i64
+    }
+
+    /// `(index, symbol, roles)` for marked range `index`; ranges are written in the given column encoding.
+    pub fn occs_in(
+        m: &Marked,
+        specs: &[(usize, &str, i64)],
+        encoding: ColumnEncoding,
+        first_line_shift: i64,
+    ) -> Vec<OccurrenceSpec> {
+        specs
+            .iter()
+            .map(|(index, symbol, roles)| {
+                let r = m.ranges[*index];
+                let line = &m.lines[r.line];
+                let shift = if r.line == 0 { first_line_shift } else { 0 };
+                OccurrenceSpec {
+                    range: vec![
+                        r.line as i64,
+                        convert(line, r.start, encoding) + shift,
+                        convert(line, r.end, encoding) + shift,
+                    ],
+                    symbol: Some(symbol.to_string()),
+                    roles: Some(*roles),
+                    enclosing_range: None,
+                }
+            })
+            .collect()
+    }
+
+    /// `occs(m, specs)`: UTF-16 columns, no shift.
+    pub fn occs(m: &Marked, specs: &[(usize, &str, i64)]) -> Vec<OccurrenceSpec> {
+        occs_in(m, specs, ColumnEncoding::Utf16, 0)
+    }
+
+    /// scip-typescript style symbol: `src/queue.ts`, `Queue#` -> ``scip-typescript npm t 1.0.0 src/`queue.ts`/Queue#``.
+    pub fn ts(file: &str, descriptors: &str) -> String {
+        let mut parts: Vec<&str> = file.split('/').collect();
+        let name = parts.pop().unwrap_or("");
+        let dirs: String = parts.iter().map(|p| format!("{p}/")).collect();
+        format!("scip-typescript npm t 1.0.0 {dirs}`{name}`/{descriptors}")
+    }
+
+    /// The module symbol's definition: zero-width at the top of the file, as scip-typescript emits it.
+    pub fn module_def(file: &str) -> OccurrenceSpec {
+        OccurrenceSpec {
+            range: vec![0, 0, 0],
+            symbol: Some(ts(file, "")),
+            roles: Some(DEF),
+            enclosing_range: None,
+        }
+    }
+
+    /// A decoded index of `documents` with the tool `scip-test@1`, at the root, in UTF-16 columns.
+    pub fn source(
+        documents: Vec<DocumentSpec>,
+        external_symbols: Vec<SymbolInfoSpec>,
+    ) -> ScipSource {
+        let index = decode_index(&encode_index(&IndexSpec {
+            tool: Some(("scip-test".to_string(), "1".to_string())),
+            documents,
+            external_symbols,
+            ..IndexSpec::default()
+        }))
+        .expect("the encoder writes what the decoder reads");
+        ScipSource {
+            index,
+            path_prefix: String::new(),
+            default_encoding: ColumnEncoding::Utf16,
+            excludes_bom: false,
+        }
+    }
+
+    // ── Recorded cases ──────────────────────────────────────────────────────────────────────────
+
+    /// Standard base64 to bytes.
+    pub fn base64(text: &str) -> Vec<u8> {
+        let mut out = Vec::with_capacity(text.len() / 4 * 3);
+        let mut bits: u32 = 0;
+        let mut count = 0;
+        for byte in text.bytes() {
+            let value = match byte {
+                b'A'..=b'Z' => byte - b'A',
+                b'a'..=b'z' => byte - b'a' + 26,
+                b'0'..=b'9' => byte - b'0' + 52,
+                b'+' => 62,
+                b'/' => 63,
+                _ => continue,
+            };
+            bits = (bits << 6) | u32::from(value);
+            count += 1;
+            if count == 4 {
+                out.extend_from_slice(&[(bits >> 16) as u8, (bits >> 8) as u8, bits as u8]);
+                bits = 0;
+                count = 0;
+            }
+        }
+        match count {
+            2 => out.push((bits >> 4) as u8),
+            3 => out.extend_from_slice(&[(bits >> 10) as u8, (bits >> 2) as u8]),
+            _ => {}
+        }
+        out
+    }
+
+    fn classification(value: &Value) -> ProviderClassification {
+        let span = |value: &Value| -> Option<Span> { serde_json::from_value(value.clone()).ok() };
+        ProviderClassification {
+            site: value.get("site").map(|site| ClassifiedReference {
+                kind: ReferenceKind::parse(site["kind"].as_str().unwrap_or("")).expect("a kind"),
+                site: span(&site["site"]).expect("a site"),
+                bare: site["bare"].as_bool().unwrap_or(false),
+            }),
+            specifier: value["specifier"].as_str().map(str::to_string),
+            module_file: value["moduleFile"].as_str().map(str::to_string),
+            statement: value.get("statement").and_then(span),
+            failed: value["failed"].as_bool().unwrap_or(false),
+        }
+    }
+
+    /// The input of one recorded call: the plain fields, and the answers the functions of the input gave.
+    pub struct Replay {
+        pub root: String,
+        pub languages: Vec<FileLanguage>,
+        pub files: Vec<IndexedFile>,
+        pub sources: Vec<ProviderSource>,
+        pub symbols: Vec<IndexedSymbol>,
+        pub entries: Vec<SymbolEntry>,
+        has_classify: bool,
+        /// File, requests, answer.
+        classify: Vec<(String, Value, Value)>,
+        read_text: HashMap<String, Option<String>>,
+    }
+
+    /// What the code under test did with the functions of the input.
+    #[derive(Debug, Default, PartialEq)]
+    pub struct ReplayLog {
+        pub warnings: Vec<String>,
+        /// File and requests of every `classify` call.
+        pub classify: Vec<(String, Value)>,
+        pub read_text: Vec<String>,
+        /// Calls TypeScript did not make: there is no recorded answer for them.
+        pub unknown: Vec<String>,
+    }
+
+    impl Replay {
+        /// `case` has `input`, `hasClassify`, `classify` and `readText`. `root` replaces the recorded root.
+        pub fn new(case: &Value, root: Option<&str>) -> Replay {
+            let input = &case["input"];
+            let list = |key: &str| input.get(key).cloned().unwrap_or(Value::Array(Vec::new()));
+            Replay {
+                root: root
+                    .map(str::to_string)
+                    .unwrap_or_else(|| input["root"].as_str().unwrap_or("").to_string()),
+                languages: serde_json::from_value(list("languages")).expect("languages"),
+                files: serde_json::from_value(list("files")).expect("files"),
+                sources: serde_json::from_value(list("sources")).expect("sources"),
+                symbols: serde_json::from_value(list("symbols")).expect("symbols"),
+                entries: serde_json::from_value(list("entries")).expect("entries"),
+                has_classify: case["hasClassify"].as_bool().unwrap_or(false),
+                classify: case["classify"]
+                    .as_array()
+                    .map(|calls| {
+                        calls
+                            .iter()
+                            .map(|call| {
+                                (
+                                    call[0].as_str().unwrap_or("").to_string(),
+                                    call[1].clone(),
+                                    call[2].clone(),
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                read_text: case["readText"]
+                    .as_array()
+                    .map(|calls| {
+                        calls
+                            .iter()
+                            .map(|call| {
+                                (
+                                    call[0].as_str().unwrap_or("").to_string(),
+                                    call[1].as_str().map(str::to_string),
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            }
+        }
+
+        /// The recorded log, to compare with what `run` returns.
+        pub fn recorded(case: &Value) -> ReplayLog {
+            let strings = |value: &Value| -> Vec<String> {
+                value
+                    .as_array()
+                    .map(|list| {
+                        list.iter()
+                            .map(|v| v.as_str().unwrap_or("").to_string())
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            ReplayLog {
+                warnings: strings(&case["warnings"]),
+                classify: case["classify"]
+                    .as_array()
+                    .map(|calls| {
+                        calls
+                            .iter()
+                            .map(|call| {
+                                (call[0].as_str().unwrap_or("").to_string(), call[1].clone())
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                read_text: case["readText"]
+                    .as_array()
+                    .map(|calls| {
+                        calls
+                            .iter()
+                            .map(|call| call[0].as_str().unwrap_or("").to_string())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                unknown: Vec::new(),
+            }
+        }
+
+        /// Lend `f` the recorded input. Its functions answer what they answered TypeScript.
+        pub fn run<T>(&self, f: impl FnOnce(&ProviderInput<'_>) -> T) -> (T, ReplayLog) {
+            let log = RefCell::new(ReplayLog::default());
+            let lookup = SymbolLookup::new(&self.entries);
+            let warn = |message: &str| log.borrow_mut().warnings.push(message.to_string());
+            let read_text = |path: &str| {
+                log.borrow_mut().read_text.push(path.to_string());
+                match self.read_text.get(path) {
+                    Some(text) => text.clone(),
+                    None => {
+                        log.borrow_mut().unknown.push(format!("readText({path})"));
+                        None
+                    }
+                }
+            };
+            let classify = |file: &str,
+                            requests: &[ClassificationRequest]|
+             -> Result<Option<Vec<ProviderClassification>>, Error> {
+                let asked = Value::Array(
+                    requests
+                        .iter()
+                        .map(|r| {
+                            serde_json::json!({
+                                "span": serde_json::to_value(r.span).unwrap_or(Value::Null),
+                                "moduleFiles": r.module_files,
+                            })
+                        })
+                        .collect(),
+                );
+                log.borrow_mut()
+                    .classify
+                    .push((file.to_string(), asked.clone()));
+                let answer = self
+                    .classify
+                    .iter()
+                    .find(|(path, requests, _)| path == file && *requests == asked);
+                match answer {
+                    None => {
+                        log.borrow_mut().unknown.push(format!("classify({file})"));
+                        Ok(None)
+                    }
+                    Some((_, _, Value::Null)) => Ok(None),
+                    Some((_, _, Value::Array(results))) => {
+                        Ok(Some(results.iter().map(classification).collect()))
+                    }
+                    Some((_, _, error)) => Err(Error::new(error["error"].as_str().unwrap_or(""))),
+                }
+            };
+            let result = f(&ProviderInput {
+                signal: None,
+                on_progress: None,
+                extraction_cache: None,
+                root: &self.root,
+                languages: &self.languages,
+                files: &self.files,
+                lookup: &lookup,
+                warn: &warn,
+                classify: if self.has_classify {
+                    Some(&classify)
+                } else {
+                    None
+                },
+                sources: &self.sources,
+                symbols: &self.symbols,
+                read_text: &read_text,
+            });
+            (result, log.into_inner())
+        }
+    }
+}
