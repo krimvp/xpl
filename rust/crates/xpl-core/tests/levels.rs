@@ -4,8 +4,8 @@
 //!
 //! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
 //! explainers come from `tests/golden/model.cases.json` ("applied"), where `golden.mts` stores what
-//! `applyPatch` made of the same patch. The other seven tests of the file need `applyPatch`,
-//! `validateExplainer` or `deriveGraph` for what they assert.
+//! `applyPatch` made of the same patch. The two tests that derive a graph are in `architecture.rs`; the
+//! other five need `applyPatch` or `validateExplainer` for what they assert.
 
 mod common;
 
@@ -82,8 +82,7 @@ fn stop_at_a_cycle() {
 
 // ─── opening a box in place ─────────────────────────────────────────────────────────────────────
 
-/// The TypeScript test goes on to derive the graph of the opened view; that part belongs to the port of
-/// `graph.ts`.
+/// The TypeScript test goes on to derive the graph of the opened view; that part is in `architecture.rs`.
 #[test]
 fn adds_the_boxes_of_the_view_it_opens_to_this_one_without_changing_the_view() {
     let w = jobrunner();
