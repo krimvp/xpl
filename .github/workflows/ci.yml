@@ -55,6 +55,36 @@ jobs:
           path: packages/viewer/test-results
           if-no-files-found: ignore
 
+  rust:
+    name: Rust port (fmt, clippy, tests, differential)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The binary embeds packages/viewer/dist/index.html; diff.sh also needs the TypeScript CLI.
+      - run: npm run build
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-04
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+      - name: Install shells used by completion tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zsh fish
+      - run: cargo fmt --all --check
+        working-directory: rust
+      - run: cargo clippy --all-targets -- -D warnings
+        working-directory: rust
+      - run: cargo test
+        working-directory: rust
+      - name: differential tests against the TypeScript CLI
+        run: rust/scripts/diff.sh
+
   screenshots:
     name: before/after screenshots
     # Only for pull requests from this repository: the job pushes to the pr-assets branch and comments.
