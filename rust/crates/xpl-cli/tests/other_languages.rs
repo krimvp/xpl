@@ -181,7 +181,7 @@ fn py_jobrunner_index_outline_show_and_search_work() {
 }
 
 #[test]
-#[ignore = "needs xpl new, apply, validate, status, bundle"]
+#[ignore = "needs xpl bundle"]
 fn py_jobrunner_file_level_anchors_validate_bundle_embeds_every_file() {
     file_level_anchors_validate_bundle_embeds_every_file("py-jobrunner", "python");
 }
@@ -192,7 +192,7 @@ fn go_jobrunner_index_outline_show_and_search_work() {
 }
 
 #[test]
-#[ignore = "needs xpl new, apply, validate, status, bundle"]
+#[ignore = "needs xpl bundle"]
 fn go_jobrunner_file_level_anchors_validate_bundle_embeds_every_file() {
     file_level_anchors_validate_bundle_embeds_every_file("go-jobrunner", "go");
 }
@@ -203,7 +203,7 @@ fn rs_jobrunner_index_outline_show_and_search_work() {
 }
 
 #[test]
-#[ignore = "needs xpl new, apply, validate, status, bundle"]
+#[ignore = "needs xpl bundle"]
 fn rs_jobrunner_file_level_anchors_validate_bundle_embeds_every_file() {
     file_level_anchors_validate_bundle_embeds_every_file("rs-jobrunner", "rust");
 }
@@ -263,7 +263,7 @@ fn ruby_declarations_can_be_outlined_anchored_and_bundled_with_their_support_lim
 
 /// The second half of the Ruby test: from `xpl new` on.
 #[test]
-#[ignore = "needs xpl new, apply, validate, bundle"]
+#[ignore = "needs xpl bundle"]
 fn ruby_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limits_from_new_on() {
     let dir = copy_fixture("rb-jobrunner");
     build_index(&dir, &[]);
@@ -343,7 +343,7 @@ fn php_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limi
 
 /// The second half of the PHP test: from `xpl new` on.
 #[test]
-#[ignore = "needs xpl new, apply, validate, bundle"]
+#[ignore = "needs xpl bundle"]
 fn php_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limits_from_new_on() {
     let dir = copy_fixture("php-jobrunner");
     build_index(&dir, &[]);
@@ -430,7 +430,7 @@ fn rust_symbols_and_heuristic_calls_can_be_shown_followed_and_exported() {
 
 /// The second half of the Rust test: from `xpl new` on.
 #[test]
-#[ignore = "needs xpl new, apply, validate, anchors, bundle"]
+#[ignore = "needs xpl bundle"]
 fn rust_symbols_and_heuristic_calls_can_be_shown_followed_and_exported_from_new_on() {
     let dir = copy_fixture("rs-jobrunner");
     build_index(&dir, &[]);
