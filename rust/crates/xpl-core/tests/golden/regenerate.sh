@@ -6,6 +6,8 @@
 #                            tests that read it are skipped when it is not there
 #   cases.json               what @xpl/core answers without an index (golden.mts)
 #   <name>.expected.json     what @xpl/core answers about <name>.index.json (golden.mts)
+#   outside/<name>.*         the index, the texts and the health report of other repositories of this machine
+#                            (see below): git ignores the directory, and the tests skip what is not there
 #
 # It needs a checkout with node_modules and a built CLI (`npm install && npm run build`). By default that is
 # the checkout this script is in; XPL_REPO names another one (a git worktree has no node_modules of its own).
@@ -49,6 +51,19 @@ if [ "${1:-}" != "--cases" ]; then
   mkdir "$work/xpl"
   git -C "$repo" archive HEAD | tar -x -C "$work/xpl"
   index_copy "$work/xpl" xpl
+
+  # Other repositories of this machine, for the checks that run over whole indexes (health): the checkouts
+  # next to this one, or the directories XPL_OUTSIDE_REPOS names. One that is not there is skipped.
+  rm -rf "$here/outside"
+  mkdir "$here/outside" "$work/outside"
+  for other in ${XPL_OUTSIDE_REPOS:-"$repo/../ken" "$repo/../aigents" "$repo/../comitia"}; do
+    git -C "$other" rev-parse HEAD >/dev/null 2>&1 || continue
+    name="$(basename "$other")"
+    mkdir "$work/outside/$name"
+    git -C "$other" archive HEAD | tar -x -C "$work/outside/$name"
+    index_copy "$work/outside/$name" "outside/$name"
+  done
+  export XPL_OUTSIDE_WORK="$work/outside"
 fi
 
 (cd "$repo" && XPL_REPO="$repo" npx tsx "$here/golden.mts" "$here")

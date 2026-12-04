@@ -1,0 +1,17 @@
+{
+"report":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":5,"notes":["the index has no references, so xpl did not check for unused files"]}
+],
+"none":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":0,"notes":["the index has no references, so xpl did not check for unused files"]}
+],
+"pruned":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":5,"notes":["The index is cut down to what a guide shows, so the check for possibly unused files was skipped."]}
+],
+"norefs":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":5,"notes":["the index has no references, so xpl did not check for unused files"]}
+],
+"legacy":[
+{"findings":[],"counts":{"high":0,"medium":0,"low":0},"files":5,"notes":["the index has no references, so xpl did not check for unused files"]}
+]
+}

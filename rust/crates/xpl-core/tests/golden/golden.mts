@@ -4251,3 +4251,491 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
   }
   write(`${name}.source.json`, realSource(name, root, explainerPath, JSON.parse(indexText)));
 }
+
+// ─── Added with health.rs, live.rs and jobs.rs ──────────────────────────────────────────────────
+//
+// One block, so that it merges with what other porters add.
+//
+//   health.cases.json          made-up lines for the secret patterns of health.ts, and small worlds for its
+//                              file checks
+//   <name>.health.json         the whole health report of `<name>.index.json`, over the files it was built from
+//   outside/<name>.*           the same for other repositories of this machine (`regenerate.sh` indexes them;
+//                              git ignores the directory, and the tests skip what is not there)
+
+const testHelpers = await import(join(repo, "packages/core/test/helpers.ts"));
+
+/** A finding without its place and with a hash for its prose: what one line of a made-up file gave. */
+const briefFinding = (f: any) => [
+  f.check,
+  f.severity,
+  f.title,
+  orNull(f.hint),
+  orNull(f.heuristic),
+  core.hashText(`${f.explanation}\n${f.fix}`).slice(-8),
+];
+
+/**
+ * Made-up lines, each as the pieces it is joined from: a committed file must not hold a string that a
+ * scanner (ours, or a host's push protection) takes for a real key, so every key shape is cut in its prefix.
+ */
+function healthLines(): string[][] {
+  const random = mulberry(20261204);
+  const below = (n: number) => Math.floor(random() * n);
+  const pick = <T,>(items: readonly T[]): T => items[below(items.length)]!;
+  const maybe = (p: number) => random() < p;
+  const LOWER = "abcdefghijklmnopqrstuvwxyz";
+  const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const DIGIT = "0123456789";
+  const chars = (alphabet: string, n: number) => {
+    const all = [...alphabet];
+    return Array.from({ length: n }, () => pick(all)).join("");
+  };
+  const ALNUM = LOWER + UPPER + DIGIT;
+  const SPACES = ["", "", " ", " ", "  ", "\t", "\u00a0", "\u2003", "\ufeff", "\u0085", "\u2028", "\r", "\u3000 "];
+  const QUOTES = ['"', '"', "'", "`", ""];
+  const NAMES = [
+    "password", "passwd", "db_password", "dbPassword", "API_KEY", "apiKey", "api-key", "secret", "client.secret",
+    "clientSecret", "token", "auth_token", "tokenizer", "name", "user", "x", "$scope.token", "my-pwd",
+    "a.b.privateKey", "_token", "SECRET_KEY", "accessKey", "authkey", "auth-key.", "token.", "password-",
+    "NEXT_PUBLIC_API_SECRET", "VITE_TOKEN", "REACT_APP_PRIVATE_KEY", "PUBLIC_URL", "XNEXT_PUBLIC_SECRET",
+    "next_public_secret", "PUBLIC_SERVICE_ROLE", "VITE_", "NEXT_PUBLIC_PASSWD9", "tokenπ", "πtoken", "İpassword",
+    "DATABASE_URL", "DSN", "port", "Pwd", "PASS", "secret$", "to-ken", "access_key_id", "private-key",
+  ];
+  const OPS = [
+    "=", " = ", ":", ": ", " := ", ":=", "=>", " => ", "==", " === ", "!=", " <= ", ">=", "=>=", " =\t", "\u00a0=\u2003",
+    " = \ufeff", "::", " : ", "=\u0085", " =\u2028", ":\t", " ", "", "=:", ":=>", " =  ", "\t:\t", "= =",
+  ];
+  /** A value with the given number of each of its characters, in a random order. */
+  const profile = (counts: number[]): string => {
+    const pool = [...(pick([ALNUM, ALNUM + "!%&*+?^|~", LOWER + UPPER, LOWER + DIGIT, ALNUM + "éßΩ😀🙂"]))];
+    const picked: string[] = [];
+    for (const count of counts) {
+      const at = below(pool.length);
+      const ch = pool.splice(at, 1)[0]!;
+      for (let n = 0; n < count; n++) picked.push(ch);
+    }
+    for (let i = picked.length - 1; i > 0; i--) {
+      const j = below(i + 1);
+      [picked[i], picked[j]] = [picked[j]!, picked[i]!];
+    }
+    return picked.join("");
+  };
+  const ones = (n: number) => Array.from({ length: n }, () => 1);
+  /** Counts whose entropy is 3 bits, or near it. */
+  const PROFILES: (() => number[])[] = [
+    () => [9, 3, 3, ...ones(9)],
+    () => [18, 6, 6, ...Array.from({ length: 9 }, () => 2)],
+    () => ones(8),
+    () => Array.from({ length: 8 }, () => 3),
+    () => Array.from({ length: 8 }, () => 5),
+    () => [2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1],
+    () => [4, 4, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1],
+    () => [3, 2, 2, 1, 1, 1, 1, 1],
+    () => [2, ...ones(7)],
+    () => [2, ...ones(8)],
+    () => [3, ...ones(7)],
+    () => [3, 3, 2, ...ones(6)],
+    () => [6, 2, 2, ...ones(6)],
+    () => [5, 3, 2, 2, ...ones(5)],
+    () => Array.from({ length: 7 + below(4) }, () => 1 + below(4)),
+    () => Array.from({ length: 6 + below(6) }, () => 1 + below(3)),
+  ];
+  const password = () => ["Wq9", "zR4tLp2x!"];
+  /** A value as pieces. */
+  const value = (): string[] => {
+    const kind = below(16);
+    if (kind === 0) return password();
+    if (kind <= 5) return [profile(pick(PROFILES)())];
+    if (kind === 6) return [chars(pick([LOWER, ALNUM, ALNUM + "!@#$%^&*", ALNUM + "._:/-", LOWER + "._:/-"]), pick([5, 6, 7, 8, 9, 12, 24, 199, 200, 201]))];
+    if (kind === 7)
+      return [pick([
+        "changeme", "<your key>", "${TOKEN}", "{{ token }}", "process.env.API_TOKEN", "PASSWORD", "Secret", "aaaaaaaa",
+        "😀😀😀😀😀😀😀😀", "$ecret123Zq", "http://x.y/zQ9", "password", "ROOT", "İİİİİİİİİ", "ΑΣΑΣΑΣΑΣ", "Xxx9zR4tLp2q",
+        'os.environ["DB_PASSWORD"]', "getenv(X)", "app.session.token.v2", "refresh-token-v2", "a1:b2/c3", "abc_def-9",
+        "Zq8…Lm3Np7Rt", "Zq8***Lm3Np7", "YOURzR4tLp2x", "hunter2", "Please enter 1", "Zq8Lm3Np7R%(t)", "\n\n\n", "--------",
+        "ÄÄÄÄÄÄÄÄ", "Zq8.Lm3.Np7", "zq8.lm3.np7", "DUMMYzq8Lm3Np7", "Re-Dacted99x", "to-do-Zq8Lm3", "Aa1Aa1Aa1", "\u2028\u2028",
+      ])];
+    if (kind === 8) return [`${chars(ALNUM, 5)} ${chars(ALNUM, 6)}`];
+    if (kind === 9) return [chars(ALNUM + "é😀", pick([8, 9, 13, 16]))];
+    if (kind === 10) return keyShape();
+    if (kind === 11) return jwt();
+    if (kind === 12) return url();
+    if (kind === 13) return [""];
+    if (kind === 14) return [chars(UPPER + DIGIT + "_", pick([7, 8, 12]))];
+    return [chars(ALNUM + "+/=", pick([8, 16, 40]))];
+  };
+  const b64 = (n: number) => chars(ALNUM + "_-", n);
+  const jwt = (): string[] => [
+    pick(["eyJ", "eyJ", "eyJ", "eyJ", "eyj", "EYJ"]),
+    b64(pick([9, 10, 10, 20])),
+    pick([".", ".", ".", ".", ". ", ""]),
+    pick(["eyJ", "eyJ", "eyJ", "ey"]),
+    b64(pick([9, 10, 10, 30])),
+    ".",
+    b64(pick([9, 10, 10, 43])),
+  ];
+  const keyShape = (): string[] => {
+    const before = pick(["", "", "", "x", "_", "-", "9", "é", "/"]);
+    const after = pick(["", "", "", "x", "_", "-", "=", " ", "é"]);
+    const kind = below(15) % 12;
+    const body: string[] =
+      kind === 0 ? [pick(["AKIA", "AKIA", "ASIA", "ASIA", "AKIB", "akia"]), chars(UPPER + DIGIT, pick([15, 16, 16, 16, 17]))]
+      : kind === 1 ? [pick(["sk", "rk", "pk"]), "_", pick(["live", "live", "test", "Live"]), "_", chars(ALNUM, pick([9, 10, 24]))]
+      : kind === 2 ? [pick(["ghp", "gho", "ghu", "ghs", "ghr", "ghx"]), "_", chars(ALNUM, pick([35, 36, 40]))]
+      : kind === 3 ? ["github", "_pat_", chars(ALNUM + "_", pick([21, 22, 30]))]
+      : kind === 4 ? ["xox", pick([..."abposrz"]), "-", chars(ALNUM + "-", pick([9, 10, 20]))]
+      : kind === 5 ? ["AIza", chars(ALNUM + "_-", pick([34, 35, 35, 36, 70]))]
+      // the first candidate runs into more key characters; a second one starts inside it
+      : kind === 6 ? ["AIza", chars(ALNUM, 1 + below(20)), pick(["-", "-", ".", "_"]), "AIza", chars(ALNUM + "_-", pick([35, 35, 36]))]
+      : kind === 7 ? ["sk", "-", chars(ALNUM + "_-", pick([19, 20, 30]))]
+      : kind === 8 ? ["-----BEGIN ", pick(["", "RSA ", "EC ", "OPENSSH ", "rsa ", "RSA  ", "RSA EC "]), "PRIVATE", pick([" KEY-----", " KEY----", "KEY-----"])]
+      : kind === 9 ? ["AKIA", `${chars(UPPER + DIGIT, 9)}EXAMPLE`]
+      : kind === 10 ? ["sk", "-", pick(["placeholder-", "your-", "xxx", "Dummy"]), chars(ALNUM, 24)]
+      : [pick(["sk", "rk"]), "_", "test", "_", pick(["", "EXAMPLE", "sample"]), chars(ALNUM, 12)];
+    return [before, ...body, after];
+  };
+  const url = (): string[] => {
+    const scheme = pick(["postgres", "postgres", "redis", "https", "HTTP", "a", "x+y.z-1", "+.-a", "9a", "_db", "a_b", "é", "", "+", "amqp+ssl", "A9", "mongodb+srv"]);
+    const user = pick(["app", "app", "", "", "user", "a:b", "ü", "a b", "Wq9zR4tLp2x", "root"]);
+    const secret = pick([
+      "Wq9zR4tLp2x", "Wq9zR4tLp2x", "Zq8Lm3", "Zq8;Lm3#x", "", "short", "sixsix", "password", "Wq9:zR4tLp2x", "Wq9/zR4", "Wq9 zR4tLp", "app", "user", "your-pass1",
+      "ü😀ü😀ü😀", "xxxxxxxx", "Wq9zR4tLp2x@b", "root",
+    ]);
+    const host = pick(["db.internal:5432/app", "db.internal:5432/app", "", " ", '"', "h", "@h", "é"]);
+    const part = (): string[] => [scheme, pick(["://", "://", "://", "://", "://", ":/", "//", ":///"]), user, pick([":", ":", ":", ":", ":", "", "::"]), secret, pick(["@", "@", "@", "@", "@", "", "@@"]), host];
+    // sometimes a URL that does not count before one that may
+    return [pick(["", "", " ", "_", "x", "é", "(", "="]), ...(maybe(0.25) ? ["http", "://", "example.com/a:b@c ", pick(["", "x://u:", "://:@", "a://b:c@"])] : []), ...part()];
+  };
+
+  const lines: string[][] = [];
+  const BEFORE = ["", "", "  ", "\t", "export const ", "let ", "- ", "x; ", "a.b = 1; ", "é", "_", "9", "$", "if (", "{ ", "é ", "\ufeff"];
+  const AFTER = ["", "", ";", ",", " # note", " // note", '"', " other: 'Zx9!kq2Lm'", ' password = "Wq9zR4tLp2x!"', ")", " }", "\r"];
+  for (let n = 0; n < 2600; n++) {
+    const kind = below(10);
+    if (kind <= 4) {
+      // name, operator, value, with every kind of quote and space around them
+      const nameQuote = pick(["", "", "", '"', "'", "`"]);
+      const closeName = maybe(0.9) ? nameQuote : pick(QUOTES);
+      const valueQuote = pick(QUOTES);
+      const closeValue = maybe(0.9) ? valueQuote : pick(QUOTES);
+      lines.push([
+        pick(BEFORE),
+        nameQuote,
+        pick(["", "", "", "", "9", ".-", "1.2-", "-"]),
+        pick(NAMES),
+        closeName,
+        pick(SPACES),
+        pick(OPS),
+        pick(SPACES),
+        valueQuote,
+        ...value(),
+        closeValue,
+        pick(AFTER),
+      ]);
+    } else if (kind === 5) lines.push([pick(BEFORE), ...keyShape(), pick(AFTER)]);
+    else if (kind === 6) lines.push([pick(BEFORE), pick(["t", "token", "auth"]), pick([": ", "=", "=> '", " ", "(", ":\u00a0`", "= \t\"", "=>\ufeff"]), ...jwt(), pick(AFTER)]);
+    else if (kind <= 8) lines.push([pick(BEFORE), ...url(), pick(AFTER)]);
+    else {
+      // an .env line
+      lines.push([
+        pick(["", "", "export ", "export\t", " ", "exports ", "# ", "\u00a0"]),
+        pick(NAMES),
+        pick(["=", "=", " = ", "=\t", ":", " =\u3000"]),
+        pick(QUOTES),
+        ...value(),
+        pick(QUOTES),
+        pick(["", "", " # note", "#note", " \t# a # b", "  "]),
+      ]);
+    }
+  }
+  // a file is split at "\n": a piece with one would be two lines
+  return lines.map((pieces) => pieces.map((piece) => piece.replaceAll("\n", " ")));
+}
+
+/** Where the made-up lines are read: as code, as config with bare values, as JSON, as a sample, as an .env file. */
+const HEALTH_FILES: [string, string][] = [
+  ["src/gen.ts", "typescript"],
+  ["conf/gen.yaml", "yaml"],
+  ["conf/gen.json", "json"],
+  ["docs/gen.md", "text"],
+  ["conf/.env", "text"],
+];
+
+function healthCases(): Record<string, unknown[]> {
+  const report = (lines: string[][]) => {
+    const text = lines.map((pieces) => pieces.join("")).join("\n");
+    const world = testHelpers.makeWorld({ files: HEALTH_FILES.map(([path, language]) => ({ path, language, text })) });
+    return core.healthCheck(world.model, world.getText);
+  };
+  // a hint that ends inside a surrogate pair cannot be a Rust string (PORTING.md, Decision 4): such lines are
+  // counted and left out
+  const made = healthLines();
+  const halves = new Set<number>(report(made).findings.filter((f: any) => f.hint !== undefined && !whole(f.hint)).map((f: any) => f.line - 1));
+  const lines = made.filter((_, n) => !halves.has(n));
+  const whole_report = report(lines);
+  const found: unknown[][][] = lines.map(() => HEALTH_FILES.map(() => []));
+  for (const f of whole_report.findings) found[f.line - 1]![HEALTH_FILES.findIndex(([path]) => path === f.file)]!.push(briefFinding(f));
+
+  // .env files of a few lines each: the finding of the file
+  const random = mulberry(7);
+  const envLines = lines.filter((pieces) => /^(?:export|\s|#|\u00a0)*[A-Za-z_]/.test(pieces.join("")) && !pieces.join("").includes("\r"));
+  const envs: string[][][] = [];
+  for (let n = 0; n < 260; n++)
+    envs.push(Array.from({ length: 1 + Math.floor(random() * 3) }, () => envLines[Math.floor(random() * envLines.length)]!));
+  const envPath = (n: number) => (n % 9 === 0 ? `e${n}/.env.example` : n % 7 === 0 ? `e${n}/.env.local` : n % 11 === 0 ? `docs/e${n}/.env` : `e${n}/.env`);
+  const envWorld = testHelpers.makeWorld({
+    files: envs.map((file, n) => ({ path: envPath(n), language: "text", text: file.map((pieces) => pieces.join("")).join("\n") })),
+  });
+  const envReport = core.healthCheck(envWorld.model, envWorld.getText);
+
+  return {
+    files: HEALTH_FILES,
+    halves: [halves.size],
+    lines: lines.map((pieces, n) => [pieces, found[n]]),
+    summary: [{ counts: whole_report.counts, files: whole_report.files, notes: whole_report.notes }],
+    envs: envs.map((file, n) => [
+      envPath(n),
+      file,
+      envReport.findings.filter((f: any) => f.file === envPath(n)).map((f: any) => [f.line, ...briefFinding(f)]),
+    ]),
+    worlds: healthWorlds(),
+  };
+}
+
+/** Small worlds for the file checks: `[index, texts, report]`. */
+function healthWorlds(): unknown[] {
+  const code = (path: string, text = "export function run() {}\n// 2\n// 3", language?: string) => ({ path, text, ...(language ? { language } : {}) });
+  const symbolsOf = (files: { path: string }[]) => files.map(({ path }) => ({ id: `${path}#run`, start: 2, end: 3 }));
+  const worlds: { decl: any; over?: (index: any) => void; drop?: string[] }[] = [];
+
+  // every way to be named by path, and the ways that do not count
+  const web = [
+    code("web/index.html", '<script type="module" src="/src/entry.ts"></script>\n<a href="../web/src/up.ts">', "text"),
+    code("web/package.json", '{ "exports": { ".": "./src/api.ts" }, "scripts": { "seed": "node tools/seed.js", "x": "vite --config=vite.config-dev.js" } }', "json"),
+    code("web/src/main.ts", 'new Worker(new URL("./worker.ts", import.meta.url));\nconst stale = 1; // main.ts\nload("../../outside.ts", "../lib/deep/../loader")\r\nrequire("src\\win.ts")'),
+    code("web/vite.config.ts", 'export default { ssr: { entry: "/src/render" }, alt: "src/render.server", x: "@scope/pkg/src/scoped.ts" };'),
+    code("web/test/serve.ts", 'build({ ssr: "src/server-entry.ts" }); // ünï😀src/after-unicode.ts\u2028web/src/after-ls.ts'),
+    code("web/src/entry.ts"),
+    code("web/src/api.ts"),
+    code("web/tools/seed.js"),
+    code("web/vite.config-dev.js"),
+    code("web/src/worker.ts"),
+    code("web/src/render.ts"),
+    code("web/src/render.tsx"),
+    code("web/src/render.server.ts"),
+    code("web/src/server-entry.ts"),
+    code("web/src/up.ts"),
+    code("web/src/win.ts"),
+    code("web/src/scoped.ts"),
+    code("web/src/after-unicode.ts"),
+    code("web/src/after-ls.ts"),
+    code("outside.ts"),
+    code("web/README.md", "See `src/stale.ts` and ./src/orphan.ts.", "text"),
+    code("web/notes.txt", "src/stale.ts", "text"),
+    code("web/lib/loader.ts", 'load("./src/orphan.ts", "self: lib/loader.ts", "stale", ".hidden/x.ts");\n// 2\n// 3'),
+    code("web/src/stale.ts"),
+    code("web/src/orphan.ts"),
+    code("web/.hidden/x.ts"),
+    code("web/src/a.b/c.ts"),
+    code("web/src/noext"),
+    code("web/conf.yaml", "entry: src/a.b/c\nother: src/noext\nthird: ./src/a.b/c.ts", "yaml"),
+  ];
+  worlds.push({
+    decl: { files: web, refs: [{ from: "web/src/main.ts#", to: "web/lib/loader.ts#run", kind: "import", line: 1 }], symbols: symbolsOf(web.filter((f) => /\.(ts|tsx|js)$|noext$/.test(f.path))) },
+  });
+
+  // entry points by name, folder and text, in every language that has one; Go packages; samples
+  const entries = [
+    code("src/main/java/app/Launch.java", "package app;\nclass Launch {\n  public static void main(String[] args) {}\n}", "java"),
+    code("src/main/java/app/Tool.java", "package app;\nclass Tool {\n  static\u00a0public final  void\tmain () {}\n}", "java"),
+    code("src/main/java/app/NotMain.java", "package app;\nclass NotMain {\n  nonstatic void main() {}\n  static void mainly() {}\n}", "java"),
+    code("jobs/run_jobs.py", 'def run():\n    pass\r\nif  __name__=="__main__" :\n    run()', "python"),
+    code("jobs/after_cr.py", "def run():\n    pass\rif __name__ == '__main__':\n    run()", "python"),
+    code("jobs/indented.py", 'def run():\n    pass\n  if __name__ == "__main__":\n    run()', "python"),
+    code("tools/tool.go", "package main\n\nfunc main() {}", "go"),
+    code("tools/sub/helper.go", "package sub\n\nfunc Help() {}", "go"),
+    code("lib/plan.go", "package plan\n\nfunc main() {}", "go"),
+    code("lib/mainly.go", "package mainly\n\nfunc main(x int) {}", "go"),
+    code("pkg/used.go", "package pkg\n\nfunc Run() {}", "go"),
+    code("pkg/variant_windows.go", "package pkg\n\nfunc init() {}", "go"),
+    code("pkg/pkg_test.go", "package pkg\n\nfunc TestRun() {}", "go"),
+    code("dead/dead.go", "package dead\n\nfunc Run() {}", "go"),
+    code("dead/extra.go", "package dead\n\nfunc help() {}", "go"),
+    code("src/tool.rs", "fn helper() {}\n\n  pub async fn main () {}", "rust"),
+    code("src/not_tool.rs", "fn helper() {}\n\nimpl X { pub fn main() {} }", "rust"),
+    code("src/plan.ts", "export function main() {}\n// 2\n// 3"),
+    code("src/index.ts"),
+    code("src/cli.test.ts"),
+    code("src/Main.ts"),
+    code("src/main.worker.ts"),
+    code("scripts/release.ts"),
+    code("src/bin/x.ts"),
+    code("src/binary/x.ts"),
+    code("vite.config.ts"),
+    code("vite.config-ssr.js"),
+    code("my.configuration.ts"),
+    code("src/types.d.ts"),
+    code("src/.hidden.ts"),
+    code("src/__tests_dts__/plugin.ts"),
+    code("src/fixtures/data.ts"),
+    code("examples/demo.ts"),
+    code("src/reexports.ts"),
+    code("app.rb", "def run\nend\n# 3", "ruby"),
+    code("lib/tool.rb", "def run\nend\n# 3", "ruby"),
+    code("src/Tool.php", "<?php\nfunction run() {}\n// 3", "php"),
+    code("conf/tool.yaml", "a: 1\nb: 2\nc: 3", "yaml"),
+  ];
+  const entryDecl = {
+    files: entries,
+    refs: [
+      { from: "src/plan.ts#run", to: "src/plan.ts#run", kind: "call", line: 1 },
+      { from: "tools/tool.go#run", to: "pkg/used.go#run", kind: "call", line: 3 },
+      { from: "src/index.ts#", to: "nowhere.ts#run", kind: "import", line: 1 },
+      { from: "nowhere.ts#run", to: "lib/tool.rb#run", kind: "call", line: 1 },
+    ],
+    symbols: symbolsOf(entries.filter((f) => f.path !== "src/reexports.ts")),
+  };
+  worlds.push({ decl: entryDecl });
+  // the same with the index saying which languages have references, what its analysis followed, and what
+  // files are loaded as resources
+  worlds.push({
+    decl: entryDecl,
+    over: (index) => {
+      index.languages = {
+        typescript: { files: 14, symbols: 13, refs: "heuristic" },
+        go: { files: 9, symbols: 9, refs: "precise" },
+        ruby: { files: 2, symbols: 2, refs: "none" },
+        java: { files: 3, symbols: 3, refs: "heuristic" },
+      };
+      index.analysis = [
+        {
+          provider: "typescript",
+          capabilities: { import: "partial", call: "partial" },
+          files: ["src/plan.ts", "src/Main.ts", "src/binary/x.ts"],
+          results: [
+            { capabilities: ["call", "import"], status: "partial", analyzedFiles: ["src/plan.ts", "src/Main.ts"], limitations: [] },
+            { capabilities: ["import"], status: "failed", analyzedFiles: ["src/binary/x.ts"], limitations: ["x"] },
+          ],
+        },
+        {
+          provider: "go",
+          capabilities: { import: "supported" },
+          files: [],
+          results: [
+            { capabilities: ["import"], status: "unsupported", analyzedFiles: ["dead/dead.go", "lib/plan.go"], limitations: [] },
+            { capabilities: ["call"], status: "supported", analyzedFiles: ["dead/extra.go"], limitations: [] },
+            { capabilities: ["import", "read"], status: "supported", analyzedFiles: ["lib/mainly.go"], limitations: [] },
+          ],
+        },
+      ];
+      index.resources = [
+        { from: "src/plan.ts#run", files: ["src/not_tool.rs", "src/plan.ts"], kind: "loads", site: { startLine: 1, endLine: 1 }, resolution: "static" },
+        { from: "nowhere.ts#", files: ["src/Tool.php"], kind: "discovers", site: { startLine: 1, endLine: 1 }, pattern: "src/*.php", resolution: "inferred" },
+      ];
+    },
+  });
+  worlds.push({ decl: entryDecl, over: (index) => (index.analysis = []) });
+  worlds.push({ decl: entryDecl, over: (index) => (index.pruned = { files: 1, symbols: 2, refs: 3 }) });
+  worlds.push({ decl: { ...entryDecl, refs: [] } });
+  // files that cannot be read
+  worlds.push({ decl: entryDecl, drop: ["tools/tool.go", "src/tool.rs", "jobs/run_jobs.py", "src/plan.ts"] });
+
+  // sizes, and the order of the report
+  const k = (...parts: string[]) => parts.join("");
+  const sized = [
+    { path: "src/index.ts", lines: 1001 },
+    { path: "src/main.ts", lines: 1000 },
+    { path: "src/big.py", lines: 1500, language: "python" },
+    { path: "data/big.yaml", lines: 1100, language: "yaml" },
+    { path: "src/b.ts", text: testHelpers.textWith(1200, { 7: `const k = "${k("sk_", "test_", "9xT2mQ7vLp4RzW8nK3bJ6hYd")}";`, 3: `const pwd = "${k("Wq9", "zR4tLp2x!")}";` }) },
+    { path: "src/a.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";\nconst q = "${k("AKIA", "Q3EGT5RL7NB2XW4Z")}";` },
+    { path: "src/Z.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: "src/é.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: "src/😀.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: "src/\uffff.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: ".env", language: "text", text: `NEXT_PUBLIC_K=${k("sk_", "live_", "4eC39HqLyjWDarjtT1zdp7dc")}\nDB_PASSWORD=${k("Wq9", "zR4tLp2x!")}` },
+  ];
+  worlds.push({
+    decl: {
+      files: sized,
+      refs: [{ from: "src/main.ts#", to: "src/a.ts#", kind: "import", line: 1 }],
+      symbols: sized.filter((f) => f.path.endsWith(".ts") && f.path !== "src/a.ts").map(({ path }) => ({ id: `${path}#run`, start: 1, end: 1 })),
+    },
+  });
+  worlds.push({ decl: { files: [] } });
+
+  return worlds.map(({ decl, over, drop }) => {
+    const world = testHelpers.makeWorld(decl);
+    over?.(world.index);
+    const texts: Record<string, string> = {};
+    for (const file of world.index.files) {
+      const text = world.getText(file.path);
+      if (text !== undefined && !drop?.includes(file.path)) texts[file.path] = text;
+    }
+    // the secret lines of these worlds are in pieces in this file, and whole in the texts: cut them again
+    const cut = (text: string) => text.split(/(?<=AKIA|sk_|_live|_test|Wq9)/);
+    return [world.index, Object.fromEntries(Object.entries(texts).map(([path, text]) => [path, cut(text)])), core.healthCheck(world.index, (file: string) => texts[file])];
+  });
+}
+
+/** The whole report of a real index, with and without the texts, and of the variants `xpl health` can meet. */
+function realHealth(index: any, read: (file: string) => string | undefined): Record<string, unknown> {
+  return {
+    report: [core.healthCheck(index, read)],
+    none: [core.healthCheck(index, () => undefined)],
+    pruned: [core.healthCheck({ ...index, pruned: { files: 1, symbols: 2, refs: 3 } }, read)],
+    norefs: [core.healthCheck({ ...index, refs: [] }, read)],
+    legacy: [core.healthCheck({ ...index, analysis: undefined }, read)],
+  };
+}
+
+write("health.cases.json", healthCases());
+
+for (const [name, root] of SOURCE_ROOTS) {
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  const index = JSON.parse(indexText);
+  // as `<name>.source.json` reads them: a file's text counts only when it is the text the index was built from
+  const real: Record<string, string> = {};
+  for (const file of index.files) {
+    try {
+      const text = readFileSync(join(repo, root, file.path), "utf8");
+      if (core.hashText(text) === file.hash) real[file.path] = text;
+    } catch {
+      // not in this checkout
+    }
+  }
+  write(`${name}.health.json`, realHealth(index, (file) => real[file]));
+}
+
+// Other repositories: `regenerate.sh` leaves `outside/<name>.index.json` and, in XPL_OUTSIDE_WORK, the copy
+// each was built from. The texts are kept next to the index, so `--cases` and the Rust tests read the same.
+{
+  const outside = join(out, "outside");
+  let names: string[] = [];
+  try {
+    names = readdirSync(outside).filter((file) => file.endsWith(".index.json")).map((file) => file.slice(0, -".index.json".length));
+  } catch {
+    // no outside repositories on this machine
+  }
+  for (const name of names.sort()) {
+    const index = JSON.parse(readFileSync(join(outside, `${name}.index.json`), "utf8"));
+    const work = process.env.XPL_OUTSIDE_WORK;
+    let texts: Record<string, string> = {};
+    if (work !== undefined) {
+      for (const file of index.files) {
+        try {
+          texts[file.path] = readFileSync(join(work, name, file.path), "utf8");
+        } catch {
+          // a file the indexer listed and Node cannot read
+        }
+      }
+      writeFileSync(join(outside, `${name}.texts.json`), `${JSON.stringify(texts)}\n`);
+    } else texts = JSON.parse(readFileSync(join(outside, `${name}.texts.json`), "utf8"));
+    writeFileSync(join(outside, `${name}.health.json`), `${JSON.stringify(realHealth(index, (file) => texts[file]))}\n`);
+  }
+}
