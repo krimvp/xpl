@@ -487,3 +487,44 @@ pub fn lines(text: &str) -> Vec<&str> {
 }
 
 // ─── End of what was added with outline, show, refs and search ──────────────────────────────────
+
+// ─── Added with ready, guides and bundle-data ───────────────────────────────────────────────────
+
+/// `bundleOf(html)`: the bundle of a page, parsed as the viewer parses it.
+pub fn bundle_of(html: &str) -> xpl_core::util::JsonMap {
+    bundle_script(html)
+        .map(|text| {
+            let value =
+                xpl_cli::fsutil::parse_json(text, "the bundle").expect("the bundle is JSON");
+            xpl_core::parse_bundle_value(value).expect("a bundle")
+        })
+        .expect("the page has an xpl-data script")
+}
+
+/// The text of the `xpl-data` script of a page, as it is written.
+pub fn bundle_script(html: &str) -> Option<&str> {
+    let open = format!(
+        "<script id=\"{}\" type=\"application/json\">",
+        xpl_core::BUNDLE_SCRIPT_ID
+    );
+    let start = html.find(&open)? + open.len();
+    let end = start + html[start..].find("</script>")?;
+    Some(&html[start..end])
+}
+
+/// `xplJson` of the TypeScript CLI ([`xpl_ts`] with `--json`): for a command that is not ported yet.
+pub fn xpl_ts_json(root: &str, argv: &[&str]) -> JsonInvocation {
+    let mut all = argv.to_vec();
+    all.push("--json");
+    let Invocation { code, out, err } = xpl_ts(root, &all);
+    let json = serde_json::from_str(&out)
+        .unwrap_or_else(|error| panic!("stdout is not JSON ({error}): {out}\n{err}"));
+    JsonInvocation {
+        code,
+        out,
+        err,
+        json,
+    }
+}
+
+// ─── End of what was added with ready, guides and bundle-data ───────────────────────────────────

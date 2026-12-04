@@ -10,8 +10,8 @@
 //! - "rejects malformed user review field %s at the patch boundary": ported through `review_shape_issues`,
 //!   which finds the issue; that `applyPatch` reports it and changes nothing is left.
 //! - In the other tests, the assertions on what `applyPatch` returns (`ok`, `changed`, the stored record,
-//!   removal with `review: null`), on `validateExplainer`, on `artifactIdentity` and on the bundle that is
-//!   written and read back.
+//!   removal with `review: null`) and on `validateExplainer`. (The assertions on `artifactIdentity` and on
+//!   the bundle that is written and read back are ported.)
 
 mod common;
 
@@ -233,10 +233,15 @@ fn excludes_the_review_record_from_its_fingerprint_while_keeping_ordinary_artifa
         scope,
         review,
     } = example();
+    let before = xpl_core::artifact_identity(&explainer, &world.index);
     let mut reviewed = recorded(&explainer, &review);
     assert_eq!(
         fingerprint(&reviewed, &world, &scope),
         review["fingerprint"]
+    );
+    assert_ne!(
+        xpl_core::artifact_identity(&reviewed, &world.index).explainer_hash,
+        before.explainer_hash
     );
     let record = reviewed.0.get_mut("review").expect("a review");
     record["reviewer"] = json!("Another self-reported name");
@@ -261,6 +266,36 @@ fn reviews_all_stored_content_when_requested_and_retains_the_record_in_a_packed_
     review["scope"] = scope;
     let result = recorded(&explainer, &review);
     assert_eq!(status(&result, &world), ReviewStatus::Reviewed);
+    let mut snapshot = xpl_core::util::JsonMap::new();
+    snapshot.insert("schema".to_string(), json!(xpl_core::BUNDLE_SCHEMA));
+    snapshot.insert("explainer".to_string(), result.to_value());
+    snapshot.insert("index".to_string(), json!(world.index));
+    snapshot.insert("files".to_string(), json!(world.texts));
+    let reopened = xpl_core::parse_bundle(
+        &xpl_core::serialize_bundle(&snapshot, &xpl_core::SerializeOptions { pack_index: true })
+            .expect("serializes"),
+    )
+    .expect("parses");
+    assert_eq!(reopened["explainer"]["review"], result.0["review"]);
+    let reopened_explainer =
+        Explainer::from_value(reopened["explainer"].clone()).expect("an object");
+    let reopened_index: xpl_core::SymbolIndex =
+        serde_json::from_value(reopened["index"].clone()).expect("an index");
+    let reopened_texts = TextCache::new(|path| {
+        reopened["files"]
+            .get(path)
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    });
+    assert_eq!(
+        check_review(
+            &reopened_explainer,
+            &xpl_core::IndexModel::new(reopened_index),
+            &reopened_texts
+        )
+        .status,
+        ReviewStatus::Reviewed
+    );
     let mut renamed = result.clone();
     set_field(&mut renamed.0, "title", json!("Another explanation"));
     assert_eq!(status(&renamed, &world), ReviewStatus::OutOfDate);

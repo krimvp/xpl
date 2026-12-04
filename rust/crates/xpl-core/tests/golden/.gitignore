@@ -11,3 +11,4 @@ xpl.lint.json
 # Added with apply.rs and user_edits.rs
 apply.all.json
 xpl.apply.json
+xpl.readiness.json
