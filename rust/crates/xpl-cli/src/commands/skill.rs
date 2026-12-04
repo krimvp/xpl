@@ -1,9 +1,14 @@
-//! Port of `packages/cli/src/commands/skill.ts`. Only the spec is ported: `run` is still to do.
+//! Port of `packages/cli/src/commands/skill.ts`.
+
+use serde_json::json;
+use xpl_core::util::{js_trim, json_quote};
 
 use crate::args::{Args, OptionDef, PositionalSpec};
-use crate::command::{not_ported, CommandSpec};
+use crate::command::CommandSpec;
 use crate::context::Ctx;
-use crate::errors::CliResult;
+use crate::errors::{CliError, CliResult};
+use crate::node_path::resolve;
+use crate::setup::{default_skill_dir, install_skill, SKILL_AGENTS};
 
 pub fn skill_command() -> CommandSpec {
     CommandSpec::new(
@@ -23,6 +28,34 @@ pub fn skill_command() -> CommandSpec {
     .positional(PositionalSpec::new("operation"))
 }
 
-pub fn run(_ctx: &Ctx, _args: &Args) -> CliResult {
-    not_ported("skill")
+pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
+    if args.positional(0) != Some("install") {
+        return Err(CliError::usage("skill operation must be install"));
+    }
+    let agent = args.str("agent").unwrap_or("claude");
+    if !SKILL_AGENTS.contains(&agent) {
+        return Err(CliError::usage(
+            "--agent must be claude, codex, pi, droid, or devin",
+        ));
+    }
+    if args.str("dir").is_some_and(|dir| js_trim(dir).is_empty()) {
+        return Err(CliError::usage("--dir must not be empty"));
+    }
+    let target = resolve(
+        &ctx.cwd,
+        &args.str("dir").map_or_else(
+            || default_skill_dir(&ctx.env, agent, &ctx.root),
+            str::to_string,
+        ),
+    );
+    install_skill(&target)?;
+    if ctx.json {
+        ctx.emit(json!({ "path": target }));
+    } else {
+        ctx.out(&format!(
+            "installed code-explainer for {agent} at {target}\nlauncher: {target}/bin/xpl\nnext: xpl doctor --agent {agent} --skill-dir {}",
+            json_quote(&target)
+        ));
+    }
+    Ok(0)
 }
