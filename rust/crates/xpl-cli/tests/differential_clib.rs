@@ -16,9 +16,9 @@
 //!
 //! Known differences, normalized here (PORTING.md, what a user can tell apart in a Rust build): `doctor`'s
 //! `node`, `artifact` and `grammars` rows, and the launcher `skill install` writes as `bin/xpl`, with its
-//! hash and the `cli` it names in `xpl-install.json`. `doctor` runs with `XPL_NO_UPDATE_CHECK=1`: a Rust
-//! build has no update check. `doctor` with an installed skill and an empty `PATH` is left out: the Node
-//! launcher it would run needs `node` on the `PATH` when Rust runs it as it is.
+//! hash and the `cli` it names in `xpl-install.json`. `doctor` runs with `XPL_NO_UPDATE_CHECK=1`: the
+//! registry's answer is not part of the comparison. `doctor` with an installed skill and an empty `PATH` is
+//! left out: the Node launcher it would run needs `node` on the `PATH` when Rust runs it as it is.
 //!
 //! Without the TypeScript CLI (see `common::typescript_cli`) the test says so and passes.
 

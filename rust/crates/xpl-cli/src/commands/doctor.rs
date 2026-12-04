@@ -5,8 +5,8 @@
 //! `grammars` check counts the grammars linked in, and the skill's launcher is run directly (it is an `sh`
 //! script; TypeScript runs it with Node).
 //!
-//! Not ported: the update check. TypeScript asks the npm registry over HTTPS for a newer version; this build
-//! has no TLS client, so there is never an `update` row (as with `XPL_NO_UPDATE_CHECK=1`, or offline).
+//! The update check asks the npm registry with `ureq` (PORTING.md, decision 30): it trusts the system's
+//! certificates and, like Node's `fetch`, ignores `HTTPS_PROXY`.
 
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use regex::Regex;
 use serde::Serialize;
+use ureq::tls::{RootCerts, TlsConfig};
 use xpl_core::util::{js_trim, json_quote, json_stringify_pretty};
 use xpl_indexer::wasm::{load_language, GRAMMAR_IDS};
 
@@ -26,6 +27,8 @@ use crate::errors::{CliError, CliResult};
 use crate::fsutil::fs_error;
 use crate::node_path::{join, resolve};
 use crate::setup::{artifact_path, default_skill_dir, verify_artifact, verify_skill, SetupError};
+
+const REGISTRY_LATEST: &str = "https://registry.npmjs.org/@krimvp%2Fxpl/latest";
 
 pub fn doctor_command() -> CommandSpec {
     CommandSpec::new(
@@ -117,6 +120,26 @@ fn compare_versions(left: &str, right: &str) -> Option<i64> {
         }
     }
     Some(0)
+}
+
+/// `fetch(REGISTRY_LATEST, { signal: AbortSignal.timeout(1500) })`, then `version` of the JSON when it is
+/// text. `None` on any error.
+fn latest_version() -> Option<String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_millis(1500)))
+        // Node's fetch connects directly whatever HTTPS_PROXY says
+        .proxy(None)
+        .tls_config(
+            TlsConfig::builder()
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
+        .build()
+        .into();
+    let mut response = agent.get(REGISTRY_LATEST).call().ok()?;
+    let body = response.body_mut().read_to_string().ok()?;
+    let latest: serde_json::Value = serde_json::from_str(&body).ok()?;
+    latest.get("version")?.as_str().map(str::to_string)
 }
 
 /// `promisify(execFile)(file, args, { env, timeout })`: the standard output, or the error Node gives.
@@ -454,6 +477,23 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
                 .to_string(),
         });
     }
+    if ctx.env.get("XPL_NO_UPDATE_CHECK").map(String::as_str) != Some("1") {
+        // Offline diagnosis keeps working without a registry response.
+        if let Some(latest) = latest_version() {
+            let version = embedded::VERSION;
+            if compare_versions(version, &latest).is_some_and(|order| order < 0) {
+                checks.0.push(Check {
+                    id: "update".to_string(),
+                    required: false,
+                    status: "outdated",
+                    detail: format!("CLI {version} < latest {latest}"),
+                    recovery:
+                        "Run npm update -g @krimvp/xpl, then xpl skill install for your agent."
+                            .to_string(),
+                });
+            }
+        }
+    }
     let checks = checks.0;
     let ok = !checks
         .iter()
@@ -503,4 +543,22 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         ctx.out(&network_lines.join("\n"));
     }
     Ok(if ok { 0 } else { 1 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compare_versions;
+
+    #[test]
+    fn compares_versions_part_by_part_and_only_x_y_z() {
+        // the registry case of setup.test.ts, then its two skill cases against CLI 0.3.0
+        assert!(compare_versions("0.3.0", "0.3.1").is_some_and(|order| order < 0));
+        assert!(compare_versions("0.1.0", "0.3.0").is_some_and(|order| order < 0));
+        assert!(compare_versions("0.4.0", "0.3.0").is_some_and(|order| order > 0));
+        assert_eq!(compare_versions("0.3.0", "0.3.0"), Some(0));
+        // numbers, not text: 0.3.10 is newer than 0.3.9
+        assert!(compare_versions("0.3.9", "0.3.10").is_some_and(|order| order < 0));
+        // a prerelease is not x.y.z: no order, so no update row
+        assert_eq!(compare_versions("0.3.0", "0.4.0-beta.1"), None);
+    }
 }

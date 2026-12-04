@@ -378,8 +378,8 @@ command, `--version` (`0.3.0`) and every error text of the shell are the same by
 - **`xpl doctor`, the `grammars` row.** Same text. `XPL_WASM_DIR` has no effect, so the recovery is
   `Reinstall xpl.`
 - **`xpl doctor`, the platform.** The same names as Node: `linux`, `darwin`, `win32`, and `x64`, `arm64`.
-- **`xpl doctor`, the `update` check.** It asks the npm registry over HTTPS. Rust needs a TLS client for
-  that. Not decided here: whoever ports `doctor` proposes the crate, or the check stays off.
+- **`xpl doctor`, the `update` check.** The same request and row. It trusts the system's certificates, where
+  Node trusts its own list and `NODE_EXTRA_CA_CERTS` (decision 30).
 - **`xpl doctor --help`** still says it checks Node. The text changes when a Rust build ships, in both.
 - **`xpl skill install`.** The installed `bin/xpl` is a Node script that imports `xpl.mjs`. It cannot start
   a binary. A Rust build writes an `sh` launcher there that runs the binary recorded as `cli` in
@@ -844,3 +844,24 @@ What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
   `note`, `todo` and `tick`: they hold the texts TypeScript prints.
 - **Comparison with TypeScript.** `tests/golden/draft.mts` records the calls and answers per corpus, and
   `tests/draft_golden.rs` replays them and compares the printed patches as text.
+
+### 30. doctor's update check uses `ureq` with rustls and the system's certificates
+
+`xpl doctor` asks `https://registry.npmjs.org/@krimvp%2Fxpl/latest` for the latest version, as TypeScript does.
+The standard library has no TLS, so `xpl-cli` depends on `ureq` 3: blocking (no async runtime), without its
+default features (no gzip), with `rustls` (ring) and `platform-verifier`. The release binary grows by 2.1 MiB
+(24,400,080 to 26,596,880 bytes).
+
+- **Certificates.** The system's store, through rustls-platform-verifier; on Linux it reads `SSL_CERT_FILE` and
+  `SSL_CERT_DIR`. Node trusts its own Mozilla list plus `NODE_EXTRA_CA_CERTS`. Both accept the registry's
+  public certificate. The `rustls` feature also links webpki-roots, which the check does not use: the other way
+  to get ring, `rustls-no-provider` with a provider passed in, goes through an API ureq does not keep stable.
+- **No proxy.** Node 22's `fetch` ignores `HTTPS_PROXY` (it reads it only with `NODE_USE_ENV_PROXY=1`), so the
+  agent is built with `proxy(None)`: behind a proxy with no direct route, both print no `update` row. ureq would
+  otherwise read the variables from the process, past `Ctx` (decision 11).
+- **The rest is TypeScript's.** One timeout of 1.5 s for the whole exchange, redirects and body included.
+  `XPL_NO_UPDATE_CHECK=1` skips the request. Any error, a status outside 2xx, or a `version` that is not text
+  gives no row; `compare_versions` (already in `doctor.rs` for the skill check) decides whether it is newer.
+- **Tests.** TypeScript stubs `fetch`. Rust adds no seam for a test, so that test stays ignored, the other
+  `doctor` tests set `XPL_NO_UPDATE_CHECK=1` (offline, as TypeScript's stub makes them), and `compare_versions`
+  has a unit test in `doctor.rs`.

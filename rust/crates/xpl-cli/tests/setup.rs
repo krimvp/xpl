@@ -1,8 +1,9 @@
 //! Port of `packages/cli/test/setup.test.ts`: `xpl doctor` and `xpl skill`.
 //!
-//! A Rust build has no update check (no TLS client; see PORTING.md, the decision on what a user can tell apart
-//! in a Rust build), and it installs an `sh` launcher, not the Node one: the tests of those two are ignored,
-//! and the launcher a Rust build installs gets a test of its own.
+//! TypeScript stubs `fetch` to test the update check; Rust has no such seam (PORTING.md, decision 30), so that
+//! test is ignored and every other `doctor` test sets `XPL_NO_UPDATE_CHECK=1`, offline as the stub makes
+//! TypeScript's. A Rust build installs an `sh` launcher, not the Node one: the tests of the Node launcher are
+//! ignored, and the launcher a Rust build installs gets a test of its own.
 
 mod common;
 
@@ -97,7 +98,7 @@ fn reports_a_mismatch_managed_skill_with_the_right_recovery() {
 }
 
 #[test]
-#[ignore = "a Rust build has no update check: it needs a TLS client, which xpl-cli does not depend on"]
+#[ignore = "stubs fetch to answer 0.3.1; Rust has no seam to stub the registry (PORTING.md, decision 30)"]
 fn reports_a_newer_registry_version_only_from_doctor_and_honors_the_offline_switch() {}
 
 #[test]
@@ -208,7 +209,7 @@ fn doctor_separates_a_missing_selected_authoring_agent_from_optional_precise_too
             "--json",
         ],
         InvokeOptions {
-            env: env(&[("PATH", "")]),
+            env: env(&[("PATH", ""), ("XPL_NO_UPDATE_CHECK", "1")]),
             ..InvokeOptions::default()
         },
     );
