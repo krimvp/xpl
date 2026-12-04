@@ -1,0 +1,22 @@
+# Keys with accents, anchors, a multi-line string and a list.
+queue:
+  name: "défaut 😀"
+  größe: 10
+  "quoted key": yes
+defaults: &defaults
+  retries: 3
+  delays: [1, 2, 3]
+production:
+  <<: *defaults
+  retries: 5
+text: |
+  line one
+  line two
+list:
+  - name: first
+    value: 1
+  - name: second
+    value: 2
+empty:
+"a.b":
+  "c#d": 1

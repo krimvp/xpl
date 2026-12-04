@@ -1,0 +1,21 @@
+{
+  "concepts": [
+    {
+      "id": "concept:retry-policy",
+      "label": "Retry policy",
+      "summary": "The runner requeues a failed job while `attempts <= retry.maxRetries`, with a delay of `baseDelayMs * 2^(attempts-1)` capped at `maxDelayMs`. After that, it dead-letters the job.",
+      "anchors": [
+        {
+          "file": "src/runner.ts",
+          "symbol": "Runner.dispatch",
+          "find": "if (attempts <= this.config.retry.maxRetries) {\n        const backoff = backoffDelay(attempts, this.config.retry);",
+          "role": "definition"
+        },
+        { "file": "src/runner.ts", "symbol": "backoffDelay", "role": "definition" },
+        { "file": "config/default.yaml", "symbol": "retry", "role": "config" },
+        { "file": "test/retry.test.ts", "span": { "from": 53, "to": 65 }, "role": "test" }
+      ],
+      "related": ["sym:src/runner.ts#Runner.dispatch", "file:src/queue.ts"]
+    }
+  ]
+}

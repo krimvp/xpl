@@ -1,0 +1,148 @@
+{
+  "nodes": [
+    {
+      "id": "grp:design-storage",
+      "label": "Job storage",
+      "summary": "Keeps the jobs across a restart.",
+      "members": [
+        "dir:src/store",
+        "file:src/queue.ts"
+      ]
+    },
+    {
+      "id": "grp:design-delivery",
+      "label": "Event delivery",
+      "summary": "Hands each event to whoever listens.",
+      "members": [
+        "file:src/events.ts"
+      ],
+      "anchors": [
+        {
+          "file": "src/metrics.ts",
+          "at": "base",
+          "span": {
+            "from": 0,
+            "to": 8
+          },
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "grp:design-counters",
+      "label": "Run counters",
+      "summary": "Counted the finished jobs.",
+      "members": [],
+      "anchors": [
+        {
+          "file": "src/metrics.ts",
+          "at": "base",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "grp:design-loop",
+      "label": "Dispatch loop",
+      "summary": "Takes the next job and runs it.",
+      "members": [
+        "file:src/runner.ts"
+      ]
+    },
+    {
+      "id": "grp:design-replay",
+      "label": "Replay",
+      "summary": "Will run the saved jobs again.",
+      "sketch": true,
+      "role": "component",
+      "members": []
+    }
+  ],
+  "views": [
+    {
+      "id": "view:design",
+      "type": "graph",
+      "title": "What the change does to the design",
+      "include": [
+        "grp:design-storage",
+        "grp:design-delivery",
+        "grp:design-counters",
+        "grp:design-loop",
+        "grp:design-replay",
+        "grp:settings"
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour:live",
+      "title": "Jobs survive a restart",
+      "summary": "A new part keeps the jobs on disk. The counters are gone. Risk: nothing reads the store yet.",
+      "steps": [
+        {
+          "id": "big-picture",
+          "view": "view:system",
+          "focus": [
+            "grp:ts-jobrunner"
+          ],
+          "note": "### Inside the project only\n\nNo new outside system and no new way in."
+        },
+        {
+          "id": "design",
+          "view": "view:design",
+          "focus": [
+            "grp:design-storage",
+            "grp:design-loop"
+          ],
+          "note": "### Jobs move to disk\n\nBefore: memory only. Now: a disk store.\n\nRisk: low, because nothing reads the store yet."
+        },
+        {
+          "id": "design-storage",
+          "view": "view:design",
+          "focus": [
+            "grp:design-storage"
+          ],
+          "note": "### A disk store\n\nBefore: the queue held every job in memory. Now: a store keeps them."
+        },
+        {
+          "id": "design-loop",
+          "view": "view:design",
+          "focus": [
+            "grp:design-loop"
+          ],
+          "note": "### The loop says when it starts\n\nBefore: silent. Now: one log line."
+        },
+        {
+          "id": "parts",
+          "view": "view:overview",
+          "focus": [
+            "dir:src/store"
+          ],
+          "note": "### One new part\n\nBefore: no storage part. Now: one."
+        },
+        {
+          "id": "part-src-store",
+          "view": "view:map",
+          "focus": [
+            "file:src/store/disk.ts"
+          ],
+          "note": "### A store on disk\n\nBefore: none. Now: one class that saves a job."
+        },
+        {
+          "id": "part-the-loop",
+          "view": "view:map",
+          "focus": [
+            "file:src/runner.ts"
+          ],
+          "note": "### One more log line\n\nBefore: silent. Now: it says that it started."
+        },
+        {
+          "id": "next",
+          "view": "view:overview",
+          "focus": [],
+          "note": "### Where to go next\n\nNo test covers the store yet."
+        }
+      ]
+    }
+  ]
+}

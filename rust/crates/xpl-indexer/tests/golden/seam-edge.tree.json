@@ -1,0 +1,221 @@
+{
+ "cfg/settings.yaml": {
+  "text": "server:\n  port: 8080\n  routes:\n    - /health\n"
+ },
+ "go.mod": {
+  "text": "module example.com/edge\n\ngo 1.22\n"
+ },
+ "go/data.json": {
+  "text": "{ \"go\": true }\n"
+ },
+ "go/guess.go": {
+  "text": "package main\n\nimport \"example.com/edge/go/store\"\n\nfunc pick() interface{} { return nil }\n\nfunc guess() string {\n\tcache := pick()\n\tqueue := pick()\n\treturn cache.lookup(\"k\") + queue.Pop() + store.Default.Get(\"k\")\n}\n"
+ },
+ "go/main.go": {
+  "text": "package main\n\nimport (\n\t\"context\"\n\t\"fmt\"\n\t\"net/http\"\n\n\t\"example.com/edge/go/store\"\n\t\"github.com/gin-gonic/gin\"\n\t\"github.com/go-chi/chi/v5\"\n)\n\nconst base = \"/v1\"\n\ntype handlers struct {\n\tstore *store.Store\n}\n\nfunc (h *handlers) User(w http.ResponseWriter, r *http.Request) {\n\th.store.Get(\"user\")\n}\n\nfunc getOrder(w http.ResponseWriter, r *http.Request) {\n\tstore.Default.Get(\"order\")\n}\n\nfunc serve(w http.ResponseWriter, r *http.Request) {}\n\nfunc ping(c *gin.Context) {}\n\nfunc routes(h *handlers) {\n\tmux := http.NewServeMux()\n\thttp.HandleFunc(\"GET /orders/{id}\", getOrder)\n\thttp.Handle(\"/static/\", http.HandlerFunc(serve))\n\tmux.HandleFunc(\"/items/{$}\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprint(w, \"items\")\n\t})\n\tmux.HandleFunc(\"POST example.com/hooks/{rest...}\", serve)\n\n\tr := chi.NewRouter()\n\tr.Route(base, func(r chi.Router) {\n\t\tr.Get(\"/users/{id}\", h.User)\n\t\tr.Method(\"PUT\", \"/users/{id}\", http.HandlerFunc(serve))\n\t\tr.Route(\"/admin\", func(r chi.Router) {\n\t\t\tr.Delete(\"/users/{id}\", serve)\n\t\t})\n\t})\n\n\tg := gin.Default()\n\tapi := g.Group(\"/gin\")\n\tapi.GET(\"/ping\", ping)\n\tv2 := api.Group(\"/v2\")\n\tv2.Any(\"/any/:name\", middleware, ping)\n\tr.toString(\"/odd\", serve)\n}\n\nfunc middleware(c *gin.Context) {}\n\nfunc calls(ctx context.Context, id int, apiClient *http.Client) {\n\thttp.Get(\"http://localhost:8080/orders/\" + fmt.Sprint(id))\n\tapiClient.Get(fmt.Sprintf(\"/v1/users/%d\", id))\n\tapiClient.Post(\"/hooks/a/b\", \"application/json\", nil)\n\thttp.NewRequest(http.MethodPut, base+\"/users/1\", nil)\n\thttp.NewRequestWithContext(ctx, \"GET\", \"/gin/ping\", nil)\n\thttp.NewRequest(method(), \"/odd\", nil)\n\thttp.NewRequest(\"DELETE\", \"/v1/admin/users/9\", nil)\n\thttp.Post(\"/gin/v2/any/x\", \"text/plain\", nil)\n\thttp.Get(`/items/`)\n\thttp.Get(\"https://golang.org/dl\")\n}\n\nfunc method() string { return \"GET\" }\n\nfunc main() {\n\troutes(&handlers{store: store.New()})\n}\n"
+ },
+ "go/res.go": {
+  "text": "package main\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n)\n\nfunc load() {\n\tos.ReadFile(\"go/data.json\")\n\tos.ReadFile(filepath.Join(\"go\", \"store\", \"missing.json\"))\n\tfilepath.Glob(\"go/*.json\")\n\tfilepath.Glob(`go/store/*_windows.go`)\n}\n"
+ },
+ "go/store/iface.go": {
+  "text": "package store\n\ntype Getter interface {\n\tGet(key string) string\n}\n\ntype Cached struct {\n\t*Store\n\tGetter\n}\n\nfunc read(g Getter, c Cached) string {\n\treturn g.Get(\"a\") + c.Get(\"b\")\n}\n"
+ },
+ "go/store/path_other.go": {
+  "text": "//go:build !windows\n\npackage store\n\nfunc platformPath() string { return \"/\" }\n"
+ },
+ "go/store/path_windows.go": {
+  "text": "package store\n\nfunc platformPath() string { return `C:\\` }\n"
+ },
+ "go/store/store.go": {
+  "text": "package store\n\ntype Store struct {\n\titems map[string]string\n\tinner *cache\n}\n\ntype cache struct{}\n\nfunc (c *cache) lookup(key string) string { return key }\n\nfunc New() *Store {\n\treturn &Store{items: map[string]string{}}\n}\n\nfunc (s *Store) Get(key string) string {\n\ts.inner.lookup(key)\n\treturn s.items[key] + platformPath()\n}\n\nvar Default = New()\n\nfunc use() string {\n\treturn Default.Get(\"x\")\n}\n"
+ },
+ "java/src/main/java/edge/App.java": {
+  "text": "package edge;\n\nimport other.Queue;\n\npublic class App extends Base implements Runner {\n    private final Queue queue = new Queue();\n    private final Util util = new Util();\n\n    @Override\n    public int run() {\n        queue.pop();\n        util.twice(1);\n        Util.thrice(2);\n        return helper() + super.run();\n    }\n\n    int guess(Object queue) {\n        return 0;\n    }\n}\n"
+ },
+ "java/src/main/java/edge/Base.java": {
+  "text": "package edge;\n\npublic class Base {\n    public int run() {\n        return 0;\n    }\n\n    protected int helper() {\n        return 1;\n    }\n}\n\ninterface Runner {\n    int run();\n}\n"
+ },
+ "java/src/main/java/other/Queue.java": {
+  "text": "package other;\n\npublic class Queue {\n    public int pop() {\n        return 0;\n    }\n}\n"
+ },
+ "java/src/test/java/edge/Util.java": {
+  "text": "package edge;\n\npublic class Util {\n    public int twice(int x) {\n        return x * 2;\n    }\n\n    public static int thrice(int x) {\n        return x * 3;\n    }\n}\n"
+ },
+ "mixed/Queue.java": {
+  "text": "package mixed;\n\npublic class Queue {\n    private int size;\n\n    public void push(int x) {\n        size++;\n    }\n\n    public int pop() {\n        return size--;\n    }\n\n    public static Queue create() {\n        return new Queue();\n    }\n}\n"
+ },
+ "mixed/Worker.java": {
+  "text": "package mixed;\n\npublic class Worker {\n    private final Queue queue = Queue.create();\n\n    public int drain(Queue other) {\n        other.push(1);\n        queue.push(2);\n        return this.queue.pop() + helper();\n    }\n\n    private int helper() {\n        return 0;\n    }\n}\n"
+ },
+ "mixed/platform_unix.go": {
+  "text": "//go:build !windows\n\npackage mixed\n\nfunc platform() int {\n\treturn 1\n}\n"
+ },
+ "mixed/platform_windows.go": {
+  "text": "package mixed\n\nfunc platform() int {\n\treturn 2\n}\n"
+ },
+ "mixed/queue.go": {
+  "text": "package mixed\n\ntype Queue struct {\n\titems []int\n}\n\nfunc (q *Queue) Push(x int) {\n\tq.items = append(q.items, x)\n}\n\nfunc (q *Queue) Pop() int {\n\tlast := q.items[len(q.items)-1]\n\tq.items = q.items[:len(q.items)-1]\n\treturn last\n}\n\nfunc NewQueue() *Queue {\n\treturn &Queue{}\n}\n"
+ },
+ "mixed/queue.py": {
+  "text": "class Queue:\n    def __init__(self):\n        self.items = []\n\n    def push(self, x):\n        self.items.append(x)\n\n    def pop(self):\n        return self.items.pop()\n\n\ndef helper():\n    return Queue().pop()\n\n\ndef only_python():\n    return 1\n\n\ndef drain(queue):\n    queue.pop()\n    queue.push(1)\n    return helper()\n"
+ },
+ "mixed/queue.ts": {
+  "text": "export class Queue {\n  private items: number[] = [];\n  push(x: number): void {\n    this.items.push(x);\n  }\n  pop(): number {\n    return this.items.pop() ?? 0;\n  }\n  static create(): Queue {\n    return new Queue();\n  }\n}\n\nexport function drain(queue) {\n  queue.pop();\n  queue.push(1);\n  return helper();\n}\n\nexport function helper(): number {\n  return Queue.create().pop();\n}\n"
+ },
+ "mixed/worker.go": {
+  "text": "package mixed\n\n// helper and only_python are functions of queue.py and queue.ts, in this directory.\nfunc Drain(queue *Queue) int {\n\tqueue.Push(1)\n\tonly_python()\n\thelper()\n\treturn NewQueue().Pop() + platform()\n}\n\nfunc untyped(queue interface{ Pop() int }) int {\n\treturn queue.Pop()\n}\n\nvar shared = NewQueue()\n\nfunc useShared() int {\n\treturn shared.Pop()\n}\n"
+ },
+ "other/Queue.php": {
+  "text": "<?php\nclass Queue {\n    public function pop() { return 0; }\n}\n"
+ },
+ "other/lib.rs": {
+  "text": "pub struct Queue;\n\nimpl Queue {\n    pub fn pop(&self) -> i32 {\n        0\n    }\n}\n"
+ },
+ "other/queue.rb": {
+  "text": "class Queue\n  def pop\n    0\n  end\nend\n"
+ },
+ "package.json": {
+  "text": "{ \"name\": \"seam-edge\", \"private\": true, \"type\": \"module\" }\n"
+ },
+ "py/Größe.py": {
+  "text": "class Größe:\n    def maß(self):\n        return 1\n\n\ndef miss(größe):\n    return größe.maß()\n\n\ndef typed(wert: Größe):\n    return wert.maß()\n"
+ },
+ "py/api.py": {
+  "text": "from fastapi import APIRouter, FastAPI\n\napp = FastAPI()\nrouter = APIRouter(prefix=\"/items\")\nnested = APIRouter()\n\n\n@router.get(\"/{item_id}\")\nasync def read_item(item_id: int):\n    return item_id\n\n\n@router.post(\"\")\nasync def create_item():\n    return 1\n\n\n@router.api_route(\"/{item_id}/tags\", methods=[\"PUT\", \"delete\"])\nasync def tag_item(item_id: int):\n    return item_id\n\n\n@nested.get(\"/deep\")\nasync def deep():\n    return 0\n\n\n@app.get(\"/{full_path:path}\")\nasync def spa(full_path: str):\n    return full_path\n\n\nrouter.include_router(nested, prefix=\"/nested\")\napp.include_router(router, prefix=\"/v1\")\n"
+ },
+ "py/app.py": {
+  "text": "from flask import Blueprint, Flask\n\nAPI = \"/api\"\napp = Flask(__name__)\nbp = Blueprint(\"users\", __name__, url_prefix=\"/users\")\nplain = Blueprint(\"plain\", __name__)\n\n\n@bp.route(\"/<int:user_id>\", methods=[\"GET\", \"POST\"])\ndef user(user_id):\n    return {}\n\n\n@bp.route(\"/\")\ndef users():\n    return []\n\n\n@plain.route(\"/static/<path:rest>\", methods=METHODS)\ndef static(rest):\n    return rest\n\n\n@app.get(\"/health\")\ndef health():\n    return \"ok\"\n\n\n@app.route(API + \"/version\")\ndef version():\n    import requests\n\n    return requests.get(\"/health\").text\n\n\napp.register_blueprint(bp, url_prefix=API)\napp.register_blueprint(plain)\n"
+ },
+ "py/client.py": {
+  "text": "import httpx\nimport requests\n\nBASE = \"http://localhost:8000\"\n\n\ndef get_user(uid):\n    return requests.get(f\"/api/users/{uid}\")\n\n\ndef post_user(uid):\n    return requests.post(\"/api/users/%d\" % uid)\n\n\ndef list_users(session):\n    return session.get(\"/api/users/\")\n\n\ndef item(i, api_client):\n    api_client.request(\"PUT\", \"/v1/items/{}/tags\".format(i))\n    return httpx.get(BASE + \"/v1/items/\" + str(i))\n\n\ndef create(client):\n    return client.post(f\"{BASE}/v1/items\")\n\n\ndef deep():\n    return httpx.request(method=\"GET\", url=\"/v1/items/nested/deep\")\n\n\ndef static():\n    return requests.get(\"/static/css/site.css\")\n\n\ndef spa():\n    return requests.get(\"/anything/at/all\")\n\n\ndef outside():\n    return requests.get(\"https://pypi.org/simple\")\n"
+ },
+ "py/conf.toml": {
+  "text": "[project]\nname = \"edge\"\n"
+ },
+ "py/data.json": {
+  "text": "{ \"python\": true }\n"
+ },
+ "py/main.py": {
+  "text": "import pkg\nimport pkg.util as u\nfrom pkg import User, ModelBase, starred, first, util, missing\nfrom pkg.models import *\nfrom pkg import repo\n\n\ndef run(queue, user):\n    pkg.util.helper()\n    u.helper()\n    util.bus.emit(\"x\")\n    starred()\n    first()\n    made = User(repo.Repo())\n    made.save()\n    made.repo.all()\n    ModelBase().save()\n    queue.pop()\n    user.save()\n    str.join(\",\", [])\n    object.__new__(User)\n    return read_name(made, ModelBase())\n\n\nclass Local:\n    def go(self):\n        def inner():\n            return self.go()\n\n        return inner()\n"
+ },
+ "py/pkg/__init__.py": {
+  "text": "from .models import User, Base as ModelBase\nfrom . import util\nfrom .star import *\nfrom .cycle_a import first\n\n__all__ = [\"User\", \"util\", \"first\"]\n"
+ },
+ "py/pkg/cycle_a.py": {
+  "text": "from .cycle_b import second, shared\n\n\ndef first():\n    return second()\n"
+ },
+ "py/pkg/cycle_b.py": {
+  "text": "from .cycle_a import first\nfrom .cycle_a import shared\n\n\ndef second():\n    return first()\n"
+ },
+ "py/pkg/models.py": {
+  "text": "from __future__ import annotations\n\nfrom typing import TYPE_CHECKING\n\nfrom .util import EventBus, bus\n\nif TYPE_CHECKING:\n    from .repo import Repo\n\n\nclass Mixin:\n    def describe(self) -> str:\n        return \"mixin\"\n\n    def save(self) -> None:\n        pass\n\n\nclass Base:\n    name: str = \"base\"\n\n    def save(self) -> None:\n        bus.emit(\"saved\")\n\n    def clone(self) -> \"Base\":\n        return self\n\n\nclass User(Base, Mixin):\n    repo: Repo\n\n    def __init__(self, repo: Repo) -> None:\n        self.repo = repo\n        self.events = EventBus()\n\n    @property\n    def name(self) -> str:\n        return \"user\"\n\n    def save(self) -> None:\n        super().save()\n        super().describe()\n        self.repo.find(self.name)\n        self.events.emit(\"user\")\n        self.clone().save()\n\n    @classmethod\n    def load(cls, repo: Repo) -> \"User\":\n        return cls(repo)\n\n\ndef read_name(user: User, base: Base) -> str:\n    return user.name + base.name\n"
+ },
+ "py/pkg/repo.py": {
+  "text": "from . import models\nfrom .models import User\n\n\nclass Repo:\n    def find(self, name: str) -> \"User\":\n        return models.User.load(self)\n\n    def all(self):\n        user = self.find(\"a\")\n        user.save()\n        return [user]\n"
+ },
+ "py/pkg/star.py": {
+  "text": "__all__ = [\"starred\", \"templatize\"]\n\n\ndef starred():\n    return 1\n\n\ndef templatize():\n    return 2\n\n\ndef _hidden():\n    return 3\n"
+ },
+ "py/pkg/util.py": {
+  "text": "class EventBus:\n    def emit(self, name):\n        return name\n\n\nbus = EventBus()\n\n\ndef helper():\n    return bus.emit(\"help\")\n\n\ndef templatize():\n    from .star import templatize\n\n    return templatize()\n"
+ },
+ "py/res.py": {
+  "text": "import glob\nimport os\nfrom pathlib import Path\n\nHERE = Path(__file__).parent\n\n\ndef direct():\n    return open(\"py/data.json\").read()\n\n\ndef beside():\n    return (Path(__file__).parent / \"data.json\").read_text()\n\n\ndef joined():\n    return open(os.path.join(\"py\", \"conf.toml\"))\n\n\ndef discovered():\n    return [\n        glob.glob(\"py/pkg/*.py\"),\n        Path(\"py\").rglob(\"*.json\"),\n        Path(__file__).parent.glob(\"*.toml\"),\n        Path(\"py\").joinpath(\"pkg\").glob(\"s*.py\"),\n    ]\n\n\ndef inferred(name):\n    return open(name or \"py/data.json\")\n\n\ndef outside():\n    return [open(\"/etc/passwd\"), open(\"C:\\\\temp\\\\x\"), Path(\"..\").rglob(\"*.py\")]\n"
+ },
+ "tsconfig.json": {
+  "text": "{\n  // paths: the alias the client imports through\n  \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@lib/*\": [\"web/lib/*\"] } }\n}\n"
+ },
+ "web/app/(shop)/items/route.ts": {
+  "text": "export async function POST() {\n  return fetch(\"/api/orders/7\", { method: \"DELETE\" });\n}\n"
+ },
+ "web/app/api/orders/[id]/route.ts": {
+  "text": "export async function GET(request: Request) {\n  return Response.json({});\n}\n\nexport const DELETE = async () => new Response(null);\n\nexport function helper() {}\n"
+ },
+ "web/app/client.ts": {
+  "text": "import axios from \"axios\";\nimport ky from \"ky\";\n\nconst BASE_URL = \"http://localhost:3000\";\nconst PREFIX = \"/api\";\ndeclare const apiClient: any;\ndeclare const useSWR: any;\n\nexport function loadUser(id: string) {\n  return fetch(\"/api/users/\" + id);\n}\nexport function saveUser(id: string) {\n  return fetch(`/api/users/${id}`, { method: \"POST\" });\n}\nexport function createUser(body: unknown) {\n  return axios({ url: \"/api/users\", method: \"post\", data: body });\n}\nexport function latest() {\n  return axios.get(`${PREFIX}/users/latest?fresh=1#top`);\n}\nexport function removeUser(id: string) {\n  return apiClient.delete(`${BASE_URL}/api/admin/users/${id}`);\n}\nexport function item(id: number, init: RequestInit) {\n  return fetch(`${process.env.ORIGIN}/v2/items/${id}`, init);\n}\nexport function health() {\n  return useSWR(\"/health\", (url: string) => fetch(url));\n}\nexport function echo(word: string) {\n  return ky.post(\"http://localhost:3000/echo/\" + word);\n}\nexport function things() {\n  return fetch(\"https://example.com/koa/things\");\n}\nexport function elsewhere() {\n  return fetch(\"https://github.com/koa/things\");\n}\nexport function files() {\n  return fetch(\"/files/a/b/c.txt\");\n}\nexport function nowhere() {\n  return fetch(\"/nothing/here\");\n}\nexport function long() {\n  return fetch(\"/api/users\", {\n    method: \"POST\",\n    headers: {\n      a: \"1\",\n      b: \"2\",\n      c: \"3\",\n      d: \"4\",\n      e: \"5\",\n      f: \"6\",\n    },\n    body: \"{}\",\n  });\n}\n"
+ },
+ "web/app/far.ts": {
+  "text": "// Base and Client are in web/lib, another directory, and nothing here imports them: no guess.\nexport function elsewhere(base, client, queue) {\n  base.run();\n  client.close();\n  queue.pop();\n}\n"
+ },
+ "web/app/fastify.ts": {
+  "text": "import Fastify from \"fastify\";\n\nconst fastify = Fastify();\n\nfastify.get(\"/health\", async () => ({ ok: true }));\nfastify.post(\"/echo/:word\", function echo(request) {\n  return request.params;\n});\n\nexport async function start(): Promise<void> {\n  await fastify.listen({ port: 3000 });\n}\n"
+ },
+ "web/app/handlers.ts": {
+  "text": "export function getUser(req, res) {}\nexport function latest(req, res) {}\nexport function remove(req, res) {}\nexport function item(req, res) {}\nexport function fallback(req, res) {}\nexport function files(req, res) {}\n"
+ },
+ "web/app/koa.ts": {
+  "text": "const Koa = require(\"koa\");\nconst Router = require(\"@koa/router\");\n\nconst app = new Koa();\nconst router = new Router({ prefix: \"/koa\" });\nconst plain = new Router();\n\nfunction list(ctx) {}\n\nrouter.get(\"/things\", list);\nplain.get(\"/plain/:id\", list);\napp.use(\"/mounted\", plain.routes());\napp.use(router.routes());\n"
+ },
+ "web/app/server.test.ts": {
+  "text": "import express from \"express\";\n\ntest(\"serves its own root\", async () => {\n  const app = express();\n  app.get(\"/\", (req, res) => res.send(\"one\"));\n  await fetch(\"http://localhost/\");\n});\n\ntest(\"another test, another server\", async () => {\n  const app = express();\n  app.get(\"/\", function root(req, res) {\n    res.send(\"two\");\n  });\n  await fetch(\"http://localhost/\");\n  await fetch(\"/health\");\n});\n"
+ },
+ "web/app/server.ts": {
+  "text": "import express from \"express\";\nimport * as handlers from \"./handlers\";\nimport { getUser } from \"./handlers\";\n\nconst API = \"/v2\";\nconst EMPTY = \"\";\nconst app = express();\nconst router = express.Router();\nconst admin = express.Router();\n\napp.use(\"/api\", router);\nrouter.use(\"/admin\", admin);\nrouter.get(\"/users/:id\", getUser);\nrouter.post(\"/users\", (req, res) => {\n  res.send(\"created\");\n});\nrouter.get(\"/users/latest\", handlers.latest);\nadmin.delete(\"/users/:id\", handlers.remove);\napp.get(`${API}/items/:id`, handlers.item);\napp.get(`${EMPTY}/computed`, handlers.item);\napp.all(\"*\", handlers.fallback);\napp.get(\"/files/*\", handlers.files);\napp.put(\"/api\" + \"/joined\", handlers.item);\n\nexport default app;\n"
+ },
+ "web/lib/a.ts": {
+  "text": "import { b } from \"./b\";\nimport { Queue } from \"../../mixed/queue\";\n\nexport function fa(): void {\n  b();\n}\n\nexport class Base {\n  protected queue: Queue = new Queue();\n  run(): number {\n    return this.queue.pop();\n  }\n  static make(): Base {\n    return new Base();\n  }\n  self(): this {\n    return this;\n  }\n}\n\nexport interface Runner {\n  run(): number;\n}\n"
+ },
+ "web/lib/b.ts": {
+  "text": "import { fa } from \"./a\";\nexport * from \"./index\";\n\nexport interface Shape {\n  area(): number;\n}\n\nexport function b(): void {\n  fa();\n}\n"
+ },
+ "web/lib/cjs.js": {
+  "text": "const Foo = require(\"./foo\");\nconst { fa } = require(\"./a\");\n\nfunction make() {\n  const made = new Foo();\n  fa();\n  return made.go();\n}\n\nmodule.exports = { make };\n"
+ },
+ "web/lib/clash1.ts": {
+  "text": "export class Client {\n  send(body: string): void {}\n  close(): void {}\n}\n\nexport function connect(): Client {\n  return new Client();\n}\n"
+ },
+ "web/lib/clash2.ts": {
+  "text": "export class Client {\n  send(body: string): void {}\n  flush(): void {}\n}\n\nexport class Sender {\n  send(body: string): void {}\n}\n"
+ },
+ "web/lib/enum.ts": {
+  "text": "export enum Color {\n  Red,\n  Green,\n}\n\nexport type Paint = Color.Green;\n\nexport function isRed(c: Color): c is Color.Red {\n  return c === Color.Red;\n}\n"
+ },
+ "web/lib/foo.js": {
+  "text": "export default class Foo {\n  go() {\n    return 1;\n  }\n}\n\nexport function Foo2() {\n  return new Foo();\n}\n"
+ },
+ "web/lib/index.ts": {
+  "text": "export * from \"./a\";\nexport { b as renamed, type Shape } from \"./b\";\nexport { default as Thing } from \"./thing\";\nexport * as ns from \"./ns\";\nexport { default } from \"./thing\";\nexport type { Color } from \"./enum\";\n"
+ },
+ "web/lib/naïve.ts": {
+  "text": "// Names beyond ASCII, and columns after characters that take two UTF-16 units: 😀\nexport class Café {\n  größe(): number {\n    return 1;\n  }\n  static 作る(): Café {\n    return new Café();\n  }\n}\n\nexport function 日本語(café: Café): number {\n  const 𝒳 = Café.作る(); /* 😀 */ return café.größe() + 𝒳.größe();\n}\n\nexport function guess(café): number {\n  return café.größe(); // \"café\" is no ASCII name: nothing is guessed\n}\n"
+ },
+ "web/lib/near.ts": {
+  "text": "// No imports: a class is only near when it is in this directory.\nexport function sameDirectory(base, client) {\n  base.run(); // Base of a.ts\n  client.close(); // Client of clash1.ts: clash2.ts has a Client too, without close\n  client.send(\"two\"); // both have it: nothing\n}\n"
+ },
+ "web/lib/ns.ts": {
+  "text": "export const value = { nested: 1 };\n\nexport function nsFn(): number {\n  return value.nested;\n}\n"
+ },
+ "web/lib/shadow.ts": {
+  "text": "import { fa } from \"./a\";\nimport { nsFn } from \"./ns\";\n\nexport function fact(n: number): number {\n  return n <= 1 ? 1 : n * fact(n - 1);\n}\n\nexport function useCallbacks(items: number[]): number[] {\n  const fa = (x: number) => x + 1;\n  function nsFn(): number {\n    return inner();\n  }\n  function inner(): number {\n    return 1;\n  }\n  nsFn();\n  return items.map((fact) => fact + fa(fact));\n}\n\nexport function outer(): void {\n  fa();\n  nsFn();\n  const callback = fact;\n  callback(3);\n  [1, 2].forEach(function fact(value) {\n    fact(value);\n  });\n}\n\nexport const registry = {\n  start(): void {\n    registry.stop();\n  },\n  stop(): void {},\n};\n\nexport function later(): typeof fact {\n  return fact;\n}\n"
+ },
+ "web/lib/thing.ts": {
+  "text": "import { Base, type Runner } from \"./index\";\nimport * as everything from \"./index\";\nimport type { Shape } from \"./b\";\nimport { Color } from \"./enum\";\n\nexport default class Thing extends Base implements Runner, Shape {\n  private readonly peer: Base = Base.make();\n  colour: Color.Red = Color.Red;\n  constructor(private readonly helper: everything.Base) {\n    super();\n  }\n  get first(): Base {\n    return this.peer;\n  }\n  area(): number {\n    return this.run();\n  }\n  run(): number {\n    super.run();\n    this.peer.run();\n    this.first.run();\n    this.helper.self().run();\n    this.queue.push(1);\n    everything.fa();\n    everything.ns.nsFn();\n    const made = Base.make();\n    made.run();\n    return everything.renamed.length;\n  }\n}\n\nexport function recurse(n: number): number {\n  return n > 0 ? recurse(n - 1) : 0;\n}\n"
+ },
+ "web/lib/user.ts": {
+  "text": "import { connect } from \"./clash1\";\nimport Thing, { fa as alias } from \"@lib/index\";\nimport { missing } from \"./clash2\";\n\nexport function viaImport(client): void {\n  client.send(\"x\");\n  client.close();\n  client.flush();\n}\n\nexport function viaType(): void {\n  const client = connect();\n  client.send(\"typed\");\n  alias();\n  new Thing(undefined as any).area();\n  missing();\n}\n\nexport function builtin(map, promise): void {\n  map.get(\"a\");\n  Promise.resolve(1);\n  Object.keys({});\n  sender.send(\"unknown\");\n}\n"
+ },
+ "web/pages/api/ping.ts": {
+  "text": "const ping = (req, res) => res.end(\"pong\");\n\nexport default ping;\n\nexport function callers() {\n  fetch(\"/api/ping\");\n  fetch(\"/api/users\");\n  fetch(\"/items\", { method: \"POST\" });\n  fetch(\"/api/orders/3\");\n}\n"
+ },
+ "web/pages/api/users/index.ts": {
+  "text": "export default function handler(req, res) {\n  res.json([]);\n}\n"
+ },
+ "web/res/conf.yaml": {
+  "text": "name: edge\nlimits:\n  retries: 3\n"
+ },
+ "web/res/data.json": {
+  "text": "{ \"retries\": 3 }\n"
+ },
+ "web/res/extra.toml": {
+  "text": "[tool]\nname = \"edge\"\n"
+ },
+ "web/res/it's.txt": {
+  "text": "plain text\n"
+ },
+ "web/res/load.ts": {
+  "text": "import { readFileSync, promises } from \"node:fs\";\nimport { join, resolve } from \"node:path\";\nimport { glob, globSync } from \"glob\";\nimport settings from \"./data.json\";\nimport type schema from \"./schema.json\";\nimport other from \"../res/conf.yaml\";\n\ndeclare const __dirname: string;\ndeclare function loadConfig(path: string): unknown;\ndeclare function readTemplate(path: string): unknown;\n\nexport function direct() {\n  return readFileSync(\"web/res/data.json\", \"utf8\");\n}\nexport function joined() {\n  return readFileSync(join(__dirname, \"data.json\"));\n}\nexport function resolved() {\n  return promises.readFile(resolve(\"web/res\", \"extra.toml\"));\n}\nexport function viaUrl() {\n  return readFileSync(new URL(\"./data.json\", import.meta.url));\n}\nexport function fallback() {\n  return readFileSync(process.env.DATA ?? \"web/res/data.json\");\n}\nexport function custom() {\n  return [loadConfig(\"web/res/conf.yaml\"), readTemplate('web/res/it\\'s.txt')];\n}\nexport function discovered() {\n  return [\n    globSync(\"web/res/*.json\"),\n    glob(\"*.yaml\", { cwd: __dirname }),\n    glob(\"**/*.toml\", { \"cwd\": \"web\" }),\n    import.meta.glob(\"./*.json\"),\n  ];\n}\nexport function outside() {\n  return [readFileSync(\"/etc/hosts\"), readFileSync(\"../up.json\"), readFileSync(\"https://example.com/x.json\")];\n}\nexport function concat() {\n  return readFileSync(\"web/res/\" + \"data\" + `.json`);\n}\n"
+ },
+ "web/res/schema.json": {
+  "text": "{ \"type\": \"object\" }\n"
+ }
+}

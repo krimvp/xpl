@@ -1,0 +1,13 @@
+{
+  "tours": [
+    {
+      "id": "tour:retries",
+      "stepsUpdate": [
+        {
+          "id": "t2",
+          "note": "### Each pass runs one attempt\n\nThe loop leases a free worker and runs the job once. The timeout comes from the runner's config."
+        }
+      ]
+    }
+  ]
+}

@@ -16,3 +16,7 @@ docs
 packages/core/test/types/example.explainer.ts
 # Written by `xpl apply` / `xpl change` in their own format; never reformat by hand.
 .explainer
+
+# Rust build output and generated Cargo files of the port are not prettier input.
+rust/target
+rust/crates/*/tests/golden

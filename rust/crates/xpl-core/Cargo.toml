@@ -1,0 +1,17 @@
+[package]
+name = "xpl-core"
+description = "xpl schema types and pure logic: hashing, anchors, graph derivation, validation, patches. Port of @xpl/core."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+sha2.workspace = true
+regex.workspace = true
+fancy-regex.workspace = true
+icu_collator.workspace = true
+icu_locale_core.workspace = true

@@ -1,0 +1,29 @@
+[package]
+name = "xpl-cli"
+description = "The xpl command. Port of @xpl/cli."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "xpl"
+path = "src/main.rs"
+
+[dependencies]
+xpl-core.workspace = true
+xpl-indexer.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+sha2.workspace = true
+sha1.workspace = true
+regex.workspace = true
+fancy-regex.workspace = true
+ureq.workspace = true
+
+[build-dependencies]
+# build.rs reads the version from packages/cli/package.json and hashes the files it embeds
+serde_json.workspace = true
+sha2.workspace = true

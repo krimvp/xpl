@@ -1,0 +1,456 @@
+{
+ "one": [
+  {
+   "path": "",
+   "normalize": ".",
+   "dirname": ".",
+   "basename": "",
+   "isAbsolute": false
+  },
+  {
+   "path": ".",
+   "normalize": ".",
+   "dirname": ".",
+   "basename": ".",
+   "isAbsolute": false
+  },
+  {
+   "path": "..",
+   "normalize": "..",
+   "dirname": ".",
+   "basename": "..",
+   "isAbsolute": false
+  },
+  {
+   "path": "/",
+   "normalize": "/",
+   "dirname": "/",
+   "basename": "",
+   "isAbsolute": true
+  },
+  {
+   "path": "//",
+   "normalize": "/",
+   "dirname": "/",
+   "basename": "",
+   "isAbsolute": true
+  },
+  {
+   "path": "///a",
+   "normalize": "/a",
+   "dirname": "//",
+   "basename": "a",
+   "isAbsolute": true
+  },
+  {
+   "path": "a",
+   "normalize": "a",
+   "dirname": ".",
+   "basename": "a",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/",
+   "normalize": "a/",
+   "dirname": ".",
+   "basename": "a",
+   "isAbsolute": false
+  },
+  {
+   "path": "a//b",
+   "normalize": "a/b",
+   "dirname": "a/",
+   "basename": "b",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/./b",
+   "normalize": "a/b",
+   "dirname": "a/.",
+   "basename": "b",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/../b",
+   "normalize": "b",
+   "dirname": "a/..",
+   "basename": "b",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/b/..",
+   "normalize": "a",
+   "dirname": "a/b",
+   "basename": "..",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/b/../..",
+   "normalize": ".",
+   "dirname": "a/b/..",
+   "basename": "..",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/b/../../..",
+   "normalize": "..",
+   "dirname": "a/b/../..",
+   "basename": "..",
+   "isAbsolute": false
+  },
+  {
+   "path": "../a",
+   "normalize": "../a",
+   "dirname": "..",
+   "basename": "a",
+   "isAbsolute": false
+  },
+  {
+   "path": "../../a/..",
+   "normalize": "../..",
+   "dirname": "../../a",
+   "basename": "..",
+   "isAbsolute": false
+  },
+  {
+   "path": "./a",
+   "normalize": "a",
+   "dirname": ".",
+   "basename": "a",
+   "isAbsolute": false
+  },
+  {
+   "path": "./",
+   "normalize": "./",
+   "dirname": ".",
+   "basename": ".",
+   "isAbsolute": false
+  },
+  {
+   "path": "../",
+   "normalize": "../",
+   "dirname": ".",
+   "basename": "..",
+   "isAbsolute": false
+  },
+  {
+   "path": "/a",
+   "normalize": "/a",
+   "dirname": "/",
+   "basename": "a",
+   "isAbsolute": true
+  },
+  {
+   "path": "/a/",
+   "normalize": "/a/",
+   "dirname": "/",
+   "basename": "a",
+   "isAbsolute": true
+  },
+  {
+   "path": "/a/b",
+   "normalize": "/a/b",
+   "dirname": "/a",
+   "basename": "b",
+   "isAbsolute": true
+  },
+  {
+   "path": "/a/b/",
+   "normalize": "/a/b/",
+   "dirname": "/a",
+   "basename": "b",
+   "isAbsolute": true
+  },
+  {
+   "path": "/a/b//",
+   "normalize": "/a/b/",
+   "dirname": "/a",
+   "basename": "b",
+   "isAbsolute": true
+  },
+  {
+   "path": "/a/../..",
+   "normalize": "/",
+   "dirname": "/a/..",
+   "basename": "..",
+   "isAbsolute": true
+  },
+  {
+   "path": "/..",
+   "normalize": "/",
+   "dirname": "/",
+   "basename": "..",
+   "isAbsolute": true
+  },
+  {
+   "path": "/./a/./",
+   "normalize": "/a/",
+   "dirname": "/./a",
+   "basename": ".",
+   "isAbsolute": true
+  },
+  {
+   "path": "a b/c d",
+   "normalize": "a b/c d",
+   "dirname": "a b",
+   "basename": "c d",
+   "isAbsolute": false
+  },
+  {
+   "path": "/a/.b/c.d.e",
+   "normalize": "/a/.b/c.d.e",
+   "dirname": "/a/.b",
+   "basename": "c.d.e",
+   "isAbsolute": true
+  },
+  {
+   "path": "é/😀",
+   "normalize": "é/😀",
+   "dirname": "é",
+   "basename": "😀",
+   "isAbsolute": false
+  },
+  {
+   "path": "a\\b",
+   "normalize": "a\\b",
+   "dirname": ".",
+   "basename": "a\\b",
+   "isAbsolute": false
+  },
+  {
+   "path": ".hidden",
+   "normalize": ".hidden",
+   "dirname": ".",
+   "basename": ".hidden",
+   "isAbsolute": false
+  },
+  {
+   "path": "...",
+   "normalize": "...",
+   "dirname": ".",
+   "basename": "...",
+   "isAbsolute": false
+  },
+  {
+   "path": "a/.../b",
+   "normalize": "a/.../b",
+   "dirname": "a/...",
+   "basename": "b",
+   "isAbsolute": false
+  }
+ ],
+ "two": [
+  {
+   "a": "/a/b",
+   "b": "c",
+   "join": "/a/b/c",
+   "resolve": "/a/b/c",
+   "relative": null
+  },
+  {
+   "a": "/a/b",
+   "b": "../c",
+   "join": "/a/c",
+   "resolve": "/a/c",
+   "relative": null
+  },
+  {
+   "a": "/a/b",
+   "b": "/c",
+   "join": "/a/b/c",
+   "resolve": "/c",
+   "relative": "../../c"
+  },
+  {
+   "a": "/a/b",
+   "b": "",
+   "join": "/a/b",
+   "resolve": "/a/b",
+   "relative": null
+  },
+  {
+   "a": "/a/b",
+   "b": ".",
+   "join": "/a/b",
+   "resolve": "/a/b",
+   "relative": null
+  },
+  {
+   "a": "/a/b/",
+   "b": "./c/",
+   "join": "/a/b/c/",
+   "resolve": "/a/b/c",
+   "relative": null
+  },
+  {
+   "a": "/",
+   "b": "..",
+   "join": "/",
+   "resolve": "/",
+   "relative": null
+  },
+  {
+   "a": "/",
+   "b": "a",
+   "join": "/a",
+   "resolve": "/a",
+   "relative": null
+  },
+  {
+   "a": "/a",
+   "b": "../../b",
+   "join": "/b",
+   "resolve": "/b",
+   "relative": null
+  },
+  {
+   "a": "/a/b",
+   "b": "c/../..",
+   "join": "/a",
+   "resolve": "/a",
+   "relative": null
+  },
+  {
+   "a": "/a b",
+   "b": "c d",
+   "join": "/a b/c d",
+   "resolve": "/a b/c d",
+   "relative": null
+  },
+  {
+   "a": "/a/b/c",
+   "b": "/a/b/c",
+   "join": "/a/b/c/a/b/c",
+   "resolve": "/a/b/c",
+   "relative": ""
+  },
+  {
+   "a": "/a/b/c",
+   "b": "/a/b",
+   "join": "/a/b/c/a/b",
+   "resolve": "/a/b",
+   "relative": ".."
+  },
+  {
+   "a": "/a/b",
+   "b": "/a/b/c/d",
+   "join": "/a/b/a/b/c/d",
+   "resolve": "/a/b/c/d",
+   "relative": "c/d"
+  },
+  {
+   "a": "/a/b/c",
+   "b": "/a/x/y",
+   "join": "/a/b/c/a/x/y",
+   "resolve": "/a/x/y",
+   "relative": "../../x/y"
+  },
+  {
+   "a": "/a/b",
+   "b": "/c/d",
+   "join": "/a/b/c/d",
+   "resolve": "/c/d",
+   "relative": "../../c/d"
+  },
+  {
+   "a": "/",
+   "b": "/a",
+   "join": "/a",
+   "resolve": "/a",
+   "relative": "a"
+  },
+  {
+   "a": "/a",
+   "b": "/",
+   "join": "/a/",
+   "resolve": "/",
+   "relative": ".."
+  },
+  {
+   "a": "/a/b/",
+   "b": "/a/b",
+   "join": "/a/b/a/b",
+   "resolve": "/a/b",
+   "relative": ""
+  },
+  {
+   "a": "/a/bc",
+   "b": "/a/b",
+   "join": "/a/bc/a/b",
+   "resolve": "/a/b",
+   "relative": "../b"
+  },
+  {
+   "a": "/a/b",
+   "b": "/a/bc",
+   "join": "/a/b/a/bc",
+   "resolve": "/a/bc",
+   "relative": "../bc"
+  },
+  {
+   "a": "/a//b",
+   "b": "/a/b/../c",
+   "join": "/a/b/a/c",
+   "resolve": "/a/c",
+   "relative": "../c"
+  }
+ ],
+ "join": [
+  {
+   "parts": [],
+   "join": "."
+  },
+  {
+   "parts": [
+    ""
+   ],
+   "join": "."
+  },
+  {
+   "parts": [
+    "",
+    ""
+   ],
+   "join": "."
+  },
+  {
+   "parts": [
+    "a",
+    "",
+    "b"
+   ],
+   "join": "a/b"
+  },
+  {
+   "parts": [
+    "/a",
+    "..",
+    "..",
+    "b"
+   ],
+   "join": "/b"
+  },
+  {
+   "parts": [
+    "a",
+    "b",
+    "c/"
+   ],
+   "join": "a/b/c/"
+  },
+  {
+   "parts": [
+    "",
+    "/a"
+   ],
+   "join": "/a"
+  },
+  {
+   "parts": [
+    ".",
+    "a"
+   ],
+   "join": "a"
+  }
+ ]
+}

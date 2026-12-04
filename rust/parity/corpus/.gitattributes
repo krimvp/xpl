@@ -1,0 +1,2 @@
+# The bytes of the corpus are the test (CR LF, a byte order mark, Latin-1): no conversion.
+* -text

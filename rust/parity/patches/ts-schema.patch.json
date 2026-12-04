@@ -1,0 +1,11 @@
+{
+  "titel": "A typo at the top level",
+  "nodes": [
+    { "id": "not-an-id", "summary": 12 },
+    { "id": "grp:empty", "kind": "group", "label": "Empty group" },
+    { "id": "grp:empty", "kind": "group", "label": "Twice", "members": ["file:src/queue.ts"] }
+  ],
+  "edges": [{ "id": "edge:no-ends", "kind": "calls" }],
+  "views": [{ "id": "view:odd", "type": "pie", "title": "No such view type" }],
+  "remove": "concept:retry-policy"
+}

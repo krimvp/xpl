@@ -286,6 +286,13 @@ Command-line messages:
   none instead of `command_win.go`.
 - Draft notes say "1 outside system is" and "1 file or folder is".
 
+Rust CLI:
+
+- `rust/` holds a port of the CLI to Rust: one native binary, `xpl`, with the same commands, output and files,
+  and no Node at run time. It carries the viewer page and the skill inside. The TypeScript CLI stays the
+  published one. `rust/PORTING.md` lists the few places where the two answer differently, such as the `node`
+  row of `xpl doctor`. Build it with `cargo build --release` in `rust/` after `npm run build -w @xpl/viewer`.
+
 Docs:
 
 - The README starts with what xpl does and a picture, then a short quick start. "Try it without Claude" now

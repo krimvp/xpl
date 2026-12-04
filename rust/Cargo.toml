@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = ["crates/xpl-core", "crates/xpl-indexer", "crates/xpl-cli"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+xpl-core = { path = "crates/xpl-core" }
+xpl-indexer = { path = "crates/xpl-indexer" }
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: read a fraction as JSON.parse does. Without it the last bit can be wrong (0.9166666666666667
+# comes back as 0.9166666666666669), and a file read and written back would change.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+indexmap = { version = "2", features = ["serde"] }
+sha2 = "0.10"
+# the ETag of `xpl view`'s /api/explainer is a SHA-1, as server.ts makes it
+sha1 = "0.10"
+regex = "1"
+fancy-regex = "0.14"
+# localeCompare: Node resolves it to the ICU en-US collation; icu_collator carries the same CLDR data.
+icu_collator = "2"
+icu_locale_core = "2"
+# doctor's update check (PORTING.md, decision 30): blocking HTTPS, rustls, the system's certificates; no gzip
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"

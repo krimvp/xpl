@@ -336,6 +336,22 @@ describe("buildIndex", () => {
     ).toBe(true);
     expect(elapsed).toBeLessThan(20_000); // typically 1-3 s; generous for slow CI machines
   }, 180_000);
+
+  it("indexes JSON files with thousands of keys on one long line in seconds", async () => {
+    // Minified golden files: the index keeps 2000 keys of each, all on one 700 KB line.
+    const files: Record<string, string> = {};
+    const keys = Array.from(
+      { length: 16_000 },
+      (_, i) => `"key${i}":{"a":${i},"b":"${"x".repeat(20)}"}`,
+    );
+    for (let i = 0; i < 6; i++) files[`golden/case${i}.json`] = `{${keys.join(",")}}\n`;
+    const dir = makeDir(files);
+    const started = performance.now();
+    const { index } = await buildIndex({ root: dir, precise: "off" });
+    const elapsed = performance.now() - started;
+    expect(index.symbols.filter((s) => s.file === "golden/case0.json")).toHaveLength(2000);
+    expect(elapsed).toBeLessThan(8_000); // about 2 s; 15 s when each key hashes the whole line again
+  }, 180_000);
 });
 
 describe("writeIndex", () => {

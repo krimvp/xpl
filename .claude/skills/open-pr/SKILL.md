@@ -14,6 +14,8 @@ npm run typecheck
 npm test                      # includes self-explainer.test.ts and skill-examples.test.ts
 npm run format:check          # npm run format to fix
 npm run test:e2e              # when packages/viewer, core derivation or bundle contents changed
+(cd rust && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test)  # rust/ changed
+rust/scripts/diff.sh          # what a command prints or writes changed, in either CLI (most of an hour)
 ```
 
 Re-read your own diff (`git diff origin/main...`) as a reviewer would: what would make this wrong? Run
