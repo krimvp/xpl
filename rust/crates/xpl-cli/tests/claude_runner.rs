@@ -24,10 +24,10 @@ use service_common::{
 };
 use sha2::{Digest, Sha256};
 use xpl_cli::claude_runner::{
-    claude_answer_runner, claude_runner, live_agent_prompt, set_launcher_program, LiveWhere,
-    RunnerOptions,
+    claude_answer_runner, claude_live_agent, claude_runner, live_agent_prompt,
+    set_launcher_program, LiveWhere, RunnerOptions,
 };
-use xpl_cli::context::{process_env, Ctx};
+use xpl_cli::context::{process_env, AbortController, Ctx};
 use xpl_cli::jobs::{open_jobs, JobReview, RepositoryJobs};
 use xpl_cli::live::LiveRun;
 use xpl_cli::node_path::join;
@@ -947,4 +947,23 @@ fn asks_for_the_design_level_of_a_change_and_names_the_added_files_no_design_box
     let none = live_agent_prompt(&live_run(&[], false), &place);
     assert!(none.contains("It records no change: write the TODO texts only, and no tour."));
     assert!(!none.contains("design"));
+}
+
+// Not in the TypeScript file: found by rust/parity (`live --once --backend claude --skill-dir <missing>`).
+// claude-runner.ts calls `realpath` of node:fs/promises, whose error names the whole path as given;
+// `realpathSync` would name the first missing part (`lstat '<dir>'`).
+#[test]
+fn names_the_whole_missing_skill_folder_as_the_async_realpath_does() {
+    let tooling = make_temp_dir();
+    let missing = join(&[&tooling, "absent", "skill"]);
+    let ctx = quiet_ctx(&tooling, process_env());
+    let agent = claude_live_agent(&ctx, options(&missing, None));
+    let signal = AbortController::new().signal;
+    let error = agent(&live_run(&[], false), &signal).expect_err("no skill");
+    assert_eq!(
+        error.message,
+        format!(
+            "the installed code-explainer skill is missing: ENOENT: no such file or directory, realpath '{missing}'. Run `xpl skill install`, or pass `xpl live --skill-dir <folder>`."
+        )
+    );
 }

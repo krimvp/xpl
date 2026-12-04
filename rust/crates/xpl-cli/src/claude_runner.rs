@@ -21,11 +21,12 @@ use xpl_core::util::{js_number_to_string, js_slice, js_string, js_trim, json_quo
 use crate::commands::update::{mkdtemp, tmpdir};
 use crate::context::{AbortSignal, Ctx};
 use crate::errors::{CliError, CliResult};
-use crate::fsutil::realpath;
 use crate::job_process::{read_job_process, terminate_job_process, JobCleanup, JobProcess};
 use crate::jobs::{JobRunner, Progress, Started};
 use crate::live::{LiveAgent, LiveRun};
 use crate::node_path::{dirname, join, resolve};
+// claude-runner.ts calls `realpath` of node:fs/promises: its error names the whole path as given.
+use crate::pr_checkout::native_realpath as realpath;
 use crate::setup::{default_skill_dir, verify_skill};
 
 /// The first argument that makes this binary the launcher.
