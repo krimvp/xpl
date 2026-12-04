@@ -656,7 +656,7 @@ rules.
   `None`; a `label` or `summary` that is truthy but no text reads as JavaScript prints it; a node's `role`,
   `tech`, `opens` or `summary` of the wrong type is left out.
 - **`Representation` answers "which box of this view draws this element".** `Representation::new(&model,
-  &include)` keeps one memo; ask it for every element of one view. `repr(x, &include, &model)` is
+&include)` keeps one memo; ask it for every element of one view. `repr(x, &include, &model)` is
   TypeScript's function and builds a new one per call: do not call it in a loop over references.
 - **View edits return `Cow<Value>`**: `expand_stub`, `drill_in`, `collapse`. `Cow::Borrowed` is "TypeScript
   returned the view it was given" (the viewer compares by identity). `default_include(root, depth, &model)`
@@ -719,7 +719,7 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
 - **Options are structs with `Default`**: `FocusOptions { derived_edges }` (from `derived_edge_map(&graph)`;
   pass it whenever a view's graph is at hand, or every derived edge rescans the index's references),
   `ReferencedFilesOptions { stubs }`, `PruneOptions { files, explainer, both_ends }`. `related_files(ids,
-  &model, extra_focus)` takes TypeScript's optional third argument as a slice (`&[]` for none).
+&model, extra_focus)` takes TypeScript's optional third argument as a slice (`&[]` for none).
 - **`prune_index` takes the `IndexModel`** and returns `PruneResult { index: Cow<SymbolIndex>, .. }`:
   `Cow::Borrowed` is "nothing to drop, the input itself". Serialise `result.index` as it is: its keys are the
   indexer's, with `pruned` last.
@@ -811,19 +811,19 @@ What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
   script text with `serialize_bundle`. Read one with `fsutil::parse_json(text, ..)` and then
   `parse_bundle_value`: `parse_bundle(text)` gives serde's message for text that is not JSON.
 - **Readiness:** `check_readiness(&explainer, &index_model, &texts, &ReadinessOptions { scope,
-  source_warning, decision_note, require_review })` returns `Result<ReadinessReport, Error>`; `Err` is what
+source_warning, decision_note, require_review })` returns `Result<ReadinessReport, Error>`; `Err` is what
   TypeScript throws. `workspace_readiness(env, &loaded, note, require_review)` is the CLI's adapter: it
   returns `WorkspaceReadiness { ws, explainer, drift, report }`, `explainer` with fresh anchors. An empty
   `--note` counts as none. `describe_readiness(&report)` is the text.
 - **Bundle data:** `collect_files(&CollectOptions { choice, boundary_max, .. CollectOptions::new(root,
-  &model, texts, &explainer) })` (`new` holds TypeScript's defaults: measured, with stubs) and
+&model, texts, &explainer) })` (`new` holds TypeScript's defaults: measured, with stubs) and
   `embed_index(&EmbedOptions { .. })` return `Result`. `embed_index` borrows the index when nothing is
   pruned (`Cow`). `collect_base_files` reads `loaded.explainer` in bundle.ts and the fresh one in
   stage.ts and guide-library.ts: keep each caller's choice. `Drift`, `Boundary`, `ChangedSelection` and
   `EmbeddedCount` serialise to the objects `--json` prints.
 - **The library:** `local_guide_catalog(env)` returns `LocalGuideCatalog { guides, errors }`, which
   serialises to the `/api/guides` and `xpl guides --json` objects. `guide_snapshot(env, &loaded,
-  &SnapshotOptions { draft, choice, index_choice, boundary_max, note, require_review })` returns the
+&SnapshotOptions { draft, choice, index_choice, boundary_max, note, require_review })` returns the
   snapshot or the `CliError` with `readiness` in its extra fields. `LIBRARY_MAX_GUIDES` and
   `LIBRARY_MAX_BYTES` are `usize`; count a snapshot's bytes with `json_stringify(..).len()`.
 - **Comparison with TypeScript.** `tests/differential_ready.rs` (xpl-cli) builds each guide's bundle the way
@@ -837,10 +837,10 @@ What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
 (draft-class, data, map, states) and `commands/draft.rs` do the same:
 
 - **The input is `DraftInput { explainer, model, texts, commits }`**, the answer a `Draft { kind, patch, notes,
-  entry }`. `Err` is what TypeScript throws (a `null` view, `draftPath` with no entries); the command prints its
+entry }`. `Err` is what TypeScript throws (a `null` view, `draftPath` with no entries); the command prints its
   message.
 - **Anchors are `AnchorInput` while they are worked on**, and `anchor_value` writes them (`file, symbol, at,
-  span, role`, the keys that are set). Tour steps come from `tour_step`, new ids from `FreeIds`, notes from
+span, role`, the keys that are set). Tour steps come from `tour_step`, new ids from `FreeIds`, notes from
   `note`, `todo` and `tick`: they hold the texts TypeScript prints.
 - **Comparison with TypeScript.** `tests/golden/draft.mts` records the calls and answers per corpus, and
   `tests/draft_golden.rs` replays them and compares the printed patches as text.
@@ -874,7 +874,7 @@ default features (no gzip), with `rustls` (ring) and `platform-verifier`. The re
 - **A guide is changed under its lock.** `with_locked_explainer(ctx, name, |loaded, save| ..)` takes the file
   lock of apply.ts, loads the guide and hands over `save`, which writes `explainer_file(&next)` atomically.
   Write a guide no other way, or two writers can lose an edit that TypeScript keeps. `read_patch(ctx, source,
-  arg)` reads a patch file or `-` as apply.ts does.
+arg)` reads a patch file or `-` as apply.ts does.
 - **The request store is changed only by `import_requests`, `append_request`, `record_outcomes` and
   `record_answer`.** Each takes the repository lock, reads the store, merges, checks and writes it atomically.
   `read_requests(root)` returns the requests and the error TypeScript would throw, without throwing.
@@ -882,10 +882,10 @@ default features (no gzip), with `rustls` (ring) and `platform-verifier`. The re
   `&mut dyn FnMut() -> CliResult<()>`; an `Err` is a throw. A test that spies on `fs.promises.rename` in
   TypeScript passes a failing hook instead; where no hook reaches the spied call, the test stays ignored.
 - **Revisions.** `select_revision(ctx, name, ids, include, service_job)` and `continue_revision(ctx, name,
-  run_id, RevisionAction { proposal, decisions, accept, review_token, assert_current, service_job })` return
+run_id, RevisionAction { proposal, decisions, accept, review_token, assert_current, service_job })` return
   `RevisionReview { data, issues, readiness }`; `data` is the JSON revise.ts prints. A service job passes its
   id and the guard that throws once the job is no longer current (`AssertCurrent`). `revision_status(ctx,
-  run_id)` is the status of a run, or `None`.
+run_id)` is the status of a run, or `None`.
 - **Answers.** `select_answer(ctx, name, request_id)` returns the `AnswerInput` the answer job reads
   (`to_value()` is its JSON), and `answer_context_reason` says why a stored answer no longer fits its guide.
 - **Time and ids.** `iso_now()`, `iso_string(millis)` and `random_uuid()` give `Date.toISOString` and
