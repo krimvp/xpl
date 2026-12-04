@@ -1,0 +1,10 @@
+{
+"name":"rs-jobrunner",
+"root":"/home/user/xpl-wt/clid/fixtures/rs-jobrunner",
+"index":"/home/user/xpl-wt/clid/rust/crates/xpl-core/tests/golden/rs-jobrunner.index.json",
+"big":false,
+"control":[
+{"file":".gitignore","start":1,"end":4,"value":[]}
+],
+"outside":{"codeFiles":["src/bus.rs","src/config.rs","src/lib.rs","src/main.rs","src/metrics.rs","src/queue.rs","src/runner.rs","src/worker.rs"],"ownModules":[],"findOutsideSystems":{"value":[]},"findOutsideSystems6":{"value":[]},"isLibrary":false,"declaredLibrary":false,"workspaceParents":[],"readmeUsage":[{"file":"README.md","usage":null}],"declaredEntry":[{"keys":["bin"],"value":null},{"keys":["exports","main"],"value":null},{"keys":["bin","[project.scripts]","exports","main"],"value":null},{"keys":["[project.scripts]"],"value":null}],"imports":[{"file":"README.md","family":"js","imports":[]}]}
+}

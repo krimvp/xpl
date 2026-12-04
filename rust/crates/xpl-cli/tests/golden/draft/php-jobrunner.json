@@ -1,0 +1,10 @@
+{
+"name":"php-jobrunner",
+"root":"/home/user/xpl-wt/clid/fixtures/php-jobrunner",
+"index":"/home/user/xpl-wt/clid/rust/crates/xpl-core/tests/golden/php-jobrunner.index.json",
+"big":false,
+"control":[
+{"file":"README.md","start":1,"end":4,"value":[]}
+],
+"outside":{"codeFiles":["src/Jobrunner/Job.php","src/Jobrunner/Queue.php","src/Jobrunner/Runner.php"],"ownModules":[],"findOutsideSystems":{"value":[]},"findOutsideSystems6":{"value":[]},"isLibrary":false,"declaredLibrary":false,"workspaceParents":[],"readmeUsage":[{"file":"README.md","usage":null}],"declaredEntry":[{"keys":["bin"],"value":null},{"keys":["exports","main"],"value":null},{"keys":["bin","[project.scripts]","exports","main"],"value":null},{"keys":["[project.scripts]"],"value":null}],"imports":[{"file":"README.md","family":"js","imports":[]}]}
+}
