@@ -437,6 +437,21 @@ pub fn indexed_copy(name: &str) -> String {
     dir
 }
 
+/// [`indexed_copy`] that keeps the guides the fixture commits (`.explainer/*.explainer.json`).
+pub fn indexed_copy_with_guides(name: &str) -> String {
+    let dir = copy_fixture(name);
+    let guides = join(&[&fixtures_dir(), name, ".explainer"]);
+    for entry in fs::read_dir(guides).into_iter().flatten().flatten() {
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if file.ends_with(".explainer.json") {
+            let text = fs::read_to_string(entry.path()).expect("a guide");
+            write_file(&dir, &format!(".explainer/{file}"), &text);
+        }
+    }
+    index_dir(&dir);
+    dir
+}
+
 /// The names of the index files of `dir` (`index-*.json` in `.explainer/`), sorted.
 pub fn index_files(dir: &str) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(join(&[dir, ".explainer"]))
