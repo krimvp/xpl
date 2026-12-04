@@ -45,11 +45,21 @@ export function fastHashingMatchesCore(): boolean {
 export class FileHasher {
   private readonly fast = fastHashingMatchesCore();
 
+  // Symbols often share their lines: each of 2000 JSON keys on one long line would hash that line again.
+  private readonly hashes = new Map<string, Hash>();
+
   /** `lines` = `splitLines(text)`. */
   constructor(private readonly lines: readonly string[]) {}
 
   /** `hashText(sliceLines(text, range))`: the hash of the full lines `startLine..endLine` (1-based). */
   hashRange(range: Pick<Range, "startLine" | "endLine">): Hash {
+    const key = `${range.startLine}:${range.endLine}`;
+    let hash = this.hashes.get(key);
+    if (hash === undefined) this.hashes.set(key, (hash = this.hashUncached(range)));
+    return hash;
+  }
+
+  private hashUncached(range: Pick<Range, "startLine" | "endLine">): Hash {
     if (!this.fast) return hashText(sliceLineArray(this.lines, range));
     const from = Math.max(1, range.startLine);
     const to = Math.min(this.lines.length, range.endLine);
