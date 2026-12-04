@@ -664,3 +664,46 @@ rules.
 - **Ids are the test.** Edge ids (`edge:<kind>:<from>-><to>`), ghost ids and stub ids are compared with
   TypeScript character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
   prints one can rely on that.
+
+### 23. A command gets the repository and the index from `repo.rs`
+
+`outline`, `show`, `refs` and `search` are the pattern for every command that reads code.
+
+```rust
+pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
+    let ws = open_workspace(ctx, OpenOptions::default())?;       // openWorkspace(ctx)
+    let target = resolve_target(&ws.model, args.positional(0).unwrap_or_default())?;
+    let text = ws.texts().lines("src/a.ts");                      // ws.texts.lines(file)
+    ...
+}
+```
+
+- **`open_workspace(env, OpenOptions { .. })`** is `openWorkspace(env, opts)`: it picks the index file
+  (`--index`, the guide's own, the one of the current commit id, the newest), checks it against the working
+  tree and warns, in the words and the order of TypeScript. `OpenOptions::default()` is `{}`; set the fields
+  TypeScript sets (`explainer`, `require_fresh_index`, `skip_freshness_check`, `defer_stale_warning`,
+  `skip_explainer_index`, `tree`).
+- **`Workspace`** has `root`, `index_file`, `index_rel`, `stale`, and `model: Arc<IndexModel>`. Pass
+  `&ws.model` to core; `ws.index()` is `ws.index` and `ws.texts()` is `ws.texts`, the `TextCache` of the
+  working tree (Decision 21). `ws.tree` is the `WorkingTree`: `commit()` and `file_hashes()` are computed
+  once and return `CliResult`, because they run git and read files.
+- **An index file is read typed**, once per process and file state (`load_index_file`, a cache of six).
+  One answer differs from TypeScript: a file with the right `schema` whose `files`, `symbols` or `refs` are
+  missing or of another type is refused with "is not a complete xpl symbol index (...)". TypeScript reads it
+  as it is and fails later with a `TypeError`, or prints `undefined`.
+- **Guides**: `load_explainer(env, name)` returns a `LoadedExplainer` (`abs`, `rel`, `name`, `explainer`);
+  `load_read_explainer(ctx, name, command)` is the one for a command whose guide argument is optional.
+- **Targets**: `resolve_target(&model, input)` returns `Target::{Repo, Dir, File, Symbol}`, which borrow the
+  file and the symbol from the model; `resolve_target_of` takes the symbol kinds a command accepts.
+  `describe_target` is the header line of `show`.
+- **Words**: `format.rs` has `plural`, `plural_many`, `with_article`, `range_text`, `lines_text`,
+  `list_text`, `truncate`, `format_bytes`. `head_units(text, n)` cuts at UTF-16 units and, like Node's
+  output, turns half a surrogate pair into U+FFFD.
+- **Git**: `git.rs` runs `git` with the arguments of `git.ts`, as a list, never through a shell.
+  `capture_index_inputs` (indexer) and `scip_artifact_provider` are signatures that return an error until
+  the index build is ported; `staleness_of` reaches the first one only while a watch service is running.
+- **Tests** start from an index the TypeScript CLI builds until `xpl index` is ported:
+  `common::indexed_copy(fixture)`, `index_dir(dir)`, `build_index(dir, more)`; `xpl_ts(dir, argv)` runs any
+  command that is not ported yet. `build_index` is the one place to change when the index build lands.
+  `tests/differential_commands.rs` compares the two binaries on command lines it derives from each index:
+  add the command lines of a new read-only command there (`XPL_DIFF_ONLY=ts-jobrunner` runs one directory).

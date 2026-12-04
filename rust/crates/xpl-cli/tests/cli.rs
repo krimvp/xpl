@@ -1,13 +1,14 @@
 //! Port of `packages/cli/test/cli.test.ts`.
 //!
-//! Four tests need a command that is not ported yet and are `#[ignore]`d with its name: take the attribute
-//! away when the command is there.
+//! One test needs a command that is not ported yet and is `#[ignore]`d with its name: take the attribute
+//! away when the command is there. (Three more were: `xpl outline` is ported, and their index is built by
+//! `common::indexed_copy` until `xpl index` is.)
 
 mod common;
 
 use std::sync::LazyLock;
 
-use common::{indexed_fixture, invoke, make_temp_dir, xpl, InvokeOptions};
+use common::{indexed_copy, invoke, make_temp_dir, xpl, InvokeOptions};
 use regex::Regex;
 use serde_json::Value;
 use xpl_cli::cli::{commands, on_big_stack};
@@ -330,8 +331,8 @@ fn usage_errors_missing_argument_unknown_option_bad_value_extra_argument() {
 }
 
 /// In TypeScript this is one more step of the test above. It is the only one the command itself answers.
+// (port/clia) `xpl outline` is ported: no `#[ignore]`
 #[test]
-#[ignore = "until `xpl outline` is ported"]
 fn usage_errors_a_bad_value_of_an_option() {
     let bad = run(&["outline", "--depth", "abc"]);
     assert_eq!(bad.code, 2);
@@ -355,8 +356,8 @@ fn usage_errors_are_json_with_json() {
         .is_some_and(|u| u.contains("xpl show")));
 }
 
+// (port/clia) `xpl outline` is ported: no `#[ignore]`
 #[test]
-#[ignore = "until `xpl outline` is ported"]
 fn commands_without_an_index_say_how_to_build_one() {
     let empty = make_temp_dir();
     let result = xpl(&empty, &["outline"]);
@@ -365,10 +366,11 @@ fn commands_without_an_index_say_how_to_build_one() {
     assert!(result.err.contains("xpl index"));
 }
 
-static INDEXED: LazyLock<String> = LazyLock::new(|| indexed_fixture("ts-jobrunner"));
+// (port/clia) `xpl outline` is ported: no `#[ignore]`. The index is built by the TypeScript CLI until
+// `xpl index` is ported; then this is `indexed_fixture` again.
+static INDEXED: LazyLock<String> = LazyLock::new(|| indexed_copy("ts-jobrunner"));
 
 #[test]
-#[ignore = "until `xpl index` and `xpl outline` are ported"]
 fn global_options_work_before_and_after_the_command() {
     let dir = INDEXED.as_str();
     let at_root = |argv: &[&str]| {

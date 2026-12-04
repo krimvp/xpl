@@ -335,3 +335,155 @@ pub fn strings(value: &Value) -> Vec<&str> {
         .map(|items| items.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default()
 }
+
+// ─── Added with outline, show, refs and search: the TypeScript CLI, and fixtures it indexes ─────────
+//
+// Until `xpl index` is ported, the index a test starts from is built by the TypeScript CLI ([`build_index`]).
+// Commands that are not ported yet and that a test needs for its starting state run there too ([`xpl_ts`]).
+// When a command is ported, replace its `xpl_ts(` by `xpl(`; for the index that is the one line in
+// [`build_index`], and then [`indexed_copy`] is [`indexed_fixture`].
+
+/// The TypeScript CLI (`xpl.mjs`), or why there is none: `packages/cli/dist/xpl.mjs` of this checkout
+/// (`npm run build` makes it), or the file `XPL_TS_CLI` names.
+pub fn typescript_cli() -> Result<String, String> {
+    let node = Command::new("node").arg("--version").output();
+    if !node.is_ok_and(|output| output.status.success()) {
+        return Err("`node` is not installed".to_string());
+    }
+    let built = join(&[&repo_root(), "packages/cli/dist/xpl.mjs"]);
+    let candidates = [
+        std::env::var("XPL_TS_CLI").ok(),
+        Some(built.clone()),
+        // a git worktree has no build of its own: the main checkout of the machine the port is made on
+        Some("/home/user/xpl/packages/cli/dist/xpl.mjs".to_string()),
+    ];
+    candidates
+        .into_iter()
+        .flatten()
+        .find(|path| Path::new(path).is_file())
+        .ok_or_else(|| {
+            format!(
+                "no TypeScript CLI at {built}: run `npm run build`, or set XPL_TS_CLI=<xpl.mjs>"
+            )
+        })
+}
+
+/// `xpl <argv>` run by the TypeScript CLI in `root`, for a command that is not ported yet. Panics when
+/// there is no TypeScript CLI. The output is as [`xpl`] gives it: without the final line break.
+pub fn xpl_ts(root: &str, argv: &[&str]) -> Invocation {
+    xpl_ts_with(root, argv, None)
+}
+
+/// [`xpl_ts`] with text on stdin.
+pub fn xpl_ts_with(root: &str, argv: &[&str], stdin: Option<&str>) -> Invocation {
+    use std::io::Write;
+    use std::process::Stdio;
+    let script = typescript_cli().unwrap_or_else(|why| {
+        panic!("this test needs the TypeScript CLI until every command it runs is ported: {why}")
+    });
+    let mut child = Command::new("node")
+        .arg(script)
+        .args(argv)
+        .current_dir(root)
+        .env_remove("XPL_DEBUG")
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("node runs");
+    if let Some(text) = stdin {
+        let mut pipe = child.stdin.take().expect("a pipe to the command");
+        pipe.write_all(text.as_bytes()).expect("the input is taken");
+    }
+    let output = child.wait_with_output().expect("the command ends");
+    let text = |bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        text.strip_suffix('\n').unwrap_or(&text).to_string()
+    };
+    Invocation {
+        code: output.status.code().unwrap_or(-1),
+        out: text(&output.stdout),
+        err: text(&output.stderr),
+    }
+}
+
+/// `xpl index --precise off <more>` in `dir`.
+pub fn build_index(dir: &str, more: &[&str]) -> Invocation {
+    let mut argv = vec!["index", "--precise", "off"];
+    argv.extend_from_slice(more);
+    // The one line to change when `xpl index` is ported: `xpl(dir, &argv)`.
+    xpl_ts(dir, &argv)
+}
+
+/// [`build_index`], which must succeed.
+pub fn index_dir(dir: &str) {
+    let result = build_index(dir, &[]);
+    assert_eq!(
+        result.code, 0,
+        "xpl index failed: {}\n{}",
+        result.err, result.out
+    );
+}
+
+/// [`indexed_fixture`] with the index built by [`build_index`]: a fresh, indexed copy of a fixture. Build it
+/// once per test file (a `LazyLock<String>`), and let tests that change files [`clone_dir`] it.
+pub fn indexed_copy(name: &str) -> String {
+    let dir = copy_fixture(name);
+    index_dir(&dir);
+    dir
+}
+
+/// [`indexed_copy`] that keeps the guides the fixture commits (`.explainer/*.explainer.json`).
+pub fn indexed_copy_with_guides(name: &str) -> String {
+    let dir = copy_fixture(name);
+    let guides = join(&[&fixtures_dir(), name, ".explainer"]);
+    for entry in fs::read_dir(guides).into_iter().flatten().flatten() {
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if file.ends_with(".explainer.json") {
+            let text = fs::read_to_string(entry.path()).expect("a guide");
+            write_file(&dir, &format!(".explainer/{file}"), &text);
+        }
+    }
+    index_dir(&dir);
+    dir
+}
+
+/// The names of the index files of `dir` (`index-*.json` in `.explainer/`), sorted.
+pub fn index_files(dir: &str) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(join(&[dir, ".explainer"]))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .filter(|name| name.starts_with("index-") && name.ends_with(".json"))
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// `fullIndex`: the whole index of an indexed directory, as `xpl index` wrote it.
+pub fn full_index(dir: &str) -> xpl_core::SymbolIndex {
+    let names = index_files(dir);
+    let name = names.first().expect("an index file");
+    serde_json::from_str(&read_file(dir, &format!(".explainer/{name}"))).expect("a symbol index")
+}
+
+/// `expect(text).toMatch(/pattern/)`: write the pattern as JavaScript has it, with `(?m)` for the `m` flag.
+pub fn is_match(text: &str, pattern: &str) -> bool {
+    regex::Regex::new(pattern)
+        .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        .is_match(text)
+}
+
+/// `text.split("\n")`.
+pub fn lines(text: &str) -> Vec<&str> {
+    text.split('\n').collect()
+}
+
+// ─── End of what was added with outline, show, refs and search ──────────────────────────────────
