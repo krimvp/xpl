@@ -8,3 +8,6 @@ outside/
 xpl.focus.json
 xpl.validate.json
 xpl.lint.json
+# Added with apply.rs and user_edits.rs
+apply.all.json
+xpl.apply.json

@@ -7664,3 +7664,583 @@ afterAll(() => flush(${JSON.stringify(calls)}));`,
   }
 }
 
+// ─── Added with apply.rs and user_edits.rs ──────────────────────────────────────────────────────
+//
+// apply.cases.json   calls      every call of applyPatch that the unit tests of the packages make (core, cli,
+//                               viewer), recorded by running them with the function wrapped: the explainer,
+//                               the patch, the index, the actor, the texts it read, and the result
+//                    userEdits  every call of applyUserEdits, the same way
+// <name>.apply.json  the committed explainers over their index: patches of every kind, by both actors, on the
+//                    explainer as it is and on explainers changed one field at a time
+// user-edits.cases.json  makeUserEdit, makeGraphEdits and applyUserEdits on the committed explainers of the
+//                    fixtures: edits of every collection, edits forged at the trust boundary, graph actions
+//
+// An explainer is carried as the changes from an earlier one (`changes()` above), and a result's explainer as the
+// changes from the explainer it was given. A result is `{ ok, ex: changes, issues, changed }` or `{ throws }`.
+
+/** Every call the unit tests of the packages make to applyPatch and applyUserEdits, in a stable order. */
+async function recordApplyCalls(): Promise<{ apply: any[]; edits: any[] }> {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const dir = mkdtempSync(join(tmpdir(), "xpl-apply-"));
+  try {
+    writeFileSync(
+      join(dir, "setup.ts"),
+      `import { vi, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const { repo } = vi.hoisted(() => ({ repo: process.env.XPL_REPO! }));
+async function tools() {
+  const anchors: any = await import(repo + "/packages/core/src/anchors.ts");
+  const im: any = await import(repo + "/packages/core/src/index-model.ts");
+  return { anchors, im };
+}
+function recorder(anchors: any, getText: any) {
+  const cache = anchors.toTextCache(getText);
+  const texts: Record<string, string | null> = {};
+  const at: Record<string, string | null> = {};
+  const read = cache.getText, readAt = cache.getTextAt;
+  const recorded = new anchors.TextCache(
+    (file: string) => { const text = read(file); texts[file] = text ?? null; return text; },
+    readAt === undefined ? undefined : (commit: string, file: string) => { const text = readAt(commit, file); at[commit + "\\0" + file] = text ?? null; return text; },
+  );
+  return { recorded, texts, at: () => (readAt === undefined ? null : at) };
+}
+function where() {
+  const state = expect.getState();
+  return { file: (state.testPath ?? "").slice(repo.length + 1), test: state.currentTestName ?? null };
+}
+const plain = (value: any) => { const text = JSON.stringify(value); return text === undefined ? null : JSON.parse(text); };
+function indexOf(im: any, index: any) {
+  const raw = im.asIndexModel(index).index;
+  return { ...raw, root: "" };
+}
+vi.mock(process.env.XPL_REPO + "/packages/core/src/apply.ts", async (importOriginal) => {
+  const orig: any = await importOriginal();
+  const { anchors, im } = await tools();
+  return {
+    ...orig,
+    applyPatch(explainer: any, patch: any, index: any, getText: any, opts: any) {
+      const r = recorder(anchors, getText);
+      const call: any = { ...where(), explainer: plain(explainer), patch: patch === undefined ? { undefined: true } : plain(patch), index: indexOf(im, index), actor: opts?.actor ?? null };
+      let result: any;
+      try {
+        result = orig.applyPatch(explainer, patch, index, r.recorded, opts);
+      } catch (error) {
+        appendFileSync(process.env.XPL_APPLY_CALLS!, JSON.stringify({ kind: "apply", ...call, texts: r.texts, at: r.at(), result: { throws: (error as Error).message } }) + "\\n");
+        throw error;
+      }
+      appendFileSync(process.env.XPL_APPLY_CALLS!, JSON.stringify({ kind: "apply", ...call, texts: r.texts, at: r.at(), result: { ok: result.ok, explainer: plain(result.explainer), issues: result.issues, changed: result.changed } }) + "\\n");
+      return result;
+    },
+  };
+});
+vi.mock(process.env.XPL_REPO + "/packages/core/src/user-edits.ts", async (importOriginal) => {
+  const orig: any = await importOriginal();
+  const { anchors, im } = await tools();
+  return {
+    ...orig,
+    applyUserEdits(explainer: any, input: any, index: any, getText: any) {
+      const r = recorder(anchors, getText);
+      const call: any = { ...where(), explainer: plain(explainer), input: input === undefined ? { undefined: true } : plain(input), index: indexOf(im, index) };
+      let result: any;
+      try {
+        result = orig.applyUserEdits(explainer, input, index, r.recorded);
+      } catch (error) {
+        appendFileSync(process.env.XPL_APPLY_CALLS!, JSON.stringify({ kind: "edits", ...call, texts: r.texts, at: r.at(), result: { throws: (error as Error).message, conflict: (error as any).conflict ?? null } }) + "\\n");
+        throw error;
+      }
+      appendFileSync(process.env.XPL_APPLY_CALLS!, JSON.stringify({ kind: "edits", ...call, texts: r.texts, at: r.at(), result: { explainer: plain(result.explainer), inverse: plain(result.inverse) } }) + "\\n");
+      return result;
+    },
+  };
+});
+`,
+    );
+    writeFileSync(
+      join(dir, "vitest.config.mjs"),
+      `export default { test: { root: process.env.XPL_REPO, include: ["packages/{core,cli,viewer}/test/**/*.test.{ts,tsx}"], exclude: ["**/node_modules/**", "**/dist/**", "**/e2e/**"], setupFiles: [${json(join(dir, "setup.ts"))}], environment: "node", testTimeout: 180000, hookTimeout: 180000 } };\n`,
+    );
+    const calls = join(dir, "calls.jsonl");
+    writeFileSync(calls, "");
+    try {
+      execFileSync("npx", ["vitest", "run", "--config", join(dir, "vitest.config.mjs")], {
+        cwd: repo,
+        env: { ...process.env, XPL_REPO: repo, XPL_APPLY_CALLS: calls },
+        stdio: ["ignore", "ignore", "inherit"],
+        maxBuffer: 1 << 30,
+      });
+    } catch {
+      // a test that fails here (a slow machine, a missing tool) only takes its own calls away
+      console.error("apply.cases.json: some unit tests failed while recording; their calls are kept as recorded");
+    }
+    const lines = readFileSync(calls, "utf8").split("\n").filter((line) => line !== "");
+    const byFile = new Map<string, any[]>();
+    // the test files run side by side: each file's calls are in order, the files are not
+    for (const line of lines) {
+      const call = JSON.parse(line);
+      byFile.set(call.file, [...(byFile.get(call.file) ?? []), call]);
+    }
+    const all = [...byFile.keys()].sort().flatMap((file) => byFile.get(file)!);
+    return { apply: all.filter((c) => c.kind === "apply"), edits: all.filter((c) => c.kind === "edits") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * A result of applyPatch as a golden file carries it: the explainer as changes from the one given, long values as
+ * their hash (`carry()`).
+ */
+function applyResult(given: unknown, result: any, issuesWhole = CARRY_WHOLE): unknown {
+  if (result.throws !== undefined) return { throws: result.throws };
+  const after = plain(result.explainer);
+  const ops = changes(given, after);
+  return {
+    ok: result.ok,
+    // a long list of changes is carried as the hash of the whole explainer
+    ex: json(ops).length <= CARRY_WHOLE ? ops : { digest: [1, digest(after)] },
+    issues: carry(result.issues, issuesWhole),
+    changed: result.changed,
+  };
+}
+
+const plain = (value: unknown): any => {
+  const text = JSON.stringify(value);
+  return text === undefined ? null : JSON.parse(text);
+};
+
+/** Writes recorded calls: the explainers as changes from an earlier call, indexes and texts numbered. */
+function writeApplyCalls(name: string, applies: any[], edits: any[]): void {
+  // an index larger than this (xpl's own) is left out with its calls
+  const MAX_INDEX = 2_000_000;
+  const indexes: string[] = [];
+  const texts: string[] = [];
+  const textNo = (text: string | null): number | null => {
+    if (text === null) return null;
+    let n = texts.indexOf(text);
+    if (n === -1) n = texts.push(text) - 1;
+    return n;
+  };
+  const numbered = (read: Record<string, string | null> | null) =>
+    read === null ? null : Object.fromEntries(Object.entries(read).map(([file, text]) => [file, textNo(text)]));
+  const pack = (all: any[]) => {
+    const list = all.filter((call) => json(call.index).length <= MAX_INDEX);
+    return list.map((call, n) => {
+      const index = json(call.index);
+      if (!indexes.includes(index)) indexes.push(index);
+      // the shortest way to write the explainer: whole, or as changes from one of the five calls before it
+      let base = -1;
+      let explainer: unknown = call.explainer;
+      for (let back = Math.max(0, n - 5); back < n; back++) {
+        if (list[back].file !== call.file) continue;
+        const ops = changes(list[back].explainer, call.explainer);
+        if (json(ops).length < json(explainer).length) [base, explainer] = [back, ops];
+      }
+      return { call, base, explainer, index: indexes.indexOf(index) };
+    });
+  };
+  const calls = pack(applies);
+  const userEdits = pack(edits);
+  write(name, {
+    indexes: indexes.map((index) => JSON.parse(index)),
+    texts,
+    // [test file, test name, base call or -1, explainer or its changes from the base, patch, index, actor, texts
+    //  read (file -> number in texts, or null), texts of other commits read (commit\0file -> number) or null,
+    //  result]
+    calls: calls.map(({ call, base, explainer, index }) => [
+      call.file,
+      call.test,
+      base,
+      explainer,
+      call.patch,
+      index,
+      call.actor,
+      numbered(call.texts),
+      numbered(call.at),
+      applyResult(call.explainer, call.result),
+    ]),
+    // [test file, test name, base call or -1, explainer or its changes, edits, index, texts, texts at, result:
+    //  { ex: changes, inverse } or { throws, conflict }]
+    userEdits: userEdits.map(({ call, base, explainer, index }) => [
+      call.file,
+      call.test,
+      base,
+      explainer,
+      call.input,
+      index,
+      numbered(call.texts),
+      numbered(call.at),
+      call.result.throws !== undefined
+        ? call.result
+        : { ex: changes(call.explainer, call.result.explainer), inverse: call.result.inverse },
+    ]),
+  });
+}
+
+{
+  const recorded = await recordApplyCalls();
+  // apply.all.json: every call (git ignores it); apply.cases.json: every call of core's tests, and twelve of
+  // each other test file
+  writeApplyCalls("apply.all.json", recorded.apply, recorded.edits);
+  const files = [...new Set(recorded.apply.map((call) => call.file))];
+  const some = files.flatMap((file) => {
+    const own = recorded.apply.filter((call) => call.file === file);
+    return file.startsWith("packages/core/") ? own : sample(own, 12);
+  });
+  writeApplyCalls("apply.cases.json", some, recorded.edits);
+}
+
+/**
+ * The patches tried on a committed explainer: every element sent back as it is, with a field changed, cleared,
+ * of the wrong type or unknown, removed; new elements of every kind; user-locked fields; ids twice; anchors that
+ * cannot be built; step and include edits; a review. `[patch, actor]` pairs.
+ */
+function applyPatchesOf(ex: any, m: any, readers: Record<string, (file: string) => string | undefined>, perList: number): [unknown, string][] {
+  const out: [unknown, string][] = [[{}, "llm"], [{}, "user"]];
+  const both = (patch: unknown) => out.push([patch, "llm"], [patch, "user"]);
+  const lists = ["nodes", "edges", "concepts", "views", "tours"] as const;
+  const wrong = (v: unknown): unknown =>
+    typeof v === "string" ? 5 : typeof v === "number" ? "1" : typeof v === "boolean" ? "true" : Array.isArray(v) ? {} : v === null ? "x" : [];
+  for (const list of lists) {
+    const items: any[] = sample((ex[list] ?? []).filter((e: any) => typeof e?.id === "string"), perList);
+    for (const e of items) {
+      both({ [list]: [e] });
+      both({ [list]: [{ id: e.id, ...(list === "views" || list === "tours" ? { title: "Changed" } : { summary: "Changed." }) }] });
+      both({ remove: [e.id] });
+      out.push([{ [list]: [{ id: e.id, zzUnknown: 1 }] }, "llm"]);
+      for (const [key, value] of Object.entries(e)) {
+        if (key === "id") continue;
+        out.push([{ [list]: [{ id: e.id, [key]: null }] }, "llm"]);
+        out.push([{ [list]: [{ id: e.id, [key]: wrong(value) }] }, "user"]);
+      }
+      if (Array.isArray(e.anchors) && e.anchors.length > 0) {
+        // stored anchors sent back as inputs (with their hash), and with a stale hash
+        both({ [list]: [{ id: e.id, anchors: e.anchors.map(({ resolved, ...rest }: any) => rest) }] });
+        const { resolved, ...first } = e.anchors[0];
+        out.push([{ [list]: [{ id: e.id, anchors: [{ ...first, hash: "sha256-v2:000000000000" }] }] }, "llm"]);
+      }
+      if (list === "views" && Array.isArray(e.steps) && e.steps.length > 0) {
+        const step = e.steps[0];
+        both({ views: [{ id: e.id, stepsUpdate: [{ id: step.id, summary: "One step." }] }] });
+        out.push([{ views: [{ id: e.id, stepsUpdate: [{ id: `${step.id}zz`, label: "x" }] }] }, "llm"]);
+        out.push([{ views: [{ id: e.id, stepsUpdate: [{ id: step.id, summary: null, edge: null }, { id: step.id, label: "twice" }] }] }, "llm"]);
+        out.push([{ views: [{ id: e.id, steps: e.steps.slice(1) }] }, "llm"]);
+        out.push([{ remove: [step.id] }, "llm"]);
+        out.push([{ views: [{ id: e.id, stepsUpdate: [{ id: step.id, label: "x" }] }], remove: [step.id] }, "llm"]);
+      }
+      if (list === "views" && Array.isArray(e.include)) {
+        const fresh = (m.files ?? []).map((f: any) => `file:${f.path}`).find((id: string) => !e.include.includes(id));
+        both({ views: [{ id: e.id, includeAdd: [fresh ?? "file:zz.ts"], includeRemove: e.include.slice(0, 1) }] });
+        out.push([{ views: [{ id: e.id, includeRemove: ["file:zz-not-there.ts"] }] }, "llm"]);
+        out.push([{ views: [{ id: e.id, includeAdd: ["file:zz-not-there.ts"] }] }, "llm"]);
+        out.push([{ views: [{ id: e.id, includeAdd: e.include.slice(0, 1), includeRemove: e.include.slice(0, 1) }] }, "llm"]);
+      }
+      if (list === "tours" && Array.isArray(e.steps) && e.steps.length > 0) {
+        both({ tours: [{ id: e.id, stepsUpdate: [{ id: e.steps[0].id, note: "A note.", code: null }] }] });
+        out.push([{ tours: [{ id: e.id, stepsUpdate: [{ id: "zz-step", note: "x" }] }] }, "llm"]);
+      }
+    }
+  }
+  const files: any[] = m.files ?? [];
+  const symbols: any[] = (m.symbols ?? []).filter((s: any) => s.kind !== "module");
+  const file = files.find((f: any) => symbols.some((s) => s.file === f.path))?.path ?? files[0]?.path ?? "src/a.ts";
+  const symbol = symbols.find((s: any) => s.file === file);
+  const view = (ex.views ?? []).find((v: any) => typeof v?.id === "string")?.id ?? "view:zz";
+  // new elements of every kind
+  both({
+    nodes: [
+      { id: "grp:zz-new", label: "New", members: [`file:${file}`] },
+      { id: `file:${file}`, summary: "A file." },
+      ...(symbol ? [{ id: `sym:${file}#${symbol.path}`, summary: "A symbol.", anchors: [{ file, symbol: symbol.path, role: "definition" }] }] : []),
+    ],
+    edges: [{ id: `edge:calls:file:${file}->grp:zz-new`, summary: "x" }, { id: "edge:zz-new", from: `file:${file}`, to: "grp:zz-new", kind: "uses", label: "uses" }],
+    concepts: [{ id: "concept:zz-new", label: "New", related: ["grp:zz-new"] }],
+    views: [
+      { id: "view:zz-graph", type: "graph", title: "G", includeAdd: ["grp:zz-new", `file:${file}`] },
+      ...(symbol
+        ? [{ id: "view:zz-seq", type: "sequence", title: "S", participants: [`file:${file}`, "grp:zz-new"], steps: [{ id: "zz-seq:1", from: `file:${file}`, to: "grp:zz-new", label: "go", kind: "call", anchors: [{ file, symbol: symbol.path, role: "call-site" }] }] }]
+        : []),
+    ],
+    tours: [{ id: "tour:zz-new", title: "T", steps: [{ id: "s1", view: "view:zz-graph", focus: ["grp:zz-new"], note: "N" }] }],
+  });
+  // a failed element is assumed to exist where it is referenced; ids twice; upserted and removed
+  out.push([{ concepts: [{ id: "concept:zz-broken" }], tours: [{ id: "tour:zz", title: "x", steps: [{ id: "s1", view, focus: ["concept:zz-broken"] }] }] }, "llm"]);
+  out.push([{ concepts: [{ id: "concept:zz", label: "a" }, { id: "concept:zz", label: "b" }] }, "llm"]);
+  out.push([{ concepts: [{ id: "concept:zz", label: "a" }], remove: ["concept:zz", "concept:zz-missing"] }, "llm"]);
+  // anchors that cannot be built
+  out.push([
+    {
+      concepts: [
+        {
+          id: "concept:zz-anchors",
+          label: "x",
+          anchors: [
+            { file, symbol: "ZzNope", role: "definition" },
+            { file: "src/zz-nope.ts", role: "usage" },
+            ...(symbol ? [{ file, symbol: symbol.path, find: "zz-not-there", role: "usage" }, { file, symbol: symbol.path, span: { from: 0, to: 9999 }, role: "definition" }] : []),
+            { file, span: { from: 0, to: 0 }, role: "definition" },
+          ],
+        },
+      ],
+      edges: [{ id: "edge:zz-evidence", from: `file:${file}`, to: "repo", kind: "calls", label: "x", anchors: [{ file, symbol: "ZzNope", role: "call-site" }] }],
+    },
+    "llm",
+  ]);
+  // fields named like members of Object.prototype (`__proto__` is an own key only when JSON.parse makes it)
+  for (const key of ["constructor", "toString", "__proto__", "hasOwnProperty", "valueOf"]) {
+    for (const value of ['"boom"', "5", "null", "{}"]) {
+      const concept = (ex.concepts ?? []).find((c: any) => typeof c?.id === "string")?.id ?? "concept:zz";
+      out.push([JSON.parse(`{"concepts":[{"id":"${concept}",${JSON.stringify(key)}:${value}}]}`), "llm"]);
+    }
+    out.push([JSON.parse(`{"views":[{"id":"view:zz-proto","type":"graph","title":"T","include":["repo"],${JSON.stringify(key)}:"x"}]}`), "user"]);
+    out.push([JSON.parse(`{"scope":{${JSON.stringify(key)}:"x"}}`), "llm"]);
+  }
+  // the top of the patch
+  both({ title: "A new title", scope: { audience: "Everyone" } });
+  out.push([{ title: "", scope: { level: 1 }, node: [], change: {} }, "llm"]);
+  out.push([{ review: null }, "user"], [{ review: null }, "llm"]);
+  try {
+    const scope = { content: "all", source: "anchored" };
+    const fingerprint = core.reviewFingerprint(ex, m, new core.TextCache(readers.real!), scope);
+    const review = { reviewer: "golden", reviewedAt: "2026-01-01T00:00:00.000Z", scope, omissions: [], fingerprint };
+    out.push([{ review }, "user"], [{ review }, "llm"], [{ review: { ...review, fingerprint: { ...fingerprint, contentHash: "sha256-v2:000000000000" } } }, "user"]);
+  } catch {
+    // an explainer whose content cannot be fingerprinted gets no review patch
+  }
+  return out;
+}
+
+/** The stored explainer with its first element of each list owned by the user: by origin, or by userFields. */
+function lockedOf(ex: any): any[] {
+  const out: any[] = [];
+  for (const list of ["nodes", "edges", "concepts", "views", "tours"]) {
+    if (!Array.isArray(ex[list]) || ex[list].length === 0) continue;
+    for (const provenance of [
+      { origin: "user" },
+      { origin: "llm", commit: "c0", userFields: ["summary", "label", "title", "include", "steps", "anchors", "members"] },
+    ]) {
+      const copy = structuredClone(ex);
+      copy[list][0].provenance = provenance;
+      out.push(copy);
+    }
+  }
+  // what a hand-edited file can hold in place of a provenance and its userFields
+  for (const list of ["nodes", "concepts", "views", "tours"]) {
+    if (!Array.isArray(ex[list]) || ex[list].length === 0) continue;
+    const junk: unknown[] = [null, "x", 5, true, [], { origin: "llm", userFields: "summary" }, { origin: "static", userFields: 5 }, { origin: "llm", userFields: {} }, { origin: "llm", userFields: true }, { origin: "llm", userFields: null }, { origin: "llm", userFields: ["summary", 5, null, "summary"] }];
+    for (const provenance of junk) {
+      const copy = structuredClone(ex);
+      copy[list][0].provenance = provenance;
+      out.push(copy);
+    }
+  }
+  return out;
+}
+
+for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+  if (explainerPath === undefined) continue;
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  const text = readFileSync(join(repo, explainerPath), "utf8");
+  const explainer = JSON.parse(text);
+  const index = JSON.parse(indexText);
+  const m = new core.IndexModel(index);
+  const real: Record<string, string> = {};
+  for (const file of m.files as any[]) {
+    try {
+      const found = readFileSync(join(repo, root, file.path), "utf8");
+      if (core.hashText(found) === file.hash) real[file.path] = found;
+    } catch {
+      // not in this checkout
+    }
+  }
+  const READERS: Record<string, (file: string) => string | undefined> = {
+    real: (file) => real[file],
+    shifted: (file) => (real[file] === undefined ? undefined : SHIFT_LINE + real[file]),
+  };
+  const xpl = name === "xpl";
+  const run = (ex: any, patch: unknown, actor: string, reader: string) =>
+    applyResult(ex, safe(() => core.applyPatch(ex, patch, m, new core.TextCache(READERS[reader]!), { actor })), ISSUES_WHOLE);
+  const patches = applyPatchesOf(explainer, index, READERS, xpl ? 6 : 1000);
+  // the same patches on the explainer with its anchors drifted, a sample of them
+  const shifted = sample(patches, xpl ? 20 : 200);
+  const locked = lockedOf(explainer);
+  const lockPatches = (ex: any): [unknown, string][] =>
+    ["nodes", "edges", "concepts", "views", "tours"].flatMap((list) => {
+      const e = ex[list]?.[0];
+      if (!e) return [];
+      const touch = list === "views" || list === "tours" ? { title: "Changed" } : { summary: "Changed.", label: "Changed" };
+      return [
+        [{ [list]: [{ id: e.id, ...touch }] }, "llm"],
+        [{ [list]: [{ id: e.id, ...touch }] }, "user"],
+        [{ remove: [e.id] }, "llm"],
+        ...(Array.isArray(e.anchors) && e.anchors.length > 0 ? [[{ [list]: [{ id: e.id, anchors: e.anchors }] }, "llm"]] : []),
+        ...(Array.isArray(e.include) ? [[{ [list]: [{ id: e.id, include: e.include.slice(1), includeAdd: ["repo"] }] }, "llm"]] : []),
+      ] as [unknown, string][];
+    });
+  // the explainer changed one field at a time (junk a hand-edited file can hold), with a few patches each
+  const mutationPatches = (ex: any): [unknown, string][] => {
+    const firstOf = (list: string) => (Array.isArray(ex[list]) ? ex[list].find((e: any) => typeof e?.id === "string") : undefined);
+    const touch: any = {};
+    for (const list of ["nodes", "edges", "concepts"]) {
+      const e = firstOf(list);
+      if (e) touch[list] = [{ id: e.id, summary: "Touched." }];
+    }
+    const v = firstOf("views");
+    if (v) touch.views = [{ id: v.id, title: "Touched", ...(Array.isArray(v.steps) && typeof v.steps[0]?.id === "string" ? { stepsUpdate: [{ id: v.steps[0].id, summary: "x" }] } : {}) }];
+    const t = firstOf("tours");
+    if (t) touch.tours = [{ id: t.id, title: "Touched" }];
+    const c = firstOf("concepts");
+    return [
+      [touch, "llm"],
+      [touch, "user"],
+      [{ remove: c ? [c.id, "concept:zz-missing"] : ["concept:zz-missing"] }, "llm"],
+    ];
+  };
+  const mutations = sample(mutationsOf(explainer), xpl ? 60 : 400);
+  write(`${name}.apply.json`, {
+    explainer: [explainerPath, core.hashText(text)],
+    root: [root],
+    readable: [Object.keys(real).length],
+    // [patch, actor, reader, result]
+    patches: [
+      ...patches.map(([patch, actor]) => [patch, actor, "real", run(explainer, patch, actor, "real")]),
+      ...shifted.map(([patch, actor]) => [patch, actor, "shifted", run(explainer, patch, actor, "shifted")]),
+    ],
+    // [changes, patch, actor, result]: patches on the explainer with an element owned by the user, read with the
+    //  real texts
+    locked: locked.flatMap((ex) => {
+      const ops = changes(explainer, ex);
+      return lockPatches(ex).map(([patch, actor]) => [ops, patch, actor, run(ex, patch, actor, "real")]);
+    }),
+    // [changes, patch, actor, result]: patches on the explainer changed, read with the real texts
+    mutations: mutations.flatMap((ops) => {
+      const ex = changed(explainer, ops);
+      return mutationPatches(ex).map(([patch, actor]) => [ops, patch, actor, run(ex, patch, actor, "real")]);
+    }),
+  });
+}
+
+// user-edits.cases.json: applyUserEdits and makeGraphEdits on the committed explainers of the fixtures, with edits
+// made by makeUserEdit, forged at the trust boundary, and graph actions on every graph view, also on views whose
+// include, hidden or layout is not what its type says.
+{
+  const answer = (make: () => unknown): unknown => {
+    try {
+      return { ok: JSON.parse(JSON.stringify(make())) };
+    } catch (error) {
+      return { throws: (error as Error).message, conflict: (error as any).conflict ?? null };
+    }
+  };
+  const fixtures: unknown[] = [];
+  for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+    if (explainerPath === undefined || name === "xpl") continue;
+    const ex = JSON.parse(readFileSync(join(repo, explainerPath), "utf8"));
+    const m = new core.IndexModel(JSON.parse(readFileSync(join(out, `${name}.index.json`), "utf8")));
+    const real: Record<string, string> = {};
+    for (const file of m.files as any[]) {
+      try {
+        const found = readFileSync(join(repo, root, file.path), "utf8");
+        if (core.hashText(found) === file.hash) real[file.path] = found;
+      } catch {
+        // not in this checkout
+      }
+    }
+    const texts = () => new core.TextCache((file: string) => real[file]);
+    const first = (list: string) => (ex[list] ?? []).find((e: any) => typeof e?.id === "string");
+    const graphs = (ex.views ?? []).filter((v: any) => v?.type === "graph");
+    const fileIds = (m.files as any[]).map((f) => `file:${f.path}`);
+    // [collection, id, after]: makeUserEdit, then applyUserEdits of what it made
+    const made: [string, string, unknown][] = [
+      ["nodes", fileIds[0]!, { summary: "Mine." }],
+      ["nodes", fileIds[0]!, { label: "L", detail: null }],
+      ["nodes", first("nodes")?.id ?? "grp:zz", { summary: null, anchors: [] }],
+      ["nodes", first("nodes")?.id ?? "grp:zz", { members: fileIds.slice(0, 2) }],
+      ["nodes", "file:zz-missing.ts", { summary: "x" }],
+      ["edges", first("edges")?.id ?? "edge:zz", { label: "Renamed", summary: "S." }],
+      ["edges", "edge:zz-missing", { label: "x" }],
+      ["concepts", first("concepts")?.id ?? "concept:zz", { related: [fileIds[0]!], detail: "D." }],
+      ["concepts", first("concepts")?.id ?? "concept:zz", { related: ["concept:zz-missing"] }],
+      ...graphs.slice(0, 3).flatMap((v: any): [string, string, unknown][] => [
+        ["views", v.id, { include: [...(v.include ?? [])].reverse() }],
+        ["views", v.id, { hidden: null, layout: { [fileIds[0]!]: { x: 1.5, y: -2 } } }],
+        ["views", v.id, { layout: { [fileIds[0]!]: { x: 1, y: 2, z: 3 } } }],
+        ["views", v.id, { title: "No." }],
+      ]),
+      ["views", (ex.views ?? []).find((v: any) => v?.type !== "graph")?.id ?? "view:zz", { include: [] }],
+      ["groups", "grp:zz-new", { node: { label: "New", parent: "repo", members: fileIds.slice(0, 1), anchors: [] } }],
+      ["groups", first("nodes")?.id ?? "grp:zz", { node: null }],
+      ["groups", fileIds[0]!, { node: null }],
+    ];
+    const edits = made.map(([collection, id, after]) => {
+      const made_ = answer(() => core.makeUserEdit(ex, m, collection, id, after));
+      const applied = "ok" in (made_ as any) ? answer(() => core.applyUserEdits(ex, [(made_ as any).ok], m, texts())) : null;
+      return [collection, id, after, made_, applied === null ? null : withChanges(applied)];
+    });
+    const valid = edits.filter((e) => "ok" in (e[3] as any)).map((e) => (e[3] as any).ok);
+    const someEdit = valid[0] ?? { collection: "nodes", id: fileIds[0], before: { summary: null }, after: { summary: "x" } };
+    // inputs forged at the trust boundary
+    const forged: unknown[] = [
+      null, 5, "x", {}, [], Array.from({ length: 33 }, () => someEdit), [null], [5],
+      [{ ...someEdit, extra: 1 }], [{ ...someEdit, collection: ["nodes"] }], [{ ...someEdit, collection: [someEdit.collection] }],
+      [{ ...someEdit, collection: "tours" }], [{ ...someEdit, id: "x".repeat(201) }], [{ ...someEdit, id: 5 }],
+      [someEdit, someEdit], [{ ...someEdit, before: {} }], [{ ...someEdit, after: { summary: 5 } }],
+      [{ ...someEdit, before: { zz: null } }], [{ ...someEdit, before: { ...someEdit.before, summary: "stale" } }],
+      [{ collection: "groups", id: "grp:zz-new", before: { node: null }, after: { node: null } }],
+      [{ collection: "groups", id: "grp:zz-new", before: { node: null }, after: { node: { label: "N", parent: "repo", members: [], anchors: [], zz: 1 } } }],
+      [{ collection: "views", id: graphs[0]?.id ?? "view:zz", before: { layout: null }, after: { layout: { a: { x: "1", y: 2 } } } }],
+      [{ collection: "views", id: graphs[0]?.id ?? "view:zz", before: { include: null }, after: { include: [1] } }],
+      valid.slice(0, 32),
+    ];
+    const boundary = forged.map((input) => [input, withChanges(answer(() => core.applyUserEdits(ex, input, m, texts())))]);
+    // graph actions on each graph view, as it is and with loose include, hidden and layout
+    const loose = (v: any, over: Record<string, unknown>) => ({ ...ex, views: ex.views.map((x: any) => (x === v ? { ...x, ...over } : x)) });
+    const graph: unknown[] = [];
+    for (const v of graphs.slice(0, 4)) {
+      const inc: string[] = (v.include ?? []).filter((id: unknown) => typeof id === "string");
+      const group = inc.find((id) => id.startsWith("grp:"));
+      const actions: unknown[] = [
+        { type: "group", id: "grp:zz-made", label: " Made ", members: inc.slice(0, 2) },
+        { type: "group", id: "grp:zz-made", label: "Made", members: inc.slice(0, 3) },
+        { type: "group", id: "grp:zz-made", label: "  ", members: inc.slice(0, 2) },
+        { type: "group", id: inc[0] ?? "grp:zz", label: "Taken", members: inc.slice(0, 2) },
+        { type: "ungroup", id: group ?? "grp:zz" },
+        { type: "ungroup", id: inc[0] ?? "grp:zz" },
+        { type: "hide", ids: inc.slice(0, 2) },
+        { type: "hide", ids: [] },
+        { type: "restore", ids: inc.slice(0, 1) },
+        { type: "pin", id: inc[0] ?? "repo", position: { x: 3, y: 4 } },
+        { type: "pin", id: "file:zz-missing.ts", position: { x: 3, y: 4 } },
+        { type: "reset" },
+        { type: "reset", ids: inc.slice(0, 1) },
+      ];
+      const variants: [string, any][] = [
+        ["as is", ex],
+        ["include text", loose(v, { include: inc.join(" ") })],
+        ["hidden text", loose(v, { hidden: inc[0] ?? "x" })],
+        ["hidden number", loose(v, { hidden: 5 })],
+        ["layout text", loose(v, { layout: "ab" })],
+        ["layout list", loose(v, { layout: [{ x: 1, y: 1 }] })],
+      ];
+      for (const [variant, e] of variants)
+        for (const action of actions) {
+          const made_ = answer(() => core.makeGraphEdits(e, m, v.id, action));
+          const applied = "ok" in (made_ as any) ? withChanges(answer(() => core.applyUserEdits(e, (made_ as any).ok, m, texts())), e) : null;
+          graph.push([v.id, variant, changes(ex, e), action, made_, applied]);
+        }
+    }
+    graph.push(["view:zz-missing", "as is", [], { type: "reset" }, answer(() => core.makeGraphEdits(ex, m, "view:zz-missing", { type: "reset" })), null]);
+    fixtures.push([name, { edits, boundary, graph }]);
+
+    // a result's explainer as the changes from the explainer it was given
+    function withChanges(result: any, given: any = ex): unknown {
+      return "ok" in result ? { ok: { ex: changes(given, result.ok.explainer), inverse: result.ok.inverse } } : result;
+    }
+  }
+  write("user-edits.cases.json", { fixtures });
+}

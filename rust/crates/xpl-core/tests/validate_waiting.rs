@@ -1,23 +1,35 @@
-//! The validation halves of the tests of other TypeScript test files that were left for the port of
-//! validate.ts (the headers of `architecture.rs`, `change.rs`, `levels.rs`, `recursion_via.rs`, `review.rs`,
-//! `sketch.rs` and `suggestions.rs` name them), one test per TypeScript test.
+//! The validation and patch halves of the tests of other TypeScript test files that were left for the ports
+//! of validate.ts and apply.ts (the headers of `architecture.rs`, `box_text.rs`, `change.rs`, `levels.rs`,
+//! `recursion_via.rs`, `review.rs`, `sketch.rs` and `suggestions.rs` name them), one test per TypeScript test.
 //!
-//! Most of them build their explainer with `applyPatch`, which validates it, and assert on the issues. Until
-//! apply.rs is ported, each test here gives `validate_explainer` every explainer that the TypeScript test
-//! validated, as `tests/golden/validate.cases.json` recorded it with the index, options and texts, and
-//! checks that the issues are the ones TypeScript returned: what the test asserts about them holds then too.
-//! Their `applyPatch` halves are left for the port of apply.ts.
+//! Most of them build their explainer with `applyPatch`, which validates it, and assert on the issues and
+//! on what the patch returned. Each test here gives `validate_explainer` every explainer that the TypeScript
+//! test validated, as `tests/golden/validate.cases.json` recorded it with the index, options and texts, and
+//! gives `apply_patch` every patch the test applied, as `tests/golden/apply.cases.json` recorded it with the
+//! explainer, the actor and the texts. The issues, `ok`, `changed` and the explainer must be the ones
+//! TypeScript returned: what the test asserts about them holds then too.
 
 mod common;
 
 use std::sync::OnceLock;
 
-use common::{validate_answer, validate_calls, Differences, ValidateCalls};
+use common::{
+    apply_answer, recorded_applies, same_apply, validate_answer, validate_calls, Differences,
+    RecordedApplies, ValidateCalls,
+};
 
 /// Read once: every test here reads the same file.
 fn golden() -> &'static ValidateCalls {
     static GOLDEN: OnceLock<ValidateCalls> = OnceLock::new();
     GOLDEN.get_or_init(validate_calls)
+}
+
+/// The recorded `applyPatch` calls, read once.
+fn applies() -> &'static RecordedApplies {
+    static APPLIES: OnceLock<RecordedApplies> = OnceLock::new();
+    APPLIES.get_or_init(|| {
+        recorded_applies("apply.cases.json").expect("apply.cases.json is committed")
+    })
 }
 
 /// Every recorded call of one TypeScript test gives the issues it gave there.
@@ -39,6 +51,27 @@ fn replay(file: &str, test: &str) {
         );
         found.same_text(|| format!("call {n}"), &issues, &call.issues);
     }
+    let applies = applies();
+    for (n, call) in applies.calls.iter().enumerate() {
+        if call.file != path || call.test != test {
+            continue;
+        }
+        let actor = call
+            .actor
+            .as_str()
+            .and_then(xpl_core::Actor::parse)
+            .expect("llm or user");
+        let index = &applies.indexes[call.index];
+        let answer = apply_answer(&call.explainer, &call.input, index, &call.texts(), actor);
+        same_apply(
+            &mut found,
+            &|| format!("applyPatch call {n}"),
+            &call.explainer,
+            &answer,
+            &call.result,
+        );
+    }
+    assert!(found.seen() > 0, "{path} > {test} made no recorded call");
     found.finish();
 }
 
@@ -478,5 +511,66 @@ mod suggestions {
     #[test]
     fn applypatch_says_the_same_for_a_removal_that_names_nothing_a_warning() {
         replay("suggestions.test.ts", "an unknown id in an explainer says what was probably meant > applyPatch says the same for a removal that names nothing (a warning)");
+    }
+}
+
+/// `packages/core/test/box-text.test.ts`: the tests that only apply patches.
+mod box_text {
+    use super::replay;
+
+    #[test]
+    fn is_cleared_by_null_and_rejects_any_other_value() {
+        replay(
+            "box-text.test.ts",
+            "boxText > is cleared by null and rejects any other value",
+        );
+    }
+
+    #[test]
+    fn is_stored_as_sent_cleared_by_null_and_rejects_any_other_value() {
+        replay(
+            "box-text.test.ts",
+            "render > is stored as sent, cleared by null, and rejects any other value",
+        );
+    }
+}
+
+/// `packages/core/test/scenario.test.ts`: the step of the scenario that applies a patch.
+mod scenario {
+    use super::replay;
+
+    #[test]
+    fn the_llm_can_then_re_anchor_the_drifted_step_through_a_patch_and_the_user_s_concept_is_left_alone(
+    ) {
+        replay("scenario.test.ts", "regeneration on a new commit (core logic) > the llm can then re-anchor the drifted step through a patch, and the user's concept is left alone");
+    }
+}
+
+/// `packages/core/test/stubs-patch.test.ts`: the tests that only apply patches.
+mod stubs_patch {
+    use super::replay;
+
+    #[test]
+    fn accepts_and_clears_stubs() {
+        replay(
+            "stubs-patch.test.ts",
+            "follow-up: stubs in a patch and folded ghost ids in hidden > accepts and clears stubs",
+        );
+    }
+
+    #[test]
+    fn creates_a_view_with_stubs() {
+        replay(
+            "stubs-patch.test.ts",
+            "follow-up: stubs in a patch and folded ghost ids in hidden > creates a view with stubs",
+        );
+    }
+
+    #[test]
+    fn rejects_a_bad_stubs_value() {
+        replay(
+            "stubs-patch.test.ts",
+            "follow-up: stubs in a patch and folded ghost ids in hidden > rejects a bad stubs value",
+        );
     }
 }

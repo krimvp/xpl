@@ -769,3 +769,30 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
   keep TypeScript's order; `filler_hint(word)` and `tool_word_hint(word)` look a word up.
 - **Quotes cut before a surrogate pair** (Decision 4). Where TypeScript cuts inside one, its quote ends in
   half a character and Rust's is one character shorter; the golden test marks those answers `lossy`.
+
+### 27. `apply_patch` returns `Result<ApplyResult, Error>`; the caller writes `result.explainer` itself
+
+`apply.rs` follows Decisions 1, 9, 21 and 25. What the CLI (`xpl apply`, `draft`, `lint`, `revise`, `live`,
+the server) and `user_edits.rs` need to know:
+
+- **The call.** `apply_patch(&explainer, &patch, &index_model, &texts, &ApplyOptions { actor })`. The
+  explainer is the document as read (`Explainer`), the patch the parsed JSON as sent (`serde_json::Value`, any
+  value: a patch that is no object gets TypeScript's issue). `actor` is `Actor::Llm` or `Actor::User`
+  (`Actor::parse` reads the `--actor` text); TypeScript's issue for any other actor has no port. The model
+  is built from the index once (`IndexModel::new`): TypeScript's raw `SymbolIndex` overload has no port.
+- **`Err` is what TypeScript throws**: every `Err` of `validate_explainer` (Decision 25), and V8's
+  `TypeError`s for the malformed stored lists and patch field names the apply.rs header lists (review notes
+  C4 and C8). TypeScript's callers let the throw through, so pass it on with `?` and print its message.
+- **`ApplyResult { ok, explainer, issues, changed }`.** On `ok: false` nothing is applied: `explainer` is a
+  copy of the input and `changed` is empty. `issues` serialise as Decision 25 says. A result that is `ok`
+  with nothing in `changed` and an issue with `code: protected` is the refusal `xpl apply` turns into
+  exit 1; with no protected issue it is "no changes".
+- **Writing it.** Write only when `ok`, `changed` is not empty and it is not a dry run, as
+  `util::json_stringify_pretty(&result.explainer.into_value())` followed by `"\n"`: TypeScript's
+  `jsonFile`, byte for byte, keys in the order TypeScript creates them.
+- **Comparison with TypeScript.** `tests/golden/apply.cases.json` records every call of `applyPatch` and
+  `applyUserEdits` that the unit tests of core make and a sample of those of the CLI and the viewer
+  (`apply.all.json`, git-ignored, holds them all), each with the explainer, the input, the index, the actor
+  and the texts it read, and the result; `<name>.apply.json` holds patches of every kind on the committed
+  explainers. A port of a CLI test that applies a patch can replay its calls with `recorded_applies` and
+  `apply_answer` (tests/common).
