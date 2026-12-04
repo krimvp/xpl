@@ -10,6 +10,8 @@
 //! core's when they disagree. Rust has one SHA-256, so there is no fallback; `fast_hashing_matches_core`
 //! stays as the check that both ways of feeding it give one value (tests/hash.rs checks this too).
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
@@ -48,25 +50,36 @@ pub fn fast_hashing_matches_core() -> bool {
 }
 
 /// Hashes ranges of one file's lines.
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub struct FileHasher<'a, S: AsRef<str>> {
     lines: &'a [S],
+    // Symbols often share their lines: each of 2000 JSON keys on one long line would hash that line again.
+    hashes: RefCell<HashMap<(i64, i64), Hash>>,
 }
 
 impl<'a, S: AsRef<str>> FileHasher<'a, S> {
     /// `lines` = `split_lines(text)`.
     pub fn new(lines: &'a [S]) -> FileHasher<'a, S> {
-        FileHasher { lines }
+        FileHasher {
+            lines,
+            hashes: RefCell::default(),
+        }
     }
 
     /// `hash_text(slice_lines(text, range))`: the hash of the full lines `start_line..=end_line` (1-based).
     pub fn hash_range(&self, start_line: i64, end_line: i64) -> Hash {
-        let from = start_line.max(1);
-        let to = end_line.min(self.lines.len() as i64);
-        if to < from {
-            return digest::<&str>(&[]);
-        }
-        digest(&self.lines[from as usize - 1..to as usize])
+        self.hashes
+            .borrow_mut()
+            .entry((start_line, end_line))
+            .or_insert_with(|| {
+                let from = start_line.max(1);
+                let to = end_line.min(self.lines.len() as i64);
+                if to < from {
+                    return digest::<&str>(&[]);
+                }
+                digest(&self.lines[from as usize - 1..to as usize])
+            })
+            .clone()
     }
 
     /// The whole file (`hash_text(text)`).

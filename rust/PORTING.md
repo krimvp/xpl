@@ -187,6 +187,10 @@ cannot. A cut inside a pair moves back to the start of that character, so the pi
 the whole character and the piece that ends there gets none of it. xpl does not cut there on real input
 (columns come from tree-sitter and from line starts).
 
+A UTF-16 column costs TypeScript nothing and costs Rust a walk of the line. Where many columns fall on one
+line, measure the line once: `normalize_provider` looks columns up in `LineColumns`, a table per line built
+on first use, because a minified JSON file puts 2000 keys on one 700 KB line.
+
 Each helper is tested against values that Node printed (`tests/golden/cases.json`, section `util`, made by
 `tests/golden/golden.mts`). Add a case there when you add a helper.
 
