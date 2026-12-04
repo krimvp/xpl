@@ -829,3 +829,28 @@ What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
 - **Comparison with TypeScript.** `tests/differential_ready.rs` (xpl-cli) builds each guide's bundle the way
   bundle.ts does and compares its script text with the page of TypeScript's `xpl bundle --draft`, byte for
   byte: copy its `rust_bundle` when porting the command.
+
+### 29. Writes to a guide and to the request store go through `apply.rs` and `requests.rs`
+
+`commands/apply.rs`, `requests.rs`, `revision.rs` and `answers.rs` in the CLI. What `jobs.rs`, `server.rs`,
+`live` and `draft` need to know:
+
+- **A guide is changed under its lock.** `with_locked_explainer(ctx, name, |loaded, save| ..)` takes the file
+  lock of apply.ts, loads the guide and hands over `save`, which writes `explainer_file(&next)` atomically.
+  Write a guide no other way, or two writers can lose an edit that TypeScript keeps. `read_patch(ctx, source,
+  arg)` reads a patch file or `-` as apply.ts does.
+- **The request store is changed only by `import_requests`, `append_request`, `record_outcomes` and
+  `record_answer`.** Each takes the repository lock, reads the store, merges, checks and writes it atomically.
+  `read_requests(root)` returns the requests and the error TypeScript would throw, without throwing.
+- **A `Hook` stands where TypeScript awaits a callback.** `before_publish` and the like are `Option<Hook>`, a
+  `&mut dyn FnMut() -> CliResult<()>`; an `Err` is a throw. A test that spies on `fs.promises.rename` in
+  TypeScript passes a failing hook instead; where no hook reaches the spied call, the test stays ignored.
+- **Revisions.** `select_revision(ctx, name, ids, include, service_job)` and `continue_revision(ctx, name,
+  run_id, RevisionAction { proposal, decisions, accept, review_token, assert_current, service_job })` return
+  `RevisionReview { data, issues, readiness }`; `data` is the JSON revise.ts prints. A service job passes its
+  id and the guard that throws once the job is no longer current (`AssertCurrent`). `revision_status(ctx,
+  run_id)` is the status of a run, or `None`.
+- **Answers.** `select_answer(ctx, name, request_id)` returns the `AnswerInput` the answer job reads
+  (`to_value()` is its JSON), and `answer_context_reason` says why a stored answer no longer fits its guide.
+- **Time and ids.** `iso_now()`, `iso_string(millis)` and `random_uuid()` give `Date.toISOString` and
+  `crypto.randomUUID` text. The differential tests replace v4 UUIDs and today's times before they compare.
