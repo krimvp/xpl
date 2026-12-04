@@ -750,3 +750,18 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
   the index, options and texts it read, so the port of a test that validates through `applyPatch` can check
   the issues of each call (`tests/validate_waiting.rs`). `<name>.validate.json` holds the committed
   explainers and thousands of one-field mutations of them.
+
+### 26. A draft's patch is a `serde_json::Value` in TypeScript's key order
+
+`xpl draft` prints the patch, so `draft.rs` builds it by hand as JSON (`json!` keeps the order written, through
+`preserve_order`), not from the typed patch structs, whose keys come in another order. The other draft modules
+(draft-class, data, map, states) and `commands/draft.rs` do the same:
+
+- **The input is `DraftInput { explainer, model, texts, commits }`**, the answer a `Draft { kind, patch, notes,
+  entry }`. `Err` is what TypeScript throws (a `null` view, `draftPath` with no entries); the command prints its
+  message.
+- **Anchors are `AnchorInput` while they are worked on**, and `anchor_value` writes them (`file, symbol, at,
+  span, role`, the keys that are set). Tour steps come from `tour_step`, new ids from `FreeIds`, notes from
+  `note`, `todo` and `tick`: they hold the texts TypeScript prints.
+- **Comparison with TypeScript.** `tests/golden/draft.mts` records the calls and answers per corpus, and
+  `tests/draft_golden.rs` replays them and compares the printed patches as text.

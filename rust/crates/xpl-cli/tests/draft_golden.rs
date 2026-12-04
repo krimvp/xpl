@@ -10,13 +10,21 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
-use xpl_cli::control_blocks::{control_blocks_of, LineRange};
+use serde_json::{json, Map, Value};
+use xpl_cli::control_blocks::{control_blocks_of, ControlBlock, LineRange};
+use xpl_cli::draft::{
+    about_anchor, anchor_value, continue_step_ids, draft_change, draft_path, draft_problems,
+    draft_repo, follow_forwards, is_main_symbol, method_order, not_product, signature,
+    symbol_lines, Draft, DraftInput, PathEntry,
+};
 use xpl_cli::outside::{
     declared_entry, declared_library, find_outside_systems, imports_of, is_library, own_modules,
     readme_usage, workspace_parents, DeclaredKey, Family,
 };
-use xpl_core::{FileLanguage, IndexModel, SymbolIndex, TextCache};
+use xpl_core::{
+    AnchorRole, ChangeRecord, Error, Explainer, FileLanguage, IndexModel, IndexedSymbol,
+    SymbolIndex, TextCache,
+};
 use xpl_indexer::parse::ParserPool;
 
 fn golden_dir() -> PathBuf {
@@ -137,6 +145,17 @@ impl Tally {
                 cut(&a[from..]),
                 cut(e.get(from..).unwrap_or(&e))
             ));
+        }
+    }
+
+    /// Adds the counts and differences of another tally.
+    pub fn merge(&mut self, other: Tally) {
+        self.calls += other.calls;
+        self.equal += other.equal;
+        for diff in other.diffs {
+            if self.diffs.len() < 12 {
+                self.diffs.push(diff);
+            }
         }
     }
 
@@ -340,4 +359,249 @@ fn outside_systems_match_typescript() {
         }
     }
     tally.report("outside");
+}
+
+/// The base of the changes `draft.mts` made up: their base text is the head text (`gone/<file>` is `<file>`). A real
+/// change reads its base with `git show` in the repository the golden file names.
+const SYNTHETIC_BASE: &str = "0000000000000000000000000000000000000000";
+
+fn explainer_of(corpus: &Corpus, key: &str) -> Explainer {
+    match corpus.golden["draft"]["explainers"][key].as_str() {
+        Some(path) => {
+            let text = fs::read_to_string(corpus.root.join(path)).expect("the explainer");
+            Explainer::from_value(serde_json::from_str(&text).expect("JSON")).expect("an object")
+        }
+        None => Explainer(Map::new()),
+    }
+}
+
+fn draft_answer(result: Result<Draft, Error>, explainer: &Explainer, model: &IndexModel) -> Value {
+    match result {
+        Ok(draft) => {
+            let problems = draft_problems(&draft, explainer, model);
+            let mut continued = draft.patch.clone();
+            let continued = match continue_step_ids(&mut continued, explainer) {
+                Ok(()) => continued,
+                Err(error) => json!({ "error": error.to_string() }),
+            };
+            json!({
+                "value": serde_json::to_value(&draft).expect("JSON"),
+                "problems": problems,
+                "continued": continued,
+            })
+        }
+        Err(error) => json!({ "error": error.to_string() }),
+    }
+}
+
+fn recorded_draft(case: &Value) -> Value {
+    match case.get("error") {
+        Some(error) => json!({ "error": error }),
+        None => json!({
+            "value": case["value"],
+            "problems": case["problems"],
+            "continued": case["continued"],
+        }),
+    }
+}
+
+fn symbol<'m>(model: &'m IndexModel, id: &Value) -> &'m IndexedSymbol {
+    model.symbol(id.as_str().expect("an id")).expect("indexed")
+}
+
+fn anchor_json(anchor: Option<xpl_core::AnchorInput>) -> Value {
+    anchor.map_or(Value::Null, |a| anchor_value(&a))
+}
+
+#[test]
+fn drafts_match_typescript() {
+    let mut all = Tally::default();
+    for corpus in corpora() {
+        let Some(cases) = corpus.golden.get("draft") else {
+            continue;
+        };
+        let mut tally = Tally::default();
+        let name = &corpus.name;
+        let model = &corpus.model;
+        let root = corpus.root.clone();
+        let read = move |file: &str| {
+            fs::read(root.join(file))
+                .ok()
+                .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        };
+        let change_repo = cases["changeRepo"].as_str().map(PathBuf::from);
+        let read_head = read.clone();
+        let texts = TextCache::with_text_at(read.clone(), move |commit: &str, path: &str| {
+            if commit == SYNTHETIC_BASE {
+                return read_head(path.strip_prefix("gone/").unwrap_or(path));
+            }
+            // `gitShowReader`
+            let output = std::process::Command::new("git")
+                .args(["show", &format!("{commit}:./{path}")])
+                .current_dir(change_repo.as_ref()?)
+                .stderr(std::process::Stdio::null())
+                .output()
+                .ok()?;
+            output
+                .status
+                .success()
+                .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+        });
+
+        // the small functions
+        let files: Vec<&str> = model.files().iter().map(|f| f.path.as_str()).collect();
+        let not: Vec<&str> = files.iter().copied().filter(|f| not_product(f)).collect();
+        tally.check(
+            || format!("{name}: not_product"),
+            &json!(not),
+            &cases["notProduct"],
+        );
+        let mains: Vec<&str> = model
+            .symbols()
+            .iter()
+            .filter(|s| is_main_symbol(model, s))
+            .map(|s| s.id.as_str())
+            .collect();
+        tally.check(
+            || format!("{name}: is_main_symbol"),
+            &json!(mains),
+            &cases["isMainSymbol"],
+        );
+        for case in cases["signature"].as_array().into_iter().flatten() {
+            let sym = symbol(model, &case["id"]);
+            tally.check_text(
+                || format!("{name}: signature {}", sym.id),
+                &anchor_json(signature(&texts, sym)),
+                &case["value"],
+            );
+        }
+        for case in cases["symbolLines"].as_array().into_iter().flatten() {
+            let sym = symbol(model, &case["id"]);
+            let (start, end) = (
+                case["start"].as_i64().expect("start"),
+                case["end"].as_i64().expect("end"),
+            );
+            tally.check_text(
+                || format!("{name}: symbol_lines {} {start}-{end}", sym.id),
+                &anchor_json(symbol_lines(&texts, sym, start, end, AnchorRole::Usage)),
+                &case["value"],
+            );
+        }
+        tally.check_text(
+            || format!("{name}: about_anchor"),
+            &anchor_json(about_anchor(model, &texts)),
+            &cases["aboutAnchor"],
+        );
+        for case in cases["methodOrder"].as_array().into_iter().flatten() {
+            let sym = symbol(model, &case["id"]);
+            let order: Vec<&str> = method_order(model, sym)
+                .iter()
+                .map(|c| c.id.as_str())
+                .collect();
+            tally.check(
+                || format!("{name}: method_order {}", sym.id),
+                &json!(order),
+                &case["order"],
+            );
+        }
+
+        // the drafts
+        for case in cases["repo"].as_array().into_iter().flatten() {
+            let key = case["explainer"].as_str().expect("explainer");
+            let explainer = explainer_of(&corpus, key);
+            let input = DraftInput {
+                explainer: &explainer,
+                model,
+                texts: &texts,
+                commits: None,
+            };
+            tally.check_text(
+                || format!("{name}: draft_repo on the {key} explainer"),
+                &draft_answer(draft_repo(&input), &explainer, model),
+                &recorded_draft(case),
+            );
+        }
+        for (n, case) in cases["change"].as_array().into_iter().flatten().enumerate() {
+            let key = case["explainer"].as_str().expect("explainer");
+            let explainer = explainer_of(&corpus, key);
+            let change: ChangeRecord =
+                serde_json::from_value(case["change"].clone()).expect("a change");
+            let input = DraftInput {
+                explainer: &explainer,
+                model,
+                texts: &texts,
+                commits: None,
+            };
+            tally.check_text(
+                || {
+                    format!(
+                        "{name}: draft_change #{n} ({}..{}) on the {key} explainer",
+                        change.base, change.head
+                    )
+                },
+                &draft_answer(draft_change(&input, &change), &explainer, model),
+                &recorded_draft(case),
+            );
+        }
+        let pool = ParserPool::new();
+        let blocks_of = |sym: &IndexedSymbol| -> Option<Vec<ControlBlock>> {
+            let language = model.file(&sym.file)?.language;
+            let lines = texts.lines(&sym.file)?;
+            let source = lines.lines().collect::<Vec<_>>().join("\n");
+            control_blocks_of(
+                &pool,
+                &sym.file,
+                language,
+                &source,
+                LineRange {
+                    start: sym.range.start_line,
+                    end: sym.range.end_line,
+                },
+            )
+            .ok()
+        };
+        let empty = Explainer(Map::new());
+        for case in cases["path"].as_array().into_iter().flatten() {
+            let key = case["explainer"].as_str().expect("explainer");
+            let explainer = explainer_of(&corpus, key);
+            let follow = DraftInput {
+                explainer: &empty,
+                model,
+                texts: &texts,
+                commits: None,
+            };
+            let mut entries: Vec<PathEntry> = Vec::new();
+            for spec in case["entries"].as_array().into_iter().flatten() {
+                let sym = symbol(model, &spec["symbol"]);
+                let entry = PathEntry {
+                    via: spec.get("via").map(|via| symbol(model, via)),
+                    blocks: blocks_of(sym),
+                    ..PathEntry::new(sym)
+                };
+                entries.push(follow_forwards(&follow, entry, &blocks_of).expect("an entry"));
+            }
+            let input = DraftInput {
+                explainer: &explainer,
+                model,
+                texts: &texts,
+                commits: None,
+            };
+            tally.check_text(
+                || {
+                    format!(
+                        "{name}: draft_path {} on the {key} explainer",
+                        case["entries"]
+                    )
+                },
+                &draft_answer(draft_path(&input, &entries), &explainer, model),
+                &recorded_draft(case),
+            );
+        }
+        eprintln!(
+            "draft, {name}: {} calls compared, {} equal",
+            tally.calls, tally.equal
+        );
+        all.merge(tally);
+    }
+    all.report("draft");
 }

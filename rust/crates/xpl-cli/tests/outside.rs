@@ -1,5 +1,5 @@
 //! Port of the `importsOf` cases of `packages/cli/test/draft-architecture.test.ts`. The rest of that file runs
-//! `xpl draft repo`, so it waits for the command (see `tests/draft_architecture.rs`).
+//! `xpl draft repo`, so it waits for the command; `tests/draft_golden.rs` compares the drafts with TypeScript.
 
 use xpl_cli::outside::{imports_of, Family};
 
