@@ -1,9 +1,0 @@
-mod crlf;
-mod bom;
-mod unicode;
-mod broken;
-mod empty;
-mod comments;
-mod chunk;
-mod nbsp;
-mod spaced;

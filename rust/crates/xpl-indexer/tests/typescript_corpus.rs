@@ -16,9 +16,10 @@
 //! specifiers, configuration files written to reach every branch) next to TypeScript's answers
 //! (`tests/golden/ts-modules-cases.mts`); one test compares those.
 //!
-//! Two corpora are committed: `tests/golden/typescript-sample/` (the cases a real repository rarely has) and
-//! the `ts-jobrunner` fixture. `tests/golden/typescript-corpus.sh` writes the same for whole repositories
-//! into `rust/target/typescript-corpus/`; the last test here compares them and skips when they are not there.
+//! Two corpora are committed: `tests/golden/typescript-sample.tree.json` (the cases a real repository rarely
+//! has) and the `ts-jobrunner` fixture. `tests/golden/typescript-corpus.sh` writes the same for whole
+//! repositories into `rust/target/typescript-corpus/`; the last test here compares them and skips when they
+//! are not there.
 
 mod common;
 
@@ -357,9 +358,9 @@ fn assert_equal(name: &str, outcome: &Outcome) {
 
 #[test]
 fn the_edge_sample_gives_what_typescript_gives() {
-    let golden = common::golden_dir();
+    let tree = common::unpack_tree("typescript-sample");
     let outcome = compare(
-        &golden.join("typescript-sample"),
+        &tree.root,
         &common::expected("typescript-sample.facts.json"),
         &common::expected("typescript-sample.answers.json"),
     );

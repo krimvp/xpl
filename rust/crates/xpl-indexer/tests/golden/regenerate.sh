@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Rebuilds the golden files of this directory from the TypeScript implementation:
 #
-#   syntax-sample.json     web-tree-sitter's nodes of every file in syntax-sample/ (syntax-dump.mts)
+#   syntax-sample.json     web-tree-sitter's nodes of every file of syntax-sample.tree.json (syntax-dump.mts)
 #   syntax-fixtures.json   the same for fixtures/
 #   syntax-xpl.json        the same for the whole repository: git ignores it, and the test that reads it
 #                          skips the files that changed since
 #   cases.json             what @xpl/indexer answers for recorded inputs (golden.mts)
-#   facts.json             what the language packs extract from syntax-sample/ and a few fixture files
-#                          (facts.mts): the data types of the packs are checked against it
+#   facts.json             what the language packs extract from syntax-sample.tree.json and a few fixture
+#                          files (facts.mts): the data types of the packs are checked against it
 #
 # It needs a checkout with node_modules (`npm install`). By default that is the checkout this script is in;
 # XPL_REPO names another one (a git worktree has no node_modules of its own). The fixtures and the repository
@@ -17,12 +17,13 @@
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh                           # everything
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --cases                   # only golden.mts
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --syntax-diff <dir> <file>
-#       the first lines where the Rust dump of <dir>/<file> differs from web-tree-sitter's
+#       the first lines where the Rust dump of <dir>/<file> differs from web-tree-sitter's; for a file of a
+#       packed tree, unpack it first (tree.mts)
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --facts <dir> <out.json> [pack id...]
 #       what the TypeScript packs extract from the files below <dir> (facts.mts), for a pack's tests
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam
 #       seam-sample.json  what TypeScript's resolver, HTTP pass and resource pass were given and answered
-#                         for the seven fixtures and for seam-edge/ (seam-dump.mts)
+#                         for the seven fixtures and for seam-edge.tree.json (seam-dump.mts)
 #       seam-experiment.json  what `TypeScriptResolutionExperiment.resolve` was given and answered, build
 #                         after build, through the mutation sequences of its own test (seam-experiment.mts)
 #       seam-corpus/xpl.json   the same for the whole repository at XPL_SEAM_COMMIT: git ignores it
@@ -115,7 +116,7 @@ if [ "${1:-}" = "--seam" ] || [ "${1:-}" = "--seam-corpus" ]; then
     exit 0
   fi
   archive xpl "$repo" "$seam_commit"
-  cp -r "$here/seam-edge" "$work/seam-edge"
+  tsx "$here/tree.mts" unpack "$here/seam-edge.tree.json" "$work/seam-edge"
   sample=()
   for fixture in "$work"/xpl/fixtures/*/; do
     sample+=("$(basename "$fixture")=${fixture%/}")
@@ -130,9 +131,10 @@ fi
 
 mkdir "$work/xpl"
 git -C "$repo" archive "$commit" | tar -x -C "$work/xpl"
+tsx "$here/tree.mts" unpack "$here/syntax-sample.tree.json" "$work/syntax-sample"
 
 if [ "${1:-}" != "--cases" ]; then
-  tsx "$here/syntax-dump.mts" "$here/syntax-sample" "$here/syntax-sample.json"
+  tsx "$here/syntax-dump.mts" "$work/syntax-sample" "$here/syntax-sample.json"
   tsx "$here/syntax-dump.mts" "$work/xpl/fixtures" "$here/syntax-fixtures.json"
   tsx "$here/syntax-dump.mts" "$work/xpl" "$here/syntax-xpl.json"
 fi
@@ -140,7 +142,7 @@ fi
 tsx "$here/golden.mts" "$here" "$work"
 
 mkdir -p "$work/facts"
-cp -r "$here/syntax-sample" "$work/facts/sample"
+cp -r "$work/syntax-sample" "$work/facts/sample"
 for file in \
   ts-jobrunner/src/bus.ts ts-jobrunner/package.json ts-jobrunner/config/default.yaml \
   py-jobrunner/jobrunner/bus.py py-jobrunner/pyproject.toml \

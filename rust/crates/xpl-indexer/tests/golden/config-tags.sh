@@ -2,9 +2,10 @@
 # Rebuilds, from the TypeScript implementation, the golden files of the config packs (json, yaml, toml) and of
 # the tags providers (rust-tags, ruby-tags, php-tags):
 #
-#   config-sample.json     what the packs give for config-sample/ (config-facts.mts)
+#   config-sample.json     what the packs give for config-sample.tree.json (config-facts.mts)
 #   config-fixtures.json   the same for the JSON, YAML and TOML files of fixtures/
-#   tags-sample.json       what the providers return for each project in tags-sample/ (provider-facts.mts)
+#   tags-sample.json       what the providers return for each project in tags-sample.tree.json
+#                          (provider-facts.mts)
 #   tags-fixtures.json     the same for each fixture
 #
 # tests/config_golden.rs and tests/tags_golden.rs compare the Rust code with them. A file that changed since
@@ -35,11 +36,15 @@ root="$(cd "$here/../../../../.." && pwd)"
 repo="${XPL_REPO:-$root}"
 [ -d "$repo/node_modules" ] || { echo "no node_modules in $repo: run npm install, or set XPL_REPO" >&2; exit 1; }
 tsx() { (cd "$repo" && XPL_REPO="$repo" npx tsx "$@"); }
+work="$(mktemp -d "${TMPDIR:-/tmp}/xpl-config-tags.XXXXXX")"
+trap 'rm -rf "${work:?}"' EXIT
 
 if [ "${1:-}" != "--corpus" ]; then
-  tsx "$here/config-facts.mts" "$here/config-sample" "$here/config-sample.json"
+  tsx "$here/tree.mts" unpack "$here/config-sample.tree.json" "$work/config-sample"
+  tsx "$here/tree.mts" unpack "$here/tags-sample.tree.json" "$work/tags-sample"
+  tsx "$here/config-facts.mts" "$work/config-sample" "$here/config-sample.json"
   tsx "$here/config-facts.mts" "$root/fixtures" "$here/config-fixtures.json"
-  tsx "$here/provider-facts.mts" "$here/tags-sample" "$here/tags-sample.json"
+  tsx "$here/provider-facts.mts" "$work/tags-sample" "$here/tags-sample.json"
   tsx "$here/provider-facts.mts" "$root/fixtures" "$here/tags-fixtures.json"
   exit 0
 fi
@@ -50,8 +55,6 @@ repos="${XPL_CORPUS_REPOS:-$repo/../ken $repo/../aigents $repo/../comitia}"
 cargo="${CARGO_HOME:-$HOME/.cargo}/registry/src"
 php="${XPL_CORPUS_PHP:-/usr/lib/php /usr/share/php /opt/node-tools/node_modules}"
 config="${XPL_CORPUS_CONFIG:-/opt/google-cloud-sdk/lib /usr/share/pandoc /opt/node-tools/node_modules}"
-work="$(mktemp -d "${TMPDIR:-/tmp}/xpl-config-tags.XXXXXX")"
-trap 'rm -rf "${work:?}"' EXIT
 
 rm -rf "$out"
 mkdir -p "$out" "$work/xpl" "$work/crates"

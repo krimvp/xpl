@@ -360,7 +360,8 @@ function spanCases() {
 
 /** `node_span` of every node, and `span_between` of the first and last child, for each sample file. */
 async function nodeSpanCases() {
-  const dir = join(goldenDir, "syntax-sample");
+  // regenerate.sh unpacked syntax-sample.tree.json there
+  const dir = join(workDir, "syntax-sample");
   const out = [];
   for (const name of readdirSync(dir).sort()) {
     const language: string = files.languageForPath(name);

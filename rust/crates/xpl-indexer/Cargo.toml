@@ -28,3 +28,7 @@ tree-sitter-toml-ng = "=0.7.0"
 tree-sitter-rust = "=0.24.0"
 tree-sitter-ruby = "=0.23.1"
 tree-sitter-php = "=0.24.2"
+
+[dev-dependencies]
+# the files of tests/golden/*.tree.json that are not UTF-8
+base64 = "0.23"

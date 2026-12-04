@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Writes what the TypeScript Go and Java packs make of real code, for tests/go_java_facts.rs to compare with.
 #
-#   corpus.sh --committed     the goldens in this directory: edge/ and the go-jobrunner and java-jobrunner
-#                             fixtures (<name>.facts.json, <name>.extras.json). Run it after a change to
-#                             edge/, to a fixture, or to what the TypeScript packs extract.
+#   corpus.sh --committed     the goldens in this directory: edge.tree.json and the go-jobrunner and
+#                             java-jobrunner fixtures (<name>.facts.json, <name>.extras.json). Run it after a
+#                             change to edge.tree.json, to a fixture, or to what the TypeScript packs extract.
 #   corpus.sh                 the big corpora, which git ignores: one directory each below
 #                             rust/target/go-java-corpus (or XPL_GO_JAVA_CORPUS), with the sources in src/
 #                             and TypeScript's answers in facts.json and extras.json:
@@ -28,8 +28,13 @@ answers() {
   (cd "$repo" && XPL_REPO="$repo" npx tsx "$here/extras.mts" "$1" "$3")
 }
 
+work="$(mktemp -d "${TMPDIR:-/tmp}/xpl-go-java.XXXXXX")"
+trap 'rm -rf "${work:?}"' EXIT
+edge="$work/edge"
+(cd "$repo" && npx tsx "$here/../tree.mts" unpack "$here/edge.tree.json" "$edge")
+
 if [ "${1:-}" = "--committed" ]; then
-  answers "$here/edge" "$here/edge.facts.json" "$here/edge.extras.json"
+  answers "$edge" "$here/edge.facts.json" "$here/edge.extras.json"
   for fixture in go-jobrunner java-jobrunner; do
     answers "$repo/fixtures/$fixture" "$here/$fixture.facts.json" "$here/$fixture.extras.json"
   done
@@ -88,12 +93,12 @@ fi
 # Damaged copies of the committed files and of a few real ones: error recovery, which whole files never show.
 if command -v python3 >/dev/null; then
   src="$(fresh mutants)"
-  roots=("$here/edge" "$repo/fixtures/go-jobrunner" "$repo/fixtures/java-jobrunner")
+  roots=("$edge" "$repo/fixtures/go-jobrunner" "$repo/fixtures/java-jobrunner")
   for more in go-std/src/context go-std/src/errors go-std/src/sort java-libs/src/gson-2.11.0/com/google/gson/stream; do
     [ -d "$out/$more" ] && roots+=("$out/$more")
   done
   python3 "$here/mutate.py" "$src" "${roots[@]}"
-  cp "$here/edge/go.mod" "$src/go.mod"
+  cp "$edge/go.mod" "$src/go.mod"
   finish mutants
 else
   echo "left out mutants: no python3" >&2

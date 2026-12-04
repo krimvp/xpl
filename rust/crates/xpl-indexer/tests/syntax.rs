@@ -57,11 +57,8 @@ fn compare(list: &Value, root: &Path, strict: bool) -> (usize, usize) {
 
 #[test]
 fn every_node_of_the_sample_files_is_what_web_tree_sitter_gives() {
-    let (files, nodes) = compare(
-        &expected("syntax-sample.json"),
-        &common::golden_dir().join("syntax-sample"),
-        true,
-    );
+    let tree = common::unpack_tree("syntax-sample");
+    let (files, nodes) = compare(&expected("syntax-sample.json"), &tree.root, true);
     // the sample holds a file for every grammar
     let grammars: Vec<&str> = expected("syntax-sample.json")
         .as_array()

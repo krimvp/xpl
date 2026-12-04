@@ -1,0 +1,89 @@
+{
+ "Unicode.java": {
+  "text": "package p;\n\n/** café 😀 */\npublic class Unicode { String s = \"日本語😀\"; int größe(String é) { return é.length(); } }\n"
+ },
+ "blank.py": {
+  "text": "\n\n   \n"
+ },
+ "bom.ts": {
+  "text": "﻿export const x = 1;\nexport function g() { return x; }\n"
+ },
+ "component.tsx": {
+  "text": "import React from \"react\";\nexport const Größe = ({ n }: { n: number }) => <div title=\"é😀\">{n > 1 ? <b>日本</b> : null}</div>;\n"
+ },
+ "crlf.toml": {
+  "text": "# é\r\n[package]\r\nname = \"x😀\"\r\n\r\n[dependencies]\r\na = { version = \"1\" }\r\n"
+ },
+ "crlf.ts": {
+  "text": "import { a } from \"./a\";\r\n\r\nexport function f(x: number) {\r\n  // é comment\r\n  return a(x) + \"é😀\".length;\r\n}\r\n"
+ },
+ "crlf.yaml": {
+  "text": "a:\r\n  b: \"é😀\"\r\n  c:\r\n    - 1\r\n    - 2\r\n"
+ },
+ "empty.go": {
+  "text": ""
+ },
+ "empty.json": {
+  "text": ""
+ },
+ "empty.ts": {
+  "text": ""
+ },
+ "empty.yaml": {
+  "text": ""
+ },
+ "errors.go": {
+  "text": "package main\n\nfunc ok() int { return 1 }\n\nfunc broken( {\n\tx := := \"é😀\"\n}\ntype T struct { a int\n"
+ },
+ "errors.java": {
+  "text": "package p;\nclass A { int ok() { return 1; }\n  void broken( { int x = ; String s = \"é😀\"; }\n"
+ },
+ "errors.py": {
+  "text": "def ok():\n    return 1\n\ndef broken(:\n    x = = 2\nclass C\n    def m(self): return \"é😀\" +\n"
+ },
+ "errors.ts": {
+  "text": "export function ok() { return 1; }\nfunction broken( { return ;\nclass C { m() { let x = ; } \"é😀\nconst fine = 2;\n"
+ },
+ "invalid-utf8.json": {
+  "base64": "eyJhIjogIsCvIiwgImL4IjogWzEsIDIsICL0kICAIl19Cg=="
+ },
+ "invalid-utf8.py": {
+  "base64": "IyBjYWbpIGxhdGluLTEg//4gYW5kIGEgY3V0IHNlcXVlbmNlIPCfmCB0aGVuIMMKZGVmIGYoeCk6CiAgICByZXR1cm4gIu2ggCIgKyB4ICAjIHN1cnJvZ2F0ZSBieXRlcwp5ID0gIuKCIgo="
+ },
+ "lone-cr.ts": {
+  "text": "const a = 1;\rconst b = \"é\";\r\nconst c = 3;\n"
+ },
+ "no-newline.rs": {
+  "text": "fn f() -> u8 { 1 }"
+ },
+ "script.jsx": {
+  "text": "const A = () => <span className=\"é\">😀{x}</span>;\nmodule.exports = { A };\n"
+ },
+ "unicode.go": {
+  "text": "package main\n\nimport \"fmt\"\n\n// Größe 😀\ntype Größe struct{ 値 int }\n\nfunc (g *Größe) Méthode(s string) string { r := \"日本語\" + s; fmt.Println(\"😀\", r); return r }\n"
+ },
+ "unicode.json": {
+  "text": "{\"größe\": \"日本語😀\", \"😀\": [1, {\"é\": null}], \"trailing\": [1, 2,],}\n"
+ },
+ "unicode.php": {
+  "text": "<html>é😀</html>\n<?php\nnamespace Größe;\nclass Cafe { public function méthode(string $s): string { return \"日本語😀\" . $s; } }\nfunction f($x) { return $x; } ?>\ntail 😀\n"
+ },
+ "unicode.py": {
+  "text": "# -*- coding: utf-8 -*-\nclass Größe:\n    \"\"\"Doc 😀\"\"\"\n    def méthode(self, x: \"T\") -> str:\n        s = \"日本語\"; t = f\"{x}😀{s}\"; return t\nξ = Größe().méthode(1)\n"
+ },
+ "unicode.rb": {
+  "text": "# café 😀\nclass Größe\n  def méthode(s) = \"日本語😀#{s}\"\nend\nmodule Näme; def self.f(x) x.to_s + \"é\" end; end\n"
+ },
+ "unicode.rs": {
+  "text": "//! café 😀\npub struct Größe { 値: u32 }\nimpl Größe { pub fn méthode(&self, s: &str) -> String { let t = \"日本語😀\"; format!(\"{s}{t}\") } }\nfn main() { let g = Größe { 値: 1 }; println!(\"{}\", g.méthode(\"é\")); }\n"
+ },
+ "unicode.toml": {
+  "text": "# café 😀\ntitle = \"日本語😀\"\n[größe]\n\"é😀\" = [1, 2]\n[[workers]]\nname = 'x'\n"
+ },
+ "unicode.ts": {
+  "text": "// café ☕ and an astral 😀 before code\nconst naïve = \"日本語\"; const emoji = \"😀👍🏽\"; function ƒ(a: string): number { return a.length; }\nexport class Größe<T> { private 値: T[] = []; add(x: T) { this.値.push(x); return `😀${x}é`; } }\nconst 𝒳 = 1; /* 𝒳 is astral */ const after = 𝒳 + 2;\ntype Tup = [symbol: string, n: number];\n"
+ },
+ "unicode.yaml": {
+  "text": "# café 😀\ngröße: \"日本語😀\"\nliste: [é, 😀, {k: v}]\n\"quoted 😀\": |\n  block é\nanchors: &a {x: 1}\nref: *a\n"
+ }
+}

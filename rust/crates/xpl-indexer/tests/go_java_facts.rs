@@ -8,12 +8,12 @@
 //!   `resolveModule` per file, the symbols `buildIndex` assembled from the drafts, and what the Go pack's
 //!   `inferRefs` was given and returned.
 //!
-//! Every file must come out equal, as JSON. The committed corpora are `tests/golden/go-java/edge/` (written
-//! for this test: non-ASCII and astral text before code, CRLF, BOM, duplicate names, syntax errors, every
-//! shape the packs name) and the `go-jobrunner` and `java-jobrunner` fixtures. `tests/golden/go-java/corpus.sh`
-//! builds the big ones (part of the Go standard library, three Java libraries, damaged copies of the committed
-//! files and of a few real ones, any checkout it is given) below `rust/target/go-java-corpus/`; the last test
-//! compares them and says so when they are not there.
+//! Every file must come out equal, as JSON. The committed corpora are `tests/golden/go-java/edge.tree.json`
+//! (written for this test: non-ASCII and astral text before code, CRLF, BOM, duplicate names, syntax errors,
+//! every shape the packs name) and the `go-jobrunner` and `java-jobrunner` fixtures.
+//! `tests/golden/go-java/corpus.sh` builds the big ones (part of the Go standard library, three Java
+//! libraries, damaged copies of the committed files and of a few real ones, any checkout it is given) below
+//! `rust/target/go-java-corpus/`; the last test compares them and says so when they are not there.
 
 mod common;
 
@@ -327,7 +327,8 @@ fn committed(name: &str, root: PathBuf) -> Corpus {
 
 #[test]
 fn the_edge_files_come_out_as_in_typescript() {
-    let corpus = committed("edge", common::golden_dir().join("go-java/edge"));
+    let tree = common::unpack_tree("go-java/edge");
+    let corpus = committed("edge", tree.root.clone());
     let tally = common::on_big_stack(move || compare(&corpus));
     assert_equal(&tally, "edge");
     // These files are this test's own: a changed one needs a new golden (corpus.sh --committed).

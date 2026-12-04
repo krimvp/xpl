@@ -13,7 +13,7 @@
 //!   `tests/golden/golden.mts` writes for one) and [`InputData::run`] lends the input to a closure.
 //!   [`TestPack`] is a language pack that only has an id, languages and capabilities.
 //! - **Golden files.** [`repo_root`], [`golden_dir`], [`golden`], [`expected`]; [`pinned_checkout`] gives the
-//!   files of the commit `cases.json` was made from.
+//!   files of the commit `cases.json` was made from; [`unpack_tree`] writes out a packed source tree.
 //! - **The syntax layer.** [`syntax_dump`] writes every node of a file as text, the same text
 //!   `tests/golden/syntax-dump.mts` writes with web-tree-sitter.
 //! - **Deep input.** [`on_big_stack`] runs a test body on a thread as big as the one the CLI works on.
@@ -412,6 +412,38 @@ pub fn golden(name: &str) -> Option<Value> {
 pub fn expected(name: &str) -> Value {
     golden(name)
         .unwrap_or_else(|| panic!("tests/golden/{name} is missing: run tests/golden/regenerate.sh"))
+}
+
+/// A source tree of `tests/golden/<name>.tree.json` (`tests/golden/tree.mts` packs one), written out to a
+/// fresh temporary directory. Removed when dropped.
+pub struct Tree {
+    _dir: TempDir,
+    /// `<temporary directory>/<last part of name>`: the root has the name the goldens were written with.
+    pub root: PathBuf,
+}
+
+/// Unpack `tests/golden/<name>.tree.json`: every path maps to `{ "text" }` or, for bytes that are not
+/// UTF-8, `{ "base64" }`.
+pub fn unpack_tree(name: &str) -> Tree {
+    use base64::Engine;
+    let dir = empty_dir();
+    let root = Path::new(dir.path()).join(name.rsplit('/').next().expect("a tree name"));
+    for (path, file) in expected(&format!("{name}.tree.json"))
+        .as_object()
+        .expect("a tree")
+    {
+        let bytes = match (&file["text"], &file["base64"]) {
+            (Value::String(text), _) => text.clone().into_bytes(),
+            (_, Value::String(base64)) => base64::engine::general_purpose::STANDARD
+                .decode(base64)
+                .unwrap_or_else(|error| panic!("{name}: {path}: {error}")),
+            _ => panic!("{name}: {path} has neither text nor base64"),
+        };
+        let abs = root.join(path);
+        fs::create_dir_all(abs.parent().expect("a parent")).expect("create a directory");
+        fs::write(&abs, bytes).expect("write a file of the tree");
+    }
+    Tree { _dir: dir, root }
 }
 
 /// The files of the commit `tests/golden/cases.json` was made from (`git archive` of its `commit`), in a

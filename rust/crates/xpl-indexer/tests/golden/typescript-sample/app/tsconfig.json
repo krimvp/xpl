@@ -1,7 +1,0 @@
-{
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "baseUrl": "./src",
-    "paths": { "~/*": ["./*"], "@alpha": ["../../packages/alpha/src/index.ts"], "@out/*": ["../../../outside/*"] }
-  }
-}

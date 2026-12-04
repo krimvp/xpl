@@ -5,8 +5,8 @@
 //! were given and what they answered. A test here runs the port on the same input and expects the same
 //! answer: every reference, in order, with every field.
 //!
-//! `seam-sample.json` is in git: the seven fixtures and `tests/golden/seam-edge/` (the cases the fixtures
-//! lack). The recordings of big repositories are in `tests/golden/seam-corpus/`, which git ignores:
+//! `seam-sample.json` is in git: the seven fixtures and `tests/golden/seam-edge.tree.json` (the cases the
+//! fixtures lack). The recordings of big repositories are in `tests/golden/seam-corpus/`, which git ignores:
 //! `tests/golden/regenerate.sh --seam` writes `xpl.json`, `--seam-corpus name=checkout` any other.
 
 mod common;

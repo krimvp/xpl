@@ -1,7 +1,0 @@
-# café 😀
-größe: "日本語😀"
-liste: [é, 😀, {k: v}]
-"quoted 😀": |
-  block é
-anchors: &a {x: 1}
-ref: *a

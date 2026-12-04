@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use common::{
     classified_at_sites, classified_everywhere, golden_dir, on_big_stack, repo_root, short_sha,
-    ts_facts, with_tree,
+    ts_facts, unpack_tree, with_tree,
 };
 use indexmap::IndexSet;
 use serde_json::{json, Value};
@@ -261,14 +261,15 @@ fn the_fixture_gives_what_typescript_gives() {
 
 #[test]
 fn the_edge_files_give_what_typescript_gives() {
-    let outcome = compare("edge", read_below(golden_dir().join("python/edge")), false);
-    // edge/ and its goldens are committed together: every file has a golden, and no golden is stale
+    let tree = unpack_tree("python/edge");
+    let outcome = compare("edge", read_below(tree.root.clone()), false);
+    // the edge tree and its goldens are committed together: every file has a golden, and no golden is stale
     assert_eq!(
         (outcome.files, outcome.changed),
-        (python_files_below(&golden_dir().join("python/edge")), 0),
+        (python_files_below(&tree.root), 0),
         "run tests/golden/python/regenerate.sh"
     );
-    report("tests/golden/python/edge", &outcome);
+    report("tests/golden/python/edge.tree.json", &outcome);
 }
 
 /// Real code: part of the standard library and of the installed packages of the machine that ran

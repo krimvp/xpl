@@ -1196,6 +1196,7 @@ dependencies = [
 name = "xpl-indexer"
 version = "0.3.0"
 dependencies = [
+ "base64",
  "fancy-regex",
  "indexmap",
  "regex",

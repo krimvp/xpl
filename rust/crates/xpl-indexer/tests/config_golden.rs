@@ -8,7 +8,7 @@ mod common;
 
 use std::path::Path;
 
-use common::{compare_config_facts, expected, golden, golden_dir, repo_root};
+use common::{compare_config_facts, expected, golden, golden_dir, repo_root, unpack_tree};
 
 /// `whole`: the files were written together with the golden file, so every one of them must be compared.
 fn assert_equal(name: &str, dir: &Path, golden: &serde_json::Value, whole: bool) {
@@ -37,9 +37,10 @@ fn assert_equal(name: &str, dir: &Path, golden: &serde_json::Value, whole: bool)
 /// dotted keys, comments and trailing commas in JSON, 20,000 levels of nesting, syntax errors.
 #[test]
 fn the_config_sample_gives_what_typescript_gives() {
+    let tree = unpack_tree("config-sample");
     assert_equal(
         "config-sample",
-        &golden_dir().join("config-sample"),
+        &tree.root,
         &expected("config-sample.json"),
         true,
     );

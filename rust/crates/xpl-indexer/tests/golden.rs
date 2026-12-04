@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 
 use common::{
     dump_grammar, expected, git, golden_dir, indexed_files, pinned_checkout, repo_root, short_sha,
-    InputData, TestPack,
+    unpack_tree, InputData, TestPack,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -437,7 +437,8 @@ fn error_file_json(file: Option<SyntaxErrorFile>) -> Value {
 
 #[test]
 fn every_node_of_the_sample_files_has_the_span_typescript_gives_it() {
-    let dir = golden_dir().join("syntax-sample");
+    let tree = unpack_tree("syntax-sample");
+    let dir = &tree.root;
     let want = list(&cases()["nodeSpans"]);
     assert_eq!(want.len(), 29);
     for case in want {

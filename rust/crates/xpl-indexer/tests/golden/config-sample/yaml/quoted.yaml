@@ -1,9 +1,0 @@
-"quoted key": 1
-'single ''quoted'' key': 2
-"esc\tkey": 3
-"hex\x41key": 4
-"uni\u00e9": 5
-"pair\ud83d\ude00": 6
-"nul\0key": 7
-'': single empty
-"": double empty

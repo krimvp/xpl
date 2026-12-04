@@ -8,7 +8,9 @@ mod common;
 
 use std::path::Path;
 
-use common::{compare_provider_facts, expected, golden, golden_dir, on_big_stack, repo_root};
+use common::{
+    compare_provider_facts, expected, golden, golden_dir, on_big_stack, repo_root, unpack_tree,
+};
 
 /// `whole`: the files were written together with the golden file, so every one of them must be compared.
 fn assert_equal(name: &str, dir: &Path, golden: serde_json::Value, whole: bool) {
@@ -35,9 +37,10 @@ fn assert_equal(name: &str, dir: &Path, golden: serde_json::Value, whole: bool) 
 
 #[test]
 fn the_tags_sample_gives_what_typescript_gives() {
+    let tree = unpack_tree("tags-sample");
     assert_equal(
         "tags-sample",
-        &golden_dir().join("tags-sample"),
+        &tree.root,
         expected("tags-sample.json"),
         true,
     );

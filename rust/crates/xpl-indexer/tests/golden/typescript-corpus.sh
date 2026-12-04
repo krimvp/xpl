@@ -6,7 +6,8 @@
 #   ts-modules-cases.json  ts-modules.ts on inputs no repository has, inputs included (ts-modules-cases.mts)
 #
 #   rust/crates/xpl-indexer/tests/golden/typescript-corpus.sh
-#       the two committed corpora, into this directory: typescript-sample/ and fixtures/ts-jobrunner; and
+#       the two committed corpora, into this directory: typescript-sample.tree.json and
+#       fixtures/ts-jobrunner; and
 #       ts-modules-cases.json
 #   rust/crates/xpl-indexer/tests/golden/typescript-corpus.sh --repos [name=checkout ...]
 #       whole repositories, into rust/target/typescript-corpus (or XPL_TS_CORPUS), sources included: this
@@ -28,7 +29,10 @@ answers() {
 }
 
 if [ "${1:-}" != "--repos" ]; then
-  answers "$here/typescript-sample" "$here/typescript-sample"
+  work="$(mktemp -d "${TMPDIR:-/tmp}/xpl-typescript-corpus.XXXXXX")"
+  trap 'rm -rf "${work:?}"' EXIT
+  (cd "$repo" && npx tsx "$here/tree.mts" unpack "$here/typescript-sample.tree.json" "$work/typescript-sample")
+  answers "$work/typescript-sample" "$here/typescript-sample"
   answers "$root/fixtures/ts-jobrunner" "$here/typescript-jobrunner"
   (cd "$repo" && XPL_REPO="$repo" npx tsx "$here/ts-modules-cases.mts" "$here/ts-modules-cases.json")
   exit 0
