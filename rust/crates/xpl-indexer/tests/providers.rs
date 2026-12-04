@@ -2,27 +2,28 @@
 //!
 //! Two tests there start from what the syntax provider (`TreeSitterProvider`) finds; here they start from the
 //! facts TypeScript's syntax provider found, recorded in `tests/golden/cases.json` (`previous` of a case).
-//! Left for the port of `build.rs`, because they call `buildIndex`: "preserves YAML keys whose block
-//! declaration ends on a blank line", "preserves declarations and distinguishes a function value from
-//! invocation", "rejects a SCIP run when source changes without shifting any positions".
 
 mod common;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use common::{expected, InputData};
+use common::scip::{encode_index, ts, DocumentSpec, IndexSpec, DEF};
+use common::{assert_match, expected, make_dir, to_json, try_index_dir, InputData};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use xpl_core::{
-    hash_text, AnalysisCapabilities, AnalysisProvenance, Error, FileLanguage, Reference,
+    hash_text, AnalysisCapabilities, AnalysisProvenance, Error, FileLanguage, Range, Reference,
 };
+use xpl_indexer::build::BuildIndexOptions;
 use xpl_indexer::languages::types::{ConfigurationReader, Span};
 use xpl_indexer::providers::{
     index_providers, merge_provider, normalize_provider, register_provider, source_lines,
     unregister_provider, IndexProvider, MergedFacts, NormalizedProvider, PreviousFacts,
     ProviderInput, ProviderMode, ProviderOutput, ProviderSource,
 };
+use xpl_indexer::scip::resolvers::{scip_typescript_provider, ScipOptions};
+use xpl_indexer::scip::run::CommandResult;
 use xpl_indexer::symbols::SymbolEntry;
 
 const TEXT: &str = "const emoji = \"😀\"; function f() { return f; }\n";
@@ -535,4 +536,216 @@ fn a_registered_provider_replaces_the_one_with_its_id_and_keeps_its_place() {
         [("registry-test-b".to_string(), ProviderMode::Semantic)]
     );
     assert!(unregister_provider("registry-test-b"));
+}
+
+// ─── at buildIndex ───
+
+/// `scipTypescriptProvider({ run })` whose run writes `documents` as the index of scip-typescript `test`,
+/// then calls `after`.
+fn scip_ts(
+    occurrences: Vec<common::scip::OccurrenceSpec>,
+    after: impl Fn() + Send + Sync + 'static,
+) -> Arc<dyn IndexProvider> {
+    scip_typescript_provider(ScipOptions {
+        run: Some(Arc::new(move |_command, args, _options| {
+            let output = &args[args.iter().position(|a| a == "--output").unwrap() + 1];
+            std::fs::write(
+                output,
+                encode_index(&IndexSpec {
+                    tool: Some(("scip-typescript".to_string(), "test".to_string())),
+                    documents: vec![DocumentSpec {
+                        path: "a.ts".to_string(),
+                        occurrences: occurrences.clone(),
+                        ..DocumentSpec::default()
+                    }],
+                    ..IndexSpec::default()
+                }),
+            )
+            .unwrap();
+            after();
+            Ok(CommandResult {
+                code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+                timed_out: false,
+            })
+        })),
+        ..ScipOptions::default()
+    })
+}
+
+fn occurrence(symbol: &str, roles: Option<i64>, range: [i64; 3]) -> common::scip::OccurrenceSpec {
+    common::scip::OccurrenceSpec {
+        range: range.to_vec(),
+        symbol: Some(symbol.to_string()),
+        roles,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn preserves_yaml_keys_whose_block_declaration_ends_on_a_blank_line() {
+    let dir = make_dir(&[("config.yaml", "ok: true\nblank: |\n\n")]);
+    let (index, warnings) = try_index_dir(dir.path(), |o| BuildIndexOptions {
+        precise: Some("off"),
+        ..o
+    })
+    .unwrap();
+    assert_eq!(warnings, Vec::<String>::new());
+    let symbols: Vec<(&str, Range)> = index
+        .symbols
+        .iter()
+        .map(|s| (s.id.as_str(), s.range))
+        .collect();
+    assert_eq!(
+        symbols,
+        [
+            ("config.yaml#ok", Range::lines(1, 1)),
+            ("config.yaml#blank", Range::lines(2, 3)),
+        ]
+    );
+    let analysis = to_json(&index)["analysis"].clone();
+    let yaml = analysis
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["provider"] == "yaml")
+        .unwrap();
+    assert_match(
+        &yaml["results"][0],
+        json!({ "status": "supported", "analyzedFiles": ["config.yaml"] }),
+    );
+}
+
+/// `it.each(["tree-sitter", "scip"])("%s preserves declarations and distinguishes a function value from
+/// invocation at buildIndex")`.
+fn preserves_declarations_at_build_index(adapter: &str) {
+    let scip = adapter == "scip";
+    let dir = make_dir(&[
+        ("tsconfig.json", "{}"),
+        (
+            "a.ts",
+            "export function f() { return f; }\nexport function g() { return f(); }\n",
+        ),
+    ]);
+    let provider = scip_ts(
+        vec![
+            occurrence(&ts("a.ts", "f()."), Some(DEF), [0, 16, 17]),
+            occurrence(&ts("a.ts", "g()."), Some(DEF), [1, 16, 17]),
+            occurrence(&ts("a.ts", "f()."), None, [0, 29, 30]),
+            occurrence(&ts("a.ts", "f()."), None, [1, 29, 30]),
+        ],
+        || {},
+    );
+    let (index, warnings) = try_index_dir(dir.path(), |o| BuildIndexOptions {
+        precise: Some(if scip { "require" } else { "off" }),
+        providers: Some(vec![provider]),
+        ..o
+    })
+    .unwrap();
+    assert_eq!(warnings, Vec::<String>::new());
+    let symbols: Vec<(&str, Range)> = index
+        .symbols
+        .iter()
+        .filter(|s| s.file == "a.ts")
+        .map(|s| (s.id.as_str(), s.range))
+        .collect();
+    assert_eq!(
+        symbols,
+        [
+            ("a.ts#f", Range::lines(1, 1)),
+            ("a.ts#g", Range::lines(2, 2))
+        ]
+    );
+    let resolution = if scip { "precise" } else { "heuristic" };
+    let refs: Vec<[&str; 4]> = index
+        .refs
+        .iter()
+        .map(|r| {
+            [
+                r.from.as_str(),
+                r.to.as_str(),
+                r.kind.as_str(),
+                r.resolution.as_str(),
+            ]
+        })
+        .collect();
+    assert_eq!(
+        refs,
+        [
+            ["a.ts#f", "a.ts#f", "read", resolution],
+            ["a.ts#g", "a.ts#f", "call", resolution],
+        ]
+    );
+    let json = to_json(&index);
+    let mut providers = vec![json!({ "id": "tree-sitter", "version": "0.27.0" })];
+    if scip {
+        providers.push(json!({ "id": "scip-typescript", "version": "test" }));
+    }
+    assert_eq!(json["providers"], json!(providers));
+    let provider = if scip { 1 } else { 0 };
+    let ids: Vec<&Value> = json["refs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| &r["provider"])
+        .collect();
+    assert_eq!(ids, [&json!(provider), &json!(provider)]);
+    let report = json["analysis"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| {
+            r["provider"]
+                == if scip {
+                    "scip-typescript"
+                } else {
+                    "typescript"
+                }
+        })
+        .unwrap();
+    assert_match(
+        report,
+        json!({ "version": if scip { "test" } else { "0.27.0" } }),
+    );
+}
+
+#[test]
+fn tree_sitter_preserves_declarations_and_distinguishes_a_function_value_from_invocation_at_build_index(
+) {
+    preserves_declarations_at_build_index("tree-sitter");
+}
+
+#[test]
+fn scip_preserves_declarations_and_distinguishes_a_function_value_from_invocation_at_build_index() {
+    preserves_declarations_at_build_index("scip");
+}
+
+#[test]
+fn rejects_a_scip_run_when_source_changes_without_shifting_any_positions() {
+    let dir = make_dir(&[
+        ("tsconfig.json", "{}"),
+        ("a.ts", "export function f() {}\n"),
+    ]);
+    let file = std::path::Path::new(dir.path()).join("a.ts");
+    let provider = scip_ts(
+        vec![occurrence(&ts("a.ts", "f()."), Some(DEF), [0, 16, 17])],
+        move || std::fs::write(&file, "export function g() {}\n").unwrap(),
+    );
+    let (index, warnings) = try_index_dir(dir.path(), |o| BuildIndexOptions {
+        precise: Some("auto"),
+        providers: Some(vec![provider]),
+        ..o
+    })
+    .unwrap();
+    assert_eq!(
+        to_json(&index.languages)["typescript"]["refs"],
+        json!("heuristic")
+    );
+    assert_eq!(
+        warnings,
+        [
+            r#"precise provider "scip-typescript" failed (source changed while indexing: a.ts); using heuristic references for typescript"#
+        ]
+    );
 }

@@ -1,15 +1,9 @@
-//! Port of `packages/indexer/test/php-tags.test.ts`, one test per `it`, through `common::index_tags`: the
-//! tags providers, `normalize_provider` and `merge_provider`, without `build_index`.
-//!
-//! Left for the port of `build.ts`, and marked where they belong: `index.languages.php` (its `refs` comes
-//! from `summarizeLanguages`; the counts are checked here on the files and symbols) and the rejection of
-//! `precise: "require"`.
+//! Port of `packages/indexer/test/php-tags.test.ts`, one test per `it`.
 
 mod common;
 
-use common::{index_tags, index_tags_files, repo_root, rows};
+use common::{fixture, index_files, rebuild, require, rows, to_json};
 use serde_json::json;
-use xpl_core::FileLanguage;
 
 #[test]
 fn indexes_php_namespaces_and_declarations_with_bounded_lexical_parents() {
@@ -32,7 +26,7 @@ fn indexes_php_namespaces_and_declarations_with_bounded_lexical_parents() {
         "",
     ]
     .join("\n");
-    let (indexed, dir) = index_tags_files(&[("src/logger.php", &source)]);
+    let indexed = index_files(&[("src/logger.php", &source)]);
     let index = &indexed.index;
     assert_eq!(
         rows(&index.files, |f| json!([f.path, f.language])),
@@ -100,14 +94,14 @@ fn indexes_php_namespaces_and_declarations_with_bounded_lexical_parents() {
         ])
     );
     assert_eq!(json!(index.refs), json!([]));
-    let warm = index_tags(dir.path(), true);
+    let warm = rebuild(indexed.dir.path());
     assert_eq!(warm.extraction.hits, 1);
     assert_eq!(warm.index.symbols, index.symbols);
 }
 
 #[test]
 fn keeps_reopened_php_namespaces_distinct_and_warns_on_syntax_recovery() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "broken.php",
         "<?php\nnamespace Jobs;\nclass First {}\nnamespace Jobs;\nclass Second {}\nclass Broken {\n",
     )]);
@@ -127,13 +121,12 @@ fn keeps_reopened_php_namespaces_distinct_and_warns_on_syntax_recovery() {
         ["1 file(s) have syntax errors; symbols near these lines may be incomplete: broken.php:6"]
     );
     assert_eq!(json!(index.refs), json!([]));
-    // buildIndex({ root: dir, precise: "require" }) rejects with "no precise provider is available for:
-    // php": the build's
+    assert!(require(indexed.dir.path()).contains("no precise provider is available for: php"));
 }
 
 #[test]
 fn keeps_braced_namespace_declarations_inside_their_source_scope() {
-    let (indexed, _dir) = index_tags_files(&[(
+    let indexed = index_files(&[(
         "braced.php",
         "<?php\nnamespace One { class First {} }\nnamespace Two { function second() {} }\n",
     )]);
@@ -151,19 +144,13 @@ fn keeps_braced_namespace_declarations_inside_their_source_scope() {
 
 #[test]
 fn indexes_the_php_jobrunner_fixture_with_source_backed_methods_and_no_relationships() {
-    let root = repo_root().join("fixtures/php-jobrunner");
-    let indexed = index_tags(&root.to_string_lossy(), false);
+    let indexed = fixture("php-jobrunner");
     let index = &indexed.index;
     assert_eq!(indexed.warnings, Vec::<String>::new());
-    // index.languages.php is { files: 4, symbols: 13, refs: "none" }: `refs` is the build's
-    let php = |path: &str| {
-        index
-            .files
-            .iter()
-            .any(|f| f.path == path && f.language == FileLanguage::Php)
-    };
-    assert_eq!(index.files.iter().filter(|f| php(&f.path)).count(), 4);
-    assert_eq!(index.symbols.iter().filter(|s| php(&s.file)).count(), 13);
+    assert_eq!(
+        to_json(&index.languages)["php"],
+        json!({ "files": 4, "symbols": 13, "refs": "none" })
+    );
     let lines = rows(&index.symbols, |s| {
         json!([s.id, s.range.start_line, s.range.end_line, s.parent])
     });

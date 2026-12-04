@@ -1,14 +1,9 @@
 //! Port of `packages/indexer/test/ts-modules.test.ts`: JSON with comments, extension probing, tsconfig `paths`
 //! and `baseUrl`, workspace packages and `package.json` `imports`.
-//!
-//! Left for whoever ports the resolver and `build.rs`: the two cases of "cross-package references" (they
-//! read `refTriples(index)`):
-//! - "imports, calls and types resolve through tsconfig paths and workspace packages"
-//! - "a type test that imports the package by its own name references the source"
 
 mod common;
 
-use common::MemoryRepo;
+use common::{index_files, src, MemoryRepo};
 use serde_json::json;
 use xpl_indexer::languages::ts_modules::{parse_jsonc, probe_module};
 use xpl_indexer::languages::{LanguagePack, TYPESCRIPT_PACK};
@@ -376,4 +371,101 @@ fn package_json_imports_hash_specifiers_resolve_from_the_nearest_manifest() {
         ["packages/app/src/cfg.ts"]
     );
     assert_eq!(resolve(&with_imports, "#missing", MAIN), NONE);
+}
+
+// ─── cross-package references ───
+
+#[test]
+fn imports_calls_and_types_resolve_through_tsconfig_paths_and_workspace_packages() {
+    let index = index_files(&[
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions": {"paths": {"@/*": ["./app/src/*"]}}}"#.to_string(),
+        ),
+        (
+            "package.json",
+            r#"{"name": "mono", "private": true}"#.to_string(),
+        ),
+        (
+            "packages/core/package.json",
+            r#"{"name": "@acme/core", "exports": {".": "./src/index.ts"}}"#.to_string(),
+        ),
+        (
+            "packages/core/src/index.ts",
+            src(&[
+                "export { Queue } from './queue';",
+                "export function version(): string { return '1'; }",
+            ]),
+        ),
+        (
+            "packages/core/src/queue.ts",
+            src(&["export class Queue {", "  pop(): number { return 1; }", "}"]),
+        ),
+        ("app/src/util.ts", src(&["export function helper() {}"])),
+        (
+            "app/src/main.ts",
+            src(&[
+                "import { Queue, version } from '@acme/core';",
+                "import { helper } from '@/util';",
+                "import { readFileSync } from 'node:fs';",
+                "export function main(q: Queue) {",
+                "  helper();",
+                "  version();",
+                "  q.pop();",
+                "  readFileSync('x');",
+                "}",
+            ]),
+        ),
+    ]);
+    let refs = index.ref_triples(None);
+    for expected in [
+        "app/src/main.ts# -> packages/core/src/queue.ts#Queue (import)",
+        "app/src/main.ts# -> packages/core/src/index.ts#version (import)",
+        "app/src/main.ts# -> app/src/util.ts#helper (import)",
+        "app/src/main.ts#main -> app/src/util.ts#helper (call)",
+        "app/src/main.ts#main -> packages/core/src/index.ts#version (call)",
+        "app/src/main.ts#main -> packages/core/src/queue.ts#Queue.pop (call)",
+        "app/src/main.ts#main -> packages/core/src/queue.ts#Queue (type-ref)",
+        // the barrel re-exports Queue from queue.ts
+        "packages/core/src/index.ts# -> packages/core/src/queue.ts#Queue (import)",
+    ] {
+        assert!(refs.iter().any(|r| r == expected), "{expected}\n{refs:#?}");
+    }
+    assert!(!refs.iter().any(|r| r.contains("readFileSync")));
+}
+
+#[test]
+fn a_type_test_that_imports_the_package_by_its_own_name_references_the_source() {
+    let index = index_files(&[
+        (
+            "package.json",
+            r#"{"name": "ky", "exports": {"types": "./distribution/index.d.ts", "default": "./distribution/index.js"}}"#.to_string(),
+        ),
+        (
+            "tsconfig.dist.json",
+            r#"{"compilerOptions": {"rootDir": "./source", "outDir": "./distribution"}}"#.to_string(),
+        ),
+        (
+            "source/index.ts",
+            src(&["export type { RetryOptions } from './retry.js';"]),
+        ),
+        (
+            "source/retry.ts",
+            src(&["export type RetryOptions = { limit?: number };"]),
+        ),
+        (
+            "test-d/options.ts",
+            src(&[
+                "import type { RetryOptions } from 'ky';",
+                "export const check = (o: RetryOptions) => o.limit;",
+            ]),
+        ),
+    ]);
+    let refs = index.ref_triples(None);
+    for expected in [
+        "test-d/options.ts# -> source/retry.ts#RetryOptions (type-ref)",
+        "test-d/options.ts#check -> source/retry.ts#RetryOptions (type-ref)",
+    ] {
+        assert!(refs.iter().any(|r| r == expected), "{expected}\n{refs:#?}");
+    }
 }

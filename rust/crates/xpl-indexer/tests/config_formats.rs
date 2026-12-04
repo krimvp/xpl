@@ -1,17 +1,16 @@
 //! Port of `packages/indexer/test/config-formats.test.ts`: one test per `it(...)`, same literals.
 //!
-//! TypeScript builds an index for every case. Here a case runs the pack on the file and assembles its
-//! symbols, which is what the index holds for one file. What only `build_index` can show is left to the
-//! port of `build.ts`, and each such place says so: the `languages` summary, `index.refs`, `index.tool`, and
-//! the file name `build_index` puts before a pack's warning.
+//! TypeScript builds an index for every case. Where a case reads only the symbols of one file, here the pack
+//! runs on the file and `symbols_of` assembles its symbols, which is what the index holds for that file.
+//! Cases that read the rest of the index (`languages`, `refs`, `tool`, warnings) build it with `index_files`.
 
 mod common;
 
-use common::{extract, symbol_lines, symbols_of};
+use common::{extract, index_files, symbol_lines, symbols_of, to_json};
+use serde_json::json;
 use xpl_core::{FileLanguage, IndexedSymbol};
-use xpl_indexer::files::language_for_path;
 use xpl_indexer::languages::keys::MAX_KEYS_PER_FILE;
-use xpl_indexer::languages::types::{LanguagePack, PackRefs};
+use xpl_indexer::languages::types::LanguagePack;
 use xpl_indexer::languages::{pack_for, pack_for_file, TOML_PACK};
 
 fn src(lines: &[&str]) -> String {
@@ -272,33 +271,28 @@ fn yaml_skips_empty_keys_and_tolerates_syntax_errors_empty_files_and_comment_onl
     );
 }
 
-/// `index.refs` and `index.languages.yaml` need `build_index`. Here: the pack gives no sites and says its
-/// references are none, which is what the summary is made from.
 #[test]
 fn yaml_produces_no_reference_sites_and_the_language_summary_says_refs_none() {
-    let facts = extract("c.yaml", "a:\n  b: 1\n");
-    assert!(facts.sites.is_empty());
-    assert_eq!(facts.symbols.len(), 2);
-    let pack = pack_for(FileLanguage::Yaml).expect("the yaml pack");
-    assert_eq!(pack.refs(), PackRefs::None);
+    let index = index_files(&[("c.yaml", "a:\n  b: 1\n")]);
+    assert!(index.refs.is_empty());
+    assert_eq!(
+        to_json(&index.languages)["yaml"],
+        json!({ "files": 1, "symbols": 2, "refs": "none" })
+    );
 }
 
-/// `build_index` puts `big.yaml: ` before the warning; the pack gives the rest.
 #[test]
 fn yaml_caps_the_number_of_keys_per_file_and_warns() {
     let lines: Vec<String> = (0..MAX_KEYS_PER_FILE + 50)
         .map(|i| format!("k{i}: {i}"))
         .collect();
     let source = lines.join("\n") + "\n";
-    let facts = extract("big.yaml", &source);
-    assert_eq!(
-        symbols_of("big.yaml", &source, &facts).len(),
-        MAX_KEYS_PER_FILE
-    );
-    assert!(facts
+    let index = index_files(&[("big.yaml", source)]);
+    assert_eq!(index.symbols.len(), MAX_KEYS_PER_FILE);
+    assert!(index
         .warnings
         .iter()
-        .any(|w| w.starts_with("50 keys beyond the first")));
+        .any(|w| w.starts_with("big.yaml: 50 keys beyond the first")));
 }
 
 // ─── JSON symbols ───────────────────────────────────────────────────────────────────────────────
@@ -391,32 +385,28 @@ fn json_handles_scalar_roots_empty_objects_and_arrays_and_empty_files() {
     );
 }
 
-/// `build_index` puts `big.json: ` before the warning; the pack gives the rest.
 #[test]
 fn json_caps_the_number_of_keys_per_file_and_warns() {
     let body: Vec<String> = (0..MAX_KEYS_PER_FILE + 10)
         .map(|i| format!("\"k{i}\": {i}"))
         .collect();
     let source = format!("{{\n{}\n}}\n", body.join(",\n"));
-    let facts = extract("big.json", &source);
-    assert_eq!(
-        symbols_of("big.json", &source, &facts).len(),
-        MAX_KEYS_PER_FILE
-    );
-    assert!(facts
+    let index = index_files(&[("big.json", source)]);
+    assert_eq!(index.symbols.len(), MAX_KEYS_PER_FILE);
+    assert!(index
         .warnings
         .iter()
-        .any(|w| w.starts_with("10 keys beyond the first")));
+        .any(|w| w.starts_with("big.json: 10 keys beyond the first")));
 }
 
-/// `index.refs` and `index.languages.json` need `build_index`. Here: no sites, and references none.
 #[test]
 fn json_indexes_json_with_references_none() {
-    let facts = extract("c.json", "{\"a\": {\"b\": 1}}\n");
-    assert!(facts.sites.is_empty());
-    assert_eq!(facts.symbols.len(), 2);
-    let pack = pack_for(FileLanguage::Json).expect("the json pack");
-    assert_eq!(pack.refs(), PackRefs::None);
+    let index = index_files(&[("c.json", "{\"a\": {\"b\": 1}}\n")]);
+    assert!(index.refs.is_empty());
+    assert_eq!(
+        to_json(&index.languages)["json"],
+        json!({ "files": 1, "symbols": 2, "refs": "none" })
+    );
 }
 
 // ─── TOML symbols ───────────────────────────────────────────────────────────────────────────────
@@ -461,23 +451,31 @@ fn toml_tables_and_pairs_are_key_symbols_pyproject_project_scripts_flask_is_proj
     );
 }
 
-/// `index.files`, `index.refs`, `index.languages` and `index.tool` need `build_index`. Here: the language of
-/// each path, and the ids of the symbols of the two TOML files.
 #[test]
 fn toml_indexes_the_file_as_toml_with_its_own_line_in_the_language_summary_and_says_refs_none() {
-    assert_eq!(language_for_path("pyproject.toml"), FileLanguage::Toml);
-    assert_eq!(language_for_path("Cargo.TOML"), FileLanguage::Toml);
-    assert_eq!(language_for_path("README.md"), FileLanguage::Text);
-    let pack = pack_for(FileLanguage::Toml).expect("the toml pack");
-    assert_eq!(pack.refs(), PackRefs::None);
-    let mut ids: Vec<String> = [
+    let index = index_files(&[
         ("pyproject.toml", "[project]\nname = \"x\"\n"),
         ("Cargo.TOML", "[package]\nname = \"y\"\n"),
-    ]
-    .iter()
-    .flat_map(|(file, source)| symbols(file, source))
-    .map(|s| s.id)
-    .collect();
+        ("README.md", "# hi\n"),
+    ]);
+    let language = |path: &str| {
+        let file = index.files.iter().find(|f| f.path == path).unwrap();
+        to_json(&file.language)
+    };
+    assert_eq!(language("pyproject.toml"), json!("toml"));
+    assert_eq!(language("Cargo.TOML"), json!("toml"));
+    assert_eq!(language("README.md"), json!("text"));
+    assert!(index.refs.is_empty());
+    let languages = to_json(&index.languages);
+    assert_eq!(
+        languages["toml"],
+        json!({ "files": 2, "symbols": 4, "refs": "none" })
+    );
+    assert_eq!(
+        languages["text"],
+        json!({ "files": 1, "symbols": 0, "refs": "none" })
+    );
+    let mut ids: Vec<&str> = index.symbols.iter().map(|s| s.id.as_str()).collect();
     ids.sort();
     assert_eq!(
         ids,
@@ -488,6 +486,7 @@ fn toml_indexes_the_file_as_toml_with_its_own_line_in_the_language_summary_and_s
             "pyproject.toml#project.name",
         ]
     );
+    assert!(index.tool.contains("tree-sitter-toml@0.7.0"));
 }
 
 #[test]
@@ -711,32 +710,34 @@ fn toml_unescapes_quoted_keys_keeps_dots_inside_them_numbers_duplicates_tolerate
         .contains(&"key a 1-1".to_string()));
 }
 
-/// `build_index` puts `big.toml: ` before the warning; the pack gives the rest.
 #[test]
 fn toml_caps_the_number_of_keys_per_file_and_warns() {
     let lines: Vec<String> = (0..MAX_KEYS_PER_FILE + 20)
         .map(|i| format!("k{i} = {i}"))
         .collect();
     let source = lines.join("\n") + "\n";
-    let facts = extract("big.toml", &source);
-    assert_eq!(
-        symbols_of("big.toml", &source, &facts).len(),
-        MAX_KEYS_PER_FILE
-    );
-    assert!(facts
+    let index = index_files(&[("big.toml", source)]);
+    assert_eq!(index.symbols.len(), MAX_KEYS_PER_FILE);
+    assert!(index
         .warnings
         .iter()
-        .any(|w| w.starts_with("20 keys beyond the first")));
+        .any(|w| w.starts_with("big.toml: 20 keys beyond the first")));
 }
 
-/// TypeScript indexes the three files and finds no symbols in two of them. Here: only the first has a pack.
 #[test]
 fn toml_only_files_with_the_extension_toml_are_parsed_as_toml() {
+    let index = index_files(&[
+        ("Cargo.TOML", "[package]\nname = 'x'\n"),
+        ("settings.toml.example", "[a]\nb = 1\n"),
+        ("toml", "[a]\nb = 1\n"),
+    ]);
     assert_eq!(
-        keys("Cargo.TOML", "[package]\nname = 'x'\n"),
+        index.symbol_lines("Cargo.TOML"),
         ["key package 1-2", "key package.name 2-2"]
     );
-    for file in ["settings.toml.example", "toml"] {
-        assert!(pack_for_file(file, language_for_path(file)).is_none());
-    }
+    assert_eq!(
+        index.symbol_lines("settings.toml.example"),
+        Vec::<String>::new()
+    );
+    assert_eq!(index.symbol_lines("toml"), Vec::<String>::new());
 }

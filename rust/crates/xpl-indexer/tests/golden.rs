@@ -265,7 +265,7 @@ fn each_fixture_has_the_files_hashes_and_commit_id_typescript_finds() {
         let (git, files) = indexed_files(root);
         if git.is_some() {
             assert_eq!(&rows(&files), &want["files"], "{name} through git");
-            assert_eq!(common::index_commit(root, None).unwrap(), walked.commit);
+            assert_eq!(common::fixture(name).index.commit, walked.commit);
         }
     }
 }

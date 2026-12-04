@@ -2,18 +2,11 @@
 //!
 //! TypeScript builds an index of one file and reads its symbols; here the pack extracts and
 //! `common::symbols_of` assembles the drafts the way the index does.
-//!
-//! Left for whoever ports `build.rs` (they need `build_index`):
-//! - "symbol ranges are whole lines (no columns), file hash covers the file": the `index.files` half;
-//! - "parses .js/.mjs/.cjs/.jsx as javascript, including JSX": the `index.files` list and
-//!   `index.languages.javascript`;
-//! - "sites inside a test are `from` the test; a describe named like the function under test does not
-//!   capture its calls" (the resolver).
 
 mod common;
 
-use xpl_core::{hash_text, FileLanguage, IndexedSymbol, Range};
-use xpl_indexer::files::language_for_path;
+use serde_json::json;
+use xpl_core::{hash_text, IndexedSymbol, Range};
 
 fn src(lines: &[&str]) -> String {
     lines.join("\n") + "\n"
@@ -676,20 +669,27 @@ fn multi_line_symbols_cover_their_braces_hashes_are_hash_text_of_the_full_lines(
     );
 }
 
-/// The `index.files` half of the TypeScript test needs `build_index`.
 #[test]
-fn symbol_ranges_are_whole_lines_no_columns() {
+fn symbol_ranges_are_whole_lines_no_columns_file_hash_covers_the_file() {
     let source = src(&["export const a = 1;"]);
-    let symbols = index_symbols(&source, "a.ts");
-    assert_eq!(symbol(&symbols, "a").range, Range::lines(1, 1));
+    let index = common::index_files(&[("a.ts", &source)]);
+    assert_eq!(index.symbol("a.ts", "a").unwrap().range, Range::lines(1, 1));
+    let file = index.files.iter().find(|f| f.path == "a.ts").unwrap();
+    common::assert_match(
+        &common::to_json(file),
+        json!({
+            "language": "typescript",
+            "hash": hash_text(&source),
+            "lines": 2, // a trailing newline yields a final empty line (splitLines)
+        }),
+    );
 }
 
 // ─── JavaScript and TSX files ───────────────────────────────────────────────────────────────────
 
-/// The `index.files` list and `index.languages.javascript` of the TypeScript test need `build_index`.
 #[test]
 fn parses_js_mjs_cjs_jsx_as_javascript_including_jsx() {
-    let files = [
+    let index = common::index_files(&[
         ("a.js", src(&["export class A {", "  m() {}", "}"])),
         ("b.mjs", src(&["export function f() {}"])),
         (
@@ -703,19 +703,40 @@ fn parses_js_mjs_cjs_jsx_as_javascript_including_jsx() {
                 "export function Other() { return <App />; }",
             ]),
         ),
-    ];
-    for (path, _) in &files {
-        assert_eq!(language_for_path(path), FileLanguage::Javascript, "{path}");
-    }
+    ]);
+    let files: Vec<String> = index
+        .files
+        .iter()
+        .map(|f| {
+            format!(
+                "{}:{}",
+                f.path,
+                common::to_json(&f.language).as_str().unwrap()
+            )
+        })
+        .collect();
     assert_eq!(
-        symbols_in(&files[0].1, "a.js"),
+        files,
+        [
+            "a.js:javascript",
+            "b.mjs:javascript",
+            "c.cjs:javascript",
+            "d.jsx:javascript",
+        ]
+    );
+    assert_eq!(
+        index.symbol_lines("a.js"),
         ["class A 1-3", "method A.m 2-2"]
     );
-    assert_eq!(symbols_in(&files[1].1, "b.mjs"), ["function f 1-1"]);
-    assert_eq!(symbols_in(&files[2].1, "c.cjs"), ["function g 1-1"]);
+    assert_eq!(index.symbol_lines("b.mjs"), ["function f 1-1"]);
+    assert_eq!(index.symbol_lines("c.cjs"), ["function g 1-1"]);
     assert_eq!(
-        symbols_in(&files[3].1, "d.jsx"),
+        index.symbol_lines("d.jsx"),
         ["function App 1-1", "function Other 2-2"]
+    );
+    common::assert_match(
+        &common::to_json(&index.languages)["javascript"],
+        json!({ "files": 4, "refs": "heuristic" }),
     );
 }
 
@@ -1025,4 +1046,46 @@ fn works_in_js_files_and_in_files_that_also_declare_things_around_the_tests() {
         symbols_in(&source, "util.test.js"),
         ["function util 3-5", "function util.adds 4-4"]
     );
+}
+
+// ─── TypeScript test blocks in the reference resolver ───
+
+#[test]
+fn sites_inside_a_test_are_from_the_test_a_describe_named_like_the_function_under_test_does_not_capture_its_calls(
+) {
+    let index = common::index_files(&[
+        (
+            "src/parse.ts",
+            "export function parse(text: string): number {\n  return text.length;\n}\n".to_string(),
+        ),
+        (
+            "src/parse.test.ts",
+            src(&[
+                r#"import { parse } from "./parse.ts";"#,
+                r#"describe("parse", () => {"#,
+                r#"  it("counts", () => {"#,
+                r#"    parse("abc");"#,
+                "  });",
+                "});",
+            ]),
+        ),
+    ]);
+    let calls: Vec<String> = index
+        .refs
+        .iter()
+        .filter(|r| r.kind.as_str() == "call")
+        .map(|r| format!("{} -> {}", r.from, r.to))
+        .collect();
+    assert_eq!(
+        calls,
+        ["src/parse.test.ts#parse.counts -> src/parse.ts#parse"]
+    );
+    // no reference points at a test block
+    let tests: Vec<&str> = index
+        .symbols
+        .iter()
+        .filter(|s| s.file == "src/parse.test.ts")
+        .map(|s| s.id.as_str())
+        .collect();
+    assert!(!index.refs.iter().any(|r| tests.contains(&r.to.as_str())));
 }

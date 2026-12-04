@@ -1,13 +1,14 @@
-//! The extraction cache at its own seam (`ExtractionCache::extract`): the tests of
-//! `packages/indexer/test/extraction-cache.test.ts` that do not need `buildIndex`, the directory scenarios
-//! TypeScript answered (`cacheScenarios` in `tests/golden/cases.json`), and the rule that the two
-//! implementations never read each other's entries (PORTING.md, Decisions 13).
+//! Port of `packages/indexer/test/extraction-cache.test.ts`. The first part tests the cache at its own seam
+//! (`ExtractionCache::extract`), the directory scenarios TypeScript answered (`cacheScenarios` in
+//! `tests/golden/cases.json`), and the rule that the two implementations never read each other's entries
+//! (PORTING.md, Decisions 13). "falls back from missing, damaged, wrong-key and interrupted entries" and
+//! "keys exact source content" are tested at that seam. The second part builds whole indexes with and
+//! without the cache, as the TypeScript tests do.
 //!
-//! Not ported: the tests that mock `fs.stat` to imitate a bind mount (there is no mount to make without
-//! root rights and no mock of the file system; the symlink scenarios take the same path through the code),
-//! the tests of changed `.wasm` bytes (a linked grammar has no bytes on disk; the crate versions in the key
-//! stand for them), and the tests that compare whole indexes of `buildIndex` with and without the cache
-//! (left for the port of `build.rs`).
+//! Not ported: the tests that mock `fs.stat` to imitate a bind mount or a shared inode number (there is no
+//! mount to make without root rights and no mock of the file system; the symlink tests take the same path
+//! through the code), and the tests of changed `.wasm` bytes (a linked grammar has no bytes on disk; the
+//! crate versions in the key stand for them, PORTING.md Decision 20).
 
 mod common;
 
@@ -16,15 +17,20 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use common::{empty_dir, expected, make_dir, make_repo, TempDir};
+use common::{
+    copy_dir, empty_dir, expected, make_dir, make_repo, provider_facts, repo_root, write_files,
+    TempDir, TestProvider,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use xpl_core::{Error, FileLanguage};
+use xpl_core::{Error, FileLanguage, SymbolIndex};
+use xpl_indexer::build::{build_index, BuildIndexOptions, BuildIndexResult};
 use xpl_indexer::extraction_cache::{
     repository_directory_identities, ExtractionCache, ExtractionProfile, EXTRACTION_SCOPE,
 };
 use xpl_indexer::providers::ProviderSource;
+use xpl_indexer::resolve::typescript_experiment::TypeScriptResolutionExperiment;
 use xpl_indexer::wasm::GrammarId;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -622,4 +628,467 @@ fn the_census_of_directories_fails_for_a_root_that_is_not_there() {
         report.bypass_reason.as_deref(),
         Some("cannot inspect repository directory identities")
     );
+}
+
+// ─── Whole builds with and without the cache ───
+
+/// `buildIndex({ root, precise: "off", ...options })`.
+fn build_with<'a>(
+    root: &'a str,
+    options: impl FnOnce(BuildIndexOptions<'a>) -> BuildIndexOptions<'a>,
+) -> BuildIndexResult {
+    build_index(options(BuildIndexOptions {
+        precise: Some("off"),
+        ..BuildIndexOptions::new(root)
+    }))
+    .expect("the build succeeds")
+}
+
+fn build(root: &str) -> BuildIndexResult {
+    build_with(root, |o| o)
+}
+
+/// `buildIndex({ root, precise: "off", cache: false })`.
+fn clean(root: &str) -> BuildIndexResult {
+    build_with(root, |o| BuildIndexOptions { cache: false, ..o })
+}
+
+/// `expect(JSON.stringify(a)).toBe(JSON.stringify(b))`.
+#[track_caller]
+fn same(a: &SymbolIndex, b: &SymbolIndex) {
+    assert_eq!(
+        serde_json::to_string(a).unwrap(),
+        serde_json::to_string(b).unwrap()
+    );
+}
+
+#[track_caller]
+fn report(built: &BuildIndexResult, want: Value) {
+    common::assert_match(&common::to_json(&built.extraction), want);
+}
+
+fn file_paths(index: &SymbolIndex) -> Vec<&str> {
+    index.files.iter().map(|f| f.path.as_str()).collect()
+}
+
+fn symbol_ids(index: &SymbolIndex) -> Vec<&str> {
+    index.symbols.iter().map(|s| s.id.as_str()).collect()
+}
+
+fn names_in(dir: &str) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// `it.each(...)("bypasses redirected cache at $path with git discovery $git")`.
+fn bypasses_redirected_cache(path: &str, git: bool) {
+    let sources = [
+        ("a.ts", "export function run() {}"),
+        ("shared-cache/source.ts", "export const source = 1;"),
+    ];
+    let root = if git {
+        make_repo(&sources, true)
+    } else {
+        make_dir(&sources)
+    };
+    let link = Path::new(root.path()).join(path);
+    let parent = link.parent().unwrap();
+    fs::create_dir_all(parent).unwrap();
+    let target = pathdiff(parent, &Path::new(root.path()).join("shared-cache"));
+    symlink(target, &link).unwrap();
+    let first = build(root.path());
+    let second = build(root.path());
+    // The symlink target is ordinary source. It stays discoverable, but receives no generated output.
+    assert_eq!(
+        file_paths(&second.index),
+        ["a.ts", "shared-cache/source.ts"]
+    );
+    assert_eq!(
+        symbol_ids(&second.index),
+        ["a.ts#run", "shared-cache/source.ts#source"]
+    );
+    assert_eq!(names_in(&root.join("shared-cache")), ["source.ts"]);
+    report(
+        &second,
+        json!({
+            "enabled": false,
+            "hits": 0,
+            "misses": 2,
+            "bypassReason": format!("{path} aliases repository directory shared-cache"),
+        }),
+    );
+    same(&second.index, &first.index);
+    let clean = clean(root.path());
+    same(&second.index, &clean.index);
+    assert_eq!(second.warnings, clean.warnings);
+}
+
+/// `path.relative(from, to)` for two paths below the same directory.
+fn pathdiff(from: &Path, to: &Path) -> std::path::PathBuf {
+    let from: Vec<_> = from.components().collect();
+    let to: Vec<_> = to.components().collect();
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut out = std::path::PathBuf::new();
+    for _ in common..from.len() {
+        out.push("..");
+    }
+    for part in &to[common..] {
+        out.push(part);
+    }
+    out
+}
+
+#[test]
+fn bypasses_redirected_cache_at_explainer_cache_with_git_discovery_false() {
+    bypasses_redirected_cache(".explainer/cache", false);
+}
+
+#[test]
+fn bypasses_redirected_cache_at_explainer_cache_with_git_discovery_true() {
+    bypasses_redirected_cache(".explainer/cache", true);
+}
+
+#[test]
+fn bypasses_redirected_cache_at_explainer_with_git_discovery_false() {
+    bypasses_redirected_cache(".explainer", false);
+}
+
+#[test]
+fn bypasses_redirected_cache_at_explainer_with_git_discovery_true() {
+    bypasses_redirected_cache(".explainer", true);
+}
+
+#[test]
+fn bypasses_redirected_cache_at_explainer_cache_extraction_v1_with_git_discovery_false() {
+    bypasses_redirected_cache(".explainer/cache/extraction-v1", false);
+}
+
+#[test]
+fn bypasses_redirected_cache_at_explainer_cache_extraction_v1_with_git_discovery_true() {
+    bypasses_redirected_cache(".explainer/cache/extraction-v1", true);
+}
+
+#[test]
+fn bypasses_a_cache_reached_through_a_tracked_directory_symlink() {
+    let root = make_repo(
+        &[
+            ("a.ts", "export function run() {}"),
+            ("shared-cache/source.ts", "export const source = 1;"),
+        ],
+        true,
+    );
+    let cache = root.join(".explainer/cache");
+    let shared = root.join("shared-cache");
+    fs::create_dir(root.join(".explainer")).unwrap();
+    fs::rename(&shared, &cache).unwrap();
+    symlink(".explainer/cache", &shared).unwrap();
+    let first = build(root.path());
+    let second = build(root.path());
+    assert_eq!(
+        file_paths(&second.index),
+        ["a.ts", "shared-cache/source.ts"]
+    );
+    report(
+        &second,
+        json!({
+            "enabled": false,
+            "hits": 0,
+            "misses": 2,
+            "bypassReason": ".explainer/cache aliases repository directory shared-cache",
+        }),
+    );
+    assert_eq!(names_in(&cache), ["source.ts"]);
+    same(&second.index, &first.index);
+    same(&second.index, &clean(root.path()).index);
+}
+
+#[test]
+fn reuses_existing_cache_entries_isolated_outside_the_source_tree() {
+    let root = make_dir(&[("a.ts", "export function run() {}")]);
+    let cold = build(root.path());
+    report(&cold, json!({ "enabled": true, "hits": 0, "misses": 1 }));
+    let outside = empty_dir();
+    let redirected = outside.join("cache");
+    let cache = root.join(".explainer/cache");
+    fs::rename(&cache, &redirected).unwrap();
+    symlink(&redirected, &cache).unwrap();
+    let entries = names_in(&format!("{redirected}/extraction-v1"));
+    assert_eq!(entries.len(), 1);
+    let reused = build(root.path());
+    report(&reused, json!({ "enabled": true, "hits": 1, "misses": 0 }));
+    same(&reused.index, &cold.index);
+    assert_eq!(names_in(&format!("{redirected}/extraction-v1")), entries);
+}
+
+/// TypeScript runs this on the repository it is in (and on `XPL_CACHE_EQUIVALENCE_ROOT`). Here it runs on a
+/// copy of the TypeScript indexer's sources, so that the build writes its cache outside the work tree.
+#[test]
+fn the_whole_cached_index_and_warnings_match_a_clean_build() {
+    let copy = empty_dir();
+    copy_dir(
+        &repo_root().join("packages/indexer"),
+        Path::new(copy.path()),
+        &|path| path.ends_with("node_modules"),
+    );
+    let mut roots = vec![copy.path().to_string()];
+    if let Ok(root) = std::env::var("XPL_CACHE_EQUIVALENCE_ROOT") {
+        roots.push(root);
+    }
+    let some: Vec<String> = ["typescript", "tsx", "javascript", "json"]
+        .map(String::from)
+        .to_vec();
+    for root in &roots {
+        for languages in [None, Some(some.as_slice())] {
+            let mut experiment = TypeScriptResolutionExperiment::new();
+            build_with(root, |o| BuildIndexOptions {
+                languages,
+                experimental_resolution: Some(&mut experiment),
+                ..o
+            });
+            let warm = build_with(root, |o| BuildIndexOptions {
+                languages,
+                experimental_resolution: Some(&mut experiment),
+                ..o
+            });
+            assert_eq!(warm.extraction.misses, 0);
+            let clean = build_with(root, |o| BuildIndexOptions {
+                languages,
+                cache: false,
+                ..o
+            });
+            same(&warm.index, &clean.index);
+            assert_eq!(warm.warnings, clean.warnings);
+            if languages.is_some() {
+                assert_eq!(experiment.report.fallback, "");
+                assert_eq!(experiment.report.resolved_files, Vec::<String>::new());
+                let files: Vec<String> = warm
+                    .index
+                    .files
+                    .iter()
+                    .filter(|f| f.language != FileLanguage::Json)
+                    .map(|f| f.path.clone())
+                    .collect();
+                assert_eq!(experiment.report.reused_files, files);
+            }
+        }
+    }
+}
+
+#[test]
+fn reuses_extraction_while_publishing_the_whole_clean_index_including_inference_and_diagnostics() {
+    let root = make_dir(&[
+        (
+            "a.ts",
+            "import { readFileSync } from \"node:fs\"; export function run() { readFileSync(\"./config.json\"); }\nexport function load() { return fetch(\"/run\"); }",
+        ),
+        (
+            "a.py",
+            "class Runner:\n    def run(self): pass\n@app.get(\"/run\")\ndef serve(): pass\n",
+        ),
+        (
+            "a.go",
+            "package a\ntype Work interface { Run() }\ntype Runner struct{}\nfunc (Runner) Run() {}\n",
+        ),
+        ("a.rs", "trait Work { fn run(&self); }\nfn broken(\n"),
+        ("config.json", "{ \"limit\": 3 }"),
+        ("config.yaml", "limit: 3\n"),
+        ("config.toml", "limit = 3\n"),
+        ("broken.ts", "export function valid() {}\nfunction broken(\n"),
+        ("README.md", "A runner."),
+    ]);
+    let cold = build(root.path());
+    report(&cold, json!({ "enabled": true, "hits": 0, "misses": 8 }));
+    let warm = build(root.path());
+    report(&warm, json!({ "enabled": true, "hits": 8, "misses": 0 }));
+    let clean = clean(root.path());
+    same(&warm.index, &clean.index);
+    assert_eq!(warm.warnings, clean.warnings);
+    let pairs = |kind: &str| -> Vec<(String, String)> {
+        warm.index
+            .refs
+            .iter()
+            .filter(|r| r.kind.as_str() == kind)
+            .map(|r| (r.from.clone(), r.to.clone()))
+            .collect()
+    };
+    assert_eq!(
+        pairs("implements"),
+        [("a.go#Runner".to_string(), "a.go#Work".to_string())]
+    );
+    let resources: Vec<&Vec<String>> = warm
+        .index
+        .resources
+        .iter()
+        .flatten()
+        .map(|r| &r.files)
+        .collect();
+    assert_eq!(resources, [&vec!["config.json".to_string()]]);
+    assert_eq!(
+        pairs("request"),
+        [("a.ts#load".to_string(), "a.py#serve".to_string())]
+    );
+    assert_eq!(warm.warnings.len(), 2);
+}
+
+type Change<'a> = (&'a [(&'a str, &'a str)], i64, i64, Option<&'a str>);
+
+#[test]
+fn resolves_unchanged_callers_again_after_declaration_re_export_and_project_configuration_changes()
+{
+    let root = make_dir(&[
+        ("a.ts", "export function Alpha() {}"),
+        ("b.ts", "export function Beta() {}"),
+        ("barrel.ts", "export { Alpha as run } from \"./a\";"),
+        (
+            "caller.ts",
+            "import { run } from \"@entry\"; export function caller() { run(); }",
+        ),
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"paths":{"@entry":["./barrel.ts"]}}}"#,
+        ),
+    ]);
+    let calls = |index: &SymbolIndex| -> Vec<(String, String)> {
+        index
+            .refs
+            .iter()
+            .filter(|r| r.kind.as_str() == "call")
+            .map(|r| (r.from.clone(), r.to.clone()))
+            .collect()
+    };
+    let call = |to: &str| vec![("caller.ts#caller".to_string(), to.to_string())];
+    let first = build(root.path());
+    assert_eq!(calls(&first.index), call("a.ts#Alpha"));
+    // files, hits, misses, the call's target
+    let changes: [Change; 3] = [
+        (&[("a.ts", "export function Removed() {}")], 4, 1, None),
+        (
+            &[("barrel.ts", "export { Beta as run } from \"./b\";")],
+            4,
+            1,
+            Some("b.ts#Beta"),
+        ),
+        (
+            &[
+                (
+                    "tsconfig.json",
+                    r#"{"compilerOptions":{"paths":{"@entry":["./a.ts"]}}}"#,
+                ),
+                ("a.ts", "export function run() {}"),
+            ],
+            3,
+            2,
+            Some("a.ts#run"),
+        ),
+    ];
+    for (files, hits, misses, target) in changes {
+        write_files(root.path(), files);
+        let cached = build(root.path());
+        report(&cached, json!({ "hits": hits, "misses": misses }));
+        assert_eq!(calls(&cached.index), target.map(call).unwrap_or_default());
+        let clean = clean(root.path());
+        same(&cached.index, &clean.index);
+        assert_eq!(cached.warnings, clean.warnings);
+    }
+}
+
+#[test]
+fn uses_current_discovery_after_additions_deletions_renames_language_and_filter_changes() {
+    let root = make_dir(&[
+        ("a.ts", "export function run() {}"),
+        ("gone.ts", "export const gone = 1;"),
+    ]);
+    build(root.path());
+    write_files(root.path(), &[("new.py", "def run(): pass\n")]);
+    fs::rename(root.join("a.ts"), root.join("renamed.js")).unwrap();
+    fs::remove_file(root.join("gone.ts")).unwrap();
+    let cached = build(root.path());
+    report(&cached, json!({ "hits": 0, "misses": 2 }));
+    assert_eq!(symbol_ids(&cached.index), ["new.py#run", "renamed.js#run"]);
+    let files: Vec<Value> = cached
+        .index
+        .files
+        .iter()
+        .map(|f| json!([f.path, f.language]))
+        .collect();
+    assert_eq!(
+        files,
+        [
+            json!(["new.py", "python"]),
+            json!(["renamed.js", "javascript"])
+        ]
+    );
+    same(&cached.index, &clean(root.path()).index);
+    let python = ["python".to_string()];
+    let filtered = build_with(root.path(), |o| BuildIndexOptions {
+        languages: Some(&python),
+        ..o
+    });
+    report(&filtered, json!({ "hits": 1, "misses": 0 }));
+    assert_eq!(symbol_ids(&filtered.index), ["new.py#run"]);
+}
+
+#[test]
+fn reruns_semantic_providers_even_when_all_file_local_extractions_hit() {
+    let root = make_dir(&[("a.ts", "export function a() {}")]);
+    let runs = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let capabilities: xpl_core::AnalysisCapabilities =
+        serde_json::from_value(json!({ "call": "supported" })).unwrap();
+    let (counted, caps) = (runs.clone(), capabilities.clone());
+    let mut provider = TestProvider::new("semantic", &[FileLanguage::Typescript], move |input| {
+        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        provider_facts(
+            input,
+            json!({ "tool": "semantic@1", "refs": [], "describedFiles": ["a.ts"] }),
+            "semantic",
+            Some(&caps),
+        )
+    });
+    provider.capabilities = capabilities;
+    let provider: std::sync::Arc<dyn xpl_indexer::providers::IndexProvider> =
+        std::sync::Arc::new(provider);
+    let mut experiment = TypeScriptResolutionExperiment::new();
+    // `precise` is left to its default, as in TypeScript
+    build_with(root.path(), |o| BuildIndexOptions {
+        precise: None,
+        providers: Some(vec![provider.clone()]),
+        experimental_resolution: Some(&mut experiment),
+        ..o
+    });
+    let warm = build_with(root.path(), |o| BuildIndexOptions {
+        precise: None,
+        providers: Some(vec![provider.clone()]),
+        experimental_resolution: Some(&mut experiment),
+        ..o
+    });
+    report(&warm, json!({ "hits": 1, "misses": 0 }));
+    assert_eq!(experiment.report.reused_files, ["a.ts"]);
+    assert_eq!(runs.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(warm.work.semantic_runs, 1);
+    let clean = build_with(root.path(), |o| BuildIndexOptions {
+        precise: None,
+        providers: Some(vec![provider]),
+        cache: false,
+        ..o
+    });
+    same(&warm.index, &clean.index);
+}
+
+#[test]
+fn builds_correctly_when_the_cache_directory_cannot_be_written() {
+    let root = make_dir(&[
+        ("a.ts", "export const a = 1;"),
+        (".explainer/cache", "a file blocks mkdir"),
+    ]);
+    let cached = build(root.path());
+    report(
+        &cached,
+        json!({ "hits": 0, "misses": 1, "writeFailures": 1 }),
+    );
+    same(&cached.index, &clean(root.path()).index);
+    assert_eq!(cached.warnings, Vec::<String>::new());
 }

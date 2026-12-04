@@ -1,13 +1,11 @@
 //! Port of `packages/indexer/test/go-reads.test.ts`: `read` sites of the Go pack: names and selector fields
 //! in value positions, minus callees, assignment targets, declarations, literal keys, packages and the
 //! locals of every function and block.
-//!
-//! Not here: the three cases of "Go read references: heuristic resolution", which need `build_index`.
 
 mod common;
 
 use common::go_java::{covered, dotted, src};
-use common::{extract, with_tree};
+use common::{extract, index_files, with_tree};
 use xpl_indexer::languages::types::{ClassifiedSite, SiteKind, Span};
 
 /// `line: read qualifier.name «covered text»` for every read site of `source`.
@@ -266,4 +264,123 @@ fn every_read_extract_emits_is_classified_at_the_same_site() {
             assert_eq!((found.kind, found.site), (SiteKind::Read, s.site), "{text}");
         }
     });
+}
+
+// ─── Go read references: heuristic resolution ───
+
+fn read_refs(files: &[(&str, String)]) -> Vec<String> {
+    let mut all = vec![("go.mod", "module example.com/m\n\ngo 1.21\n".to_string())];
+    all.extend(files.iter().cloned());
+    index_files(&all).ref_triples(Some("read"))
+}
+
+#[test]
+fn package_variables_of_the_packages_other_files_and_of_imported_packages_receiver_typed_and_chained_fields(
+) {
+    assert_eq!(
+        read_refs(&[
+            (
+                "box/box.go",
+                src(&[
+                    "package box",
+                    "const Limit = 10",
+                    "var Counter = 0",
+                    "type Opts struct{ Retries int }",
+                    "type Box struct {",
+                    "	Size int",
+                    "	opts Opts",
+                    "}",
+                    "func New() *Box { return &Box{} }",
+                ]),
+            ),
+            (
+                "box/more.go",
+                src(&[
+                    "package box",
+                    "func (b *Box) Grow() int {",
+                    "	return b.Size + b.opts.Retries + Limit + Counter",
+                    "}",
+                ]),
+            ),
+            (
+                "main.go",
+                src(&[
+                    "package main",
+                    "import \"example.com/m/box\"",
+                    "func main() {",
+                    "	b := box.New()",
+                    "	println(box.Limit, box.Counter, b.Size)",
+                    "	o := box.Opts{Retries: 1}",
+                    "	o.Retries = o.Retries + 1",
+                    "}",
+                ]),
+            ),
+        ]),
+        [
+            "box/more.go#Box.Grow -> box/box.go#Box.Size (read)",
+            "box/more.go#Box.Grow -> box/box.go#Box.opts (read)",
+            "box/more.go#Box.Grow -> box/box.go#Opts.Retries (read)",
+            "box/more.go#Box.Grow -> box/box.go#Limit (read)",
+            "box/more.go#Box.Grow -> box/box.go#Counter (read)",
+            "main.go#main -> box/box.go#Limit (read)",
+            "main.go#main -> box/box.go#Counter (read)",
+            "main.go#main -> box/box.go#Box.Size (read)",
+            "main.go#main -> box/box.go#Opts.Retries (read)",
+        ]
+    );
+}
+
+#[test]
+fn function_and_method_values_are_reads_types_and_packages_are_not_locals_shadow_package_variables()
+{
+    assert_eq!(
+        read_refs(&[(
+            "a.go",
+            src(&[
+                "package p",
+                "var Global = 1",
+                "type T struct{ Field int }",
+                "func (t T) Method() {}",
+                "func helper() {}",
+                "func f(t T, Global int) int {",
+                "	h := helper",
+                "	m := t.Method",
+                "	return Global + t.Field",
+                "}",
+                "func g(t T) int {",
+                "	Other := 1",
+                "	return Global + Other + t.Field",
+                "}",
+            ]),
+        )]),
+        [
+            "a.go#f -> a.go#helper (read)",
+            "a.go#f -> a.go#T.Method (read)",
+            "a.go#f -> a.go#T.Field (read)",
+            "a.go#g -> a.go#Global (read)",
+            "a.go#g -> a.go#T.Field (read)",
+        ]
+    );
+}
+
+#[test]
+fn test_functions_read_like_any_other_function() {
+    assert_eq!(
+        read_refs(&[
+            ("a.go", "package p\n\nvar Limit = 1\n".to_string()),
+            (
+                "a_test.go",
+                src(&[
+                    "package p",
+                    "import \"testing\"",
+                    "func TestLimit(t *testing.T) {",
+                    "	if Limit != 1 {",
+                    "		t.Fatal(\"limit\")",
+                    "	}",
+                    "}",
+                ]),
+            ),
+        ]),
+        ["a_test.go#TestLimit -> a.go#Limit (read)"]
+    );
 }

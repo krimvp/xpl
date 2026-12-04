@@ -26,6 +26,8 @@
 #       seam-experiment.json  what `TypeScriptResolutionExperiment.resolve` was given and answered, build
 #                         after build, through the mutation sequences of its own test (seam-experiment.mts)
 #       seam-corpus/xpl.json   the same for the whole repository at XPL_SEAM_COMMIT: git ignores it
+#       mutation-scenarios.json  `mutationScenarios` of scripts/semantic-invalidation-scenarios.ts, for
+#                         tests/typescript_experiment.rs to run through `build_index`
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam-corpus <name>=<git checkout>...
 #       seam-corpus/<name>.json for the files of HEAD of other repositories (git ignores them); tests/seam.rs
 #       compares every file that is there
@@ -121,6 +123,8 @@ if [ "${1:-}" = "--seam" ] || [ "${1:-}" = "--seam-corpus" ]; then
   tsx "$here/seam-dump.mts" "$here/seam-sample.json" "${sample[@]}" "seam-edge=$work/seam-edge"
   tsx "$here/seam-dump.mts" "$here/seam-corpus/xpl.json" "xpl=$work/xpl"
   tsx "$here/seam-experiment.mts" "$here/seam-experiment.json"
+  tsx -e 'import("./scripts/semantic-invalidation-scenarios.ts").then((m) => process.stdout.write(JSON.stringify(m.mutationScenarios, null, 1) + "\n"))' \
+    > "$here/mutation-scenarios.json"
   exit 0
 fi
 

@@ -1,14 +1,12 @@
 //! Port of `packages/indexer/test/commit.test.ts`.
-//!
-//! Where TypeScript reads `(await buildIndex({ root })).index.commit`, these tests call
-//! `common::index_commit`, which runs the steps of `buildIndex` that decide the commit id: discovery,
-//! reading, hashing, `resolve_commit_id`. The same tests run against `build_index` once it is ported.
 
 mod common;
 
 use std::fs;
 
-use common::{empty_dir, git, index_commit, make_dir, make_repo, write_files};
+use common::{empty_dir, git, make_dir, make_repo, try_index_dir, write_files};
+use xpl_core::{Error, SymbolIndex};
+use xpl_indexer::build::{write_index, BuildIndexOptions};
 use xpl_indexer::commit::{
     is_work_tree_clean, resolve_commit_id, short_head, validate_commit_id, work_tree_status,
     working_tree_id, CommitIdOptions, PathHash,
@@ -23,8 +21,14 @@ fn ph<'a>(path: &'a str, hash: &'a str) -> PathHash<'a> {
     PathHash { path, hash }
 }
 
+/// `buildIndex({ root, precise: "off", commit })`.
+fn build(root: &str, commit: Option<&str>) -> Result<SymbolIndex, Error> {
+    try_index_dir(root, |options| BuildIndexOptions { commit, ..options }).map(|(index, _)| index)
+}
+
+/// `(await buildIndex({ root, precise: "off" })).index.commit`.
 fn commit(root: &str) -> String {
-    index_commit(root, None).expect("a commit id")
+    build(root, None).expect("a commit id").commit
 }
 
 fn is_working_tree_id(id: &str) -> bool {
@@ -136,17 +140,10 @@ fn it_distinguishes_whitespace_edits_that_may_alter_semantics_or_line_positions(
 fn it_is_not_changed_by_writing_the_index_the_gitignore_of_dot_explainer_or_explainers() {
     let dir = make_repo(SOURCE_FILES, true);
     let head = git(dir.path(), &["rev-parse", "HEAD"])[..7].to_string();
-    assert_eq!(commit(dir.path()), head);
-    // what `writeIndex` leaves, and an explainer next to it
-    let index = format!(".explainer/index-{head}.json");
-    write_files(
-        dir.path(),
-        &[
-            (index.as_str(), "{}\n"),
-            (".explainer/.gitignore", "index-*.json\n"),
-            (".explainer/x.explainer.json", "{}\n"),
-        ],
-    );
+    let first = build(dir.path(), None).unwrap();
+    assert_eq!(first.commit, head);
+    write_index(dir.path(), &first, None).unwrap();
+    write_files(dir.path(), &[(".explainer/x.explainer.json", "{}\n")]);
     assert_eq!(commit(dir.path()), head);
     assert!(is_work_tree_clean(dir.path(), None).unwrap());
 }
@@ -198,10 +195,12 @@ fn it_is_wt_hash_when_root_is_a_subdirectory_of_the_work_tree_even_if_clean() {
 fn an_explicit_commit_wins_over_everything() {
     let dir = make_repo(SOURCE_FILES, true);
     assert_eq!(
-        index_commit(dir.path(), Some("release-1")).unwrap(),
+        build(dir.path(), Some("release-1")).unwrap().commit,
         "release-1"
     );
-    let error = index_commit(dir.path(), Some("../x")).unwrap_err();
+    let Err(error) = build(dir.path(), Some("../x")) else {
+        panic!("the build accepted ../x");
+    };
     assert!(error.to_string().contains("invalid commit id"), "{error}");
 }
 

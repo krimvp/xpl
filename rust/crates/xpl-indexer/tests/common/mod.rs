@@ -3,7 +3,7 @@
 //! - **Directories and git.** [`make_dir`] and [`make_repo`] write files into a fresh temporary directory
 //!   (removed when the returned [`TempDir`] is dropped); [`git`] runs git with a fixed identity.
 //! - **The files of an index.** [`indexed_files`] discovers, reads and hashes a directory the way `buildIndex`
-//!   does before any parsing; [`index_commit`] is the commit id that index would get.
+//!   does before any parsing.
 //! - **One file through its pack.** [`extract`] parses a source snippet as if it were the file `path` and runs
 //!   the language pack on it; [`with_tree`] hands the parsed file to a closure (to call `classify_site`);
 //!   [`symbols_of`] turns the drafts into the symbols the index would hold. [`ts_facts`] reads what the
@@ -37,7 +37,6 @@ use sha2::{Digest, Sha256};
 use xpl_core::util::json_quote;
 use xpl_core::{AnalysisCapabilities, FilePath};
 use xpl_core::{Error, FileLanguage, IndexedFile, IndexedSymbol};
-use xpl_indexer::commit::{resolve_commit_id, CommitIdOptions, PathHash};
 use xpl_indexer::files::{
     detect_git, discover_files, language_for_path, read_source, read_utf8, DiscoverOptions, GitInfo,
 };
@@ -172,19 +171,6 @@ pub fn indexed_files(root: &str) -> (Option<GitInfo>, Vec<IndexedFile>) {
         });
     }
     (git, files)
-}
-
-/// The `commit` of the index `buildIndex({ root, commit })` writes.
-pub fn index_commit(root: &str, commit: Option<&str>) -> Result<String, Error> {
-    let (git, files) = indexed_files(root);
-    let hashes: Vec<PathHash<'_>> = files.iter().map(PathHash::from).collect();
-    resolve_commit_id(&CommitIdOptions {
-        commit,
-        git: git.as_ref(),
-        files: &hashes,
-        root,
-        git_options: None,
-    })
 }
 
 // ─── One file through its pack ──────────────────────────────────────────────────────────────────
@@ -2093,7 +2079,6 @@ pub mod scip {
 // directory; the two functions here run the Rust code on the same files and compare, file by file.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 
 use serde_json::json;
 use xpl_indexer::providers::IndexProvider;
@@ -2326,182 +2311,26 @@ pub fn compare_provider_facts(dir: &Path, golden: &Value) -> Compared {
     out
 }
 
-/// What [`index_tags`] gives: the part of an index the tags providers fill, the warnings, and what the
-/// extraction cache did.
-pub struct TagsIndex {
-    pub index: xpl_core::SymbolIndex,
-    pub warnings: Vec<String>,
-    pub extraction: xpl_indexer::extraction_cache::ExtractionReport,
+/// `buildIndex({ root, precise: "off" })` again on a directory built before: the second, warm build.
+pub fn rebuild(root: &str) -> xpl_indexer::build::BuildIndexResult {
+    match xpl_indexer::build::build_index(xpl_indexer::build::BuildIndexOptions {
+        precise: Some("off"),
+        ..xpl_indexer::build::BuildIndexOptions::new(root)
+    }) {
+        Ok(built) => built,
+        Err(error) => panic!("buildIndex failed: {}", error.message),
+    }
 }
 
-/// `compareRefs` of `build.ts`: the order `buildIndex` leaves the references in.
-fn compare_refs(a: &xpl_core::Reference, b: &xpl_core::Reference) -> std::cmp::Ordering {
-    let file = |id: &str| id.split('#').next().unwrap_or_default().to_string();
-    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
-    units(&file(&a.from))
-        .cmp(&units(&file(&b.from)))
-        .then(a.site.start_line.cmp(&b.site.start_line))
-        .then(
-            a.site
-                .start_col
-                .unwrap_or(0)
-                .cmp(&b.site.start_col.unwrap_or(0)),
-        )
-        .then(a.site.end_line.cmp(&b.site.end_line))
-        .then(
-            a.site
-                .end_col
-                .unwrap_or(0)
-                .cmp(&b.site.end_col.unwrap_or(0)),
-        )
-        .then(units(a.kind.as_str()).cmp(&units(b.kind.as_str())))
-        .then(units(&a.from).cmp(&units(&b.from)))
-        .then(units(&a.to).cmp(&units(&b.to)))
-}
-
-/// What `buildIndex({ root, precise: "off" })` does with the tags providers, for the tests ported from
-/// `rust-tags`, `ruby-tags` and `php-tags.test.ts`: the files of `root` as discovery gives them; then each
-/// provider (rust, ruby, php) with the languages that are present, `normalize_provider`, `merge_provider`,
-/// and a warning in the build's words when a provider fails; at the end the references in the build's order.
-///
-/// It is not `build_index`: no `TreeSitterProvider` runs (so no "files" report in `analysis`, and nothing for
-/// a `Cargo.toml`), and `commit`, `tool` and `languages` stay empty. `cache` is false for a fixture: the
-/// extraction cache writes below `root`.
-pub fn index_tags(root: &str, cache: bool) -> TagsIndex {
-    use xpl_indexer::extraction_cache::ExtractionCache;
-    use xpl_indexer::providers::{merge_provider, normalize_provider, MergedFacts, PreviousFacts};
-    use xpl_indexer::tags;
-    let root = root.to_string();
-    // the providers walk a tree with recursion
-    on_big_stack(move || {
-        let options = DiscoverOptions {
-            git: Some(detect_git(&root, None)),
-            ..DiscoverOptions::default()
-        };
-        let discovery = discover_files(&root, &options).expect("discovery");
-        let sources: Vec<ProviderSource> = discovery
-            .files
-            .iter()
-            .filter_map(|file| {
-                Some(ProviderSource {
-                    path: file.path.clone(),
-                    language: file.language,
-                    text: read_source(file).ok()?,
-                })
-            })
-            .collect();
-        let files: Vec<IndexedFile> = sources
-            .iter()
-            .map(|source| {
-                let lines = xpl_core::split_lines(&source.text);
-                IndexedFile {
-                    path: source.path.clone(),
-                    language: source.language,
-                    hash: FileHasher::new(&lines).hash_file(),
-                    lines: lines.len() as i64,
-                }
-            })
-            .collect();
-        let cache = ExtractionCache::new(&root, cache);
-        let warnings: RefCell<Vec<String>> = RefCell::new(Vec::new());
-        let read_text = |path: &str| {
-            sources
-                .iter()
-                .find(|source| source.path == path)
-                .map(|source| source.text.clone())
-        };
-        let mut facts = MergedFacts {
-            entries: Vec::new(),
-            refs: Vec::new(),
-            providers: Vec::new(),
-        };
-        let mut analysis = Vec::new();
-        for provider in [
-            tags::rust::provider(),
-            tags::ruby::provider(),
-            tags::php::provider(),
-        ] {
-            let languages: Vec<FileLanguage> = provider
-                .languages()
-                .iter()
-                .copied()
-                .filter(|language| files.iter().any(|file| file.language == *language))
-                .collect();
-            if languages.is_empty() {
-                continue;
-            }
-            let symbols: Vec<IndexedSymbol> = facts
-                .entries
-                .iter()
-                .map(|entry| IndexedSymbol {
-                    range: entry.span.into(),
-                    ..entry.symbol.clone()
-                })
-                .collect();
-            let lookup = SymbolLookup::new(&facts.entries);
-            let input = ProviderInput {
-                signal: None,
-                on_progress: None,
-                extraction_cache: Some(&cache),
-                root: &root,
-                languages: &languages,
-                files: &files,
-                lookup: &lookup,
-                warn: &|message| warnings.borrow_mut().push(message.to_string()),
-                classify: None,
-                sources: &sources,
-                symbols: &symbols,
-                read_text: &read_text,
-            };
-            let normalized = provider
-                .analyze(&input)
-                .and_then(|output| normalize_provider(&input, &output));
-            match normalized {
-                Ok(normalized) => {
-                    let previous = PreviousFacts {
-                        entries: &facts.entries,
-                        refs: &facts.refs,
-                        providers: &facts.providers,
-                    };
-                    let merged = merge_provider(&previous, &normalized, &HashSet::new());
-                    facts = merged;
-                    analysis.extend(normalized.analysis);
-                }
-                Err(error) => warnings.borrow_mut().push(format!(
-                    "syntax provider \"{}\" failed ({}); previous checked facts remain",
-                    provider.id(),
-                    error.message
-                )),
-            }
-        }
-        facts.refs.sort_by(compare_refs);
-        TagsIndex {
-            index: xpl_core::SymbolIndex {
-                schema: xpl_core::INDEX_SCHEMA.to_string(),
-                root: Some(root.clone()),
-                files,
-                symbols: facts
-                    .entries
-                    .into_iter()
-                    .map(|entry| entry.symbol)
-                    .collect(),
-                refs: facts.refs,
-                providers: Some(facts.providers),
-                analysis: Some(analysis),
-                ..xpl_core::SymbolIndex::default()
-            },
-            warnings: warnings.into_inner(),
-            extraction: cache.report(),
-        }
-    })
-}
-
-/// `indexFiles` of `helpers.ts`, as far as [`index_tags`] goes: write `files` to a fresh directory and index
-/// it.
-pub fn index_tags_files(files: &[(&str, &str)]) -> (TagsIndex, TempDir) {
-    let dir = make_dir(files);
-    let indexed = index_tags(dir.path(), true);
-    (indexed, dir)
+/// The message `buildIndex({ root, precise: "require" })` rejects with.
+pub fn require(root: &str) -> String {
+    match try_index_dir(root, |options| xpl_indexer::build::BuildIndexOptions {
+        precise: Some("require"),
+        ..options
+    }) {
+        Ok(_) => panic!("buildIndex with precise \"require\" succeeded"),
+        Err(error) => error.message,
+    }
 }
 
 /// `items.map(row)` as JSON, to compare with the literal of a TypeScript test.

@@ -2,16 +2,13 @@
 //!
 //! TypeScript reads the symbols of these tests from an index (`indexFiles`); here they come from
 //! `assemble_symbols` on the facts of the one file, which is what `buildIndex` stores for it.
-//!
-//! Left for whoever ports `build.ts` and the resolver: the last assertion of "attributes `__init__` sets on
-//! `self` are fields of the class" (`hasRef(index, "a.py#Queue._ready", "a.py#Job", "type-ref")`).
 
 mod common;
 mod python_support;
 
 use std::fs;
 
-use common::{extract, repo_root, symbols_of, with_tree};
+use common::{extract, index_files, repo_root, symbols_of, with_tree};
 use python_support::{src, symbols_of_file, symbols_of_source};
 use serde_json::json;
 use xpl_core::util::{utf16_len, utf16_slice};
@@ -169,10 +166,20 @@ fn attributes_init_sets_on_self_are_fields_of_the_class_once_each_after_what_the
             "method Queue.push 15-16",
         ]
     );
-    let longer = source + &src(&["class Job: ...", "class Config: ...", "class Tracer: ..."]);
-    let symbols = symbols_of("a.py", &longer, &extract("a.py", &longer));
-    let ready = symbols.iter().find(|s| s.path == "Queue._ready").unwrap();
-    assert_eq!(ready.parent.as_deref(), Some("a.py#Queue"));
+    let index = index_files(&[(
+        "a.py",
+        source + &src(&["class Job: ...", "class Config: ...", "class Tracer: ..."]),
+    )]);
+    assert_eq!(
+        index
+            .symbol("a.py", "Queue._ready")
+            .unwrap()
+            .parent
+            .as_deref(),
+        Some("a.py#Queue")
+    );
+    // the annotation's type is a reference from the field, as for a field the class body declares
+    assert!(index.has_ref("a.py#Queue._ready", "a.py#Job", Some("type-ref")));
 }
 
 #[test]
