@@ -646,3 +646,62 @@ pub fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
         .join()
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
+
+// ─── Added with the Python pack (port/ipy) ──────────────────────────────────────────────────────
+
+/// `classify_site` at the start of each site of `facts`: the `classified` rows `tests/golden/facts.mts`
+/// writes, `[line, col, <ClassifiedSite or null>]`.
+pub fn classified_at_sites(
+    ctx: &FileContext<'_>,
+    pack: &dyn LanguagePack,
+    facts: &FileFacts,
+) -> Vec<Value> {
+    facts
+        .sites
+        .iter()
+        .map(|site| {
+            let (line, col) = (site.site.start_line, site.site.start_col);
+            let classified = pack.classify_site(ctx, line, col);
+            serde_json::json!([line, col, classified])
+        })
+        .collect()
+}
+
+/// `classify_site` at every column of every line, from 1 to one past the end: the `classified` rows
+/// `tests/golden/python/extra.mts` writes. A row is a run of columns of one line with the same answer,
+/// `[line, fromCol, toCol, kind, startLine, startCol, endLine, endCol, bare]`; positions without a site have
+/// no row.
+pub fn classified_everywhere(ctx: &FileContext<'_>, pack: &dyn LanguagePack) -> Vec<Value> {
+    let mut rows = Vec::new();
+    for (index, text) in ctx.lines.iter().enumerate() {
+        let line = index as i64 + 1;
+        let mut run: Option<(Option<ClassifiedSite>, i64, i64)> = None;
+        let mut flush = |run: &Option<(Option<ClassifiedSite>, i64, i64)>| {
+            if let Some((Some(c), from, to)) = run {
+                rows.push(serde_json::json!([
+                    line,
+                    from,
+                    to,
+                    c.kind,
+                    c.site.start_line,
+                    c.site.start_col,
+                    c.site.end_line,
+                    c.site.end_col,
+                    c.bare
+                ]));
+            }
+        };
+        for col in 1..=xpl_core::util::utf16_len(text) as i64 + 1 {
+            let answer = pack.classify_site(ctx, line, col);
+            match &mut run {
+                Some((same, _, to)) if *same == answer => *to = col,
+                _ => {
+                    flush(&run);
+                    run = Some((answer, col, col));
+                }
+            }
+        }
+        flush(&run);
+    }
+    rows
+}
