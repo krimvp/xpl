@@ -7,7 +7,8 @@
 //!   word and quote and a few positions outside the text (`tests/golden/typescript-answers.mts`);
 //! - `resolve_module` for every module the file imports or exports from, and a few no file names (the same
 //!   file), over a repository view of the corpus;
-//! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives;
+//! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives, in the table of a
+//!   whole tree and in the table of the nodes above one node;
 //! - for every `tsconfig*.json`, `jsconfig*.json` and `package.json`: what `parse_jsonc` reads from it, and
 //!   which files `read_project_configuration` reads after it, in order.
 //!
@@ -194,6 +195,20 @@ fn check_parents(file: &str, root: Node<'_>) -> usize {
                 parents.parent(child).map(|p| (p.kind(), p.start_index())),
                 child.parent().map(|p| (p.kind(), p.start_index())),
             );
+            // what `classify_site` reads for one node: the parents of the nodes above it
+            let above = Parents::above(root, child);
+            let mut node = child;
+            while let Some(parent) = parents.parent(node) {
+                assert!(
+                    above.parent(node) == Some(parent),
+                    "{file}: above the {} at {}, the parent of the {} at {} is not the tree's",
+                    child.kind(),
+                    child.start_index(),
+                    node.kind(),
+                    node.start_index(),
+                );
+                node = parent;
+            }
             stack.push(child);
         }
     }

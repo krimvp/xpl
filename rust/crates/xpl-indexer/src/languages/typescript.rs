@@ -49,7 +49,8 @@
 //! How the Rust differs from the TypeScript:
 //!
 //! - `node.parent` is `parents.parent(node)`: `extract` reads every parent of the tree into a table once
-//!   (`ts_scope::Parents`), `classify_site` asks the tree. The answers are the same.
+//!   (`ts_scope::Parents`), `classify_site` reads the parents of the nodes above the one it is asked about.
+//!   The answers are the same as the tree's, and a walk up the ancestors no longer costs the depth squared.
 //! - A draft is named by its position in `drafts` where TypeScript holds the object. The drafts that are test
 //!   blocks are the ones with `anchor_only` (TypeScript's `testDrafts` set).
 //! - A walk that recurses once per level of the tree stays within `LanguagePack::max_tree_depth` (PORTING.md,
@@ -3067,7 +3068,7 @@ impl LanguagePack for TypescriptPack {
             .tree
             .root_node()
             .descendant_for_position(Point::new(row, column), Point::new(row, column + 1))?;
-        let parents = Parents::native();
+        let parents = Parents::above(ctx.tree.root_node(), node);
         if !is_identifier_type(node.kind()) {
             // The module specifier of `import type * as ns from "x"`: a type reference to the module (redundant
             // when the same statement names what it imports; the SCIP mapper decides).

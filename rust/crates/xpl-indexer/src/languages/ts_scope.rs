@@ -56,16 +56,16 @@ pub type IdSet = HashSet<usize, BuildHasherDefault<IdHasher>>;
 /// The table gives the node `node.parent()` gives. For a node without text (a missing token) the runtime
 /// takes a path of its own, so those are still asked of the runtime. `tests/typescript_corpus.rs` compares
 /// the two for every node of every file it reads.
+///
+/// `classify_site` asks about one node and the nodes above it: `above` reads those in one walk down from the
+/// root, which costs what one `node.parent()` costs.
 pub struct Parents<'t> {
-    table: Option<IdMap<Node<'t>>>,
+    table: IdMap<Node<'t>>,
+    /// Every node with text is in the table, so a node that is not there is the root.
+    whole: bool,
 }
 
 impl<'t> Parents<'t> {
-    /// Every parent is read from the tree when it is asked for: for a single question (`classify_site`).
-    pub fn native() -> Parents<'t> {
-        Parents { table: None }
-    }
-
     /// The parents of every node below `root`, read once.
     pub fn of_tree(root: Node<'t>) -> Parents<'t> {
         let mut table = IdMap::default();
@@ -78,14 +78,45 @@ impl<'t> Parents<'t> {
                 }
             }
         }
-        Parents { table: Some(table) }
+        Parents { table, whole: true }
+    }
+
+    /// The parents of `node` and of every node above it. Any other node is asked of the runtime.
+    ///
+    /// The children of a node do not overlap, so at most one of them holds the text of `node`: that one is
+    /// the next node on the way down. `node` needs text for that; without it the table stays empty.
+    pub fn above(root: Node<'t>, node: Node<'t>) -> Parents<'t> {
+        let mut table = IdMap::default();
+        let (start, end) = (node.start_index(), node.end_index());
+        let mut current = root;
+        while start != end && current.id() != node.id() {
+            let next = current.children().into_iter().find(|child| {
+                child.start_index() <= start
+                    && end <= child.end_index()
+                    && child.start_index() != child.end_index()
+            });
+            let Some(next) = next else {
+                table.clear();
+                break;
+            };
+            table.insert(next.id(), current);
+            current = next;
+        }
+        Parents {
+            table,
+            whole: false,
+        }
     }
 
     /// `node.parent`.
     pub fn parent(&self, node: Node<'t>) -> Option<Node<'t>> {
-        match &self.table {
-            Some(table) if node.start_index() != node.end_index() => table.get(&node.id()).copied(),
-            _ => node.parent(),
+        if node.start_index() == node.end_index() {
+            return node.parent();
+        }
+        match self.table.get(&node.id()) {
+            Some(parent) => Some(*parent),
+            None if self.whole => None,
+            None => node.parent(),
         }
     }
 }
