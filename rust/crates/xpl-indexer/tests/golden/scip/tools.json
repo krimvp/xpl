@@ -1,0 +1,2612 @@
+{
+ "commands": [
+  {
+   "name": "exit code and both streams",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo to stdout; echo to stderr >&2; exit 3"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 3,
+    "stdout": "to stdout\n",
+    "stderr": "to stderr\n",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "no output",
+   "command": "sh",
+   "args": [
+    "-c",
+    "exit 0"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "killed by its own signal",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo before; kill -9 $$"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": null,
+    "stdout": "before\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "exit code 255",
+   "command": "sh",
+   "args": [
+    "-c",
+    "exit 255"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 255,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "arguments are not split or expanded",
+   "command": "sh",
+   "args": [
+    "-c",
+    "for a in \"$@\"; do echo \"[$a]\"; done",
+    "sh",
+    "a b",
+    "$HOME",
+    "*",
+    "",
+    "'q'",
+    "é 🚀"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "[a b]\n[$HOME]\n[*]\n[]\n['q']\n[é 🚀]\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "the environment is the one given, nothing else",
+   "command": "sh",
+   "args": [
+    "-c",
+    "env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort"
+   ],
+   "env": {
+    "PATH": "/usr/local/bin:/usr/bin:/bin",
+    "XPL_PROBE": "yes",
+    "EMPTY": "",
+    "SPACED OUT": "a b"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "EMPTY=\nPATH=/usr/local/bin:/usr/bin:/bin\nXPL_PROBE=yes\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "an environment without PATH still finds sh",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo found"
+   ],
+   "env": {},
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "found\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "the working directory",
+   "command": "sh",
+   "args": [
+    "-c",
+    "pwd -P"
+   ],
+   "cwd": "root",
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "$WORK/root\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "multibyte output",
+   "command": "sh",
+   "args": [
+    "-c",
+    "printf 'h\\303\\251llo \\360\\237\\232\\200\\n'"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "héllo 🚀\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "bytes that are not UTF-8",
+   "command": "sh",
+   "args": [
+    "-c",
+    "printf 'a\\377b\\300\\200c'"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "a�b��c",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "only the tail of chatty output",
+   "command": "sh",
+   "args": [
+    "-c",
+    "head -c 2000000 /dev/zero | tr '\\0' x; printf 'THE END'; printf 'err' >&2"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": {
+     "length": 262144,
+     "sha": "4603aad1953c2419ce07ae97ba08f805749261e16319ceaee440c92876bc7fd1",
+     "end": "xxxxxxxxxxxxxTHE END"
+    },
+    "stderr": "err",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "exactly the cap",
+   "command": "sh",
+   "args": [
+    "-c",
+    "head -c 262144 /dev/zero | tr '\\0' y"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": {
+     "length": 262144,
+     "sha": "34ddb01c20cf595772caef0e505fda3cce87bf2ea7777c85d7f5720f09168c45",
+     "end": "yyyyyyyyyyyyyyyyyyyy"
+    },
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "stdin is closed",
+   "command": "sh",
+   "args": [
+    "-c",
+    "cat; echo done"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "done\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "waits for a descendant that holds the output open",
+   "command": "sh",
+   "args": [
+    "-c",
+    "(sleep 0.4; echo late) & echo early"
+   ],
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "early\nlate\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "a timeout",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo started; sleep 30"
+   ],
+   "timeoutMs": 300,
+   "result": {
+    "code": null,
+    "stdout": "started\n",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a timeout kills what the tool started",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 30 & sleep 30 & echo two; wait"
+   ],
+   "timeoutMs": 300,
+   "result": {
+    "code": null,
+    "stdout": "two\n",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a tool that ignores SIGTERM is killed after the grace period",
+   "command": "sh",
+   "args": [
+    "-c",
+    "trap '' TERM; echo deaf; sleep 30; echo woke"
+   ],
+   "timeoutMs": 200,
+   "result": {
+    "code": null,
+    "stdout": "deaf\n",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a deaf descendant that holds the output open is killed after the grace period",
+   "command": "sh",
+   "args": [
+    "-c",
+    "(trap '' TERM; sleep 30; echo woke) & echo started; sleep 30"
+   ],
+   "timeoutMs": 200,
+   "result": {
+    "code": null,
+    "stdout": "started\n",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a tool that exits by itself on SIGTERM",
+   "command": "sh",
+   "args": [
+    "-c",
+    "trap 'echo bye; exit 7' TERM; echo started; sleep 30 & wait"
+   ],
+   "timeoutMs": 200,
+   "result": {
+    "code": 7,
+    "stdout": "started\nbye\n",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a timeout of zero",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 5; echo late"
+   ],
+   "timeoutMs": 0,
+   "result": {
+    "code": null,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a negative timeout",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 5; echo late"
+   ],
+   "timeoutMs": -5,
+   "result": {
+    "code": null,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a timeout that is not a number",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 5; echo late"
+   ],
+   "timeoutMs": "NaN",
+   "result": {
+    "code": null,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "an endless timeout",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 5; echo late"
+   ],
+   "timeoutMs": "Infinity",
+   "result": {
+    "code": null,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a timeout past 2^31 ms",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 5; echo late"
+   ],
+   "timeoutMs": 2147483648,
+   "result": {
+    "code": null,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "the longest timeout",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo quick"
+   ],
+   "timeoutMs": 2147483647,
+   "result": {
+    "code": 0,
+    "stdout": "quick\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "a fraction of a millisecond",
+   "command": "sh",
+   "args": [
+    "-c",
+    "sleep 5; echo late"
+   ],
+   "timeoutMs": 0.4,
+   "result": {
+    "code": null,
+    "stdout": "",
+    "stderr": "",
+    "timedOut": true
+   }
+  },
+  {
+   "name": "a command that is not there",
+   "command": "xpl-no-such-command-anywhere",
+   "args": [],
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn xpl-no-such-command-anywhere ENOENT"
+   }
+  },
+  {
+   "name": "a path that is not there",
+   "command": "./bin/nope",
+   "args": [],
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn ./bin/nope ENOENT"
+   }
+  },
+  {
+   "name": "a file that may not be executed",
+   "command": "./bin/plain",
+   "args": [],
+   "files": {
+    "bin/plain": [
+     "#!/bin/sh\necho ran\n"
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn ./bin/plain EACCES"
+   }
+  },
+  {
+   "name": "a directory",
+   "command": "./bin",
+   "args": [],
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn ./bin EACCES"
+   }
+  },
+  {
+   "name": "a script without a first line that names its interpreter",
+   "command": "./bin/bare",
+   "args": [
+    "one"
+   ],
+   "files": {
+    "bin/bare": [
+     "echo \"bare $1\"\n",
+     493
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "bare one\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "a script whose interpreter is not there",
+   "command": "./bin/lost",
+   "args": [],
+   "files": {
+    "bin/lost": [
+     "#!/no/such/interpreter\n",
+     493
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn ./bin/lost ENOENT"
+   }
+  },
+  {
+   "name": "a working directory that is not there",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo ran"
+   ],
+   "cwd": "gone",
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn sh ENOENT"
+   }
+  },
+  {
+   "name": "a working directory that is a file",
+   "command": "sh",
+   "args": [
+    "-c",
+    "echo ran"
+   ],
+   "cwd": "bin/plain",
+   "files": {
+    "bin/plain": [
+     "x"
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn ENOTDIR"
+   }
+  },
+  {
+   "name": "found on the PATH of the given environment",
+   "command": "xpl-fake",
+   "args": [
+    "a"
+   ],
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "files": {
+    "bin/xpl-fake": [
+     "#!/bin/sh\necho \"fake $1\"\n",
+     493
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "fake a\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  },
+  {
+   "name": "on the PATH but not executable",
+   "command": "xpl-fake",
+   "args": [],
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "files": {
+    "bin/xpl-fake": [
+     "#!/bin/sh\necho ran\n"
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "error": "spawn xpl-fake EACCES"
+   }
+  },
+  {
+   "name": "the first executable on the PATH wins over a plain file before it",
+   "command": "xpl-fake",
+   "args": [],
+   "env": {
+    "PATH": "$WORK/bin:$WORK/root:/usr/local/bin:/usr/bin:/bin"
+   },
+   "files": {
+    "bin/xpl-fake": [
+     "#!/bin/sh\necho first\n"
+    ],
+    "root/xpl-fake": [
+     "#!/bin/sh\necho second\n",
+     493
+    ]
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "code": 0,
+    "stdout": "second\n",
+    "stderr": "",
+    "timedOut": false
+   }
+  }
+ ],
+ "tools": [
+  {
+   "name": "scip-typescript: one tsconfig project",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}",
+    "src/a.ts": "export const a = 1;\n"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ],
+    [
+     "src/a.ts",
+     "typescript"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\necho \"Warning: something odd\" >&2\necho done\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIKCghzcmMvYS50cw=="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "HOME": "$WORK"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "src/a.ts"
+      ],
+      "index": "3c833cdd6a54874463287df5728596fbc4fac3ef2ad74d001847f150f28850d3"
+     }
+    ],
+    "warnings": [
+     "scip-typescript@0.4.0: Warning: something odd"
+    ]
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=HOME=$WORK",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./src/a.ts",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: a monorepo, a jsconfig and files no project covers",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}",
+    "a/tsconfig.json": "{}",
+    "a/x.ts": "",
+    "web/jsconfig.json": "{}",
+    "web/y.js": "",
+    "scripts/b.js": "",
+    "node_modules/dep/tsconfig.json": "{}",
+    "z.ts": ""
+   },
+   "files": [
+    [
+     "a/tsconfig.json",
+     "json"
+    ],
+    [
+     "web/jsconfig.json",
+     "json"
+    ],
+    [
+     "tsconfig.json",
+     "json"
+    ],
+    [
+     "node_modules/dep/tsconfig.json",
+     "json"
+    ],
+    [
+     "a/x.ts",
+     "typescript"
+    ],
+    [
+     "web/y.js",
+     "javascript"
+    ],
+    [
+     "z.ts",
+     "typescript"
+    ],
+    [
+     "scripts/b.js",
+     "javascript"
+    ],
+    [
+     "notes.md",
+     "text"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index-0.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIICgZhL3gudHMSCgoId2ViL3kuanMSBgoEei50cw==",
+    "index-1.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIOCgxzY3JpcHRzL2IuanM="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "NODE_OPTIONS": "--no-warnings",
+    "NO_COLOR": "0",
+    "npm_config_fund": "true"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "a/x.ts",
+       "web/y.js",
+       "z.ts"
+      ],
+      "index": "092d898189626ef6fc8e03da2f0770ac0b09bb8b5ac803f891673f36eaaff7ce"
+     },
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "scripts/b.js"
+      ],
+      "index": "991a2eecca69be2da4adc4f1ea12f84d98de4a647511c36edc8735bb0951e918"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "arg=$WORK/root/a",
+    "arg=$WORK/root/web/jsconfig.json",
+    "env=NODE_OPTIONS=--no-warnings --max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/root/web/jsconfig.json: {}",
+    "tree=./a/tsconfig.json",
+    "tree=./a/x.ts",
+    "tree=./node_modules/dep/tsconfig.json",
+    "tree=./scripts/b.js",
+    "tree=./tsconfig.json",
+    "tree=./web/jsconfig.json",
+    "tree=./web/y.js",
+    "tree=./z.ts",
+    "call=1",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/leftover.scip",
+    "arg=$WORK/temp/xpl-scip-$R/tsconfig.leftover.json",
+    "env=NODE_OPTIONS=--no-warnings --max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/tsconfig.leftover.json: {\"compilerOptions\":{\"allowJs\":true,\"noEmit\":true,\"skipLibCheck\":true,\"target\":\"es2022\",\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"jsx\":\"preserve\",\"esModuleInterop\":true,\"resolveJsonModule\":true,\"allowImportingTsExtensions\":true},\"files\":[\"$WORK/root/scripts/b.js\"]}",
+    "tree=./a/tsconfig.json",
+    "tree=./a/x.ts",
+    "tree=./node_modules/dep/tsconfig.json",
+    "tree=./scripts/b.js",
+    "tree=./tsconfig.json",
+    "tree=./web/jsconfig.json",
+    "tree=./web/y.js",
+    "tree=./z.ts",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: no tsconfig at all",
+   "tool": "typescript",
+   "repository": {
+    "a.ts": "",
+    "b.js": "",
+    "c.tsx": "",
+    "x.py": ""
+   },
+   "files": [
+    [
+     "a.ts",
+     "typescript"
+    ],
+    [
+     "b.js",
+     "javascript"
+    ],
+    [
+     "c.tsx",
+     "tsx"
+    ],
+    [
+     "x.py",
+     "python"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIGCgRhLnRzEgYKBGIuanMSBwoFYy50c3g="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "NODE_OPTIONS": "--max-old-space-size=16000"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "a.ts",
+       "b.js",
+       "c.tsx"
+      ],
+      "index": "2813e12b3cfd7d5242259308ba904895da73bd046b6e1082b699dcad554e8d66"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/leftover.scip",
+    "arg=$WORK/temp/xpl-scip-$R/tsconfig.leftover.json",
+    "env=NODE_OPTIONS=--max-old-space-size=16000",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/tsconfig.leftover.json: {\"compilerOptions\":{\"allowJs\":true,\"noEmit\":true,\"skipLibCheck\":true,\"target\":\"es2022\",\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"jsx\":\"preserve\",\"esModuleInterop\":true,\"resolveJsonModule\":true,\"allowImportingTsExtensions\":true},\"files\":[\"$WORK/root/a.ts\",\"$WORK/root/b.js\",\"$WORK/root/c.tsx\"]}",
+    "tree=./a.ts",
+    "tree=./b.js",
+    "tree=./c.tsx",
+    "tree=./x.py",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the projects fail, the second pass covers everything",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{\"extends\":\"@sourcegraph/tsconfig\"}",
+    "src/a.ts": "",
+    "b.js": ""
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ],
+    [
+     "src/a.ts",
+     "typescript"
+    ],
+    [
+     "b.js",
+     "javascript"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ \"$n\" = 0 ]; then echo \"error TS6053: File '@sourcegraph/tsconfig' not found.\" >&2; echo \"error: no files got indexed\"; exit 1; fi\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIKCghzcmMvYS50cxIGCgRiLmpz"
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "src/a.ts",
+       "b.js"
+      ],
+      "index": "29d65b71451a11555cf26b7a634287be311459ec26a2b51e1500aac206d8fad0"
+     }
+    ],
+    "warnings": [
+     "scip-typescript@0.4.0: the tsconfig projects could not be indexed (scip-typescript@0.4.0 exited with code 1: error TS6053: File '@sourcegraph/tsconfig' not found.); indexing every file with default compiler options instead"
+    ]
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./b.js",
+    "tree=./src/a.ts",
+    "tree=./tsconfig.json",
+    "call=1",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/leftover.scip",
+    "arg=$WORK/temp/xpl-scip-$R/tsconfig.leftover.json",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/tsconfig.leftover.json: {\"compilerOptions\":{\"allowJs\":true,\"noEmit\":true,\"skipLibCheck\":true,\"target\":\"es2022\",\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"jsx\":\"preserve\",\"esModuleInterop\":true,\"resolveJsonModule\":true,\"allowImportingTsExtensions\":true},\"files\":[\"$WORK/root/src/a.ts\",\"$WORK/root/b.js\"]}",
+    "tree=./b.js",
+    "tree=./src/a.ts",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: both passes fail",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}",
+    "a.ts": ""
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ],
+    [
+     "a.ts",
+     "typescript"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\necho \"failure $n\" >&2\necho \"said on stdout\"\nexit $((n + 2))\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 exited with code 2: failure 0; and with default compiler options: scip-typescript@0.4.0 exited with code 3: failure 1",
+    "kind": "exit"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./a.ts",
+    "tree=./tsconfig.json",
+    "call=1",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/leftover.scip",
+    "arg=$WORK/temp/xpl-scip-$R/tsconfig.leftover.json",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/tsconfig.leftover.json: {\"compilerOptions\":{\"allowJs\":true,\"noEmit\":true,\"skipLibCheck\":true,\"target\":\"es2022\",\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"jsx\":\"preserve\",\"esModuleInterop\":true,\"resolveJsonModule\":true,\"allowImportingTsExtensions\":true},\"files\":[\"$WORK/root/a.ts\"]}",
+    "tree=./a.ts",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the second pass fails, the first is kept",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}",
+    "src/a.ts": "",
+    "scripts/b.ts": ""
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ],
+    [
+     "src/a.ts",
+     "typescript"
+    ],
+    [
+     "scripts/b.ts",
+     "typescript"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ \"$n\" = 1 ]; then echo \"boom in b\" >&2; echo \"second line\" >&2; exit 1; fi\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIKCghzcmMvYS50cw=="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "src/a.ts"
+      ],
+      "index": "3c833cdd6a54874463287df5728596fbc4fac3ef2ad74d001847f150f28850d3"
+     }
+    ],
+    "warnings": [
+     "scip-typescript@0.4.0 could not index the 1 file(s) outside the tsconfig projects: scip-typescript@0.4.0 exited with code 1: boom in b"
+    ]
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./scripts/b.ts",
+    "tree=./src/a.ts",
+    "tree=./tsconfig.json",
+    "call=1",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/leftover.scip",
+    "arg=$WORK/temp/xpl-scip-$R/tsconfig.leftover.json",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/tsconfig.leftover.json: {\"compilerOptions\":{\"allowJs\":true,\"noEmit\":true,\"skipLibCheck\":true,\"target\":\"es2022\",\"module\":\"esnext\",\"moduleResolution\":\"bundler\",\"jsx\":\"preserve\",\"esModuleInterop\":true,\"resolveJsonModule\":true,\"allowImportingTsExtensions\":true},\"files\":[\"$WORK/root/scripts/b.ts\"]}",
+    "tree=./scripts/b.ts",
+    "tree=./src/a.ts",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: thirty lines of output before a failure",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\ni=0; while [ $i -lt 30 ]; do echo \"  line $i  \" >&2; i=$((i + 1)); done\nprintf \"one\\r\\n\\r\\ntwo\\rthree\\n\"\nexit 1\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 exited with code 1:\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\none\ntwo\nthree",
+    "kind": "exit"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: no npx on PATH",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {},
+   "env": {
+    "PATH": "$WORK/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 could not be started (is `npx` installed and on PATH?): spawn npx ENOENT",
+    "kind": "environment"
+   },
+   "log": [],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: an npx that may not be executed",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n",
+     420
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 could not be started (is `npx` installed and on PATH?): spawn npx EACCES",
+    "kind": "environment"
+   },
+   "log": [],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the tool runs past its timeout",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nsleep 30\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZQ=="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 1600,
+   "result": {
+    "error": "scip-typescript@0.4.0 timed out after 2s (set XPL_SCIP_TIMEOUT_MS to allow more time)",
+    "kind": "environment"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the tool is killed by a signal",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\necho dying >&2\nkill -9 $$\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 exited with code ?:\ndying",
+    "kind": "exit"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: no index is written",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\necho fine\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 did not write an index",
+    "kind": "output"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the index is damaged",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nprintf '\\022\\177\\001' > \"$out\"\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 wrote an index that cannot be decoded: nested message of 127 bytes overruns its parent (at byte 2)",
+    "kind": "output"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the index is a directory",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nmkdir \"$out\"\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-typescript@0.4.0 did not write an index",
+    "kind": "output"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the tool leaves files it cannot remove easily in the temp directory",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\nd=\"$(dirname \"$out\")\"\nmkdir -p \"$d/deep/er\"\necho x > \"$d/deep/er/file\"\nchmod 500 \"$d/deep/er\" \"$d/deep\"\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIGCgRhLnRz"
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "a.ts"
+      ],
+      "index": "93e3c2952bdcc991e2f3667021988075710103bb0e257dd4617f43010be582aa"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: a repository that ships its own npx is not asked",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}",
+    "npx": "#!/bin/sh\necho from the repository >&2\nexit 9\n",
+    "node_modules/.bin/npx": "#!/bin/sh\necho from node_modules >&2\nexit 9\n"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIGCgRhLnRz"
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "a.ts"
+      ],
+      "index": "93e3c2952bdcc991e2f3667021988075710103bb0e257dd4617f43010be582aa"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./node_modules/.bin/npx",
+    "tree=./npx",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the root is not there",
+   "tool": "typescript",
+   "repository": {},
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZQ=="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "root": "gone",
+   "timeoutMs": 20000,
+   "result": {
+    "error": "scip-typescript@0.4.0 could not be started (is `npx` installed and on PATH?): spawn npx ENOENT",
+    "kind": "environment"
+   },
+   "log": [],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-typescript: the temp directory comes from TMPDIR of the process",
+   "tool": "typescript",
+   "repository": {
+    "tsconfig.json": "{}"
+   },
+   "files": [
+    [
+     "tsconfig.json",
+     "json"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CjISGAoPc2NpcC10eXBlc2NyaXB0EgUwLjQuMBoWZmlsZTovLy9zb21ld2hlcmUvZWxzZRIGCgRhLnRz"
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "systemTemp": true,
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": true,
+      "documents": [
+       "a.ts"
+      ],
+      "index": "93e3c2952bdcc991e2f3667021988075710103bb0e257dd4617f43010be582aa"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-typescript@0.4.0",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--no-progress-bar",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/projects.scip",
+    "arg=$WORK/root",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "tree=./tsconfig.json",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-python: project name, environment file and PYTHONPATH",
+   "tool": "python",
+   "repository": {
+    "pyproject.toml": "[build-system]\nrequires = []\n\n[project]\nname = \"py jobrunner\"\n",
+    "src/flask/__init__.py": "",
+    "tests/test_app.py": "",
+    "examples/tutorial/flaskr/__init__.py": ""
+   },
+   "files": [
+    [
+     "pyproject.toml",
+     "toml"
+    ],
+    [
+     "src/flask/__init__.py",
+     "python"
+    ],
+    [
+     "tests/test_app.py",
+     "python"
+    ],
+    [
+     "examples/tutorial/flaskr/__init__.py",
+     "python"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\necho \"(06:52:12) Warning: late\" >&2\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "ChYSFAoLc2NpcC1weXRob24SBTAuNi42EhcKFXNyYy9mbGFzay9fX2luaXRfXy5weQ=="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "PYTHONPATH": "/opt/extra"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": false,
+      "documents": [
+       "src/flask/__init__.py"
+      ],
+      "index": "178544de21cb46f526a19694f2ee84d2ec49792b58725732bf713fde7464e3d7"
+     }
+    ],
+    "warnings": [
+     "scip-python@0.6.6: (06:52:12) Warning: late"
+    ]
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-python@0.6.6",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--project-name",
+    "arg=py-jobrunner",
+    "arg=--project-version",
+    "arg=0.0.0",
+    "arg=--environment",
+    "arg=$WORK/temp/xpl-scip-$R/environment.json",
+    "arg=--quiet",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/index.scip",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=PYTHONPATH=$WORK/root/examples/tutorial:$WORK/root/src:/opt/extra",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/environment.json: []",
+    "",
+    "tree=./examples/tutorial/flaskr/__init__.py",
+    "tree=./pyproject.toml",
+    "tree=./src/flask/__init__.py",
+    "tree=./tests/test_app.py",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-python: named after the directory, nothing for PYTHONPATH",
+   "tool": "python",
+   "repository": {
+    "pkg/__init__.py": ""
+   },
+   "files": [
+    [
+     "pkg/__init__.py",
+     "python"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgASEQoPcGtnL19faW5pdF9fLnB5"
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf16",
+      "excludesBom": false,
+      "documents": [
+       "pkg/__init__.py"
+      ],
+      "index": "fed527abcc00a82a57a9fb3ce8c76750587947d6b3428c340aa297d0a4400df7"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-python@0.6.6",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--project-name",
+    "arg=root",
+    "arg=--project-version",
+    "arg=0.0.0",
+    "arg=--environment",
+    "arg=$WORK/temp/xpl-scip-$R/environment.json",
+    "arg=--quiet",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/index.scip",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/environment.json: []",
+    "",
+    "tree=./pkg/__init__.py",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-python: the tool fails",
+   "tool": "python",
+   "repository": {
+    "a.py": ""
+   },
+   "files": [
+    [
+     "a.py",
+     "python"
+    ]
+   ],
+   "bin": {
+    "npx": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\necho \"Experienced Fatal Error While Indexing\" >&2\nexit 1\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-python@0.6.6 exited with code 1:\nExperienced Fatal Error While Indexing",
+    "kind": "exit"
+   },
+   "log": [
+    "call=0",
+    "tool=npx",
+    "cwd=$WORK/root",
+    "arg=--yes",
+    "arg=@sourcegraph/scip-python@0.6.6",
+    "arg=index",
+    "arg=--cwd",
+    "arg=$WORK/root",
+    "arg=--project-name",
+    "arg=root",
+    "arg=--project-version",
+    "arg=0.0.0",
+    "arg=--environment",
+    "arg=$WORK/temp/xpl-scip-$R/environment.json",
+    "arg=--quiet",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/index.scip",
+    "env=NODE_OPTIONS=--max-old-space-size=4096",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "env=npm_config_audit=false",
+    "env=npm_config_fund=false",
+    "env=npm_config_update_notifier=false",
+    "file $WORK/temp/xpl-scip-$R/environment.json: []",
+    "",
+    "tree=./a.py",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: two modules, each run in its directory of a private copy",
+   "tool": "go",
+   "repository": {
+    "go.mod": "module example.com/a\n\ngo 1.22\n\nreplace example.com/dep => ../dep\n",
+    "main.go": "package main\n",
+    "svc/api/go.mod": "module example.com/api\n\ngo 1.22\n",
+    "svc/api/api.go": "package api\n",
+    "vendor/x/go.mod": "module x\n",
+    "README.md": "not copied?\n"
+   },
+   "files": [
+    [
+     "go.mod",
+     "text"
+    ],
+    [
+     "main.go",
+     "go"
+    ],
+    [
+     "svc/api/go.mod",
+     "text"
+    ],
+    [
+     "svc/api/api.go",
+     "go"
+    ],
+    [
+     "vendor/x/go.mod",
+     "text"
+    ],
+    [
+     "README.md",
+     "text"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\necho \"example.com/dep v1 h1:x\" > go.sum\necho \"// tool edit\" >> go.mod\n"
+    ]
+   },
+   "indexes": {
+    "index-0.scip": "ChISEAoHc2NpcC1nbxIFMC4yLjcSCQoHbWFpbi5nbw==",
+    "index-1.scip": "ChISEAoHc2NpcC1nbxIFMC4yLjcSCAoGYXBpLmdv"
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "GOFLAGS": "-tags=ci",
+    "HOME": "$WORK"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [
+       "main.go"
+      ],
+      "index": "915032321e12e138f1ee53b2299422c4696e4f63cfab95f3e23b21a8a9ab46f1"
+     },
+     {
+      "pathPrefix": "svc/api",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [
+       "api.go"
+      ],
+      "index": "01c598548483a01fa0e2e1aa66a6ed7003909b930b225a5559f7a182cf869785"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-0.scip",
+    "env=GOFLAGS=-tags=ci -mod=mod",
+    "env=HOME=$WORK",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./README.md",
+    "tree=./go.mod",
+    "tree=./main.go",
+    "tree=./svc/api/api.go",
+    "tree=./svc/api/go.mod",
+    "tree=./vendor/x/go.mod",
+    "file go.mod: module example.com/a",
+    "file go.mod: ",
+    "file go.mod: go 1.22",
+    "file go.mod: ",
+    "file go.mod: replace example.com/dep => \"$WORK/dep\"",
+    "call=1",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source/svc/api",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-1.scip",
+    "env=GOFLAGS=-tags=ci -mod=mod",
+    "env=HOME=$WORK",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./api.go",
+    "tree=./go.mod",
+    "file go.mod: module example.com/api",
+    "file go.mod: ",
+    "file go.mod: go 1.22",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: a workspace keeps its members inside the copy",
+   "tool": "go",
+   "repository": {
+    "go.work": "go 1.25\nuse (\n // comment\n ./svc\n \"./lib\"\n)\nreplace example.com/x => ./local/x\n",
+    "svc/go.mod": "module example.com/svc\n\ngo 1.25\n",
+    "svc/main.go": "package main\n",
+    "lib/go.mod": "module example.com/lib\n\ngo 1.25\n",
+    "lib/lib.go": "package lib\n"
+   },
+   "files": [
+    [
+     "go.work",
+     "text"
+    ],
+    [
+     "svc/go.mod",
+     "text"
+    ],
+    [
+     "svc/main.go",
+     "go"
+    ],
+    [
+     "lib/go.mod",
+     "text"
+    ],
+    [
+     "lib/lib.go",
+     "go"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\necho tool sum > ../go.work.sum\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgA="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "lib",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [],
+      "index": "233061f5a67e18b7319b9a6af2b4b297e8eafeaa3dd8c1ca17239b8c9f79635b"
+     },
+     {
+      "pathPrefix": "svc",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [],
+      "index": "233061f5a67e18b7319b9a6af2b4b297e8eafeaa3dd8c1ca17239b8c9f79635b"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source/lib",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-0.scip",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "tree=./lib.go",
+    "file go.mod: module example.com/lib",
+    "file go.mod: ",
+    "file go.mod: go 1.25",
+    "file ../go.work: go 1.25",
+    "file ../go.work: use (",
+    "file ../go.work:  // comment",
+    "file ../go.work:  \"$WORK/temp/xpl-scip-$R/source/svc\"",
+    "file ../go.work:  \"$WORK/temp/xpl-scip-$R/source/lib\"",
+    "file ../go.work: )",
+    "file ../go.work: replace example.com/x => ./local/x",
+    "call=1",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source/svc",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-1.scip",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "tree=./main.go",
+    "file go.mod: module example.com/svc",
+    "file go.mod: ",
+    "file go.mod: go 1.25",
+    "file ../go.work: go 1.25",
+    "file ../go.work: use (",
+    "file ../go.work:  // comment",
+    "file ../go.work:  \"$WORK/temp/xpl-scip-$R/source/svc\"",
+    "file ../go.work:  \"$WORK/temp/xpl-scip-$R/source/lib\"",
+    "file ../go.work: )",
+    "file ../go.work: replace example.com/x => ./local/x",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: GOWORK names a workspace file",
+   "tool": "go",
+   "repository": {
+    "work/dev.work": "go 1.25\nuse ../svc\n",
+    "svc/go.mod": "module example.com/svc\n\ngo 1.25\n"
+   },
+   "files": [
+    [
+     "work/dev.work",
+     "text"
+    ],
+    [
+     "svc/go.mod",
+     "text"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgA="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "GOWORK": "$WORK/root/work/dev.work"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "svc",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [],
+      "index": "233061f5a67e18b7319b9a6af2b4b297e8eafeaa3dd8c1ca17239b8c9f79635b"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source/svc",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-0.scip",
+    "env=GOFLAGS=-mod=mod",
+    "env=GOWORK=$WORK/temp/xpl-scip-$R/source/work/dev.work",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "file go.mod: module example.com/svc",
+    "file go.mod: ",
+    "file go.mod: go 1.25",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: a vendored module and one that is not",
+   "tool": "go",
+   "repository": {
+    "go.mod": "module example.com/a\n\ngo 1.22\n",
+    "vendor/modules.txt": "# example.com/dep v1.0.0\n",
+    "other/go.mod": "module example.com/other\n\ngo 1.22\n"
+   },
+   "files": [
+    [
+     "go.mod",
+     "text"
+    ],
+    [
+     "vendor/modules.txt",
+     "text"
+    ],
+    [
+     "other/go.mod",
+     "text"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgA="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [],
+      "index": "233061f5a67e18b7319b9a6af2b4b297e8eafeaa3dd8c1ca17239b8c9f79635b"
+     },
+     {
+      "pathPrefix": "other",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [],
+      "index": "233061f5a67e18b7319b9a6af2b4b297e8eafeaa3dd8c1ca17239b8c9f79635b"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-0.scip",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "tree=./other/go.mod",
+    "tree=./vendor/modules.txt",
+    "file go.mod: module example.com/a",
+    "file go.mod: ",
+    "file go.mod: go 1.22",
+    "call=1",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source/other",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-1.scip",
+    "env=GOFLAGS=-mod=mod",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "file go.mod: module example.com/other",
+    "file go.mod: ",
+    "file go.mod: go 1.22",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: links in the tree",
+   "tool": "go",
+   "repository": {
+    "actual.mod": "module example.com/a\n",
+    "go.mod": "-> actual.mod",
+    "pkg/real.go": "package pkg\n",
+    "pkg/alias.go": "-> real.go",
+    "linked": "-> pkg"
+   },
+   "files": [
+    [
+     "go.mod",
+     "text"
+    ],
+    [
+     "pkg/real.go",
+     "go"
+    ],
+    [
+     "pkg/alias.go",
+     "go"
+    ],
+    [
+     "linked/real.go",
+     "go"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\necho tool edit > go.mod\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgA="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "sources": [
+     {
+      "pathPrefix": "",
+      "defaultEncoding": "utf8",
+      "excludesBom": false,
+      "documents": [],
+      "index": "233061f5a67e18b7319b9a6af2b4b297e8eafeaa3dd8c1ca17239b8c9f79635b"
+     }
+    ],
+    "warnings": []
+   },
+   "log": [
+    "call=0",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-0.scip",
+    "env=GOFLAGS=-mod=mod",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./actual.mod",
+    "tree=./go.mod",
+    "tree=./linked/alias.go",
+    "tree=./linked/real.go",
+    "tree=./pkg/alias.go",
+    "tree=./pkg/real.go",
+    "file go.mod: module example.com/a",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: a workspace member outside the root",
+   "tool": "go",
+   "repository": {
+    "go.mod": "module example.com/a\n",
+    "go.work": "go 1.25\nuse ../other\n"
+   },
+   "files": [
+    [
+     "go.mod",
+     "text"
+    ],
+    [
+     "go.work",
+     "text"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgA="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "error": "go.work uses a module outside the indexed root: include the workspace in the root or set GOWORK=off",
+    "kind": "environment"
+   },
+   "log": [],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: the second module fails",
+   "tool": "go",
+   "repository": {
+    "go.mod": "module example.com/a\n",
+    "svc/go.mod": "module example.com/svc\n"
+   },
+   "files": [
+    [
+     "go.mod",
+     "text"
+    ],
+    [
+     "svc/go.mod",
+     "text"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ \"$n\" = 1 ]; then echo \"requires go >= 1.25.0\" >&2; exit 1; fi\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "indexes": {
+    "index.scip": "CgA="
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "result": {
+    "error": "scip-go@v0.2.7 (svc) exited with code 1:\nrequires go >= 1.25.0",
+    "kind": "exit"
+   },
+   "log": [
+    "call=0",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-0.scip",
+    "env=GOFLAGS=-mod=mod",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "tree=./svc/go.mod",
+    "file go.mod: module example.com/a",
+    "call=1",
+    "tool=go",
+    "cwd=$WORK/temp/xpl-scip-$R/source/svc",
+    "arg=run",
+    "arg=github.com/scip-code/scip-go/cmd/scip-go@v0.2.7",
+    "arg=index",
+    "arg=--output",
+    "arg=$WORK/temp/xpl-scip-$R/module-1.scip",
+    "env=GOFLAGS=-mod=mod",
+    "env=NO_COLOR=1",
+    "env=PATH=$WORK/bin:/usr/local/bin:/usr/bin:/bin",
+    "tree=./go.mod",
+    "file go.mod: module example.com/svc",
+    ""
+   ],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: no go on PATH",
+   "tool": "go",
+   "repository": {
+    "go.mod": "module example.com/a\n"
+   },
+   "files": [
+    [
+     "go.mod",
+     "text"
+    ]
+   ],
+   "bin": {},
+   "env": {
+    "PATH": "$WORK/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "scip-go@v0.2.7 could not be started (is `go` installed and on PATH?): spawn go ENOENT",
+    "kind": "environment"
+   },
+   "log": [],
+   "temp": [],
+   "repositoryUntouched": true
+  },
+  {
+   "name": "scip-go: no go.mod",
+   "tool": "go",
+   "repository": {
+    "main.go": "package main\n"
+   },
+   "files": [
+    [
+     "main.go",
+     "go"
+    ]
+   ],
+   "bin": {
+    "go": [
+     "#!/bin/sh\nbin=\"$(cd \"$(dirname \"$0\")\" && pwd -P)\"\nn=$(cat \"$bin/calls\" 2>/dev/null || echo 0)\necho $((n + 1)) > \"$bin/calls\"\n{\n  echo \"call=$n\"\n  echo \"tool=$(basename \"$0\")\"\n  echo \"cwd=$(pwd -P)\"\n  for a in \"$@\"; do echo \"arg=$a\"; done\n  env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort | sed 's/^/env=/'\n  for a in \"$@\"; do\n    case \"$a\" in *.json) [ -f \"$a\" ] && sed \"s|^|file $a: |\" \"$a\" && echo;; esac\n  done\n  find . \\( -type f -o -type l \\) | sort | sed 's/^/tree=/'\n  for f in go.mod go.work ../go.work; do [ -f \"$f\" ] && sed \"s|^|file $f: |\" \"$f\"; done\n} >> \"$bin/log\"\nout=\"\"; prev=\"\"\nfor a in \"$@\"; do [ \"$prev\" = \"--output\" ] && out=\"$a\"; prev=\"$a\"; done\nif [ -f \"$bin/index-$n.scip\" ]; then cp \"$bin/index-$n.scip\" \"$out\"; else cp \"$bin/index.scip\" \"$out\"; fi\n"
+    ]
+   },
+   "env": {
+    "PATH": "$WORK/bin:/usr/local/bin:/usr/bin:/bin"
+   },
+   "timeoutMs": 20000,
+   "indexes": {},
+   "result": {
+    "error": "no go.mod found: scip-go indexes Go modules",
+    "kind": "exit"
+   },
+   "log": [],
+   "temp": [],
+   "repositoryUntouched": true
+  }
+ ]
+}
