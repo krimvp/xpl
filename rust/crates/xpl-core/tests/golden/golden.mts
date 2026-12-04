@@ -7002,6 +7002,8 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
 //                    userEdits  every call of applyUserEdits, the same way
 // <name>.apply.json  the committed explainers over their index: patches of every kind, by both actors, on the
 //                    explainer as it is and on explainers changed one field at a time
+// user-edits.cases.json  makeUserEdit, makeGraphEdits and applyUserEdits on the committed explainers of the
+//                    fixtures: edits of every collection, edits forged at the trust boundary, graph actions
 //
 // An explainer is carried as the changes from an earlier one (`changes()` above), and a result's explainer as the
 // changes from the explainer it was given. A result is `{ ok, ex: changes, issues, changed }` or `{ throws }`.
@@ -7452,4 +7454,123 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
       return mutationPatches(ex).map(([patch, actor]) => [ops, patch, actor, run(ex, patch, actor, "real")]);
     }),
   });
+}
+
+// user-edits.cases.json: applyUserEdits and makeGraphEdits on the committed explainers of the fixtures, with edits
+// made by makeUserEdit, forged at the trust boundary, and graph actions on every graph view, also on views whose
+// include, hidden or layout is not what its type says.
+{
+  const answer = (make: () => unknown): unknown => {
+    try {
+      return { ok: JSON.parse(JSON.stringify(make())) };
+    } catch (error) {
+      return { throws: (error as Error).message, conflict: (error as any).conflict ?? null };
+    }
+  };
+  const fixtures: unknown[] = [];
+  for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+    if (explainerPath === undefined || name === "xpl") continue;
+    const ex = JSON.parse(readFileSync(join(repo, explainerPath), "utf8"));
+    const m = new core.IndexModel(JSON.parse(readFileSync(join(out, `${name}.index.json`), "utf8")));
+    const real: Record<string, string> = {};
+    for (const file of m.files as any[]) {
+      try {
+        const found = readFileSync(join(repo, root, file.path), "utf8");
+        if (core.hashText(found) === file.hash) real[file.path] = found;
+      } catch {
+        // not in this checkout
+      }
+    }
+    const texts = () => new core.TextCache((file: string) => real[file]);
+    const first = (list: string) => (ex[list] ?? []).find((e: any) => typeof e?.id === "string");
+    const graphs = (ex.views ?? []).filter((v: any) => v?.type === "graph");
+    const fileIds = (m.files as any[]).map((f) => `file:${f.path}`);
+    // [collection, id, after]: makeUserEdit, then applyUserEdits of what it made
+    const made: [string, string, unknown][] = [
+      ["nodes", fileIds[0]!, { summary: "Mine." }],
+      ["nodes", fileIds[0]!, { label: "L", detail: null }],
+      ["nodes", first("nodes")?.id ?? "grp:zz", { summary: null, anchors: [] }],
+      ["nodes", first("nodes")?.id ?? "grp:zz", { members: fileIds.slice(0, 2) }],
+      ["nodes", "file:zz-missing.ts", { summary: "x" }],
+      ["edges", first("edges")?.id ?? "edge:zz", { label: "Renamed", summary: "S." }],
+      ["edges", "edge:zz-missing", { label: "x" }],
+      ["concepts", first("concepts")?.id ?? "concept:zz", { related: [fileIds[0]!], detail: "D." }],
+      ["concepts", first("concepts")?.id ?? "concept:zz", { related: ["concept:zz-missing"] }],
+      ...graphs.slice(0, 3).flatMap((v: any): [string, string, unknown][] => [
+        ["views", v.id, { include: [...(v.include ?? [])].reverse() }],
+        ["views", v.id, { hidden: null, layout: { [fileIds[0]!]: { x: 1.5, y: -2 } } }],
+        ["views", v.id, { layout: { [fileIds[0]!]: { x: 1, y: 2, z: 3 } } }],
+        ["views", v.id, { title: "No." }],
+      ]),
+      ["views", (ex.views ?? []).find((v: any) => v?.type !== "graph")?.id ?? "view:zz", { include: [] }],
+      ["groups", "grp:zz-new", { node: { label: "New", parent: "repo", members: fileIds.slice(0, 1), anchors: [] } }],
+      ["groups", first("nodes")?.id ?? "grp:zz", { node: null }],
+      ["groups", fileIds[0]!, { node: null }],
+    ];
+    const edits = made.map(([collection, id, after]) => {
+      const made_ = answer(() => core.makeUserEdit(ex, m, collection, id, after));
+      const applied = "ok" in (made_ as any) ? answer(() => core.applyUserEdits(ex, [(made_ as any).ok], m, texts())) : null;
+      return [collection, id, after, made_, applied === null ? null : withChanges(applied)];
+    });
+    const valid = edits.filter((e) => "ok" in (e[3] as any)).map((e) => (e[3] as any).ok);
+    const someEdit = valid[0] ?? { collection: "nodes", id: fileIds[0], before: { summary: null }, after: { summary: "x" } };
+    // inputs forged at the trust boundary
+    const forged: unknown[] = [
+      null, 5, "x", {}, [], Array.from({ length: 33 }, () => someEdit), [null], [5],
+      [{ ...someEdit, extra: 1 }], [{ ...someEdit, collection: ["nodes"] }], [{ ...someEdit, collection: [someEdit.collection] }],
+      [{ ...someEdit, collection: "tours" }], [{ ...someEdit, id: "x".repeat(201) }], [{ ...someEdit, id: 5 }],
+      [someEdit, someEdit], [{ ...someEdit, before: {} }], [{ ...someEdit, after: { summary: 5 } }],
+      [{ ...someEdit, before: { zz: null } }], [{ ...someEdit, before: { ...someEdit.before, summary: "stale" } }],
+      [{ collection: "groups", id: "grp:zz-new", before: { node: null }, after: { node: null } }],
+      [{ collection: "groups", id: "grp:zz-new", before: { node: null }, after: { node: { label: "N", parent: "repo", members: [], anchors: [], zz: 1 } } }],
+      [{ collection: "views", id: graphs[0]?.id ?? "view:zz", before: { layout: null }, after: { layout: { a: { x: "1", y: 2 } } } }],
+      [{ collection: "views", id: graphs[0]?.id ?? "view:zz", before: { include: null }, after: { include: [1] } }],
+      valid.slice(0, 32),
+    ];
+    const boundary = forged.map((input) => [input, withChanges(answer(() => core.applyUserEdits(ex, input, m, texts())))]);
+    // graph actions on each graph view, as it is and with loose include, hidden and layout
+    const loose = (v: any, over: Record<string, unknown>) => ({ ...ex, views: ex.views.map((x: any) => (x === v ? { ...x, ...over } : x)) });
+    const graph: unknown[] = [];
+    for (const v of graphs.slice(0, 4)) {
+      const inc: string[] = (v.include ?? []).filter((id: unknown) => typeof id === "string");
+      const group = inc.find((id) => id.startsWith("grp:"));
+      const actions: unknown[] = [
+        { type: "group", id: "grp:zz-made", label: " Made ", members: inc.slice(0, 2) },
+        { type: "group", id: "grp:zz-made", label: "Made", members: inc.slice(0, 3) },
+        { type: "group", id: "grp:zz-made", label: "  ", members: inc.slice(0, 2) },
+        { type: "group", id: inc[0] ?? "grp:zz", label: "Taken", members: inc.slice(0, 2) },
+        { type: "ungroup", id: group ?? "grp:zz" },
+        { type: "ungroup", id: inc[0] ?? "grp:zz" },
+        { type: "hide", ids: inc.slice(0, 2) },
+        { type: "hide", ids: [] },
+        { type: "restore", ids: inc.slice(0, 1) },
+        { type: "pin", id: inc[0] ?? "repo", position: { x: 3, y: 4 } },
+        { type: "pin", id: "file:zz-missing.ts", position: { x: 3, y: 4 } },
+        { type: "reset" },
+        { type: "reset", ids: inc.slice(0, 1) },
+      ];
+      const variants: [string, any][] = [
+        ["as is", ex],
+        ["include text", loose(v, { include: inc.join(" ") })],
+        ["hidden text", loose(v, { hidden: inc[0] ?? "x" })],
+        ["hidden number", loose(v, { hidden: 5 })],
+        ["layout text", loose(v, { layout: "ab" })],
+        ["layout list", loose(v, { layout: [{ x: 1, y: 1 }] })],
+      ];
+      for (const [variant, e] of variants)
+        for (const action of actions) {
+          const made_ = answer(() => core.makeGraphEdits(e, m, v.id, action));
+          const applied = "ok" in (made_ as any) ? withChanges(answer(() => core.applyUserEdits(e, (made_ as any).ok, m, texts())), e) : null;
+          graph.push([v.id, variant, changes(ex, e), action, made_, applied]);
+        }
+    }
+    graph.push(["view:zz-missing", "as is", [], { type: "reset" }, answer(() => core.makeGraphEdits(ex, m, "view:zz-missing", { type: "reset" })), null]);
+    fixtures.push([name, { edits, boundary, graph }]);
+
+    // a result's explainer as the changes from the explainer it was given
+    function withChanges(result: any, given: any = ex): unknown {
+      return "ok" in result ? { ok: { ex: changes(given, result.ok.explainer), inverse: result.ok.inverse } } : result;
+    }
+  }
+  write("user-edits.cases.json", { fixtures });
 }
