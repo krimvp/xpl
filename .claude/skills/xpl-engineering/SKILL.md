@@ -75,6 +75,9 @@ filled in for your diff. In short:
 - **Run `test-audit` before you call it finished. Strongly recommended, every time code or tests changed.**
   Gate each new or changed test, check the tests that own the changed code, and say what the audit found.
 - `npm run typecheck`, `npm test`, `npm run format:check` pass (and `npm run test:e2e` for viewer changes).
+- Under `rust/`: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
+  pass; a behaviour change in the TypeScript CLI is ported to Rust or recorded in `rust/PORTING.md`, and
+  `rust/scripts/diff.sh` checks it.
 - Docs, the product skill and the self-explainer agree with the code (`docs-sync`).
 - Screenshots are published when `scripts/needs-screenshots.sh` says so (`pr-screenshots`).
 - The reply says what changed for a user of xpl, what you ran to prove it, and what you did not check.

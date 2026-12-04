@@ -146,6 +146,7 @@ the [CLI reference](skill/code-explainer/reference/cli.md).
 - `packages/cli`: the `xpl` command.
 - `packages/viewer`: interactive diagrams and source view.
 - `skill/code-explainer`: the installable authoring skill.
+- `rust/`: a port of core, indexer and CLI to Rust (see [Rust CLI](#rust-cli)).
 - `docs/`: architecture and project notes.
 
 ## Development
@@ -161,6 +162,32 @@ npm run format:check
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
+
+## Rust CLI
+
+`rust/` holds a port of the CLI to Rust: the same commands, the same output and the same files, from one
+native binary that needs no Node. The TypeScript CLI remains the published one, and the reference: where the
+two differ, the TypeScript is right, unless [rust/PORTING.md](rust/PORTING.md) records the difference.
+
+The binary carries the viewer page, so build the page first. From the repository root:
+
+```sh
+npm run build -w @xpl/viewer          # writes packages/viewer/dist/index.html
+(cd rust && cargo build --release)    # writes rust/target/release/xpl
+```
+
+A release build fails without the page. `XPL_BUILD_VIEWER_HTML=<file>` names a page built elsewhere.
+
+Tests:
+
+```sh
+(cd rust && cargo test)               # the Rust tests; need neither Node nor the TypeScript CLI
+rust/scripts/diff.sh                  # run both CLIs and compare what they print and write; most of an hour
+```
+
+`diff.sh` runs `npm run build` first when the TypeScript CLI or the viewer page is missing.
+
+Speed: see [docs/rust-benchmark-2026-12.md](docs/rust-benchmark-2026-12.md)
 
 ## Docs
 

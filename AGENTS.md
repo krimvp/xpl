@@ -24,17 +24,18 @@ service, code), or a change between two commits (with a diff and "before" claims
 
 ## Repository map
 
-| Path                            | What                                                                                                                                                                                                                              | Read before changing it                                  |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `packages/core`                 | `@xpl/core`: the schema (`schema.ts`), patch types and merge rules (`patch.ts` header), anchors, graph derivation, stubs, levels, focus, validation, `applyPatch`, bundle format. Pure and browser-safe: **no `node:*` imports**. | ARCHITECTURE §2, §4                                      |
-| `packages/indexer`              | `@xpl/indexer`: file discovery, tree-sitter (WASM) language packs for TS/JS, Python, Go, Java, YAML, JSON, TOML; declaration tags for Rust, Ruby, PHP; the heuristic resolver; SCIP import for precise references.                | ARCHITECTURE §3                                          |
-| `packages/cli`                  | `@xpl/cli`: the `xpl` command (30 subcommands, one file each in `src/commands/`), git access, lint, drafts, the local server, bundling. Built with esbuild to `dist/xpl.mjs`.                                                     | ARCHITECTURE §5, `skill/code-explainer/reference/cli.md` |
-| `packages/viewer`               | `@xpl/viewer`: React 19 + CodeMirror 6 + dagre, built by Vite to one self-contained `dist/index.html`. Read, Explore, Present and Live (`xpl live`) modes.                                                                        | ARCHITECTURE §6                                          |
-| `skill/code-explainer`          | **The product skill** that end users install: how Claude makes an explainer. Not instructions for working on this repo.                                                                                                           | ARCHITECTURE §7                                          |
-| `fixtures/*-jobrunner`          | Tiny real repos, one per language; ts, py and go hold committed explainers. Acceptance tests point into them by line.                                                                                                             | ARCHITECTURE §8                                          |
-| `.explainer/xpl.explainer.json` | xpl's own explainer of itself. Checked against the code by a test.                                                                                                                                                                | `docs-sync` skill                                        |
-| `docs/`                         | `ARCHITECTURE.md` (the contracts), `handoff.md` (the original brief), dated reviews (historical records).                                                                                                                         |                                                          |
-| `.claude/skills/`               | Skills for working on this repo (see below).                                                                                                                                                                                      |                                                          |
+| Path                            | What                                                                                                                                                                                                                                | Read before changing it                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `packages/core`                 | `@xpl/core`: the schema (`schema.ts`), patch types and merge rules (`patch.ts` header), anchors, graph derivation, stubs, levels, focus, validation, `applyPatch`, bundle format. Pure and browser-safe: **no `node:*` imports**.   | ARCHITECTURE §2, §4                                      |
+| `packages/indexer`              | `@xpl/indexer`: file discovery, tree-sitter (WASM) language packs for TS/JS, Python, Go, Java, YAML, JSON, TOML; declaration tags for Rust, Ruby, PHP; the heuristic resolver; SCIP import for precise references.                  | ARCHITECTURE §3                                          |
+| `packages/cli`                  | `@xpl/cli`: the `xpl` command (30 subcommands, one file each in `src/commands/`), git access, lint, drafts, the local server, bundling. Built with esbuild to `dist/xpl.mjs`.                                                       | ARCHITECTURE §5, `skill/code-explainer/reference/cli.md` |
+| `packages/viewer`               | `@xpl/viewer`: React 19 + CodeMirror 6 + dagre, built by Vite to one self-contained `dist/index.html`. Read, Explore, Present and Live (`xpl live`) modes.                                                                          | ARCHITECTURE §6                                          |
+| `skill/code-explainer`          | **The product skill** that end users install: how Claude makes an explainer. Not instructions for working on this repo.                                                                                                             | ARCHITECTURE §7                                          |
+| `rust/`                         | A port of core, indexer and CLI to Rust (cargo workspace, binary `xpl`) with the same commands, output and files. The TypeScript CLI stays the published one and the oracle. Differential tests and `rust/parity/` compare the two. | `rust/PORTING.md`, ARCHITECTURE §10                      |
+| `fixtures/*-jobrunner`          | Tiny real repos, one per language; ts, py and go hold committed explainers. Acceptance tests point into them by line.                                                                                                               | ARCHITECTURE §8                                          |
+| `.explainer/xpl.explainer.json` | xpl's own explainer of itself. Checked against the code by a test.                                                                                                                                                                  | `docs-sync` skill                                        |
+| `docs/`                         | `ARCHITECTURE.md` (the contracts), `handoff.md` (the original brief), dated reviews (historical records).                                                                                                                           |                                                          |
+| `.claude/skills/`               | Skills for working on this repo (see below).                                                                                                                                                                                        |                                                          |
 
 Deeper reading, in this order: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §0 (the decisions and why) and
 §1 (layout and conventions), then the section of the package you touch. `docs/ARCHITECTURE.md` is long:
@@ -55,6 +56,8 @@ npm run test:e2e               # builds the viewer, builds fixture bundles, runs
 npm run format:check           # prettier; `npm run format` to fix
 npm run site                   # landing page (site/) and user docs (docs-site/) into _site/; needs uv
 XPL_TEST_SCIP=1 npx vitest run packages/indexer/test/scip-integration.test.ts   # real SCIP tools, needs network
+(cd rust && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test)  # Rust port
+rust/scripts/diff.sh           # Rust against the TypeScript CLI (XPL_DIFF=1); most of an hour
 ```
 
 After `npm run build`, the CLI is `node packages/cli/dist/xpl.mjs` (alias it `xpl`). Try it on a copy of a
@@ -96,6 +99,10 @@ local checks are the gate: run them before every push.
 - **The user docs include README sections.** `docs-site/pages` pulls sections of `README.md` by heading and
   whole files of `skill/code-explainer`; renaming such a heading or a new `xpl` command without a `cli.md`
   section fails `npm run site`. The Pages workflow runs it only on release tags, so run it locally.
+- **TypeScript is the oracle of the Rust port.** A behaviour change in the TypeScript CLI is ported to
+  `rust/` in the same change, or recorded as a decision in `rust/PORTING.md`. `rust/scripts/diff.sh` (the
+  differential tests) is the check. A release build of the Rust CLI embeds `packages/viewer/dist/index.html`:
+  build the viewer first.
 - **Dated records are history.** Do not edit `docs/review-*.md`, `docs/handoff.md` or `docs/analysis-*.txt`.
 
 ## Design principles
@@ -123,6 +130,8 @@ An agent does not call work finished until each item is done or the reply says w
    each one protect behavior at its owning seam, and would it fail on the regression it claims to catch? A
    regression test must have failed before the fix. Report what the audit found, even "nothing to change".
 2. `npm run typecheck`, `npm test`, `npm run format:check` pass, plus `npm run test:e2e` for viewer changes.
+   For changes under `rust/`, `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and
+   `cargo test` pass in `rust/`; for a change to what a command prints or writes, `rust/scripts/diff.sh` too.
 3. Docs, `--help` text, the product skill and `.explainer/xpl.explainer.json` match the code (`docs-sync`).
 4. Screenshots are published and in the PR description when `scripts/needs-screenshots.sh` says so.
 5. The reply says what changed for a user of xpl, what you ran to prove it, and what you did not check.
@@ -131,8 +140,9 @@ An agent does not call work finished until each item is done or the reply says w
 
 Do yourself everything a tool can do; ask the user only for decisions, never to run a step.
 
-- **CI** (`.github/workflows/ci.yml`): typecheck, unit tests, format and e2e, only when started by hand from
-  the Actions tab, to save cost. Its PR screenshot job no longer runs; take screenshots with the scripts below.
+- **CI** (`.github/workflows/ci.yml`): typecheck, unit tests, format, e2e and the Rust checks, only when
+  started by hand from the Actions tab, to save cost. Its PR screenshot job no longer runs; take screenshots
+  with the scripts below.
 - **Scripts**: `scripts/needs-screenshots.sh` (are screenshots required?), `scripts/pr-screenshots.sh`
   (take them; `--publish` also pushes them and prints the PR section), `scripts/publish-pr-shots.sh` (push a
   compare directory to `pr-assets`). The `pr-assets` branch only holds screenshots; push to it freely.

@@ -87,6 +87,7 @@ packages/
   cli/      @xpl/cli      `xpl` command; esbuild bundle → packages/cli/dist/xpl.mjs, with dist/wasm/ (the
                           tree-sitter .wasm files) and dist/viewer.html (a copy of the built viewer) beside it
   viewer/   @xpl/viewer   React 19 + CodeMirror 6 + dagre; vite single-file build → packages/viewer/dist/index.html
+rust/                   cargo workspace: a port of core, indexer and cli to Rust, binary `xpl` (§10)
 skill/code-explainer/   shared skill: SKILL.md, README.md, reference/ (quick.md, cli.md, patch-format.md,
                         writing.md, create.md, explain-change.md, examples/), bin/xpl (CLI launcher)
 fixtures/{ts,py,go}-jobrunner/   tiny real repos + committed explainers in .explainer/
@@ -105,7 +106,7 @@ scripts/                pr-screenshots.sh (before/after viewer screenshots; pack
                         needs-screenshots.sh (does a change need them), publish-pr-shots.sh (push to pr-assets),
                         build-site.mjs (build xpl, bundle a fixture copy, build the docs, check site links
                         and public example bundles)
-.github/                pull_request_template.md, workflows/ci.yml (checks, e2e, PR screenshots),
+.github/                pull_request_template.md, workflows/ci.yml (checks, e2e, rust, PR screenshots),
                         workflows/pages.yml (build on PRs; publish the site on v* release tags)
 ```
 
@@ -4277,3 +4278,81 @@ the viewer; the layout in a Web Worker; more
 language packs (each needs `extract`, `classifySite`, `resolveModule`, and optionally a SCIP resolver);
 publishing the packaged CLI through a selected release channel; a regeneration mode in the skill that
 walks `xpl status` on its own.
+
+---
+
+## 10. Rust port (`rust/`)
+
+`rust/` is a cargo workspace that ports `@xpl/core`, `@xpl/indexer` and `@xpl/cli` to Rust. Its binary,
+`xpl`, has the same commands, output and files as the TypeScript CLI, and needs no Node at run time. The
+viewer is not ported: the binary serves and bundles the same page. `rust/PORTING.md` holds the rules of the
+port and its numbered decisions (D1, D2, ... below); this section says how the parts fit and where to look.
+
+```
+rust/
+  Cargo.toml          the workspace; rust-version 1.85; serde_json with preserve_order and float_roundtrip
+  PORTING.md          the rules of the port, the JavaScript behaviour it reproduces, the decisions
+  clippy.toml         rejects Map::remove, swap_remove and sort_unstable* (they break JavaScript's order)
+  crates/
+    xpl-core/         packages/core: no file system, process, clock or network access
+    xpl-indexer/      packages/indexer: the native tree-sitter runtime and grammar crates, not .wasm (D14)
+    xpl-cli/          packages/cli, binary `xpl`; build.rs compiles in the viewer page and the skill (D12)
+  scripts/diff.sh     runs the differential tests (XPL_DIFF=1)
+  parity/             the parity harness and the benchmark: Node scripts that run both CLIs
+```
+
+The crates follow the package boundaries of §1: logic goes in the lowest crate that can own it, and
+`xpl-core` stays pure. Each TypeScript file has one Rust module of the same name in snake_case, with its
+items in the same order, so the two can be read side by side. Each test file is ported too, one `#[test]`
+per `it(...)`, asserting the same literals.
+
+**TypeScript is the oracle.** Until the Rust CLI replaces the TypeScript one, the TypeScript is the
+reference: where `PORTING.md`, a comment or a reading of the code disagrees with what the TypeScript does
+when it runs, the TypeScript wins. The goal is that a user cannot tell which one ran: the same files on
+disk, the same stdout and stderr, the same exit codes, the same `--help`. A difference is a bug unless a
+decision records it. D12 lists every place a Rust build answers differently (rows of `xpl doctor`, the
+launcher `xpl skill install` writes, `xpl __smoke`, the message for a missing viewer page, `XPL_DEBUG`, three
+inputs of `parseJson`, Windows); D18 (the extraction cache), D19 (the depth of a syntax tree), D30 (the
+certificates of the update check) and D32 (the installed launcher) add the rest.
+
+A behaviour change in the TypeScript CLI is ported to Rust in the same change, or recorded in `PORTING.md`.
+The differential tests and the parity harness are the check.
+
+**JavaScript behaviour.** Byte-equal output needs the port to do what JavaScript does where Rust does
+otherwise: string lengths and columns in UTF-16 code units, string order by code unit, stable sorts, keys in
+insertion order, `localeCompare` as ICU `en-US`, JavaScript's regular expression classes, `JSON.stringify`'s
+numbers and `undefined`, `trim`. `PORTING.md` ("JavaScript behaviour the port must reproduce") names the
+helper for each (`xpl_core::util`, `xpl_core::collate`), and D1 to D5, D16 and D21 fix the types: the index is
+typed serde structs, an explainer is the JSON as read (`Explainer(JsonMap)`), so unknown keys and key order
+survive a read and a write. `docs/review-2026-12-03-rust-port-notes.md` lists the places in the TypeScript
+that lean on JavaScript behaviour.
+
+**Grammars.** The indexer links the C grammars into the binary and feeds the parser UTF-16, so every offset
+is the number web-tree-sitter gives (D14). The runtime is pinned to `tree-sitter = "=0.27.0"`, the release
+web-tree-sitter 0.27.0 is built from, and each grammar crate to the version in
+`packages/indexer/package.json`. Move a pin only together with the npm package.
+
+**The viewer page.** `crates/xpl-cli/build.rs` compiles in what `packages/cli/build.ts` copies next to
+`xpl.mjs`: the version from `packages/cli/package.json`, the viewer page, the product skill, and the SHA-256
+of each file (D12). The page is `$XPL_BUILD_VIEWER_HTML` when set, else `packages/viewer/dist/index.html`,
+which `npm run build -w @xpl/viewer` writes. A release build fails without a page unless
+`XPL_BUILD_WITHOUT_VIEWER=1`; a debug build (`cargo build`, `cargo test`, `cargo clippy`) warns and goes on,
+so the checks run on a clone where Node never ran. At run time `XPL_VIEWER_HTML` wins over the page inside.
+
+**Tests.** From `rust/`: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and
+`cargo test`. `cargo test` runs the ported tests and the golden tests (`crates/*/tests/golden/`, values the
+TypeScript printed, written by `regenerate.sh` and the `.mts` scripts next to them) and needs neither Node
+nor the TypeScript CLI. The differential tests (`crates/xpl-cli/tests/differential*.rs`) run the TypeScript
+CLI beside the Rust one on each fixture and compare what both print and write. They take most of an hour, so
+they run only with `XPL_DIFF=1`; without it they pass and print `skipped: set XPL_DIFF=1 ...`.
+`rust/scripts/diff.sh` sets it, and runs `npm run build` first when the TypeScript CLI or the viewer page is
+missing (`XPL_TS_CLI` and `XPL_BUILD_VIEWER_HTML` name those of another checkout). The `rust` job of
+`.github/workflows/ci.yml` runs all four, by hand like the other jobs.
+
+**The parity harness.** `rust/parity/parity.mjs` runs cases (`cases.mjs`: sequences of commands and HTTP
+requests, by section of `cli.md`) on corpora (the fixtures, a corpus of hard input, real repositories) in a
+fixed sandbox, once with each CLI. It compares exit codes, stdout, stderr, HTTP answers and every file below
+the sandbox, byte for byte. Normalisation rules hide only what differs between two runs of the TypeScript
+CLI itself (times, UUIDs, ports, process ids). Allowances cover only the differences a decision of
+`PORTING.md` records, and each says what it still checks. `bench.mjs` measures time and memory of both.
+`rust/parity/README.md` has the options and how to read a report; reports are in `rust/parity/results/`.
