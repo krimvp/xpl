@@ -205,6 +205,20 @@ fn spawn_error_code(error: &io::Error) -> String {
     }
 }
 
+/// The message of the error Node gives for a command that cannot be started. Node names the command only for
+/// the five codes it reports through the `error` event; any other code is thrown by `spawn` itself, without it.
+fn spawn_error_message(command: &str, error: &io::Error) -> String {
+    let code = spawn_error_code(error);
+    if matches!(
+        code.as_str(),
+        "EACCES" | "EAGAIN" | "EMFILE" | "ENFILE" | "ENOENT"
+    ) {
+        format!("spawn {command} {code}")
+    } else {
+        format!("spawn {code}")
+    }
+}
+
 /// Bytes kept of a stream while it is read: enough for `MAX_CAPTURE` UTF-16 units whatever the characters.
 const KEPT_BYTES: usize = MAX_CAPTURE * 3 + 8;
 
@@ -272,7 +286,7 @@ pub fn run_command(
     os::detach(&mut spawn);
     let mut child = spawn
         .spawn()
-        .map_err(|error| Error::new(format!("spawn {command} {}", spawn_error_code(&error))))?;
+        .map_err(|error| Error::new(spawn_error_message(command, &error)))?;
     let (done, finished) = mpsc::channel::<()>();
     let stdout = read_tail(child.stdout.take(), done.clone());
     let stderr = read_tail(child.stderr.take(), done);
