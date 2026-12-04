@@ -145,7 +145,7 @@ fn checked(value: &Value, real_root: &str) -> Option<WatchState> {
 
 /// The record and the JSON it was read from (TypeScript hands out the parsed object itself, with whatever
 /// other keys the file holds).
-fn read_watch_record(root: &str) -> CliResult<Option<(WatchState, JsonMap)>> {
+pub(crate) fn read_watch_record(root: &str) -> CliResult<Option<(WatchState, JsonMap)>> {
     let abs = join(&[root, ".explainer/service/watch.json"]);
     let read = || -> CliResult<Result<String, crate::fsutil::FsError>> {
         let real = match realpath(&abs) {

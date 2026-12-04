@@ -60,7 +60,7 @@ pub fn editor_line_count(lines: Option<&SourceText>, indexed: i64) -> i64 {
 
 /// `value.toFixed(digits)` for a value that is not negative and below 1e21: the exact decimal value of the
 /// double, rounded half up. `format!("{:.1}")` rounds half to even (`20.25` gives `20.2`, JavaScript `20.3`).
-fn to_fixed(value: f64, digits: usize) -> String {
+pub(crate) fn to_fixed(value: f64, digits: usize) -> String {
     // every digit of the double: Rust prints the exact value at any precision
     let exact = format!("{value:.1100}");
     let (whole, fraction) = exact.split_once('.').unwrap_or((&exact, ""));

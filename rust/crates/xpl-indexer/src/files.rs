@@ -655,6 +655,7 @@ pub fn node_fs_error(error: &io::Error, syscall: &str, path: &str) -> String {
         Some(2) => ("ENOENT", "no such file or directory"),
         Some(5) => ("EIO", "i/o error"),
         Some(13) => ("EACCES", "permission denied"),
+        Some(17) => ("EEXIST", "file already exists"),
         Some(20) => ("ENOTDIR", "not a directory"),
         Some(21) => ("EISDIR", "illegal operation on a directory"),
         Some(23) => ("ENFILE", "file table overflow"),
