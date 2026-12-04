@@ -221,13 +221,20 @@ function nodeCases() {
     ["/a", "./b/", "."], ["/", ".."], ["/a/b/", "../../.."], ["/a", "b c", "é"], ["/a", "b\\c"],
   ];
   return {
-    fileURLToPath: urls.map((url) => [url, attempt(() => fileURLToPath(url))]),
+    // the port calls its own function only for a string that starts with `file:` (artifact.ts checks first)
+    fileURLToPath: urls
+      .filter((url) => url.startsWith("file:"))
+      .map((url) => [url, attempt(() => fileURLToPath(url))]),
     // a parsed string as its UTF-16 code units: it may hold half of a surrogate pair, which JSON cannot carry
-    jsonParse: tokens.map((token) => {
-      const result: any = attempt(() => JSON.parse(token));
-      if (typeof result.value !== "string") return [token, result];
-      return [token, { units: Array.from({ length: result.value.length }, (_, i) => result.value.charCodeAt(i)) }];
-    }),
+    jsonParse: tokens
+      // a token of a go.mod that starts with a quote is all the port parses
+      .filter((token) => token.startsWith('"'))
+      .map((token) => {
+        const result: any = attempt(() => JSON.parse(token));
+        if (typeof result.value !== "string") return [token, result];
+        const value: string = result.value;
+        return [token, { units: Array.from({ length: value.length }, (_, i) => value.charCodeAt(i)) }];
+      }),
     number: numbers.map((value) => [value, String(Number(value))]),
     normalize: paths.map((p) => [p, path.normalize(p)]),
     dirname: paths.map((p) => [p, path.dirname(p)]),

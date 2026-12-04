@@ -1086,12 +1086,6 @@
     }
    ],
    [
-    "  file:///a",
-    {
-     "value": "/a"
-    }
-   ],
-   [
     "file://[::1]/a",
     {
      "error": "File URL host must be \"localhost\" or empty on linux"
@@ -1191,36 +1185,6 @@
     "file:///a%2Fb",
     {
      "error": "File URL path must not include encoded / characters"
-    }
-   ],
-   [
-    "http://a/b",
-    {
-     "error": "The URL must be of scheme file"
-    }
-   ],
-   [
-    "/a/b",
-    {
-     "error": "Invalid URL"
-    }
-   ],
-   [
-    "a/b",
-    {
-     "error": "Invalid URL"
-    }
-   ],
-   [
-    "",
-    {
-     "error": "Invalid URL"
-    }
-   ],
-   [
-    "FILE:///A/b",
-    {
-     "value": "/A/b"
     }
    ],
    [
@@ -1438,14 +1402,6 @@
    ],
    [
     "\"a\" ",
-    {
-     "units": [
-      97
-     ]
-    }
-   ],
-   [
-    " \"a\"",
     {
      "units": [
       97
