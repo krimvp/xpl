@@ -796,3 +796,18 @@ the server) and `user_edits.rs` need to know:
   and the texts it read, and the result; `<name>.apply.json` holds patches of every kind on the committed
   explainers. A port of a CLI test that applies a patch can replay its calls with `recorded_applies` and
   `apply_answer` (tests/common).
+
+### 28. A draft's patch is a `serde_json::Value` in TypeScript's key order
+
+`xpl draft` prints the patch, so `draft.rs` builds it by hand as JSON (`json!` keeps the order written, through
+`preserve_order`), not from the typed patch structs, whose keys come in another order. The other draft modules
+(draft-class, data, map, states) and `commands/draft.rs` do the same:
+
+- **The input is `DraftInput { explainer, model, texts, commits }`**, the answer a `Draft { kind, patch, notes,
+  entry }`. `Err` is what TypeScript throws (a `null` view, `draftPath` with no entries); the command prints its
+  message.
+- **Anchors are `AnchorInput` while they are worked on**, and `anchor_value` writes them (`file, symbol, at,
+  span, role`, the keys that are set). Tour steps come from `tour_step`, new ids from `FreeIds`, notes from
+  `note`, `todo` and `tick`: they hold the texts TypeScript prints.
+- **Comparison with TypeScript.** `tests/golden/draft.mts` records the calls and answers per corpus, and
+  `tests/draft_golden.rs` replays them and compares the printed patches as text.
