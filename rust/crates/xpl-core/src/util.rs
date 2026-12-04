@@ -270,6 +270,13 @@ pub fn json_stringify_pretty(value: &Value) -> String {
     out
 }
 
+/// [`json_stringify`] for an object held as a map, without copying it.
+pub fn json_stringify_map(map: &JsonMap) -> String {
+    let mut out = String::new();
+    write_json_object(map, None, 0, &mut out);
+    out
+}
+
 /// [`json_stringify_pretty`] for an object held as a map (the inside of an `Explainer`), without copying it.
 pub fn json_stringify_pretty_map(map: &JsonMap) -> String {
     let mut out = String::new();

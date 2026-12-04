@@ -5,7 +5,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use xpl_core::util::{js_string, json_stringify, JsonMap};
 use xpl_core::{
-    describe_change as describe_change_range, inject_bundle, suggest_ids, SerializeOptions,
+    describe_change as describe_change_range, inject_bundle, pack_index, suggest_ids,
+    SerializeOptions,
 };
 
 use crate::args::{Args, OptionDef, PositionalSpec};
@@ -368,7 +369,8 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
     }
     let mut bundle = make_bundle(BundleParts {
         explainer: explainer.clone(),
-        index: to_json(&*embedded_index.index),
+        // packed already, as `inject_bundle` would: the unpacked index as JSON values is five times the size
+        index: to_json(&pack_index(&embedded_index.index)),
         files: collected.files.clone(),
         base_files: base.as_ref().map(|base| base.files.clone()),
         mode: Some(mode.clone()),

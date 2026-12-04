@@ -29,7 +29,7 @@ use crate::feedback::parse_feedback_file;
 use crate::index_pack::{is_packed_index, pack_index, unpack_index, PackedIndex};
 use crate::readiness::{ArtifactIdentity, ReadinessReview};
 use crate::schema::SymbolIndex;
-use crate::util::{js_string, js_truthy, json_stringify, set_field, JsonMap};
+use crate::util::{js_string, js_truthy, json_stringify_map, set_field, JsonMap};
 use crate::Error;
 
 pub const BUNDLE_SCHEMA: &str = "code-explainer/bundle@0";
@@ -95,6 +95,21 @@ fn packed(index: &Value) -> Result<Value, Error> {
         .map_err(|error| Error::new(format!("invalid index: {error}")))
 }
 
+/// `{ ...guide, index: packed }` of a guide that has an index.
+fn with_packed_index(guide: &JsonMap) -> Result<JsonMap, Error> {
+    guide
+        .iter()
+        .map(|(key, value)| {
+            let value = if key == "index" {
+                packed(value)?
+            } else {
+                value.clone()
+            };
+            Ok((key.clone(), value))
+        })
+        .collect()
+}
+
 /// JSON that is safe inside a `<script>` element (`<` escaped, plus the JS line separators).
 ///
 /// `Err` when `pack_index` is asked for and an index that is not packed yet is no index.
@@ -102,35 +117,44 @@ pub fn serialize_bundle(
     bundle: &ViewerBundle,
     options: &SerializeOptions,
 ) -> Result<String, Error> {
-    let text = if options.pack_index {
-        let mut data = bundle.clone();
-        if let Some(index) = bundle.get("index") {
-            set_field(&mut data, "index", packed(index)?);
-        }
-        if let Some(guides) = bundle.get("guides").filter(|g| js_truthy(Some(g))) {
-            let guides = match guides {
-                Value::Array(guides) => guides
-                    .iter()
-                    .map(|guide| {
-                        let mut guide = guide.clone();
-                        if let Value::Object(map) = &mut guide {
-                            if let Some(index) = map.get("index") {
-                                let index = packed(index)?;
-                                set_field(map, "index", index);
-                            }
-                        }
-                        Ok(guide)
-                    })
-                    .collect::<Result<Vec<Value>, Error>>()?,
-                _ => return Err(Error::new("bundle.guides.map is not a function")),
-            };
-            set_field(&mut data, "guides", Value::Array(guides));
-        }
-        json_stringify(&Value::Object(data))
-    } else {
-        json_stringify(&Value::Object(bundle.clone()))
+    if !options.pack_index {
+        return Ok(escape_for_script(&json_stringify_map(bundle)));
+    }
+    // an index that is packed already stays as it is
+    let mut index = match bundle.get("index") {
+        Some(index) if !is_packed_index(index) => Some(packed(index)?),
+        _ => None,
     };
-    Ok(escape_for_script(&text))
+    let mut guides = match bundle.get("guides").filter(|g| js_truthy(Some(g))) {
+        Some(Value::Array(guides)) => Some(Value::Array(
+            guides
+                .iter()
+                .map(|guide| match guide {
+                    Value::Object(map) => Ok(Value::Object(with_packed_index(map)?)),
+                    other => Ok(other.clone()),
+                })
+                .collect::<Result<Vec<Value>, Error>>()?,
+        )),
+        Some(_) => return Err(Error::new("bundle.guides.map is not a function")),
+        None => None,
+    };
+    if index.is_none() && guides.is_none() {
+        return Ok(escape_for_script(&json_stringify_map(bundle)));
+    }
+    // `{ ...bundle, index, guides }`: only the replaced keys are new; a clone of the whole bundle would hold
+    // its largest parts twice
+    let data: JsonMap = bundle
+        .iter()
+        .map(|(key, value)| {
+            let replaced = match key.as_str() {
+                "index" => index.take(),
+                "guides" => guides.take(),
+                _ => None,
+            };
+            (key.clone(), replaced.unwrap_or_else(|| value.clone()))
+        })
+        .collect();
+    Ok(escape_for_script(&json_stringify_map(&data)))
 }
 
 /// `.replace(/</g, "\\u003c")` and the two line separators as escapes.
