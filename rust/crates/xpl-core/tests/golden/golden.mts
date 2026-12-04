@@ -5079,3 +5079,1227 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
     ...graphAnswers(explainer, index, m, views, name === "xpl" ? 60 : 40),
   });
 }
+
+// ─── Added with health.rs, live.rs and jobs.rs ──────────────────────────────────────────────────
+//
+// One block, so that it merges with what other porters add.
+//
+//   health.cases.json          made-up lines for the secret patterns of health.ts, and small worlds for its
+//                              file checks
+//   <name>.health.json         the whole health report of `<name>.index.json`, over the files it was built from
+//   outside/<name>.*           the same for other repositories of this machine (`regenerate.sh` indexes them;
+//                              git ignores the directory, and the tests skip what is not there)
+//   live/<fixture>.json        live guides of three fixtures, as `xpl live` and `xpl apply` made them of a
+//                              change of the working tree, and what live.ts answers about each
+//   live.cases.json            the functions of live.ts that need no guide, and explainers with malformed
+//                              entries over the small world of live.test.ts
+//   jobs.cases.json            the revision packets `xpl revise --json` prints, and the ledger entry of a job
+//                              in each state
+
+const testHelpers = await import(join(repo, "packages/core/test/helpers.ts"));
+
+/** A finding without its place and with a hash for its prose: what one line of a made-up file gave. */
+const briefFinding = (f: any) => [
+  f.check,
+  f.severity,
+  f.title,
+  orNull(f.hint),
+  orNull(f.heuristic),
+  core.hashText(`${f.explanation}\n${f.fix}`).slice(-8),
+];
+
+/**
+ * Made-up lines, each as the pieces it is joined from: a committed file must not hold a string that a
+ * scanner (ours, or a host's push protection) takes for a real key, so every key shape is cut in its prefix.
+ */
+function healthLines(): string[][] {
+  const random = mulberry(20261204);
+  const below = (n: number) => Math.floor(random() * n);
+  const pick = <T,>(items: readonly T[]): T => items[below(items.length)]!;
+  const maybe = (p: number) => random() < p;
+  const LOWER = "abcdefghijklmnopqrstuvwxyz";
+  const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const DIGIT = "0123456789";
+  const chars = (alphabet: string, n: number) => {
+    const all = [...alphabet];
+    return Array.from({ length: n }, () => pick(all)).join("");
+  };
+  const ALNUM = LOWER + UPPER + DIGIT;
+  const SPACES = ["", "", " ", " ", "  ", "\t", "\u00a0", "\u2003", "\ufeff", "\u0085", "\u2028", "\r", "\u3000 "];
+  const QUOTES = ['"', '"', "'", "`", ""];
+  const NAMES = [
+    "password", "passwd", "db_password", "dbPassword", "API_KEY", "apiKey", "api-key", "secret", "client.secret",
+    "clientSecret", "token", "auth_token", "tokenizer", "name", "user", "x", "$scope.token", "my-pwd",
+    "a.b.privateKey", "_token", "SECRET_KEY", "accessKey", "authkey", "auth-key.", "token.", "password-",
+    "NEXT_PUBLIC_API_SECRET", "VITE_TOKEN", "REACT_APP_PRIVATE_KEY", "PUBLIC_URL", "XNEXT_PUBLIC_SECRET",
+    "next_public_secret", "PUBLIC_SERVICE_ROLE", "VITE_", "NEXT_PUBLIC_PASSWD9", "tokenπ", "πtoken", "İpassword",
+    "DATABASE_URL", "DSN", "port", "Pwd", "PASS", "secret$", "to-ken", "access_key_id", "private-key",
+  ];
+  const OPS = [
+    "=", " = ", ":", ": ", " := ", ":=", "=>", " => ", "==", " === ", "!=", " <= ", ">=", "=>=", " =\t", "\u00a0=\u2003",
+    " = \ufeff", "::", " : ", "=\u0085", " =\u2028", ":\t", " ", "", "=:", ":=>", " =  ", "\t:\t", "= =",
+  ];
+  /** A value with the given number of each of its characters, in a random order. */
+  const profile = (counts: number[]): string => {
+    const pool = [...(pick([ALNUM, ALNUM + "!%&*+?^|~", LOWER + UPPER, LOWER + DIGIT, ALNUM + "éßΩ😀🙂"]))];
+    const picked: string[] = [];
+    for (const count of counts) {
+      const at = below(pool.length);
+      const ch = pool.splice(at, 1)[0]!;
+      for (let n = 0; n < count; n++) picked.push(ch);
+    }
+    for (let i = picked.length - 1; i > 0; i--) {
+      const j = below(i + 1);
+      [picked[i], picked[j]] = [picked[j]!, picked[i]!];
+    }
+    return picked.join("");
+  };
+  const ones = (n: number) => Array.from({ length: n }, () => 1);
+  /** Counts whose entropy is 3 bits, or near it. */
+  const PROFILES: (() => number[])[] = [
+    () => [9, 3, 3, ...ones(9)],
+    () => [18, 6, 6, ...Array.from({ length: 9 }, () => 2)],
+    () => ones(8),
+    () => Array.from({ length: 8 }, () => 3),
+    () => Array.from({ length: 8 }, () => 5),
+    () => [2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1],
+    () => [4, 4, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1],
+    () => [3, 2, 2, 1, 1, 1, 1, 1],
+    () => [2, ...ones(7)],
+    () => [2, ...ones(8)],
+    () => [3, ...ones(7)],
+    () => [3, 3, 2, ...ones(6)],
+    () => [6, 2, 2, ...ones(6)],
+    () => [5, 3, 2, 2, ...ones(5)],
+    () => Array.from({ length: 7 + below(4) }, () => 1 + below(4)),
+    () => Array.from({ length: 6 + below(6) }, () => 1 + below(3)),
+  ];
+  const password = () => ["Wq9", "zR4tLp2x!"];
+  /** A value as pieces. */
+  const value = (): string[] => {
+    const kind = below(16);
+    if (kind === 0) return password();
+    if (kind <= 5) return [profile(pick(PROFILES)())];
+    if (kind === 6) return [chars(pick([LOWER, ALNUM, ALNUM + "!@#$%^&*", ALNUM + "._:/-", LOWER + "._:/-"]), pick([5, 6, 7, 8, 9, 12, 24, 199, 200, 201]))];
+    if (kind === 7)
+      return [pick([
+        "changeme", "<your key>", "${TOKEN}", "{{ token }}", "process.env.API_TOKEN", "PASSWORD", "Secret", "aaaaaaaa",
+        "😀😀😀😀😀😀😀😀", "$ecret123Zq", "http://x.y/zQ9", "password", "ROOT", "İİİİİİİİİ", "ΑΣΑΣΑΣΑΣ", "Xxx9zR4tLp2q",
+        'os.environ["DB_PASSWORD"]', "getenv(X)", "app.session.token.v2", "refresh-token-v2", "a1:b2/c3", "abc_def-9",
+        "Zq8…Lm3Np7Rt", "Zq8***Lm3Np7", "YOURzR4tLp2x", "hunter2", "Please enter 1", "Zq8Lm3Np7R%(t)", "\n\n\n", "--------",
+        "ÄÄÄÄÄÄÄÄ", "Zq8.Lm3.Np7", "zq8.lm3.np7", "DUMMYzq8Lm3Np7", "Re-Dacted99x", "to-do-Zq8Lm3", "Aa1Aa1Aa1", "\u2028\u2028",
+      ])];
+    if (kind === 8) return [`${chars(ALNUM, 5)} ${chars(ALNUM, 6)}`];
+    if (kind === 9) return [chars(ALNUM + "é😀", pick([8, 9, 13, 16]))];
+    if (kind === 10) return keyShape();
+    if (kind === 11) return jwt();
+    if (kind === 12) return url();
+    if (kind === 13) return [""];
+    if (kind === 14) return [chars(UPPER + DIGIT + "_", pick([7, 8, 12]))];
+    return [chars(ALNUM + "+/=", pick([8, 16, 40]))];
+  };
+  const b64 = (n: number) => chars(ALNUM + "_-", n);
+  const jwt = (): string[] => [
+    pick(["eyJ", "eyJ", "eyJ", "eyJ", "eyj", "EYJ"]),
+    b64(pick([9, 10, 10, 20])),
+    pick([".", ".", ".", ".", ". ", ""]),
+    pick(["eyJ", "eyJ", "eyJ", "ey"]),
+    b64(pick([9, 10, 10, 30])),
+    ".",
+    b64(pick([9, 10, 10, 43])),
+  ];
+  const keyShape = (): string[] => {
+    const before = pick(["", "", "", "x", "_", "-", "9", "é", "/"]);
+    const after = pick(["", "", "", "x", "_", "-", "=", " ", "é"]);
+    const kind = below(15) % 12;
+    const body: string[] =
+      kind === 0 ? [pick(["AKIA", "AKIA", "ASIA", "ASIA", "AKIB", "akia"]), chars(UPPER + DIGIT, pick([15, 16, 16, 16, 17]))]
+      : kind === 1 ? [pick(["sk", "rk", "pk"]), "_", pick(["live", "live", "test", "Live"]), "_", chars(ALNUM, pick([9, 10, 24]))]
+      : kind === 2 ? [pick(["ghp", "gho", "ghu", "ghs", "ghr", "ghx"]), "_", chars(ALNUM, pick([35, 36, 40]))]
+      : kind === 3 ? ["github", "_pat_", chars(ALNUM + "_", pick([21, 22, 30]))]
+      : kind === 4 ? ["xox", pick([..."abposrz"]), "-", chars(ALNUM + "-", pick([9, 10, 20]))]
+      : kind === 5 ? ["AIza", chars(ALNUM + "_-", pick([34, 35, 35, 36, 70]))]
+      // the first candidate runs into more key characters; a second one starts inside it
+      : kind === 6 ? ["AIza", chars(ALNUM, 1 + below(20)), pick(["-", "-", ".", "_"]), "AIza", chars(ALNUM + "_-", pick([35, 35, 36]))]
+      : kind === 7 ? ["sk", "-", chars(ALNUM + "_-", pick([19, 20, 30]))]
+      : kind === 8 ? ["-----BEGIN ", pick(["", "RSA ", "EC ", "OPENSSH ", "rsa ", "RSA  ", "RSA EC "]), "PRIVATE", pick([" KEY-----", " KEY----", "KEY-----"])]
+      : kind === 9 ? ["AKIA", `${chars(UPPER + DIGIT, 9)}EXAMPLE`]
+      : kind === 10 ? ["sk", "-", pick(["placeholder-", "your-", "xxx", "Dummy"]), chars(ALNUM, 24)]
+      : [pick(["sk", "rk"]), "_", "test", "_", pick(["", "EXAMPLE", "sample"]), chars(ALNUM, 12)];
+    return [before, ...body, after];
+  };
+  const url = (): string[] => {
+    const scheme = pick(["postgres", "postgres", "redis", "https", "HTTP", "a", "x+y.z-1", "+.-a", "9a", "_db", "a_b", "é", "", "+", "amqp+ssl", "A9", "mongodb+srv"]);
+    const user = pick(["app", "app", "", "", "user", "a:b", "ü", "a b", "Wq9zR4tLp2x", "root"]);
+    const secret = pick([
+      "Wq9zR4tLp2x", "Wq9zR4tLp2x", "Zq8Lm3", "Zq8;Lm3#x", "", "short", "sixsix", "password", "Wq9:zR4tLp2x", "Wq9/zR4", "Wq9 zR4tLp", "app", "user", "your-pass1",
+      "ü😀ü😀ü😀", "xxxxxxxx", "Wq9zR4tLp2x@b", "root",
+    ]);
+    const host = pick(["db.internal:5432/app", "db.internal:5432/app", "", " ", '"', "h", "@h", "é"]);
+    const part = (): string[] => [scheme, pick(["://", "://", "://", "://", "://", ":/", "//", ":///"]), user, pick([":", ":", ":", ":", ":", "", "::"]), secret, pick(["@", "@", "@", "@", "@", "", "@@"]), host];
+    // sometimes a URL that does not count before one that may
+    return [pick(["", "", " ", "_", "x", "é", "(", "="]), ...(maybe(0.25) ? ["http", "://", "example.com/a:b@c ", pick(["", "x://u:", "://:@", "a://b:c@"])] : []), ...part()];
+  };
+
+  const lines: string[][] = [];
+  const BEFORE = ["", "", "  ", "\t", "export const ", "let ", "- ", "x; ", "a.b = 1; ", "é", "_", "9", "$", "if (", "{ ", "é ", "\ufeff"];
+  const AFTER = ["", "", ";", ",", " # note", " // note", '"', " other: 'Zx9!kq2Lm'", ' password = "Wq9zR4tLp2x!"', ")", " }", "\r"];
+  for (let n = 0; n < 2600; n++) {
+    const kind = below(10);
+    if (kind <= 4) {
+      // name, operator, value, with every kind of quote and space around them
+      const nameQuote = pick(["", "", "", '"', "'", "`"]);
+      const closeName = maybe(0.9) ? nameQuote : pick(QUOTES);
+      const valueQuote = pick(QUOTES);
+      const closeValue = maybe(0.9) ? valueQuote : pick(QUOTES);
+      lines.push([
+        pick(BEFORE),
+        nameQuote,
+        pick(["", "", "", "", "9", ".-", "1.2-", "-"]),
+        pick(NAMES),
+        closeName,
+        pick(SPACES),
+        pick(OPS),
+        pick(SPACES),
+        valueQuote,
+        ...value(),
+        closeValue,
+        pick(AFTER),
+      ]);
+    } else if (kind === 5) lines.push([pick(BEFORE), ...keyShape(), pick(AFTER)]);
+    else if (kind === 6) lines.push([pick(BEFORE), pick(["t", "token", "auth"]), pick([": ", "=", "=> '", " ", "(", ":\u00a0`", "= \t\"", "=>\ufeff"]), ...jwt(), pick(AFTER)]);
+    else if (kind <= 8) lines.push([pick(BEFORE), ...url(), pick(AFTER)]);
+    else {
+      // an .env line
+      lines.push([
+        pick(["", "", "export ", "export\t", " ", "exports ", "# ", "\u00a0"]),
+        pick(NAMES),
+        pick(["=", "=", " = ", "=\t", ":", " =\u3000"]),
+        pick(QUOTES),
+        ...value(),
+        pick(QUOTES),
+        pick(["", "", " # note", "#note", " \t# a # b", "  "]),
+      ]);
+    }
+  }
+  // a file is split at "\n": a piece with one would be two lines
+  return lines.map((pieces) => pieces.map((piece) => piece.replaceAll("\n", " ")));
+}
+
+/** Where the made-up lines are read: as code, as config with bare values, as JSON, as a sample, as an .env file. */
+const HEALTH_FILES: [string, string][] = [
+  ["src/gen.ts", "typescript"],
+  ["conf/gen.yaml", "yaml"],
+  ["conf/gen.json", "json"],
+  ["docs/gen.md", "text"],
+  ["conf/.env", "text"],
+];
+
+function healthCases(): Record<string, unknown[]> {
+  const report = (lines: string[][]) => {
+    const text = lines.map((pieces) => pieces.join("")).join("\n");
+    const world = testHelpers.makeWorld({ files: HEALTH_FILES.map(([path, language]) => ({ path, language, text })) });
+    return core.healthCheck(world.model, world.getText);
+  };
+  // a hint that ends inside a surrogate pair cannot be a Rust string (PORTING.md, Decision 4): such lines are
+  // counted and left out
+  const made = healthLines();
+  const halves = new Set<number>(report(made).findings.filter((f: any) => f.hint !== undefined && !whole(f.hint)).map((f: any) => f.line - 1));
+  const lines = made.filter((_, n) => !halves.has(n));
+  const whole_report = report(lines);
+  const found: unknown[][][] = lines.map(() => HEALTH_FILES.map(() => []));
+  for (const f of whole_report.findings) found[f.line - 1]![HEALTH_FILES.findIndex(([path]) => path === f.file)]!.push(briefFinding(f));
+
+  // .env files of a few lines each: the finding of the file
+  const random = mulberry(7);
+  const envLines = lines.filter((pieces) => /^(?:export|\s|#|\u00a0)*[A-Za-z_]/.test(pieces.join("")) && !pieces.join("").includes("\r"));
+  const envs: string[][][] = [];
+  for (let n = 0; n < 260; n++)
+    envs.push(Array.from({ length: 1 + Math.floor(random() * 3) }, () => envLines[Math.floor(random() * envLines.length)]!));
+  const envPath = (n: number) => (n % 9 === 0 ? `e${n}/.env.example` : n % 7 === 0 ? `e${n}/.env.local` : n % 11 === 0 ? `docs/e${n}/.env` : `e${n}/.env`);
+  const envWorld = testHelpers.makeWorld({
+    files: envs.map((file, n) => ({ path: envPath(n), language: "text", text: file.map((pieces) => pieces.join("")).join("\n") })),
+  });
+  const envReport = core.healthCheck(envWorld.model, envWorld.getText);
+
+  return {
+    files: HEALTH_FILES,
+    halves: [halves.size],
+    lines: lines.map((pieces, n) => [pieces, found[n]]),
+    summary: [{ counts: whole_report.counts, files: whole_report.files, notes: whole_report.notes }],
+    envs: envs.map((file, n) => [
+      envPath(n),
+      file,
+      envReport.findings.filter((f: any) => f.file === envPath(n)).map((f: any) => [f.line, ...briefFinding(f)]),
+    ]),
+    worlds: healthWorlds(),
+  };
+}
+
+/** Small worlds for the file checks: `[index, texts, report]`. */
+function healthWorlds(): unknown[] {
+  const code = (path: string, text = "export function run() {}\n// 2\n// 3", language?: string) => ({ path, text, ...(language ? { language } : {}) });
+  const symbolsOf = (files: { path: string }[]) => files.map(({ path }) => ({ id: `${path}#run`, start: 2, end: 3 }));
+  const worlds: { decl: any; over?: (index: any) => void; drop?: string[] }[] = [];
+
+  // every way to be named by path, and the ways that do not count
+  const web = [
+    code("web/index.html", '<script type="module" src="/src/entry.ts"></script>\n<a href="../web/src/up.ts">', "text"),
+    code("web/package.json", '{ "exports": { ".": "./src/api.ts" }, "scripts": { "seed": "node tools/seed.js", "x": "vite --config=vite.config-dev.js" } }', "json"),
+    code("web/src/main.ts", 'new Worker(new URL("./worker.ts", import.meta.url));\nconst stale = 1; // main.ts\nload("../../outside.ts", "../lib/deep/../loader")\r\nrequire("src\\win.ts")'),
+    code("web/vite.config.ts", 'export default { ssr: { entry: "/src/render" }, alt: "src/render.server", x: "@scope/pkg/src/scoped.ts" };'),
+    code("web/test/serve.ts", 'build({ ssr: "src/server-entry.ts" }); // ünï😀src/after-unicode.ts\u2028web/src/after-ls.ts'),
+    code("web/src/entry.ts"),
+    code("web/src/api.ts"),
+    code("web/tools/seed.js"),
+    code("web/vite.config-dev.js"),
+    code("web/src/worker.ts"),
+    code("web/src/render.ts"),
+    code("web/src/render.tsx"),
+    code("web/src/render.server.ts"),
+    code("web/src/server-entry.ts"),
+    code("web/src/up.ts"),
+    code("web/src/win.ts"),
+    code("web/src/scoped.ts"),
+    code("web/src/after-unicode.ts"),
+    code("web/src/after-ls.ts"),
+    code("outside.ts"),
+    code("web/README.md", "See `src/stale.ts` and ./src/orphan.ts.", "text"),
+    code("web/notes.txt", "src/stale.ts", "text"),
+    code("web/lib/loader.ts", 'load("./src/orphan.ts", "self: lib/loader.ts", "stale", ".hidden/x.ts");\n// 2\n// 3'),
+    code("web/src/stale.ts"),
+    code("web/src/orphan.ts"),
+    code("web/.hidden/x.ts"),
+    code("web/src/a.b/c.ts"),
+    code("web/src/noext"),
+    code("web/conf.yaml", "entry: src/a.b/c\nother: src/noext\nthird: ./src/a.b/c.ts", "yaml"),
+  ];
+  worlds.push({
+    decl: { files: web, refs: [{ from: "web/src/main.ts#", to: "web/lib/loader.ts#run", kind: "import", line: 1 }], symbols: symbolsOf(web.filter((f) => /\.(ts|tsx|js)$|noext$/.test(f.path))) },
+  });
+
+  // entry points by name, folder and text, in every language that has one; Go packages; samples
+  const entries = [
+    code("src/main/java/app/Launch.java", "package app;\nclass Launch {\n  public static void main(String[] args) {}\n}", "java"),
+    code("src/main/java/app/Tool.java", "package app;\nclass Tool {\n  static\u00a0public final  void\tmain () {}\n}", "java"),
+    code("src/main/java/app/NotMain.java", "package app;\nclass NotMain {\n  nonstatic void main() {}\n  static void mainly() {}\n}", "java"),
+    code("jobs/run_jobs.py", 'def run():\n    pass\r\nif  __name__=="__main__" :\n    run()', "python"),
+    code("jobs/after_cr.py", "def run():\n    pass\rif __name__ == '__main__':\n    run()", "python"),
+    code("jobs/indented.py", 'def run():\n    pass\n  if __name__ == "__main__":\n    run()', "python"),
+    code("tools/tool.go", "package main\n\nfunc main() {}", "go"),
+    code("tools/sub/helper.go", "package sub\n\nfunc Help() {}", "go"),
+    code("lib/plan.go", "package plan\n\nfunc main() {}", "go"),
+    code("lib/mainly.go", "package mainly\n\nfunc main(x int) {}", "go"),
+    code("pkg/used.go", "package pkg\n\nfunc Run() {}", "go"),
+    code("pkg/variant_windows.go", "package pkg\n\nfunc init() {}", "go"),
+    code("pkg/pkg_test.go", "package pkg\n\nfunc TestRun() {}", "go"),
+    code("dead/dead.go", "package dead\n\nfunc Run() {}", "go"),
+    code("dead/extra.go", "package dead\n\nfunc help() {}", "go"),
+    code("src/tool.rs", "fn helper() {}\n\n  pub async fn main () {}", "rust"),
+    code("src/not_tool.rs", "fn helper() {}\n\nimpl X { pub fn main() {} }", "rust"),
+    code("src/plan.ts", "export function main() {}\n// 2\n// 3"),
+    code("src/index.ts"),
+    code("src/cli.test.ts"),
+    code("src/Main.ts"),
+    code("src/main.worker.ts"),
+    code("scripts/release.ts"),
+    code("src/bin/x.ts"),
+    code("src/binary/x.ts"),
+    code("vite.config.ts"),
+    code("vite.config-ssr.js"),
+    code("my.configuration.ts"),
+    code("src/types.d.ts"),
+    code("src/.hidden.ts"),
+    code("src/__tests_dts__/plugin.ts"),
+    code("src/fixtures/data.ts"),
+    code("examples/demo.ts"),
+    code("src/reexports.ts"),
+    code("app.rb", "def run\nend\n# 3", "ruby"),
+    code("lib/tool.rb", "def run\nend\n# 3", "ruby"),
+    code("src/Tool.php", "<?php\nfunction run() {}\n// 3", "php"),
+    code("conf/tool.yaml", "a: 1\nb: 2\nc: 3", "yaml"),
+  ];
+  const entryDecl = {
+    files: entries,
+    refs: [
+      { from: "src/plan.ts#run", to: "src/plan.ts#run", kind: "call", line: 1 },
+      { from: "tools/tool.go#run", to: "pkg/used.go#run", kind: "call", line: 3 },
+      { from: "src/index.ts#", to: "nowhere.ts#run", kind: "import", line: 1 },
+      { from: "nowhere.ts#run", to: "lib/tool.rb#run", kind: "call", line: 1 },
+    ],
+    symbols: symbolsOf(entries.filter((f) => f.path !== "src/reexports.ts")),
+  };
+  worlds.push({ decl: entryDecl });
+  // the same with the index saying which languages have references, what its analysis followed, and what
+  // files are loaded as resources
+  worlds.push({
+    decl: entryDecl,
+    over: (index) => {
+      index.languages = {
+        typescript: { files: 14, symbols: 13, refs: "heuristic" },
+        go: { files: 9, symbols: 9, refs: "precise" },
+        ruby: { files: 2, symbols: 2, refs: "none" },
+        java: { files: 3, symbols: 3, refs: "heuristic" },
+      };
+      index.analysis = [
+        {
+          provider: "typescript",
+          capabilities: { import: "partial", call: "partial" },
+          files: ["src/plan.ts", "src/Main.ts", "src/binary/x.ts"],
+          results: [
+            { capabilities: ["call", "import"], status: "partial", analyzedFiles: ["src/plan.ts", "src/Main.ts"], limitations: [] },
+            { capabilities: ["import"], status: "failed", analyzedFiles: ["src/binary/x.ts"], limitations: ["x"] },
+          ],
+        },
+        {
+          provider: "go",
+          capabilities: { import: "supported" },
+          files: [],
+          results: [
+            { capabilities: ["import"], status: "unsupported", analyzedFiles: ["dead/dead.go", "lib/plan.go"], limitations: [] },
+            { capabilities: ["call"], status: "supported", analyzedFiles: ["dead/extra.go"], limitations: [] },
+            { capabilities: ["import", "read"], status: "supported", analyzedFiles: ["lib/mainly.go"], limitations: [] },
+          ],
+        },
+      ];
+      index.resources = [
+        { from: "src/plan.ts#run", files: ["src/not_tool.rs", "src/plan.ts"], kind: "loads", site: { startLine: 1, endLine: 1 }, resolution: "static" },
+        { from: "nowhere.ts#", files: ["src/Tool.php"], kind: "discovers", site: { startLine: 1, endLine: 1 }, pattern: "src/*.php", resolution: "inferred" },
+      ];
+    },
+  });
+  worlds.push({ decl: entryDecl, over: (index) => (index.analysis = []) });
+  worlds.push({ decl: entryDecl, over: (index) => (index.pruned = { files: 1, symbols: 2, refs: 3 }) });
+  worlds.push({ decl: { ...entryDecl, refs: [] } });
+  // files that cannot be read
+  worlds.push({ decl: entryDecl, drop: ["tools/tool.go", "src/tool.rs", "jobs/run_jobs.py", "src/plan.ts"] });
+
+  // sizes, and the order of the report
+  const k = (...parts: string[]) => parts.join("");
+  const sized = [
+    { path: "src/index.ts", lines: 1001 },
+    { path: "src/main.ts", lines: 1000 },
+    { path: "src/big.py", lines: 1500, language: "python" },
+    { path: "data/big.yaml", lines: 1100, language: "yaml" },
+    { path: "src/b.ts", text: testHelpers.textWith(1200, { 7: `const k = "${k("sk_", "test_", "9xT2mQ7vLp4RzW8nK3bJ6hYd")}";`, 3: `const pwd = "${k("Wq9", "zR4tLp2x!")}";` }) },
+    { path: "src/a.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";\nconst q = "${k("AKIA", "Q3EGT5RL7NB2XW4Z")}";` },
+    { path: "src/Z.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: "src/é.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: "src/😀.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: "src/\uffff.ts", text: `const k = "${k("AKIA", "Q3EGT5RL7NB2XW4Y")}";` },
+    { path: ".env", language: "text", text: `NEXT_PUBLIC_K=${k("sk_", "live_", "4eC39HqLyjWDarjtT1zdp7dc")}\nDB_PASSWORD=${k("Wq9", "zR4tLp2x!")}` },
+  ];
+  worlds.push({
+    decl: {
+      files: sized,
+      refs: [{ from: "src/main.ts#", to: "src/a.ts#", kind: "import", line: 1 }],
+      symbols: sized.filter((f) => f.path.endsWith(".ts") && f.path !== "src/a.ts").map(({ path }) => ({ id: `${path}#run`, start: 1, end: 1 })),
+    },
+  });
+  worlds.push({ decl: { files: [] } });
+
+  return worlds.map(({ decl, over, drop }) => {
+    const world = testHelpers.makeWorld(decl);
+    over?.(world.index);
+    const texts: Record<string, string> = {};
+    for (const file of world.index.files) {
+      const text = world.getText(file.path);
+      if (text !== undefined && !drop?.includes(file.path)) texts[file.path] = text;
+    }
+    // the secret lines of these worlds are in pieces in this file, and whole in the texts: cut them again
+    const cut = (text: string) => text.split(/(?<=AKIA|sk_|_live|_test|Wq9)/);
+    return [world.index, Object.fromEntries(Object.entries(texts).map(([path, text]) => [path, cut(text)])), core.healthCheck(world.index, (file: string) => texts[file])];
+  });
+}
+
+/** The whole report of a real index, with and without the texts, and of the variants `xpl health` can meet. */
+function realHealth(index: any, read: (file: string) => string | undefined): Record<string, unknown> {
+  return {
+    report: [core.healthCheck(index, read)],
+    none: [core.healthCheck(index, () => undefined)],
+    pruned: [core.healthCheck({ ...index, pruned: { files: 1, symbols: 2, refs: 3 } }, read)],
+    norefs: [core.healthCheck({ ...index, refs: [] }, read)],
+    legacy: [core.healthCheck({ ...index, analysis: undefined }, read)],
+  };
+}
+
+write("health.cases.json", healthCases());
+
+for (const [name, root] of SOURCE_ROOTS) {
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  const index = JSON.parse(indexText);
+  // as `<name>.source.json` reads them: a file's text counts only when it is the text the index was built from
+  const real: Record<string, string> = {};
+  for (const file of index.files) {
+    try {
+      const text = readFileSync(join(repo, root, file.path), "utf8");
+      if (core.hashText(text) === file.hash) real[file.path] = text;
+    } catch {
+      // not in this checkout
+    }
+  }
+  write(`${name}.health.json`, realHealth(index, (file) => real[file]));
+}
+
+// Other repositories: `regenerate.sh` leaves `outside/<name>.index.json` and, in XPL_OUTSIDE_WORK, the copy
+// each was built from. The texts are kept next to the index, so `--cases` and the Rust tests read the same.
+{
+  const outside = join(out, "outside");
+  let names: string[] = [];
+  try {
+    names = readdirSync(outside).filter((file) => file.endsWith(".index.json")).map((file) => file.slice(0, -".index.json".length));
+  } catch {
+    // no outside repositories on this machine
+  }
+  for (const name of names.sort()) {
+    const index = JSON.parse(readFileSync(join(outside, `${name}.index.json`), "utf8"));
+    const work = process.env.XPL_OUTSIDE_WORK;
+    let texts: Record<string, string> = {};
+    if (work !== undefined) {
+      for (const file of index.files) {
+        try {
+          texts[file.path] = readFileSync(join(work, name, file.path), "utf8");
+        } catch {
+          // a file the indexer listed and Node cannot read
+        }
+      }
+      writeFileSync(join(outside, `${name}.texts.json`), `${JSON.stringify(texts)}\n`);
+    } else texts = JSON.parse(readFileSync(join(outside, `${name}.texts.json`), "utf8"));
+    writeFileSync(join(outside, `${name}.health.json`), `${JSON.stringify(realHealth(index, (file) => texts[file]))}\n`);
+  }
+}
+
+// live.ts. `live/<fixture>.json` holds live guides of three fixtures, as `xpl live` and `xpl apply` made them
+// (`regenerate.sh`), with what live.ts answers about each; `live.cases.json` holds its functions that need no
+// guide, and explainers with malformed entries over the small world of live.test.ts.
+
+const textList = (list: unknown): string[] =>
+  Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : [];
+
+/** The findings of lint that are made of nothing but what live.ts answers (`designChecks` in lint.ts). */
+const LIVE_LINT =
+  /touches \d+ parts but the guide has no design level|changed but tour:live has no step|is in two design boxes|in no design box/;
+function liveLint(explainer: any, model: any): unknown[] {
+  return core
+    .lintExplainer(explainer, model)
+    .findings.filter((f: any) => f.rule.startsWith("design-") && LIVE_LINT.test(f.message))
+    .map((f: any) => [f.rule, f.elementId, f.message]);
+}
+
+/**
+ * What live.ts answers about one explainer: every exported function that takes a model. `texts` are the files
+ * the index was built from, for the summary that reads them. Rust has no `undefined`, so a guide without a
+ * change record is asked with `null`. A guide the CLI wrote (`real`) is also asked for the summary without
+ * the tour and without the texts, and for what lint says about its design level.
+ */
+function liveAnswers(explainer: any, index: any, texts: Record<string, string>, real: boolean): Record<string, unknown> {
+  const model = new core.ExplainerModel(explainer, index);
+  const change = explainer.change === undefined ? null : explainer.change;
+  const tour = model.tour(core.LIVE_TOUR_ID);
+  const marks = (ids: string[]) =>
+    safe(() => [...core.liftChange(model, change, ids)].map(([id, c]: [string, any]) => [id, c, core.boxChangeWords(c)]));
+  const trail = (id: string) => safe(() => core.liveTrail(model, id).map((l: any) => [l.view.id, l.box]));
+  // the boxes of every level: the guide's own, every folder and file of the index and of the change, and the
+  // symbols of the changed files
+  const changed = textList(
+    (Array.isArray(change?.files) ? change.files : []).map((f: any) => (f === null ? undefined : f.path)),
+  );
+  const ids = new Set<string>(["repo", "nope", "grp:nope", "file:nope.ts", "dir:nope", "sym:nope.ts#nope"]);
+  const nodeIds = textList((Array.isArray(explainer.nodes) ? explainer.nodes : []).map((n: any) => n?.id));
+  for (const id of nodeIds) ids.add(id);
+  for (const path of [...index.files.map((f: any) => f.path), ...changed]) {
+    ids.add(core.fileId(path));
+    for (let dir = core.dirOf(path); dir !== ""; dir = core.dirOf(dir)) ids.add(core.dirId(dir));
+  }
+  for (const path of changed) for (const s of index.symbolsInFile(path)) ids.add(core.symId(s.file, s.path));
+  return {
+    views: model.views.map((view: any) => ({
+      id: view.id,
+      marks: marks(textList(view.include)),
+      removed: safe(() => core.removedBoxes(model, change, view)),
+      trail: trail(view.id),
+    })),
+    code: marks([...ids]),
+    parts: safe(() => core.partViews(model).map((view: any) => view.id)),
+    level: safe(() => {
+      const level = core.designLevel(model);
+      return level ? [level.view.id, level.of.id] : null;
+    }),
+    designTrail: trail(core.DESIGN_VIEW_ID),
+    designFiles: nodeIds.filter((id) => core.isDesignBox(id)).map((id) => [id, [...core.designFiles(model, id)]]),
+    unassigned: safe(() => core.unassignedFiles(model)),
+    nowhere: [safe(() => core.removedBoxes(model, change, null)), trail("view:nope")],
+    summaries: [
+      safe(() => core.liveSummary(model, change, tour, (file: string) => texts[file])),
+      ...(real ? [safe(() => core.liveSummary(model, change)), safe(() => core.liveSummary(model, change, tour))] : []),
+    ],
+    ...(real ? { lint: liveLint(explainer, model) } : {}),
+  };
+}
+
+/** Guides made of the two the CLI wrote, for the paths of live.ts those two do not take. */
+function liveVariants(drafted: any, written: any): [string, any][] {
+  const edit = (make: (guide: any) => void): any => {
+    const guide = structuredClone(written);
+    make(guide);
+    return guide;
+  };
+  const view = (guide: any, id: string) => guide.views.find((v: any) => v.id === id);
+  const graphs = (guide: any) => guide.views.filter((v: any) => v.type === "graph");
+  const box = (guide: any, id: string) => guide.nodes.find((n: any) => n.id === id);
+  const tour = (guide: any) => guide.tours.find((t: any) => t.id === core.LIVE_TOUR_ID);
+  return [
+    ["as xpl live drafted it", drafted],
+    ["with the design level and the tour applied", written],
+    [
+      "the tour without a design level",
+      edit((g) => {
+        g.views = g.views.filter((v: any) => v.id !== core.DESIGN_VIEW_ID);
+        g.nodes = g.nodes.filter((n: any) => !core.isDesignBox(n.id));
+        tour(g).steps = tour(g).steps.filter((s: any) => !s.id.startsWith("design"));
+      }),
+    ],
+    [
+      "the parts drawn on the system map",
+      edit((g) => {
+        view(g, "view:system").include = [...view(g, "view:overview").include];
+      }),
+    ],
+    [
+      "no system map",
+      edit((g) => {
+        g.views = g.views.filter((v: any) => v.id !== "view:system");
+      }),
+    ],
+    [
+      "maps that leave files out",
+      edit((g) => {
+        for (const v of graphs(g)) v.excludeFiles = [...(v.excludeFiles ?? []), "**/metrics*", "**/disk.*", "deadletter.go"];
+      }),
+    ],
+    [
+      "a file in two design boxes, and new files in none",
+      edit((g) => {
+        const storage = box(g, "grp:design-storage");
+        box(g, "grp:design-loop").members.push(...storage.members.filter((id: string) => id.startsWith("file:")));
+        storage.members = storage.members.filter((id: string) => !id.startsWith("dir:"));
+      }),
+    ],
+    [
+      "edits that replace lines",
+      edit((g) => {
+        for (const file of g.change.files)
+          if (file.status === "modified") for (const hunk of file.hunks) hunk.oldLines += 1;
+      }),
+    ],
+    [
+      "a change of nothing",
+      edit((g) => {
+        g.change.files = [];
+      }),
+    ],
+    [
+      "the code of the base",
+      edit((g) => {
+        delete g.change;
+      }),
+    ],
+  ];
+}
+
+// The copies `regenerate.sh` made are read once, and what the tests need of them is kept in the golden file,
+// so `--cases` and the Rust tests read the same: the index (its `root` is the directory of the copy, which is
+// another one on every run), the texts of its files, and the status `xpl live --once --json` printed (the time
+// it finished aside).
+for (const fixture of readdirSync(join(out, "live")).filter((file) => file.endsWith(".sh")).map((file) => file.slice(0, -3)).sort()) {
+  const work = process.env.XPL_LIVE_WORK;
+  const kept = join(out, "live", `${fixture}.json`);
+  let index: any, texts: Record<string, string>, status: any, drafted: any, written: any;
+  if (work !== undefined) {
+    const copy = join(work, fixture);
+    const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+    written = read(join(copy, ".explainer/live.explainer.json"));
+    drafted = read(join(work, `${fixture}.drafted.json`));
+    index = { ...read(join(copy, `.explainer/index-${written.index.commit}.json`)), root: `/live/${fixture}` };
+    texts = Object.fromEntries(index.files.map((f: any) => [f.path, readFileSync(join(copy, f.path), "utf8")]));
+    status = { ...read(join(work, `${fixture}.status.json`)).live, updatedAt: "2000-01-01T00:00:00.000Z" };
+  } else {
+    let before: any;
+    try {
+      before = JSON.parse(readFileSync(kept, "utf8"));
+    } catch {
+      continue; // a change and a patch that `regenerate.sh` has not run yet
+    }
+    [index, texts, status] = [before.index[0], before.texts[0], before.status[0]];
+    [drafted, written] = [before.guides[0].explainer, before.guides[1].explainer];
+  }
+  const model = core.asIndexModel(index);
+  write(`live/${fixture}.json`, {
+    index: [index],
+    texts: [texts],
+    status: [status],
+    guides: liveVariants(drafted, written).map(([name, explainer]) => ({
+      name,
+      explainer,
+      answers: liveAnswers(explainer, model, texts, true),
+    })),
+  });
+}
+
+/** The world of live.test.ts, with a second hunk in `memory.ts` that only removes a line. */
+const LIVE_WORLD = testHelpers.makeWorld({
+  commit: "wt-1",
+  files: [
+    { path: "src/main.ts", lines: 10 },
+    { path: "src/store/memory.ts", text: testHelpers.textWith(12) },
+    { path: "src/store/disk.ts", lines: 5 },
+    { path: "src/fresh/a.ts", lines: 3 },
+    { path: "test/main.test.ts", lines: 10 },
+  ],
+  symbols: [
+    { id: "src/store/memory.ts#MemoryStore", kind: "class", start: 1, end: 6 },
+    { id: "src/store/memory.ts#evict", kind: "function", start: 8, end: 12 },
+    { id: "src/store/disk.ts#DiskStore", kind: "class", start: 1, end: 5 },
+  ],
+});
+const liveHunk = (oldStart: number, oldLines: number, newStart: number, newLines: number) => ({ oldStart, oldLines, newStart, newLines });
+const LIVE_CHANGE = {
+  base: "a".repeat(40),
+  head: "wt-1",
+  worktree: true,
+  files: [
+    { path: "src/store/memory.ts", status: "modified", hunks: [liveHunk(3, 1, 2, 0), liveHunk(7, 0, 8, 5)] },
+    { path: "src/store/disk.ts", status: "added", hunks: [liveHunk(0, 0, 1, 5)] },
+    { path: "src/fresh/a.ts", status: "added", hunks: [liveHunk(0, 0, 1, 3)] },
+    { path: "src/store/legacy.ts", status: "deleted", hunks: [liveHunk(1, 4, 0, 0)] },
+    { path: "src/old/one.ts", status: "deleted", hunks: [liveHunk(1, 2, 0, 0)] },
+    { path: "src/old/two.ts", status: "deleted", hunks: [liveHunk(1, 1, 0, 0)] },
+    { path: "src/gone.ts", status: "renamed", oldPath: "src/went.ts", hunks: [] },
+    { path: "test/main.test.ts", status: "modified", hunks: [liveHunk(2, 1, 2, 1)] },
+  ],
+};
+const liveDir = (path: string, over: Record<string, unknown> = {}) => ({
+  id: `dir:${path}`,
+  kind: "dir",
+  label: `TODO: 1-3 plain words for this part (now: ${path.split("/").pop()})`,
+  parent: "dir:src",
+  anchors: [],
+  provenance: testHelpers.LLM,
+  ...over,
+});
+const liveBase = (file: string) => ({
+  file,
+  at: "base",
+  role: "definition",
+  hash: "sha256-v2:x",
+  resolved: { commit: LIVE_CHANGE.base, range: { startLine: 1, endLine: 2 }, status: "ok" },
+});
+/** The design guide of live.test.ts. */
+const liveGuide = (): any =>
+  testHelpers.emptyExplainer({
+    index: { path: ".explainer/index-wt-1.json", commit: "wt-1" },
+    change: structuredClone(LIVE_CHANGE),
+    nodes: [
+      testHelpers.group("grp:app", ["dir:src/store", "dir:src/fresh", "file:src/main.ts"], { opens: "view:overview", role: "service" }),
+      liveDir("src/store", { opens: "view:map-src-store" }),
+      liveDir("src/fresh"),
+      testHelpers.group("grp:design-store", ["dir:src/store"], { label: "Job storage", anchors: [liveBase("src/old/one.ts")] }),
+      testHelpers.group("grp:design-fresh", ["dir:src/fresh"], { label: "Fresh start" }),
+      testHelpers.group("grp:design-old", [], { label: "Old path", anchors: [liveBase("src/old/two.ts")] }),
+      testHelpers.group("grp:design-idea", [], { label: "Later idea", sketch: true, role: "component" }),
+      testHelpers.group("grp:design-main", ["file:src/main.ts"], { label: "Entry" }),
+    ],
+    views: [
+      testHelpers.graphView("view:system", ["grp:app"]),
+      testHelpers.graphView("view:overview", ["dir:src/store", "dir:src/fresh", "file:src/main.ts"]),
+      testHelpers.graphView("view:map-src-store", ["file:src/store/memory.ts", "file:src/store/disk.ts"]),
+      testHelpers.graphView("view:design", ["grp:design-store", "grp:design-fresh", "grp:design-old", "grp:design-idea", "grp:design-main"]),
+    ],
+    tours: [
+      {
+        id: "tour:live",
+        title: "Jobs survive a restart",
+        summary: "A disk store keeps jobs.",
+        steps: [
+          { id: "part-src-store", view: "view:map-src-store", focus: ["file:src/store/disk.ts"], note: "### Jobs go to disk\n\nBefore: memory only. Now: a disk store." },
+          { id: "design-store", view: "view:design", focus: ["grp:design-store"], note: "### Storage moves to disk\n\nBefore: memory. Now: disk." },
+        ],
+      },
+    ],
+  });
+
+/** An anchor of a group on `memory.ts` (lines 8-12 are new, a line before line 2 is gone), one box for each. */
+const LIVE_ANCHORS: unknown[] = [
+  null,
+  5,
+  "src/store/memory.ts",
+  [],
+  {},
+  { file: 5 },
+  { file: "src/store/memory.ts" },
+  { file: "src/store/memory.ts", resolved: null },
+  { file: "src/store/memory.ts", resolved: 5 },
+  { file: "src/store/memory.ts", resolved: "x" },
+  { file: "src/store/memory.ts", resolved: [] },
+  { file: "src/store/memory.ts", resolved: {} },
+  { file: "src/store/memory.ts", resolved: { range: null } },
+  { file: "src/store/memory.ts", resolved: { range: 0 } },
+  { file: "src/store/memory.ts", resolved: { range: "" } },
+  { file: "src/store/memory.ts", resolved: { range: false } },
+  { file: "src/store/memory.ts", resolved: { range: true } },
+  { file: "src/store/memory.ts", resolved: { range: 7 } },
+  { file: "src/store/memory.ts", resolved: { range: [] } },
+  { file: "src/store/memory.ts", resolved: { range: {} } },
+  ...[
+    [8, 12], [8, 9], [9, 12], [1, 12], [3, 7], [1, 1], [2, 3], [2, 2], [1, 2], [13, 20], [100, 200], [12, 8], [0, 0], [-5, 30],
+    [8.5, 11.5], [7.5, 12.5], [8, 12.5], [2.5, 2.75], [1.5, 2.5], [null, null], [null, 12], [8, null], [true, 12], [false, 2],
+    [true, true], [1e300, 1e300], [-1e300, 1e300], [8, 1e300], [9007199254740993, 9007199254740993],
+  ].map(([startLine, endLine]) => ({ file: "src/store/memory.ts", resolved: { range: { startLine, endLine } } })),
+  { file: "src/store/memory.ts", resolved: { range: { startLine: 8 } } },
+  { file: "src/store/memory.ts", resolved: { range: { endLine: 12 } } },
+  { file: "src/store/disk.ts", resolved: { range: { startLine: 100, endLine: 200 } } },
+  { file: "src/store/legacy.ts", resolved: { range: { startLine: 1, endLine: 4 } } },
+  { file: "src/store/legacy.ts" },
+  { file: "src/store/legacy.ts", at: "base" },
+  { file: "src/store/memory.ts", at: "base" },
+  { file: "src/store/memory.ts", at: "head" },
+  { file: "src/store/memory.ts", at: 5, resolved: { range: { startLine: 100, endLine: 200 } } },
+  { file: "nope.ts", at: "base" },
+  { file: "test/main.test.ts", resolved: { range: { startLine: 2, endLine: 2 } } },
+  { file: "test/main.test.ts", resolved: { range: { startLine: 3, endLine: 4 } } },
+];
+
+const LIVE_PARENTS_LOOP = [
+  testHelpers.group("grp:a", ["file:src/main.ts"], { parent: "grp:b", opens: "view:map-src-store" }),
+  testHelpers.group("grp:b", ["dir:src/fresh"], { parent: "grp:a" }),
+];
+
+/** Explainers that validation would not accept, each the design guide with one thing wrong. */
+function oddLiveGuides(): [string, any][] {
+  const edit = (name: string, make: (guide: any) => void): [string, any] => {
+    const guide = liveGuide();
+    make(guide);
+    return [name, guide];
+  };
+  const view = (guide: any, id: string) => guide.views.find((v: any) => v.id === id);
+  const box = (guide: any, id: string) => guide.nodes.find((n: any) => n.id === id);
+  const file = (guide: any, path: string) => guide.change.files.find((f: any) => f.path === path);
+  const steps = (guide: any) => guide.tours[0].steps;
+  const out: [string, any][] = [edit("the design guide as it is", () => {})];
+  for (const change of [null, 5, "x", true, [], {}, { files: null }, { files: {} }, { files: "x" }, { files: [] }])
+    out.push(edit(`change ${JSON.stringify(change)}`, (g) => (g.change = change)));
+  const entries: unknown[][] = [
+    [null],
+    [5],
+    ["src/main.ts"],
+    [[]],
+    [{}],
+    [{ path: 5, status: "added" }],
+    [{ path: null, status: "added", hunks: [null] }],
+    [{ path: "src/main.ts", status: "modified" }],
+    [{ path: "src/main.ts", status: "modified", hunks: null }],
+    [{ path: "src/main.ts", status: "modified", hunks: {} }],
+    [{ path: "src/main.ts", status: "modified", hunks: "x" }],
+    [{ path: "src/main.ts", status: "modified", hunks: [null] }],
+    [{ path: "src/main.ts", status: "added", hunks: [null] }],
+    [{ path: "src/gone.ts", status: "deleted", hunks: [null] }],
+    [{ path: "src/store/memory.ts", status: "modified", hunks: [liveHunk(8, 1, 8, 1), null] }],
+    [{ path: "src/store/memory.ts", status: "modified", hunks: [null, liveHunk(8, 1, 8, 1)] }],
+    [{ path: "src/store/memory.ts", status: "modified", hunks: [liveHunk(1, 0, 1, 12)] }],
+    [{ path: "src/store/memory.ts", status: "modified", hunks: [liveHunk(1, 0, 1, 4), liveHunk(4, 0, 3, 8), liveHunk(9, 0, 8, 5)] }],
+    [{ path: "src/main.ts", status: "renamed", oldPath: "src/was.ts", hunks: [] }],
+    [{ path: "src/main.ts", status: "renamed", oldPath: "", hunks: [] }],
+    [{ path: "src/main.ts", status: "renamed", hunks: [] }],
+    [{ path: "src/main.ts", status: "modified", oldPath: "src/was.ts", hunks: [] }],
+    [{ path: "src/main.ts", status: "added", hunks: [] }, { path: "src/main.ts", status: "deleted", hunks: [liveHunk(1, 3, 0, 0)] }],
+    [{ path: "src/store/legacy.ts", status: "deleted", hunks: [] }, { path: "src/store/legacy.ts", status: "deleted", hunks: [liveHunk(1, 3, 0, 0)] }],
+    [{ path: "", status: "deleted", hunks: [] }, { path: "top.ts", status: "deleted", hunks: [] }, { path: "src", status: "deleted", hunks: [] }],
+    [{ path: "src/old", status: "deleted", hunks: [] }, { path: "src/old/one.ts", status: "deleted", hunks: [] }, { path: "src/old/deep/er/two.ts", status: "deleted", hunks: [] }],
+    [{ path: "src/old/one.ts", status: "deleted", hunks: [] }, { path: "src/old", status: "deleted", hunks: [] }, { path: "src/old/b.ts", status: "deleted", hunks: [] }],
+    [{ path: "src/zz/a.ts", status: "deleted", hunks: [] }, { path: "src/aa/a.ts", status: "deleted", hunks: [] }, { path: "src/store/zz.ts", status: "deleted", hunks: [] }, { path: "src/store/aa/b.ts", status: "deleted", hunks: [] }],
+    [{ path: "src/fresh/b.ts", status: "deleted", hunks: [] }, { path: "src/fresh/a.ts", status: "added", hunks: [] }],
+    [{ path: "src/new/thing.ts", status: "added", hunks: [] }, { path: "src/store/disk.ts", status: "added", hunks: [] }, { path: "test/new.test.ts", status: "added", hunks: [] }, { path: "src/main.ts", status: "added", hunks: [] }],
+  ];
+  for (const list of entries) {
+    out.push(edit(`files ${JSON.stringify(list)}`, (g) => (g.change.files = list)));
+    // what is no file entry, or has hunks that are none, is also read after files that are
+    if (list.length === 1 && (list[0] as any)?.status !== "renamed")
+      out.push(edit(`files after the others ${JSON.stringify(list)}`, (g) => g.change.files.push(...list)));
+  }
+  out.push(
+    edit("one box for each shape of anchor", (g) => {
+      LIVE_ANCHORS.forEach((anchor, i) => {
+        g.nodes.push(testHelpers.group(`grp:design-a${i}`, [], { anchors: [anchor] }));
+        view(g, "view:design").include.push(`grp:design-a${i}`);
+      });
+    }),
+    edit("anchors that are no list", (g) => {
+      box(g, "grp:design-store").anchors = "src/old/one.ts";
+      box(g, "grp:design-old").anchors = null;
+      delete box(g, "grp:design-main").anchors;
+    }),
+    edit("an anchor on a file with a hunk that is null", (g) => {
+      file(g, "src/store/memory.ts").hunks.push(null);
+      box(g, "grp:design-main").anchors = [{ file: "src/store/memory.ts", resolved: { range: { startLine: 1, endLine: 1 } } }];
+    }),
+  );
+  // V8 throws at the 16,777,217th line TypeScript adds to a set, after a second or two: so only two guides
+  out.push(
+    edit("a hunk of more lines than a set holds", (g) => {
+      g.change.files = [{ path: "src/store/memory.ts", status: "modified", hunks: [liveHunk(1, 0, 8, 9007199254740000)] }];
+    }),
+    edit("a hunk of more lines than a set holds, under an anchor on as many", (g) => {
+      g.change.files = [
+        { path: "src/store/memory.ts", status: "modified", hunks: [liveHunk(1, 0, 3, 16777000), liveHunk(1, 0, 1000, 16777000), liveHunk(1, 2, 8, 1)] },
+      ];
+      box(g, "grp:design-main").anchors = [{ file: "src/store/memory.ts", resolved: { range: { startLine: 1, endLine: 1e300 } } }];
+    }),
+  );
+  for (const exclude of [null, "x", {}, [], [""], ["**/legacy*"], ["legacy.ts", "one.ts"], ["src/old/**"], ["**/*.ts"], [null], [5], [true], [{}], ["nope", null], ["**/*", null]]) {
+    out.push(
+      edit(`a folder map that leaves out ${JSON.stringify(exclude)}`, (g) => (view(g, "view:map-src-store").excludeFiles = exclude)),
+      edit(`a parts map that leaves out ${JSON.stringify(exclude)}`, (g) => (view(g, "view:overview").excludeFiles = exclude)),
+    );
+  }
+  out.push(
+    edit("a pattern that is a number, and a deleted file without a name", (g) => {
+      view(g, "view:overview").excludeFiles = [5];
+      view(g, "view:overview").include.push("file:top.ts");
+      g.change.files = [{ path: "", status: "deleted", hunks: [] }];
+    }),
+    edit("new files that the parts map leaves out", (g) => (view(g, "view:overview").excludeFiles = ["src/fresh/**", "**/disk.ts"])),
+    edit("a design level that holds no files", (g) => {
+      for (const node of g.nodes) if (core.isDesignBox(node.id)) node.members = [];
+    }),
+    edit("include with other things than ids", (g) => {
+      view(g, "view:overview").include = [5, null, "dir:src/store", "nope", ["x"], "dir:src/store", "file:src/main.ts", "grp:nope", "sym:src/store/memory.ts#evict", "repo"];
+      view(g, "view:design").include = [null, "grp:design-store", 7, "grp:design-store", "dir:src/fresh", "grp:design-nope"];
+    }),
+    edit("include that is no list", (g) => {
+      view(g, "view:overview").include = "dir:src/store";
+      view(g, "view:design").include = null;
+    }),
+    edit("a part twice on its map, and on two maps", (g) => {
+      view(g, "view:overview").include = ["dir:src/store", "dir:src/store", "dir:src/fresh"];
+      view(g, "view:system").include = ["grp:app", "grp:two"];
+      g.nodes.push(testHelpers.group("grp:two", ["dir:src/fresh"], { opens: "view:two", role: "service" }));
+      g.views.push(testHelpers.graphView("view:two", ["dir:src/fresh", "dir:src/store", "file:src/main.ts"]));
+    }),
+    edit("no views", (g) => (g.views = [])),
+    edit("only the design view", (g) => (g.views = g.views.filter((v: any) => v.id === "view:design"))),
+    edit("a design view that is a sequence", (g) => (view(g, "view:design").type = "sequence")),
+    edit("a system view that is a sequence", (g) => (view(g, "view:system").type = "sequence")),
+    edit("the design view first, and no system map", (g) => {
+      g.views = [view(g, "view:design"), ...g.views.filter((v: any) => v.id !== "view:design" && v.id !== "view:system")];
+    }),
+    edit("a box that opens the design view", (g) => (box(g, "dir:src/fresh").opens = "view:design")),
+    edit("the service opens the design view", (g) => (box(g, "grp:app").opens = "view:design")),
+    edit("two views that open each other", (g) => {
+      g.nodes.push({ ...liveDir("src"), parent: "repo", opens: "view:overview" });
+      view(g, "view:map-src-store").include.push("dir:src");
+    }),
+    edit("a box that opens its own map", (g) => {
+      box(g, "dir:src/store").opens = "view:overview";
+    }),
+    edit("a file box that opens a map", (g) => {
+      g.nodes.push({ id: "file:src/main.ts", kind: "file", label: "Main", parent: "dir:src", anchors: [], provenance: testHelpers.LLM, opens: "view:map-src-store" });
+    }),
+    edit("a symbol on the parts map", (g) => view(g, "view:overview").include.push("sym:src/store/memory.ts#evict", "sym:src/store/memory.ts#MemoryStore", "sym:nope.ts#x")),
+    edit("groups in groups", (g) => {
+      g.nodes.push(
+        testHelpers.group("grp:outer", ["grp:inner", "grp:design-old", "grp:outer"]),
+        testHelpers.group("grp:inner", ["grp:outer", "file:src/store/disk.ts", "grp:nope"]),
+      );
+      view(g, "view:overview").include.push("grp:outer", "grp:inner");
+    }),
+    edit("a group of only new members, and one with an old file too", (g) => {
+      g.nodes.push(
+        testHelpers.group("grp:new", ["file:src/store/disk.ts", "dir:src/fresh"]),
+        testHelpers.group("grp:mixed", ["file:src/store/disk.ts", "dir:src/store"]),
+        testHelpers.group("grp:new-with-base", ["file:src/store/disk.ts"], { anchors: [liveBase("src/old/two.ts")] }),
+        testHelpers.group("grp:empty-dir", ["dir:nope"]),
+      );
+      view(g, "view:overview").include.push("grp:new", "grp:mixed", "grp:new-with-base", "grp:empty-dir");
+    }),
+    edit("groups whose parents run in a loop, on no map", (g) => g.nodes.push(...structuredClone(LIVE_PARENTS_LOOP))),
+    edit("groups whose parents run in a loop, on the parts map", (g) => {
+      g.nodes.push(...structuredClone(LIVE_PARENTS_LOOP));
+      view(g, "view:overview").include.push("grp:a");
+    }),
+    edit("groups whose parents run in a loop, on the folder map", (g) => {
+      g.nodes.push(...structuredClone(LIVE_PARENTS_LOOP));
+      view(g, "view:map-src-store").include.push("grp:b");
+    }),
+    edit("groups whose parents run in a loop, in a design box", (g) => {
+      g.nodes.push(...structuredClone(LIVE_PARENTS_LOOP));
+      box(g, "grp:design-main").members.push("grp:a");
+    }),
+    edit("groups whose parents run in a loop, on the design map", (g) => {
+      g.nodes.push(...structuredClone(LIVE_PARENTS_LOOP));
+      view(g, "view:design").include.push("grp:b");
+    }),
+    edit("a design box whose parents run in a loop", (g) => {
+      box(g, "grp:design-store").parent = "grp:design-fresh";
+      box(g, "grp:design-fresh").parent = "grp:design-store";
+    }),
+    edit("a folder box under groups whose parents run in a loop", (g) => {
+      g.nodes.push(...structuredClone(LIVE_PARENTS_LOOP));
+      box(g, "dir:src/fresh").parent = "grp:a";
+    }),
+    edit("a group that is its own parent", (g) => (box(g, "grp:design-store").parent = "grp:design-store")),
+  );
+  const tours: unknown[] = [
+    null,
+    {},
+    { steps: null },
+    { steps: "x" },
+    { steps: [] },
+    { steps: [null] },
+    { steps: [5] },
+    { steps: ["part-src-store"] },
+    { steps: [[]] },
+    { steps: [{}] },
+    { steps: [{ id: 5 }] },
+    { steps: [{ id: null }] },
+    { steps: [{ id: true }] },
+    { steps: [{ id: [] }] },
+    { steps: [{ id: {} }] },
+    { steps: [{ id: "part-src-store" }] },
+    { steps: [{ id: "part-src-store", note: "" }] },
+    { steps: [{ id: "part-src-store", note: "one" }, { id: "part-src-store", note: "two" }] },
+    { steps: [{ id: "part-src-store", note: "" }, { id: "part-x", focus: ["dir:src/store"], note: "by focus" }] },
+    { steps: [{ id: "part-x", focus: ["dir:src/store", "dir:src/fresh"], note: "by focus" }, { id: "part-y", focus: ["dir:src/fresh"], note: "later" }] },
+    { steps: [{ id: "part-x", focus: "dir:src/store", note: "text is no list" }, { id: "x-part-y", focus: ["dir:src/store"], note: "no part step" }] },
+    { steps: [{ id: "part-x", focus: [5, null, ["dir:src/store"]], note: "no ids" }, { id: "part-src-old", note: "the folder that is gone" }] },
+    { steps: [{ id: "part-y", focus: ["removed:src/old"], note: "a removed box in focus" }, { id: "part-src-fresh", note: "fresh" }] },
+    { steps: [{ id: "part-src-store", note: "n" }, {}] },
+    { steps: [{ id: "part-src-store", note: "n" }, null] },
+    { steps: [{ id: "part-src-store", note: "n" }, { id: "part-src-fresh", note: "f" }, { id: "part-src-old", note: "o" }, null] },
+    { steps: [{ id: "design-store", note: "" }, { id: "design-fresh", note: "fresh" }, { id: "design-old", note: "old" }, { id: "design-idea", note: "idea" }] },
+    { steps: [{ id: "design-fresh", note: "fresh" }, 5, "x", { id: "design-old" }] },
+    { steps: [{ id: "design-fresh", note: "fresh" }, { id: 5 }, { id: "part-src-store", note: "store" }, { id: "part-src-fresh", note: "fresh" }, { id: "part-src-old", note: "old" }] },
+  ];
+  for (const tour of tours) {
+    out.push(
+      edit(`the tour ${JSON.stringify(tour)}`, (g) => {
+        g.tours = tour === null ? [] : [{ id: "tour:live", title: "T", ...(tour as object) }];
+      }),
+    );
+  }
+  for (const nodes of [[null], [5], ["x"], [[]], [{}], [{ id: 5 }], [{ id: null }], [{ id: true }], [{ id: [] }], [{ id: "grp:design-late", kind: "group", label: "Late", members: ["dir:src/fresh"], anchors: [] }]] as unknown[][]) {
+    out.push(
+      edit(`nodes before the others ${JSON.stringify(nodes)}`, (g) => g.nodes.unshift(...nodes)),
+      edit(`nodes after the others ${JSON.stringify(nodes)}`, (g) => g.nodes.push(...nodes)),
+    );
+  }
+  return out;
+}
+
+const SLUG_PATHS = [
+  ...STRINGS,
+  "src/store",
+  "src/Store/Disk.TS",
+  "src/queue.ts",
+  "--a--b--",
+  "a__b",
+  "/",
+  "///",
+  "a/",
+  "/a",
+  "A.B-C_d e\tf",
+  "0",
+  "v1.2.3",
+  "packages/core/src",
+  "naïve/café",
+  "İstanbul/ΑΣ/K",
+  "日本語/src",
+  "a😀b/😀",
+  "x".repeat(300),
+];
+const LIVE_IDS = [
+  ...STRINGS,
+  "grp:design-",
+  "grp:design-retry",
+  "grp:design-a-b/c d",
+  "grp:design",
+  "grp:designs",
+  "GRP:DESIGN-x",
+  " grp:design-x",
+  "grp:design-grp:design-x",
+  "grp:design-é😀",
+  "grp:design😀x",
+  "grp:desig😀",
+  "0123456789😀",
+  "0123456789a😀",
+  "file:src/a.ts",
+  "removed:src/a.ts",
+  "src/old",
+];
+
+function liveCases(): Record<string, unknown[]> {
+  const changes: any[] = [];
+  for (const status of ["new", "changed", "inside", "removed"]) {
+    for (const [changed, added, removed] of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [2, 1, 0], [1, 0, 3], [0, 2, 2], [1, 1, 1], [12, 30, 7]]) {
+      const paths = (n: number, word: string) => Array.from({ length: n! }, (_, i) => `${word}${i}.ts`);
+      changes.push({ status, files: { added: paths(added!, "new"), changed: paths(changed!, "old"), removed: paths(removed!, "gone") }, lines: { added: added! * 3, removed: removed! } });
+    }
+  }
+  return {
+    slugs: SLUG_PATHS.map((path) => [path, core.pathSlug(path)]),
+    ids: LIVE_IDS.filter((id) => whole(core.designStepId(id))).map((id) => [id, core.isDesignBox(id), core.designStepId(id), core.removedId(id)]),
+    halves: [LIVE_IDS.filter((id) => !whole(core.designStepId(id))).length],
+    words: changes.map((change) => [change, core.boxChangeWords(change)]),
+    index: [LIVE_WORLD.index],
+    texts: [LIVE_WORLD.texts],
+    guides: oddLiveGuides().map(([name, explainer]) => ({
+      name,
+      explainer,
+      answers: liveAnswers(explainer, LIVE_WORLD.model, LIVE_WORLD.texts, false),
+    })),
+  };
+}
+
+write("live.cases.json", liveCases());
+
+// jobs.ts. `jobs.cases.json` holds the revision packets `xpl revise --json` prints for two requests of a
+// guide of ts-jobrunner (select, proposal, decisions), and the ledger entry of a job over that selection as
+// it goes through the states, set field by field as packages/cli/src/jobs.ts sets them. Run ids and times
+// are replaced by fixed ones, so the file is the same on every run.
+{
+  const { execFileSync } = await import("node:child_process");
+  const { cpSync, mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const requests = await import(join(repo, "packages/cli/src/requests.ts"));
+  const cli = join(repo, "packages/cli/dist/xpl.mjs");
+  const root = mkdtempSync(join(tmpdir(), "xpl-golden-jobs-"));
+  const at = "2000-01-01T00:00:00.000Z";
+  try {
+    cpSync(join(repo, "fixtures/ts-jobrunner"), root, {
+      recursive: true,
+      filter: (source) => !/[\\/](\.explainer|node_modules)([\\/]|$)/.test(source),
+    });
+    const xpl = (args: string[], input?: unknown): string =>
+      execFileSync(process.execPath, [cli, ...args], {
+        cwd: root,
+        encoding: "utf8",
+        input: input === undefined ? undefined : JSON.stringify(input),
+      });
+    const json = (args: string[]): any => {
+      const { warnings: _, ...printed } = JSON.parse(xpl([...args, "--json"]));
+      return printed;
+    };
+    const file = (name: string, value: unknown): string => {
+      const path = join(root, "..", `${root.split("/").pop()}-${name}`);
+      writeFileSync(path, JSON.stringify(value));
+      return path;
+    };
+    // the guide and the two requests of packages/cli/test/revise.test.ts
+    xpl(["index", "--precise", "off"]);
+    xpl(["new", "demo", "--title", "Dispatch guide"]);
+    xpl(["apply", "demo", "-"], {
+      nodes: [
+        {
+          id: "sym:src/runner.ts#Runner.dispatch",
+          summary: "Dispatch runs a queued job.",
+          anchors: [{ file: "src/runner.ts", symbol: "Runner.dispatch", role: "definition" }],
+        },
+        { id: "file:src/queue.ts", summary: "Queue holds pending jobs." },
+      ],
+      views: [
+        {
+          id: "view:dispatch",
+          type: "graph",
+          title: "Dispatch",
+          scope: { root: "repo", depth: 1 },
+          edgeKinds: [],
+          stubs: { mode: "none" },
+          include: ["sym:src/runner.ts#Runner.dispatch", "file:src/queue.ts"],
+        },
+      ],
+    });
+    xpl(["apply", "demo", "-", "--actor", "user"], { nodes: [{ id: "sym:src/runner.ts#Runner.dispatch", label: "My dispatch label" }] });
+    xpl(["ready", "demo"]);
+    const explainer = JSON.parse(readFileSync(join(root, ".explainer/demo.explainer.json"), "utf8"));
+    const indexName = readdirSync(join(root, ".explainer")).find((name) => /^index-.+\.json$/.test(name))!;
+    const context = core.artifactIdentity(explainer, JSON.parse(readFileSync(join(root, ".explainer", indexName), "utf8")));
+    for (const [id, elementId, kind] of [["correct-runner", "sym:src/runner.ts#Runner.dispatch", "correct"], ["expand-queue", "file:src/queue.ts", "expand"]])
+      await requests.appendRequest(root, {
+        id,
+        elementId,
+        kind,
+        explainer: "demo",
+        note: "Explain this code.",
+        context,
+        range: { file: "src/runner.ts", fromLine: 20, toLine: 25, side: "head" },
+        at,
+      });
+    const selected = json(["revise", "demo", "--select", "correct-runner,expand-queue"]);
+    const proposal = readFileSync(join(repo, "packages/cli/test/fixtures/revision-proposal.json"), "utf8");
+    const proposed = json(["revise", "demo", "--run", selected.runId, "--proposal", file("proposal.json", JSON.parse(proposal))]);
+    const decided = json([
+      "revise", "demo", "--run", selected.runId, "--decisions",
+      file("decisions.json", [
+        { id: "correct-runner", status: "addressed", reason: "Checked source." },
+        { id: "expand-queue", status: "unresolved", reason: "Needs the queue's owner." },
+      ]),
+    ]);
+    // a job over that selection, as `submit` makes it, then as the worker moves it on
+    const job: any = {
+      id: "00000000-0000-4000-8000-000000000001",
+      scope: { kind: "revision", guide: ".explainer/demo.explainer.json", include: [] },
+      selectedRequestIds: ["correct-runner", "expand-queue"],
+      input: {
+        revisionRunId: selected.runId,
+        expected: selected.expected,
+        index: selected.index,
+        requests: selected.requests.map(({ contextReason: _, ...request }: any) => core.parseFeedbackRequest(request)),
+      },
+      state: "queued",
+      createdAt: at,
+      updatedAt: at,
+      attempt: 0,
+      owner: null,
+      progress: [],
+      error: null,
+      result: null,
+    };
+    const jobs: unknown[] = [structuredClone(job)];
+    job.state = "running";
+    job.attempt++;
+    job.owner = { instanceId: "instance-1", attemptId: "00000000-0000-4000-8000-000000000002" };
+    job.progress.push({ at, message: "proposing" });
+    job.owner.process = { groupId: 4321, startTime: "00000000-0000-4000-8000-000000000003:17" };
+    jobs.push(structuredClone(job));
+    job.state = "completed";
+    job.result = { revisionRunId: job.input.revisionRunId };
+    job.result.accepted = true;
+    jobs.push(structuredClone(job));
+    job.cleanup = { groupId: 4321 };
+    job.state = "failed";
+    job.result = null;
+    job.error = "the job process did not stop";
+    jobs.push(structuredClone(job));
+    const fixed = (value: unknown) =>
+      JSON.parse(
+        JSON.stringify(value)
+          .replaceAll(selected.runId, "golden-run")
+          .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, at),
+      );
+    write("jobs.cases.json", {
+      reviews: [selected, proposed, decided].map(fixed),
+      jobs: jobs.map(fixed),
+      actions: [
+        { attemptId: "00000000-0000-4000-8000-000000000002" },
+        { attemptId: "00000000-0000-4000-8000-000000000002", decisions: decided.decisions, accept: false, reviewToken: "t" },
+      ],
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    for (const name of ["proposal.json", "decisions.json"]) rmSync(`${root}-${name}`, { force: true });
+  }
+}
