@@ -1,5 +1,5 @@
-//! Port of the `draftProblems` case of `packages/cli/test/draft.test.ts`. The other cases of that file run
-//! `xpl draft`, so they wait for the command; `tests/draft_golden.rs` compares every draft with TypeScript meanwhile.
+//! Port of the `draftProblems` case of `packages/cli/test/draft.test.ts`. The cases of that file that run
+//! `xpl draft` are in `tests/draft_command.rs`.
 
 use serde_json::{json, Map, Value};
 use xpl_cli::draft::{draft_problems, Draft, DraftKind};
