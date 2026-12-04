@@ -15,7 +15,9 @@ sha2.workspace = true
 regex.workspace = true
 fancy-regex.workspace = true
 # Grammar versions repeat packages/indexer/package.json exactly: both implementations must parse alike.
-tree-sitter = "0.27"
+# The runtime is the one web-tree-sitter 0.27.0 is built from: a later patch release already answers differently
+# (`has_error` of an ERROR leaf).
+tree-sitter = "=0.27.0"
 tree-sitter-typescript = "=0.23.2"
 tree-sitter-python = "=0.25.0"
 tree-sitter-go = "=0.25.0"

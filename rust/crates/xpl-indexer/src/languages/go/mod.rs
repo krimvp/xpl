@@ -7,3 +7,7 @@ pub mod implements;
 pub mod modules;
 pub mod shapes;
 pub mod signature;
+
+/// Placeholder until this pack is ported: replace it with the pack (`pub static GO_PACK: ... = ...;`).
+/// `languages/mod.rs` lists this name already.
+pub static GO_PACK: super::NotPorted = super::NotPorted("go");

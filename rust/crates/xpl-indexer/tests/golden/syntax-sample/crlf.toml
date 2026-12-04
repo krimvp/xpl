@@ -1,0 +1,6 @@
+# é
+[package]
+name = "x😀"
+
+[dependencies]
+a = { version = "1" }

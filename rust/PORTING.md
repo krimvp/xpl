@@ -406,3 +406,182 @@ viewer page. Set XPL_VIEWER_HTML=<file>, or run npm run build in the xpl reposit
 command. Memory is taken only as the stack grows. This does not replace Decision 7: code that recurses over
 input still counts its depth. When the thread panics, `main` has already printed `xpl: <message>` and exits
 with 1.
+
+### 14. The syntax tree: the native tree-sitter runtime, fed UTF-16
+
+TypeScript hands web-tree-sitter a JavaScript string, so every offset and column it reads from a node
+counts UTF-16 code units, and the index stores those numbers. The Rust indexer gets the same numbers
+without converting any:
+
+- `SyntaxTree::parse` gives the native parser the source as UTF-16 (`Parser::parse_utf16_le`). This is the
+  C code web-tree-sitter is compiled from, on the input it gets. A byte offset is then twice the UTF-16
+  offset, and `Node` halves it, as web-tree-sitter does.
+- `xpl_indexer::syntax::Node` wraps `tree_sitter::Node`. It has the members of web-tree-sitter's `Node`
+  that the indexer uses, under snake_case names (the table is at the top of `src/syntax.rs`). `Node` is
+  `Copy`; `node.text()` is a slice of the source, not a copy.
+- A pack never calls `tree_sitter` itself and never converts a position. `node.start_index()`,
+  `node.start_position().column` and `node_span(node, lines)` are the numbers TypeScript sees.
+
+Rejected: parsing UTF-8 and converting every position (a conversion at each of some hundred call sites, and
+one forgotten place gives a wrong column only on a line with a non-ASCII character), and running the
+`.wasm` grammars in a wasm runtime (a large dependency, to run the same C code more slowly).
+
+Two things web-tree-sitter does that the native API does not are reproduced in `descendants_of_type`: a
+node that ends at row 0, column 0 is left out with everything below it, and when `"ERROR"` is one of the
+types only error nodes come back.
+
+The runtime is pinned to `tree-sitter = "=0.27.0"`, the release web-tree-sitter 0.27.0 is built from. A
+later patch release already answers differently (`has_error` of an `ERROR` leaf). The grammar crates are
+pinned to the versions of `packages/indexer/package.json`. Move a pin only together with the npm package,
+and run the comparison below.
+
+Proof. `tests/golden/syntax-dump.mts` writes one line per node with what the indexer reads from it: type,
+offsets, points, flags, a hash of the text, parent, child counts, siblings, and the answers of
+`childForFieldName`, `childrenForFieldName`, `descendantForPosition` and `descendantsOfType`; for Rust,
+Ruby and PHP also the matches of the tags query. `tests/syntax.rs` writes the same text with the Rust
+layer and compares the SHA-256 per file. Equal on 29 sample files with every grammar and with non-ASCII
+text, CRLF, a BOM and syntax errors (1,321 nodes), on the 69 source files of the fixtures (47,198 nodes),
+and on 884 files of this repository (3,263,381 nodes; `cargo test -p xpl-indexer --test syntax --
+--ignored`, after `regenerate.sh` wrote the list; the test skips a file that changed since).
+
+### 15. A language pack is a `static` that implements `LanguagePack`
+
+- `LanguagePack` (`src/languages/types.rs`) has one method per member of the TypeScript interface. A
+  constant member is a method (`id()`, `languages()`, `package_scope()`, `refs()`). An optional member is a
+  method with a default that does what a missing member does. `extract` returns `Result`: an `Err` is a
+  thrown exception.
+- Each pack module holds one `pub static` (`pub static GO_PACK: GoPack = GoPack;`). The registry in
+  `languages/mod.rs` lists all seven in TypeScript's order. A pack that is not ported yet is a `NotPorted`
+  value under the final name: porting a pack replaces that one line and changes nothing else.
+- The rest of the indexer holds a pack as `&'static dyn LanguagePack`. Two packs are the same when their
+  `id()` is equal.
+- The fact types (`SymbolDraft`, `SiteDraft`, `ImportBinding`, `TypeFact`, `ExportFact`, `FileFacts`,
+  `ClassifiedSite`) are serde structs. An optional field is an `Option`. An optional `true` flag is a
+  `bool`, and an optional list is a `Vec`: both are left out of the JSON when `false` or empty, as
+  TypeScript leaves the key out. So `serde_json::to_value(&facts)` can be compared with what TypeScript's
+  `extract` returned, and the extraction cache stores facts as they are.
+- A `WeakMap<RepoView, X>` or `WeakMap<Tree, X>` of a pack is `repo.cache()` or `tree.cache()`: a
+  `PackCache`, one value per Rust type (`cache.get_or_init(|| X::build(repo))`).
+- A pack cannot keep a `Node` in its output: a node borrows the tree. Keep `node.id()` or a `Span`.
+- `RepoView` is a trait, `SourceRepoView` (`src/repo.rs`) the one implementation, and a test may write its
+  own. Paths are `&str`, as everywhere (Decision 2).
+
+Proof that the types hold what the packs produce: `tests/golden/facts.json` is the output of TypeScript's
+`extract` and `classifySite` for 34 files of all seven packs (147 symbols, 129 sites, 106 classified
+sites). `tests/golden.rs` reads each into the Rust type and writes it back unchanged. The same holds for
+every ts, py, go and java fixture file (72 files, 2,193 sites; `XPL_FACTS_DIR`).
+
+To port a pack on this base:
+
+1. In the pack's module (`src/languages/go/mod.rs`), replace `pub static GO_PACK: super::NotPorted = ...`
+   with your type: `pub struct GoPack; pub static GO_PACK: GoPack = GoPack;`, and implement
+   `ConfigurationReader` (empty unless the pack reads project configuration) and `LanguagePack` for it.
+   Until then the pack handles no language and its files are indexed without symbols.
+2. Walk the tree from `ctx.tree.root_node()` with `Node`: `kind()`, `text()`, `children()`,
+   `named_children()`, `child_for_field_name("name")`, `descendants_of_type(&["call_expression"])`.
+3. A symbol is `SymbolDraft::new(path, kind, node_span(node, ctx.lines))` with the optional fields set
+   after; a site is `SiteDraft::new(kind, name, qualifier, node_span(name_node, ctx.lines))`. Spans come
+   from `crate::ast` (`node_span`, `span_between`), never from your own arithmetic.
+4. Port the pack's TypeScript tests with `common::extract(path, source)`, `common::symbols_of` and
+   `common::symbol_lines` (TypeScript's `extract` and `symbolLines` of `helpers.ts`).
+5. Compare with TypeScript on real files: `tests/golden/regenerate.sh --facts <dir> <out.json> <pack id>`
+   writes, per file, the facts and a `classified` row (`classifySite` at the start of each site). Assert
+   `serde_json::to_value(&common::extract(path, source))` equals `common::ts_facts(row["facts"])`, and
+   `classify_site` against the rows. Commit the output and the command next to your tests.
+6. If your walks recurse once per level of the tree, keep the default `max_tree_depth()` and run deep
+   tests with `common::on_big_stack` (Decision 19).
+
+### 16. Text is read as Node reads it
+
+`files::read_utf8` is `String::from_utf8_lossy`: every maximal invalid sequence becomes one U+FFFD and a
+leading BOM stays, which is what `buffer.toString("utf8")` and `readFileSync(path, "utf8")` give. It was
+compared with Node on 115 byte sequences (truncated and overlong forms, surrogates, bytes above F4).
+Every source file, every output of git and every configuration file a pack reads goes through it
+(`read_source`, `RepoView::read_text`), so columns and hashes agree with TypeScript on any file.
+
+Lines are `xpl_core::split_lines` (splits on `\n` or `\r\n`; a lone `\r` stays in its line). Columns count
+UTF-16 code units of that line. The BOM is part of line 1, as in TypeScript.
+
+File system paths are `&str`, and a failed file operation carries the message Node gives
+(`node_fs_error`: `ENOENT: no such file or directory, open '/x/a.ts'`). `node_join` is `path.join` and
+`posix_normalize` is `path.posix.normalize`; both were compared with Node on recorded inputs.
+
+### 17. Discovery runs git as TypeScript does, and a signal stops it
+
+- `run_git(cwd, args, &GitOptions)` runs the `git` on the PATH with the same arguments TypeScript passes,
+  and gives `None` when git fails, is missing, or writes more than TypeScript's `maxBuffer`. `GitOptions`
+  has TypeScript's `args` and `env`. No git library: the output of the real command is the contract.
+- Discovery sorts as TypeScript does: `util::cmp` for the files, `locale_compare` where TypeScript calls
+  `localeCompare`. The fallback to a directory walk when `git ls-files` fails is silent, as in TypeScript
+  (review note A9).
+- `AbortSignal` (`src/abort.rs`) is a shared flag with JavaScript's error message. The work checks it where
+  TypeScript calls `throwIfAborted()`. One difference: a git command that is running when the signal fires
+  runs to its end, and the check after it stops the work. TypeScript kills the command.
+- There are no file-system mocks. A test makes a real directory or a real git repository
+  (`common::make_repo`).
+
+Compared with TypeScript: the files, languages, exclusion reports, hashes and commit ids of the seven
+fixtures and of this repository at a pinned commit, by walk (964 files) and through git (992 files, and
+the 120 files of the `packages/indexer` subtree). The repository's HEAD moves, so `regenerate.sh` pins the
+commit (`XPL_GOLDEN_COMMIT`), `cases.json` records it, and the test checks that commit out of git into a
+temporary directory.
+
+### 18. The extraction cache shares the directory with TypeScript and no entry
+
+Both implementations use `.explainer/cache/extraction-v1/` and the same entry file: `{input, payload,
+checksum}`, named by the SHA-256 of `input`, taken only when the stored `input` is exactly the one asked
+for. The `input` differs, so neither can ask for the other's entry:
+
+|                | TypeScript                       | Rust                                    |
+| -------------- | -------------------------------- | --------------------------------------- |
+| `format`       | `xpl-extraction@1`               | `xpl-extraction-rust@1`                 |
+| `revision`     | its own counter                  | its own counter (`EXTRACTION_REVISION`) |
+| what parsed it | SHA-256 of the two `.wasm` files | name and version of the two crates      |
+
+Each sees the other's files as entries it did not ask for and leaves them alone. A user can switch
+between the two builds in one checkout and both caches stay warm. The reason for the wall: the facts are
+equal only once every pack is proven equal, and a cache that hides a difference would be the worst place
+to find one. `tests/extraction_cache.rs` plants an entry TypeScript wrote for the same file and checks
+that Rust does not read it, extracts afresh, and leaves the file byte for byte.
+
+Bump `EXTRACTION_REVISION` in `src/extraction_cache.rs` when a ported pack's facts change. The crate
+versions in the key (`wasm_files::grammar_crate`, `RUNTIME_CRATE`) are checked against `Cargo.lock` by
+`tests/base.rs`.
+
+Rust is stricter in one place: a stored payload must deserialize into the type asked for, else it is a
+miss. TypeScript takes any JSON (review note A11).
+
+### 19. A deep tree is an error for the file, not a crash
+
+20,000 nested brackets parse into a tree 20,000 levels deep. TypeScript's recursive walks overflow the
+JavaScript stack on it; the build catches the `RangeError`, the file loses its symbols and the build goes
+on. Measured on Node 22, the depth at which that happens: java about 1,500, the Rust tags query 3,050,
+typescript 3,800, python and go 9,500; json, yaml, toml, ruby and php take 20,000.
+
+In Rust:
+
+- Nothing in the base recurses over a tree. `SyntaxTree::max_depth`, `descendants_of_type`,
+  `find_syntax_errors` and dropping a tree are loops.
+- `parse_file` measures the tree and fails one deeper than the pack's `max_tree_depth()` with the message
+  TypeScript reports, `Maximum call stack size exceeded`. The default is `parse::MAX_TREE_DEPTH`, 4,000.
+  A pack that bounds its own depth or walks with a loop returns `None` (the config formats).
+- A recursive walk of 4,000 levels needs more stack than a default thread has. Whoever runs packs (the
+  build, the CLI) does it on a thread of `parse::PACK_STACK_BYTES` (256 MiB, 64 KiB per level). A pack test
+  that goes deep uses `common::on_big_stack`.
+- Code that parses for itself (a tags provider) calls `parse::check_tree_depth` before a recursive walk.
+
+The limit is not TypeScript's: its own depends on the pack, the Node version and the stack size flag. A
+file between the two limits has symbols in one implementation and a warning in the other. No real source
+file is near either.
+
+### 20. The `tool` string and the versions say what TypeScript says
+
+An index names what made it (`tool`, the versions of providers). The Rust indexer writes the strings
+TypeScript writes, so an index does not differ by who built it: `wasm_files::INDEXER_VERSION`,
+`package_version("web-tree-sitter")`, `grammar_wasm(id)` and `RUNTIME_WASM` repeat
+`packages/indexer/package.json` (the npm package, its version, the `.wasm` file name). A test compares
+them with what TypeScript reads from `package.json`. `grammar_crate(id)` and `RUNTIME_CRATE` name the
+Rust crates and are used only in the extraction cache key (Decision 18).
+
+`resolvePackageWasm`, `setWasmDir`, `getWasmDir`, `resolveWasmFile`, `initParser` and `loadedWasmMatches`
+have no port: the grammars are linked into the binary, so there is no file to find or to check.
