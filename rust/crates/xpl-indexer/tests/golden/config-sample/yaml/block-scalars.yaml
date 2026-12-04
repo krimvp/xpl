@@ -1,0 +1,17 @@
+literal: |
+  line one
+  key: not a key
+folded: >-
+  folded text
+  more: text
+
+  # not a comment
+kept: |+
+  trailing
+
+indented: |2
+    two extra
+after_block: 1
+last: |
+  ends the file
+  # with a comment line

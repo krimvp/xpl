@@ -1,0 +1,5 @@
+name = "outside"
+[package.metadata]
+name = "meta"
+[package]
+name = "three"

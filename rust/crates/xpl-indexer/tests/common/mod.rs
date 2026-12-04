@@ -2032,3 +2032,425 @@ pub mod scip {
         }
     }
 }
+
+// ─── port/icfg: the config packs and the tags providers against TypeScript ──────────────────────
+//
+// `tests/golden/config-facts.mts` and `provider-facts.mts` write what TypeScript gives for the files below a
+// directory; the two functions here run the Rust code on the same files and compare, file by file.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+use serde_json::json;
+use xpl_indexer::providers::IndexProvider;
+use xpl_indexer::syntax_errors::{find_syntax_errors, significant_syntax_errors};
+
+/// What a comparison with a golden file covered.
+#[derive(Debug, Default)]
+pub struct Compared {
+    /// Files compared.
+    pub files: usize,
+    /// Of them, files that gave what TypeScript gave.
+    pub equal: usize,
+    /// Files left out: not there, or not the bytes the golden file was made from.
+    pub changed: usize,
+    /// One line per file or project that differs.
+    pub differences: Vec<String>,
+}
+
+/// Where two JSON values first differ: the path, then the two values there, cut short.
+pub fn first_difference(expected: &Value, actual: &Value) -> Option<String> {
+    fn short(value: &Value) -> String {
+        let text = value.to_string();
+        match text.char_indices().nth(160) {
+            Some((cut, _)) => format!("{}…", &text[..cut]),
+            None => text,
+        }
+    }
+    fn walk(path: &str, expected: &Value, actual: &Value) -> Option<String> {
+        match (expected, actual) {
+            (Value::Array(a), Value::Array(b)) if a.len() == b.len() => a
+                .iter()
+                .zip(b)
+                .enumerate()
+                .find_map(|(i, (a, b))| walk(&format!("{path}/{i}"), a, b)),
+            (Value::Object(a), Value::Object(b))
+                if a.len() == b.len() && a.keys().all(|key| b.contains_key(key)) =>
+            {
+                a.iter()
+                    .find_map(|(key, a)| walk(&format!("{path}/{key}"), a, &b[key]))
+            }
+            _ if expected == actual => None,
+            _ => Some(format!(
+                "at {path}: TypeScript {} Rust {}",
+                short(expected),
+                short(actual)
+            )),
+        }
+    }
+    walk("", expected, actual)
+}
+
+/// Run the Rust pack of every file `golden` names (the output of `config-facts.mts` for `dir`) and compare:
+/// the pack, its facts or its error, and the lines of the syntax errors that count.
+pub fn compare_config_facts(dir: &Path, golden: &Value) -> Compared {
+    let pool = ParserPool::new();
+    let mut out = Compared::default();
+    for (path, row) in golden.as_object().expect("a golden object") {
+        let bytes = fs::read(dir.join(path)).unwrap_or_default();
+        if row["sha"] != short_sha(&bytes) {
+            out.changed += 1;
+            continue;
+        }
+        out.files += 1;
+        let text = read_utf8(&bytes);
+        let language = FileLanguage::parse(row["language"].as_str().unwrap_or_default())
+            .expect("a file language");
+        let parsed = parse_file(&pool, path, language, &text)
+            .unwrap_or_else(|error| panic!("{path}: {error}"))
+            .unwrap_or_else(|| panic!("{path}: no pack"));
+        let ctx = parsed.ctx();
+        let errors = significant_syntax_errors(
+            path,
+            &find_syntax_errors(ctx.tree.root_node(), Some(parsed.pack)),
+        );
+        let (key, result) = match parsed.pack.extract(&ctx) {
+            Ok(facts) => (
+                "facts",
+                serde_json::to_value(&facts).expect("facts as JSON"),
+            ),
+            Err(error) => ("error", json!(error.message)),
+        };
+        let actual = json!({
+            "language": language,
+            "pack": parsed.pack.id(),
+            "sha": row["sha"],
+            key: result,
+            "errorLines": errors.map(|errors| errors.lines),
+        });
+        let mut expected = row.clone();
+        if let Some(facts) = expected.get_mut("facts") {
+            *facts = ts_facts(facts.take());
+        }
+        match first_difference(&expected, &actual) {
+            None => out.equal += 1,
+            Some(difference) => out.differences.push(format!("{path} {difference}")),
+        }
+    }
+    out
+}
+
+/// Run the Rust tags providers on every project `golden` names (the output of `provider-facts.mts` for
+/// `dir`) and compare: the output or the error of each provider, and its warnings. The analysis reports are
+/// compared as text, because the order of their keys goes into the index.
+///
+/// Call it inside [`on_big_stack`]: the Rust provider walks a tree with recursion.
+pub fn compare_provider_facts(dir: &Path, golden: &Value) -> Compared {
+    use xpl_indexer::tags;
+    let providers = [
+        tags::rust::provider(),
+        tags::ruby::provider(),
+        tags::php::provider(),
+    ];
+    let mut out = Compared::default();
+    for (project, row) in golden.as_object().expect("a golden object") {
+        let root = dir.join(project);
+        let listed = row["files"].as_array().expect("the files of a project");
+        let mut sources: Vec<ProviderSource> = Vec::new();
+        for file in listed {
+            let path = file[0].as_str().expect("a path");
+            let bytes = fs::read(root.join(path)).unwrap_or_default();
+            if file[2] != short_sha(&bytes) {
+                break;
+            }
+            sources.push(ProviderSource {
+                path: path.to_string(),
+                language: FileLanguage::parse(file[1].as_str().unwrap_or_default())
+                    .expect("a file language"),
+                text: read_utf8(&bytes),
+            });
+        }
+        let of = |provider: &tags::TagsProvider| -> Vec<&ProviderSource> {
+            sources
+                .iter()
+                .filter(|source| provider.languages().contains(&source.language))
+                .collect()
+        };
+        if sources.len() != listed.len() {
+            out.changed += providers.iter().map(|p| of(p).len()).sum::<usize>();
+            continue;
+        }
+        let mut ran = serde_json::Map::new();
+        for provider in &providers {
+            let files = of(provider);
+            if files.is_empty() {
+                continue;
+            }
+            let warnings: RefCell<Vec<String>> = RefCell::new(Vec::new());
+            let input = InputData {
+                root: root.to_string_lossy().into_owned(),
+                languages: provider.languages().to_vec(),
+                files: Vec::new(),
+                sources: sources.clone(),
+                symbols: Vec::new(),
+            };
+            let result = input.run(|input| {
+                provider.analyze(&ProviderInput {
+                    warn: &|message| warnings.borrow_mut().push(message.to_string()),
+                    read_text: &|_| None,
+                    ..*input
+                })
+            });
+            let actual = match &result {
+                Ok(output) => json!({ "output": output, "warnings": warnings }),
+                Err(error) => json!({ "error": error.message, "warnings": warnings }),
+            };
+            let expected = &row["providers"][provider.id()];
+            let text = |value: &Value| value["output"]["analysis"].to_string();
+            let keys = |value: &Value| -> Vec<String> {
+                value["output"]["sourceHashes"]
+                    .as_object()
+                    .map(|hashes| hashes.keys().cloned().collect())
+                    .unwrap_or_default()
+            };
+            let difference = first_difference(expected, &actual)
+                .or_else(|| {
+                    (text(expected) != text(&actual)).then(|| "the analysis key order".to_string())
+                })
+                .or_else(|| {
+                    (keys(expected) != keys(&actual)).then(|| "the sourceHashes order".to_string())
+                });
+            out.files += files.len();
+            match difference {
+                None => out.equal += files.len(),
+                Some(difference) => {
+                    // the files whose own facts are equal all the same
+                    let own = |value: &Value, path: &str| -> Value {
+                        let facts = |list: &str| -> Vec<Value> {
+                            value["output"][list]
+                                .as_array()
+                                .map(|items| {
+                                    items
+                                        .iter()
+                                        .filter(|item| item["file"] == path)
+                                        .cloned()
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        };
+                        json!([
+                            facts("declarations"),
+                            facts("relationships"),
+                            value["output"]["sourceHashes"][path]
+                        ])
+                    };
+                    let unequal: Vec<&str> = files
+                        .iter()
+                        .map(|source| source.path.as_str())
+                        .filter(|path| result.is_err() || own(expected, path) != own(&actual, path))
+                        .collect();
+                    out.equal += files.len() - unequal.len();
+                    out.differences.push(format!(
+                        "{project} {} {difference}; files that differ: {unequal:?}",
+                        provider.id()
+                    ));
+                }
+            }
+            ran.insert(provider.id().to_string(), Value::Null);
+        }
+        let expected_ids: Vec<&String> = row["providers"]
+            .as_object()
+            .map(|providers| providers.keys().collect())
+            .unwrap_or_default();
+        if expected_ids != ran.keys().collect::<Vec<_>>() {
+            out.differences.push(format!(
+                "{project}: TypeScript ran {expected_ids:?}, Rust ran {:?}",
+                ran.keys().collect::<Vec<_>>()
+            ));
+        }
+    }
+    out
+}
+
+/// What [`index_tags`] gives: the part of an index the tags providers fill, the warnings, and what the
+/// extraction cache did.
+pub struct TagsIndex {
+    pub index: xpl_core::SymbolIndex,
+    pub warnings: Vec<String>,
+    pub extraction: xpl_indexer::extraction_cache::ExtractionReport,
+}
+
+/// `compareRefs` of `build.ts`: the order `buildIndex` leaves the references in.
+fn compare_refs(a: &xpl_core::Reference, b: &xpl_core::Reference) -> std::cmp::Ordering {
+    let file = |id: &str| id.split('#').next().unwrap_or_default().to_string();
+    let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+    units(&file(&a.from))
+        .cmp(&units(&file(&b.from)))
+        .then(a.site.start_line.cmp(&b.site.start_line))
+        .then(
+            a.site
+                .start_col
+                .unwrap_or(0)
+                .cmp(&b.site.start_col.unwrap_or(0)),
+        )
+        .then(a.site.end_line.cmp(&b.site.end_line))
+        .then(
+            a.site
+                .end_col
+                .unwrap_or(0)
+                .cmp(&b.site.end_col.unwrap_or(0)),
+        )
+        .then(units(a.kind.as_str()).cmp(&units(b.kind.as_str())))
+        .then(units(&a.from).cmp(&units(&b.from)))
+        .then(units(&a.to).cmp(&units(&b.to)))
+}
+
+/// What `buildIndex({ root, precise: "off" })` does with the tags providers, for the tests ported from
+/// `rust-tags`, `ruby-tags` and `php-tags.test.ts`: the files of `root` as discovery gives them; then each
+/// provider (rust, ruby, php) with the languages that are present, `normalize_provider`, `merge_provider`,
+/// and a warning in the build's words when a provider fails; at the end the references in the build's order.
+///
+/// It is not `build_index`: no `TreeSitterProvider` runs (so no "files" report in `analysis`, and nothing for
+/// a `Cargo.toml`), and `commit`, `tool` and `languages` stay empty. `cache` is false for a fixture: the
+/// extraction cache writes below `root`.
+pub fn index_tags(root: &str, cache: bool) -> TagsIndex {
+    use xpl_indexer::extraction_cache::ExtractionCache;
+    use xpl_indexer::providers::{merge_provider, normalize_provider, MergedFacts, PreviousFacts};
+    use xpl_indexer::tags;
+    let root = root.to_string();
+    // the providers walk a tree with recursion
+    on_big_stack(move || {
+        let options = DiscoverOptions {
+            git: Some(detect_git(&root, None)),
+            ..DiscoverOptions::default()
+        };
+        let discovery = discover_files(&root, &options).expect("discovery");
+        let sources: Vec<ProviderSource> = discovery
+            .files
+            .iter()
+            .filter_map(|file| {
+                Some(ProviderSource {
+                    path: file.path.clone(),
+                    language: file.language,
+                    text: read_source(file).ok()?,
+                })
+            })
+            .collect();
+        let files: Vec<IndexedFile> = sources
+            .iter()
+            .map(|source| {
+                let lines = xpl_core::split_lines(&source.text);
+                IndexedFile {
+                    path: source.path.clone(),
+                    language: source.language,
+                    hash: FileHasher::new(&lines).hash_file(),
+                    lines: lines.len() as i64,
+                }
+            })
+            .collect();
+        let cache = ExtractionCache::new(&root, cache);
+        let warnings: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let read_text = |path: &str| {
+            sources
+                .iter()
+                .find(|source| source.path == path)
+                .map(|source| source.text.clone())
+        };
+        let mut facts = MergedFacts {
+            entries: Vec::new(),
+            refs: Vec::new(),
+            providers: Vec::new(),
+        };
+        let mut analysis = Vec::new();
+        for provider in [
+            tags::rust::provider(),
+            tags::ruby::provider(),
+            tags::php::provider(),
+        ] {
+            let languages: Vec<FileLanguage> = provider
+                .languages()
+                .iter()
+                .copied()
+                .filter(|language| files.iter().any(|file| file.language == *language))
+                .collect();
+            if languages.is_empty() {
+                continue;
+            }
+            let symbols: Vec<IndexedSymbol> = facts
+                .entries
+                .iter()
+                .map(|entry| IndexedSymbol {
+                    range: entry.span.into(),
+                    ..entry.symbol.clone()
+                })
+                .collect();
+            let lookup = SymbolLookup::new(&facts.entries);
+            let input = ProviderInput {
+                signal: None,
+                on_progress: None,
+                extraction_cache: Some(&cache),
+                root: &root,
+                languages: &languages,
+                files: &files,
+                lookup: &lookup,
+                warn: &|message| warnings.borrow_mut().push(message.to_string()),
+                classify: None,
+                sources: &sources,
+                symbols: &symbols,
+                read_text: &read_text,
+            };
+            let normalized = provider
+                .analyze(&input)
+                .and_then(|output| normalize_provider(&input, &output));
+            match normalized {
+                Ok(normalized) => {
+                    let previous = PreviousFacts {
+                        entries: &facts.entries,
+                        refs: &facts.refs,
+                        providers: &facts.providers,
+                    };
+                    let merged = merge_provider(&previous, &normalized, &HashSet::new());
+                    facts = merged;
+                    analysis.extend(normalized.analysis);
+                }
+                Err(error) => warnings.borrow_mut().push(format!(
+                    "syntax provider \"{}\" failed ({}); previous checked facts remain",
+                    provider.id(),
+                    error.message
+                )),
+            }
+        }
+        facts.refs.sort_by(compare_refs);
+        TagsIndex {
+            index: xpl_core::SymbolIndex {
+                schema: xpl_core::INDEX_SCHEMA.to_string(),
+                root: Some(root.clone()),
+                files,
+                symbols: facts
+                    .entries
+                    .into_iter()
+                    .map(|entry| entry.symbol)
+                    .collect(),
+                refs: facts.refs,
+                providers: Some(facts.providers),
+                analysis: Some(analysis),
+                ..xpl_core::SymbolIndex::default()
+            },
+            warnings: warnings.into_inner(),
+            extraction: cache.report(),
+        }
+    })
+}
+
+/// `indexFiles` of `helpers.ts`, as far as [`index_tags`] goes: write `files` to a fresh directory and index
+/// it.
+pub fn index_tags_files(files: &[(&str, &str)]) -> (TagsIndex, TempDir) {
+    let dir = make_dir(files);
+    let indexed = index_tags(dir.path(), true);
+    (indexed, dir)
+}
+
+/// `items.map(row)` as JSON, to compare with the literal of a TypeScript test.
+pub fn rows<T>(items: &[T], row: impl Fn(&T) -> Value) -> Value {
+    Value::Array(items.iter().map(row).collect())
+}

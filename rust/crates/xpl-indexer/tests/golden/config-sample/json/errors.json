@@ -1,0 +1,10 @@
+{
+  "ok": 1,
+  "unterminated: 2,
+  "missing-colon" 3,
+  "bad-value": tru,
+  "nested": { "a": [1, 2, { "b": } ], "c": 4 },
+  "unquoted": yes,
+  key: 5,
+  'single': 6,
+  "after": { "x": 1 }
