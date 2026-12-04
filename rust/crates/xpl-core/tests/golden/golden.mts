@@ -5079,3 +5079,369 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
     ...graphAnswers(explainer, index, m, views, name === "xpl" ? 60 : 40),
   });
 }
+
+// ─── Added with focus.rs, prune.rs, related_files.rs and source_files.rs ────────────────────────
+//
+// focus.cases.json   code focus, merging, reverse lookup, related files, source files and pruning on small worlds:
+//                    the worlds of graph.cases.json, a world with resources and stored edges of the four related
+//                    kinds, a change, the explainers validation rejects; and the synthetic repository of
+//                    prune.test.ts with what `pruneIndex` keeps of it
+// <name>.focus.json  the same on the real indexes and the committed explainers
+
+/**
+ * A focus range with the keys of its range in the order of the indexer (`startLine, startCol, endLine, endCol`):
+ * TypeScript copies the order of the range it read, the Rust range is a struct.
+ */
+function canonRange(range: any): unknown {
+  if (typeof range !== "object" || range === null) return range;
+  const { startLine, startCol, endLine, endCol, ...rest } = range;
+  return { startLine, ...(startCol === undefined ? {} : { startCol }), endLine, ...(endCol === undefined ? {} : { endCol }), ...rest };
+}
+const canonFocus = (ranges: any[]): unknown[] => ranges.map((r) => ({ ...r, range: canonRange(r.range) }));
+const canonMerged = (files: any[]): unknown[] =>
+  files.map((f) => ({ ...f, ranges: f.ranges.map((m: any) => ({ ...m, sources: canonFocus(m.sources) })) }));
+
+/** `safe(make)` carried: the value or what was thrown. */
+const carried = (make: () => unknown): unknown => carry(safe(make));
+
+/** The points of code a reverse index is asked about: the ends and the middle of every range, and line 1 of each file. */
+function focusPoints(ranges: any[], files: string[], max: number): [string, number][] {
+  const points = new Map<string, [string, number]>();
+  const add = (file: unknown, line: unknown) => {
+    if (typeof file === "string" && Number.isInteger(line)) points.set(`${file}\0${line}`, [file, line as number]);
+  };
+  for (const r of ranges) {
+    add(r.file, r.range?.startLine);
+    add(r.file, r.range?.endLine);
+    add(r.file, Math.floor((r.range?.startLine + r.range?.endLine) / 2));
+  }
+  for (const file of files) add(file, 1);
+  return sample([...points.values()], max);
+}
+
+/** What focus.ts, related-files.ts and source-files.ts answer about one explainer over one index. */
+function focusAnswers(explainer: any, im: any, max: number): Record<string, unknown> {
+  const m = new core.ExplainerModel(explainer, im);
+  const files: string[] = im.index.files.map((f: any) => f.path);
+  const derivedEdges = new Map<string, any>();
+  const views = m.views.map((view: any) => {
+    const derived = view.type === "graph" ? safe(() => core.deriveGraph(view, m)) : undefined;
+    if (derived?.throws !== undefined) return { id: view.id, graph: derived };
+    const options = derived ? { derivedEdges: core.derivedEdgeMap(derived) } : {};
+    if (derived) derivedEdges.set(view.id, options);
+    const candidates = safe(() => core.viewCandidates(view, m, derived));
+    if (candidates.throws !== undefined) return { id: view.id, candidates };
+    const all = safe(() => core.codeFocus(candidates, m, options));
+    const reverse = safe(() => core.buildReverseIndex(candidates, m, options));
+    const points = all.throws === undefined ? focusPoints(all, sample(files, 10), max) : [];
+    return {
+      id: view.id,
+      candidates: carry(candidates),
+      focus: candidates.map((id: string) => [id, carried(() => canonFocus(core.codeFocus([id], m, options)))]),
+      all: carried(() => canonFocus(all)),
+      merged: carried(() => canonMerged(core.mergeFocusByFile(all))),
+      points,
+      lookups: reverse.throws !== undefined ? reverse : carry(points.map(([file, line]) => reverse.lookup(file, line))),
+      related: carried(() => core.relatedFiles(candidates, m)),
+    };
+  });
+  const dirs = [...new Set(files.flatMap((path) => path.split("/").slice(0, -1).map((_, i, parts) => `dir:${parts.slice(0, i + 1).join("/")}`)))].sort();
+  const stored = (list: unknown): string[] => (Array.isArray(list) ? list : []).map((e: any) => e?.id).filter((id: unknown) => typeof id === "string");
+  const drawn: string[] = [];
+  for (const options of derivedEdges.values()) drawn.push(...[...options.derivedEdges.keys()].filter((id: string) => id.startsWith("edge:") && id.split(":").length > 3));
+  const ids: string[] = [
+    ...new Set([
+      "repo",
+      ...sample(dirs, max / 4),
+      ...sample(files.map((f) => `file:${f}`), max / 2),
+      ...sample(im.index.symbols.map((s: any) => `sym:${s.id}`), max / 2),
+      ...stored(explainer.nodes),
+      ...stored(explainer.edges),
+      ...stored(explainer.concepts),
+      ...sample(drawn, max / 2),
+      ...UNKNOWN_ELEMENTS,
+    ]),
+  ];
+  const elements = ids.map((id) => [id, carried(() => canonFocus(core.codeFocus([id], m))), carried(() => core.relatedFiles([id], m))]);
+  const tours = m.tours.flatMap((tour: any) =>
+    (Array.isArray(tour.steps) ? tour.steps : []).map((step: any) => {
+      const focus = Array.isArray(step?.focus) ? step.focus : [];
+      return [
+        tour.id,
+        step?.id ?? null,
+        carried(() => canonFocus(core.codeFocus(focus, m, derivedEdges.get(step.view) ?? {}))),
+        carried(() => core.relatedFiles(focus, m)),
+      ];
+    }),
+  );
+  const everything = safe(() => core.codeFocus(ids, m));
+  const extra = everything.throws === undefined ? everything.filter((r: any) => r.role === "config" || r.role === "test") : [];
+  const referenced = safe(() => core.referencedFiles(explainer, im));
+  const lean = safe(() => core.referencedFiles(explainer, im, { stubs: false }));
+  const refAt = new Map<unknown, number>(im.index.refs.map((ref: unknown, i: number) => [ref, i]));
+  const fileSets: [string, string[]][] = [
+    ["none", []],
+    ["first file", files.slice(0, 1)],
+    ["all", files],
+    ...(referenced.throws === undefined ? ([["referenced", referenced], ["half", referenced.filter((_: string, i: number) => i % 2 === 0)]] as [string, string[]][]) : []),
+    ...(lean.throws === undefined ? ([["referenced without stubs", lean]] as [string, string[]][]) : []),
+  ];
+  const prunes: unknown[] = [];
+  for (const [name, set] of fileSets)
+    for (const [label, opts] of [
+      ["files only", {}],
+      ["explainer", { explainer }],
+      ...(name === "referenced" ? [["explainer, both ends: none", { explainer, bothEnds: [] }], ["explainer, both ends: read and type-ref", { explainer, bothEnds: ["read", "type-ref"] }]] : []),
+    ] as [string, Record<string, unknown>][])
+      prunes.push([
+        name,
+        label,
+        safe(() => {
+          const result = core.pruneIndex(im, { files: [...set, "nope.ts"], ...opts });
+          return {
+            pruned: result.pruned,
+            symbols: result.symbols,
+            refs: result.refs,
+            mark: result.index.pruned ?? null,
+            kept: digest([result.index.symbols.map((s: any) => s.id), result.index.refs.map((ref: unknown) => refAt.get(ref))]),
+            text: digest(result.index),
+          };
+        }),
+      ]);
+  return {
+    views,
+    elements,
+    tours,
+    extra: [
+      carried(() => canonFocus(extra)),
+      carried(() => core.relatedFiles([], m, extra)),
+      carried(() => core.relatedFiles(ids.slice(0, 5), m, extra)),
+    ],
+    referenced: [carry(referenced), carry(lean)],
+    base: [carried(() => core.baseSourceFiles(explainer, im)), carried(() => canonFocus(core.collectAnchors(explainer).flatMap((site: any) => core.baseAnchorFocus([site.anchor], site.elementId))))],
+    prune: prunes,
+  };
+}
+
+/** The job runner with resources, stored edges of the four related kinds, config and test anchors, and a change. */
+function relatedWorld(): { index: any; explainer: any; texts: Record<string, string> } {
+  const { jobrunner, emptyExplainer, graphView, group, edge, concept } = helpers;
+  const w = jobrunner();
+  const site = (line: number, end = line) => ({ startLine: line, startCol: 3, endLine: end, endCol: 40 });
+  // the keys of a resource in the order the indexer writes them
+  const index = {
+    ...w.index,
+    resources: [
+      { from: "src/runner.ts#Runner.start", files: ["config/default.yaml"], kind: "loads", site: site(22), resolution: "static", pattern: "config/*.yaml" },
+      { from: "src/runner.ts#", files: ["config/default.yaml", "nope.yaml"], kind: "configures", site: site(1), resolution: "inferred" },
+      { from: "src/worker.ts#Worker.run", files: ["nope.json"], kind: "discovers", site: site(6), resolution: "static" },
+      { from: "nowhere.ts#x", files: ["config/default.yaml"], kind: "loads", site: site(2), resolution: "static" },
+      { from: "src/queue.ts#Queue.pop", files: ["test/retry.test.ts", "src/metrics.ts"], kind: "overrides", site: site(6, 7), resolution: "inferred", pattern: "" },
+      { from: "src/metrics.ts#", files: ["src/util/sleep.ts"], kind: "discovers", site: site(1), resolution: "static" },
+    ],
+  };
+  indexerSites(index);
+  const world = { ...w, index, model: new core.IndexModel(index) };
+  const a = (input: Record<string, unknown>) => helpers.anchor(w, input);
+  const call = a({ file: "src/runner.ts", symbol: "Runner.start", span: { from: 2, to: 2 }, role: "call-site" });
+  const config = a({ file: "config/default.yaml", symbol: "retry", role: "config" });
+  const test = a({ file: "test/retry.test.ts", span: { from: 3, to: 9 }, role: "test" });
+  const missing = { ...call, resolved: { commit: "c0", range: { startLine: 3, endLine: 4 }, status: "missing" } };
+  const never = { file: "src/worker.ts", span: { from: 4, to: 6 }, role: "usage", hash: "sha256:x" };
+  const base = { file: "src/queue.ts", at: "base", span: { from: 0, to: 2 }, role: "definition", hash: "sha256:x", resolved: { commit: "c0", range: { startLine: 1, endLine: 3 }, status: "ok" } };
+  const baseOld = { ...base, file: "src/new.ts", resolved: { commit: "c0", range: { startLine: 5, endLine: 9 }, status: "drifted" } };
+  const baseMissing = { ...base, file: "notes.txt", resolved: { commit: "c0", range: { startLine: 5, endLine: 9 }, status: "missing" } };
+  const nodes = [
+    group("grp:core", ["file:src/runner.ts", "file:src/queue.ts"]),
+    group("grp:outer", ["grp:core", "dir:src/util"]),
+    group("grp:loop-a", ["grp:loop-b", "file:src/metrics.ts"]),
+    group("grp:loop-b", ["grp:loop-a"]),
+    { id: "file:src/worker.ts", kind: "file", parent: "dir:src", label: "Worker", anchors: [config, base], provenance: { origin: "llm" } },
+  ];
+  const edges = [
+    edge("edge:loads-config", "sym:src/runner.ts#Runner.start", "file:config/default.yaml", [call, missing, never, base], { kind: "loads", label: "reads the config", summary: "Reads it at start." }),
+    edge("edge:discovers", "dir:src", "dir:src/util", [], { kind: "discovers", label: undefined, provenance: { origin: "user" } }),
+    edge("edge:configures", "file:config/default.yaml", "grp:core", [config], { kind: "configures", summary: "" }),
+    edge("edge:overridden", "file:test/retry.test.ts", "sym:src/queue.ts#Queue.requeue", [test], { kind: "overrides" }),
+    edge("edge:overrides-config", "sym:config/default.yaml#retry", "file:src/runner.ts", [], { kind: "overrides", label: "tunes" }),
+    edge("edge:group", "grp:outer", "grp:loop-a", [], { kind: "loads", label: "loops" }),
+    edge("edge:repo", "repo", "file:src/metrics.ts", [], { kind: "discovers" }),
+    edge("edge:calls", "file:src/runner.ts", "file:src/queue.ts", [], { kind: "calls" }),
+  ];
+  const concepts = [
+    concept("concept:retry", [config, test], { related: ["edge:loads-config", "file:src/worker.ts", 5, "grp:core"] }),
+    concept("concept:loose", [never, missing, base], { related: "edge:discovers" }),
+  ];
+  const views = [
+    graphView("view:core", ["grp:core", "file:src/worker.ts", "file:config/default.yaml"], { stubs: { mode: "all" } }),
+    graphView("view:code", ["sym:src/runner.ts#Runner.start", "sym:src/queue.ts#Queue.requeue", "file:test/retry.test.ts"], { edgeKinds: [...core.EDGE_KINDS] }),
+    graphView("view:dirs", ["dir:src", "dir:config", "dir:test"], { excludeFiles: ["test/**"] }),
+    helpers.sequenceView("view:seq", ["sym:src/runner.ts#Runner.start", "file:config/default.yaml"], [
+      { id: "s:1", from: "sym:src/runner.ts#Runner.start", to: "file:config/default.yaml", label: "load", kind: "call", anchors: [call, config, baseOld] },
+    ]),
+  ];
+  const tours = [
+    {
+      id: "tour:t",
+      title: "T",
+      steps: [
+        { id: "t1", view: "view:core", focus: ["edge:loads-config", "concept:retry"], editor: { primary: "src/metrics.ts" } },
+        { id: "t2", view: "view:code", focus: ["edge:calls:sym:src/runner.ts#Runner.start->sym:src/queue.ts#Queue.requeue"], code: [baseMissing] },
+        { id: "t3", view: "view:nope", focus: ["file:src/util/sleep.ts", "edge:calls:file:src/runner.ts->file:src/queue.ts"], editor: { primary: "nope.ts" } },
+        { id: "t4", view: "view:seq", focus: "s:1" },
+      ],
+    },
+  ];
+  const change = {
+    base: "c0",
+    head: "c1",
+    files: [
+      { path: "src/queue.ts", status: "modified", hunks: [] },
+      { path: "src/new.ts", oldPath: "src/old.ts", status: "renamed", hunks: [] },
+      { path: "src/gone.ts", status: "deleted", hunks: [] },
+      { path: "big.min.js", status: "deleted", hunks: [], excluded: "oversized" },
+      { path: "src/runner.ts", status: "added", hunks: [] },
+      { path: "notes.txt", status: "modified", hunks: [] },
+      { path: "src/old-only.ts", oldPath: "src/new.ts", status: "renamed", hunks: [] },
+      5,
+      null,
+    ],
+  };
+  return { index, explainer: emptyExplainer({ nodes, edges, concepts, views, tours, change }), texts: world.texts };
+}
+
+/** One explainer of `relatedWorld` per junk value, each with one stored edge of a related kind and one selection. */
+function looseRelated(): [string, Record<string, unknown>, string[]][] {
+  const ok = { kind: "loads", from: "file:src/runner.ts", to: "file:config/default.yaml", label: "l", anchors: [], provenance: { origin: "llm" } };
+  const cases: [string, Record<string, unknown>, string[]][] = [];
+  const add = (what: string, over: Record<string, unknown>, selected = ["file:src/runner.ts"]) =>
+    cases.push([what, { id: "edge:x", ...ok, ...over }, selected]);
+  for (const end of [5, null, undefined, [], ["file:src/runner.ts"], {}, "", "nope", "grp:nope", "repo", "dir:src"]) {
+    add(`from ${JSON.stringify(end)}`, { from: end }, ["file:config/default.yaml"]);
+    add(`to ${JSON.stringify(end)}`, { to: end });
+    add(`to ${JSON.stringify(end)}, named`, { to: end }, ["edge:x"]);
+  }
+  for (const anchors of [5, "x", null, undefined, {}, [null], [5], ["x"], [{ file: 5, role: "usage" }], [{ file: "src/runner.ts", resolved: null }], [{ file: "src/runner.ts", resolved: "x" }], [{ file: "src/runner.ts", resolved: { status: "ok" } }], [{ file: "src/runner.ts", resolved: { status: "ok", range: null } }], [{ file: "src/runner.ts", resolved: { status: "ok", range: { startLine: "3" } } }], [{ file: "src/runner.ts", resolved: { status: "ok", range: { startLine: 2.5 } } }], [{ file: "src/runner.ts", resolved: { status: "ok", range: {} } }], [{ file: "src/runner.ts", at: "base" }], [{ file: "src/runner.ts", resolved: { status: "missing" } }], [{ file: "src/runner.ts", resolved: false }]])
+    add(`anchors ${JSON.stringify(anchors)}`, { anchors });
+  for (const provenance of [undefined, null, 5, "llm", {}, { origin: "llm" }, { origin: "user" }])
+    add(`provenance ${JSON.stringify(provenance)}`, { provenance });
+  for (const label of [undefined, null, 5, "", {}, ["a"], true]) add(`label ${JSON.stringify(label)}`, { label });
+  for (const summary of [undefined, null, 5, "", "s", {}, true, 0]) add(`summary ${JSON.stringify(summary)}`, { summary });
+  for (const kind of ["overrides", "configures", "discovers", "calls", 5, null])
+    for (const [what, selected] of [["from", ["file:src/runner.ts"]], ["to", ["file:config/default.yaml"]], ["named", ["edge:x"]]] as [string, string[]][])
+      add(`kind ${JSON.stringify(kind)}, selected ${what}`, { kind }, selected);
+  for (const id of [5, null, "", ["a"], "file:src/runner.ts"]) add(`id ${JSON.stringify(id)}`, { id }, ["", "file:config/default.yaml"]);
+  add("overridden, label of a looping group", { kind: "overrides", from: "grp:loop-a" }, ["file:config/default.yaml"]);
+  add("a concept relates it", { kind: "loads" }, ["concept:r"]);
+  return cases;
+}
+
+/** The synthetic repository of prune.test.ts, and what `pruneIndex` keeps of it. */
+async function syntheticAnswers(): Promise<Record<string, unknown>> {
+  const { syntheticRepo } = await import(join(repo, "packages/core/test/prune-repo.ts"));
+  const make = (seed: number) => syntheticRepo({ seed, packages: 6, filesPerPackage: 8, bigFiles: 60 });
+  const { world, explainer, anchorFiles } = make(11);
+  const refAt = new Map<unknown, number>(world.index.refs.map((ref: unknown, i: number) => [ref, i]));
+  const big = world.model.filesUnder("packages/big/src");
+  const narrow = helpers.emptyExplainer({ views: [helpers.graphView("view:one", ["file:packages/p1/src/f1.ts"])] });
+  const runs: [string, string[], any][] = [
+    ["nothing embedded", [], explainer],
+    ["the files of the anchors", anchorFiles, explainer],
+    ["the first 50 files of the big directory and the anchors", [...anchorFiles, ...big.slice(0, 50)], explainer],
+    ["the same without the explainer", [...anchorFiles, ...big.slice(0, 50)], undefined],
+    ["a narrow explainer", ["packages/p1/src/f1.ts"], narrow],
+  ];
+  const shape = (index: any) => ({
+    files: digest(index.files.map((f: any) => [f.path, f.language, f.hash, f.lines])),
+    symbols: digest(index.symbols.map((s: any) => [s.id, s.kind, s.range.startLine, s.range.endLine, s.hash, s.parent ?? null])),
+    refs: digest(index.refs.map((r: any) => [r.from, r.to, r.kind, r.site.startLine, r.resolution])),
+    counts: [index.files.length, index.symbols.length, index.refs.length],
+  });
+  return {
+    index: shape(world.index),
+    other: shape(make(12).world.index),
+    explainer,
+    anchorFiles,
+    prune: runs.map(([what, files, ex]) => {
+      const result = core.pruneIndex(world.model, { files, ...(ex ? { explainer: ex } : {}) });
+      return [what, { pruned: result.pruned, symbols: result.symbols, refs: result.refs, kept: digest([result.index.symbols.map((s: any) => s.id), result.index.refs.map((ref: unknown) => refAt.get(ref))]) }];
+    }),
+  };
+}
+
+{
+  const graphCases = JSON.parse(readFileSync(join(out, "graph.cases.json"), "utf8"));
+  const worlds: unknown[] = [];
+  for (const world of graphCases.worlds) {
+    const im = new core.IndexModel(world.index);
+    worlds.push({ name: world.name, ...focusAnswers(world.explainer, im, 40) });
+  }
+  const related = relatedWorld();
+  const relatedModel = new core.IndexModel(related.index);
+  const loose: unknown[] = [];
+  const looseModel = new core.IndexModel(LOOSE_INDEX);
+  for (const [what, view, parts] of looseGraphs()) {
+    const explainer = shell({ ...parts, views: [view, ...(Array.isArray(parts.views) ? parts.views : [])] });
+    const m = new core.ExplainerModel(explainer, looseModel);
+    const candidates = safe(() => m.views.flatMap((v: any) => core.viewCandidates(v, m)));
+    loose.push([
+      what,
+      carry(candidates),
+      candidates.throws === undefined ? carried(() => canonFocus(core.codeFocus(candidates, m))) : null,
+      candidates.throws === undefined ? carried(() => core.relatedFiles(candidates, m)) : null,
+      carried(() => core.referencedFiles(explainer, looseModel)),
+      carried(() => {
+        const result = core.pruneIndex(looseModel, { files: ["src/a.ts"], explainer });
+        return [result.symbols, result.refs];
+      }),
+    ]);
+  }
+  const looseEdges = looseRelated().map(([what, edge, selected]) => {
+    const explainer = { ...related.explainer, edges: [edge], concepts: [helpers.concept("concept:r", [], { related: ["edge:x"] })] };
+    const m = new core.ExplainerModel(explainer, relatedModel);
+    return [what, edge, selected, carried(() => core.relatedFiles(selected, m))];
+  });
+  // a concept's `related` as TypeScript iterates it: a text is its characters, an entry that is no text is kept
+  const looseConcepts: unknown[] = [];
+  const relatedJunk = [null, 5, true, {}, "", "edge:x", "fe", [null], [5], [true], [[]], [{}], ["edge:x", 5], [5, "edge:x"], ["edge:x", null], [null, "edge:x"], [[], "edge:x"], [5, 5]];
+  for (const junk of relatedJunk)
+    for (const [label, edge, selected] of [
+      ["an edge from the selection", { from: "file:src/runner.ts" }, ["concept:r"]],
+      ["an edge with a number for an end", { from: 5 }, ["concept:r"]],
+      ["an edge with null for an end", { to: null }, ["concept:r"]],
+      ["an edge with a number for an id", { id: 5 }, ["concept:r", "concept:r"]],
+      ["an edge from a file of a group", { from: "file:src/runner.ts" }, ["concept:r", "grp:core"]],
+    ] as [string, Record<string, unknown>, string[]][]) {
+      const explainer = {
+        ...related.explainer,
+        edges: [{ id: "edge:x", kind: "loads", from: "file:src/runner.ts", to: "file:config/default.yaml", label: "l", anchors: [], provenance: { origin: "llm" }, ...edge }],
+        concepts: [helpers.concept("concept:r", [], { related: junk })],
+      };
+      const m = new core.ExplainerModel(explainer, relatedModel);
+      looseConcepts.push([`related ${JSON.stringify(junk)}, ${label}`, junk, explainer.edges[0], selected, carried(() => core.relatedFiles(selected, m))]);
+    }
+  write("focus.cases.json", {
+    related: [related],
+    worlds: [{ name: "related", ...focusAnswers(related.explainer, relatedModel, 40) }, ...worlds],
+    loose,
+    looseEdges,
+    looseConcepts,
+    synthetic: [await syntheticAnswers()],
+  });
+}
+
+for (const [name, , explainerPath] of SOURCE_ROOTS) {
+  if (explainerPath === undefined) continue;
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  const text = readFileSync(join(repo, explainerPath), "utf8");
+  const im = new core.IndexModel(JSON.parse(indexText));
+  write(`${name}.focus.json`, {
+    explainer: [explainerPath, core.hashText(text)],
+    ...focusAnswers(JSON.parse(text), im, name === "xpl" ? 120 : 60),
+  });
+}
