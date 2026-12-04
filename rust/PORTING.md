@@ -890,3 +890,25 @@ default features (no gzip), with `rustls` (ring) and `platform-verifier`. The re
   (`to_value()` is its JSON), and `answer_context_reason` says why a stored answer no longer fits its guide.
 - **Time and ids.** `iso_now()`, `iso_string(millis)` and `random_uuid()` give `Date.toISOString` and
   `crypto.randomUUID` text. The differential tests replace v4 UUIDs and today's times before they compare.
+
+### 32. The server is `std::net`; child processes start from the binary itself
+
+`server.rs`, `jobs.rs`, `claude_runner.rs`, `commands/service.rs` and `commands/view.rs` in the CLI.
+
+- **The HTTP server is `std::net` with a small HTTP/1.1 reader**, one thread per connection. It writes what
+  Node's `http` module writes: the handler's headers, then `Date`, `Connection: keep-alive` and
+  `Keep-Alive: timeout=5`; Node's raw `400 Bad Request` for a request it cannot parse; a lingering close after
+  `Connection: close`. `RequestUrl` parses a target as WHATWG `URL` does. The only new dependency is `sha1`,
+  for the `/api/explainer` ETag. `server::fetch` is the client `xpl service` uses to reach its own server.
+- **`start_view_server(ViewServerOptions)` returns a `ViewServer`** with `url`, `port` and `close()`. A command
+  hands it to `ctx.io.on_server` (tests reach the server through it, as `invoke`'s `onServer` does).
+- **Claude runs under the xpl binary itself**: `run_claude` starts `xpl --xpl-claude-launcher -- <claude args>`
+  in its own process group, which starts `claude` and reports its exit code on fd 3, as the Node launcher
+  does. So `claude` gets the same argv, env and group as under TypeScript, and no Node is needed. `main.rs`
+  checks for the flag before anything else. A program that links `xpl_cli` but is not the xpl binary (a test
+  binary) names it once with `claude_runner::set_launcher_program(path)`.
+- **`xpl service start` in the background** starts the binary again with `NODE_CHANNEL_FD=3` and waits for
+  the line `{"type":"xpl-service-ready"}` on that fd, the message Node's IPC channel carries in TypeScript.
+  The child removes the variable from its env, as Node does.
+- **Jobs are a raw `JsonMap` ledger** (`.explainer/service/jobs.json`), changed under `with_repository_lock`,
+  so a record keeps TypeScript's keys and order.

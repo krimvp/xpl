@@ -29,6 +29,11 @@ fn main() {
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
+    // --- clih: the Claude launcher of claude_runner.rs (TypeScript's `node -e <launcher>`) ---
+    if argv.first().map(String::as_str) == Some(xpl_cli::claude_runner::LAUNCHER_FLAG) {
+        std::process::exit(xpl_cli::claude_runner::launcher_main(&argv));
+    }
+    // --- end clih ---
     let code = run_on_big_stack(argv, Io::process()).unwrap_or(1);
     std::process::exit(code);
 }
