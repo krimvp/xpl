@@ -8,6 +8,8 @@
 #   <name>.expected.json     what @xpl/core answers about <name>.index.json (golden.mts)
 #   outside/<name>.*         the index, the texts and the health report of other repositories of this machine
 #                            (see below): git ignores the directory, and the tests skip what is not there
+#   live/<fixture>.*         live guides of three fixtures: the change (`.sh`) and the patch (`.patch.json`) are
+#                            written by hand, the rest is what the TypeScript made of them (see below)
 #
 # It needs a checkout with node_modules and a built CLI (`npm install && npm run build`). By default that is
 # the checkout this script is in; XPL_REPO names another one (a git worktree has no node_modules of its own).
@@ -64,6 +66,36 @@ if [ "${1:-}" != "--cases" ]; then
     index_copy "$work/outside/$name" "outside/$name"
   done
   export XPL_OUTSIDE_WORK="$work/outside"
+
+  # Live guides, for live.rs: a committed copy of three fixtures, each changed in its working tree by
+  # live/<fixture>.sh (edited, new, deleted and renamed files), then one cycle of `xpl live`, which indexes the
+  # tree, records the change and drafts the maps, and then live/<fixture>.patch.json applied to that guide:
+  # the design level and the tour an agent writes (skill/code-explainer/reference/live.md). golden.mts reads
+  # the copies from XPL_LIVE_WORK and keeps what the tests need in live/<fixture>.json.
+  insert() { # <file> <line> <text>: a new line before that line
+    awk -v at="$2" -v text="$3" 'NR == at { print text } { print }' "$1" >"$1.new" && mv "$1.new" "$1"
+  }
+  replace() { # <file> <line> <text>: other text on that line
+    awk -v at="$2" -v text="$3" 'NR == at { print text; next } { print }' "$1" >"$1.new" && mv "$1.new" "$1"
+  }
+  mkdir "$work/live"
+  for edit in "$here"/live/*.sh; do
+    name="$(basename "$edit" .sh)"
+    git -C "$repo" archive HEAD "fixtures/$name" | tar -x -C "$work/live" --strip-components=1
+    (
+      cd "$work/live/$name"
+      git init -q
+      git add -A
+      GIT_AUTHOR_DATE="2000-01-01T00:00:00Z" GIT_COMMITTER_DATE="2000-01-01T00:00:00Z" \
+        git -c user.name=golden -c user.email=golden@example.invalid -c commit.gpgsign=false \
+        commit -q -m golden
+      . "$edit"
+      node "$cli" live --once --precise off --json >"$work/live/$name.status.json"
+      cp .explainer/live.explainer.json "$work/live/$name.drafted.json"
+      node "$cli" apply live "$here/live/$name.patch.json" >/dev/null
+    )
+  done
+  export XPL_LIVE_WORK="$work/live"
 fi
 
 (cd "$repo" && XPL_REPO="$repo" npx tsx "$here/golden.mts" "$here")
