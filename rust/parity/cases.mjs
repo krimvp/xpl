@@ -5,6 +5,7 @@
  *   ok(...argv)    a command that the oracle must end with exit code 0
  *   no(...argv)    ... with exit code 1 (rejected or failed)
  *   bad(...argv)   ... with exit code 2 (usage error)
+ *   either(...argv) a command whose exit code the case does not name (a repository that moves on)
  *   { ...ok(...), stdin, env, cwd, capture }   the same with input, extra environment, another working
  *                  folder (relative to the sandbox), or a value kept for a later step as ${name}
  *   { ...ok(...), timing: /regex/ }   the part of stdout that matches is decided by timing in the oracle
@@ -25,6 +26,7 @@ import { commitAll, edit, git, write } from "./corpora.mjs";
 const ok = (...argv) => ({ argv, exit: 0 });
 const no = (...argv) => ({ argv, exit: 1 });
 const bad = (...argv) => ({ argv, exit: 2 });
+const either = (...argv) => ({ argv }); // for a repository that moves: no exit code is named
 const json = (step) => ({ ...step, argv: [...step.argv, "--json"] });
 
 const serve = (argv, during, stop) => ({ serve: argv, during, stop });
@@ -2043,21 +2045,22 @@ for (const [corpus, names] of Object.entries(REAL))
     ok("live", "--once", "--precise", "off"),
   ]);
 
-// xpl explains itself: its own committed guide, bound to the code by a test.
+// xpl explains itself: its own committed guide. The repository moves on while the port is written, and
+// whether the guide is ready at its HEAD is not the harness's business: these steps name no exit code.
 add("real/xpl-own-guide", "xpl", [
   INDEX,
   ok("guides"),
   ok("resolve", "xpl", "--write"),
-  ok("validate", "xpl"),
+  either("validate", "xpl"),
   ok("status", "xpl"),
   json(ok("status", "xpl")),
   ok("anchors", "xpl", "--max-lines", "2"),
-  ok("lint", "xpl"),
-  json(ok("ready", "xpl")),
+  either("lint", "xpl"),
+  json(either("ready", "xpl")),
   ok("bundle", "xpl", "-o", "../out/xpl.html", "--draft"),
-  ok("bundle", "xpl", "-o", "../out/xpl-ready.html"),
-  ok("stage", "xpl", "--dir", "../out/staged", "--preview"),
-  json(ok("stage", "xpl", "--dir", "../out/staged")),
+  either("bundle", "xpl", "-o", "../out/xpl-ready.html"),
+  either("stage", "xpl", "--dir", "../out/staged", "--preview"),
+  json(either("stage", "xpl", "--dir", "../out/staged")),
 ]);
 
 // ---------------------------------------------------------------------------------------------------
@@ -2068,8 +2071,9 @@ for (const corpus of ["ts", "py", "go"])
     `precise/${corpus}`,
     corpus,
     [
+      // The tools come from npx or go, so this one step sees the real PATH and HOME.
       {
-        argv: ["index", "--precise", "require"],
+        ...either("index", "--precise", "require"),
         env: { PATH: process.env.PATH, HOME: process.env.HOME ?? "" },
       },
       ok("outline"),
@@ -2082,7 +2086,7 @@ for (const corpus of ["ts", "py", "go"])
         "--kind",
         "call",
       ),
-      { argv: ["validate", "jobrunner", "--lenient"] },
+      either("validate", "jobrunner", "--lenient"),
     ],
     { group: "precise" },
   );
