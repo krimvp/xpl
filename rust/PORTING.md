@@ -585,3 +585,45 @@ Rust crates and are used only in the extraction cache key (Decision 18).
 
 `resolvePackageWasm`, `setWasmDir`, `getWasmDir`, `resolveWasmFile`, `initParser` and `loadedWasmMatches`
 have no port: the grammars are linked into the binary, so there is no file to find or to check.
+
+### 21. Source text comes through a `TextCache`; stored anchors, change records and review scopes are JSON
+
+`anchors.rs`, `change.rs`, `review.rs` and `query.rs` read the code an explainer points at. They share these
+rules.
+
+- **Reading text.** A reader is a closure: `GetText` is `dyn Fn(&str) -> Option<String>` (the file at the
+  head), `GetTextAt` is `dyn Fn(&str, &str) -> Option<String>` (commit, path: the code before a change).
+  `None` stands for "not there" and for "the reader threw". Every function takes a `&TextCache`, built with
+  `TextCache::new(|file| ...)` or `TextCache::with_text_at(head, base)`. There is no `to_text_cache`: where
+  TypeScript accepts a bare `GetText`, write `TextCache::new`. Build one cache for a batch and pass it down:
+  it reads each file once and keeps its lines (`SourceText`). A cache is not `Sync`. `analyze_change` alone
+  takes `Option<&GetText>`, as TypeScript does.
+- **What is stored is `&Value`.** `resolve_with`, `describe_anchor`, `is_base_anchor`, `collect_anchors`,
+  `reresolve_explainer`, the lookups of `change.rs` (`changed_file`, `base_file_of`, `describe_no_base`,
+  `change_shape_issues`), `review_shape_issues`, `review_fingerprint` and `check_review` run on files nothing
+  has checked, so they take the anchor, `explainer.get("change")` or `review.scope` as stored JSON and read
+  it with JavaScript's rules. `ChangeEnds` and `ChangedFileFields` let `describe_change`, `has_base_version`
+  and their like take the typed record or the JSON.
+- **What was checked or just built is typed.** `make_anchor` takes the input as `&Value` (it reports its
+  wrong fields itself) and returns `Result<Anchor, String>`: `Err` is TypeScript's `{ ok: false, error }`.
+  `analyze_change` and `change_status_of_range` take `ChangeRecord` and `ChangedFile`. A shape check returns
+  `Vec<ShapeIssue>` (`path`, `message`).
+- **Typed answers do not echo junk.** `ResolvedAnchor`, `AnchorSite` and the entries of `ResolveReport` are
+  structs. Where TypeScript copies a malformed value into its answer (a cached range that is text, an
+  element id that is a number, `userFields` that is no list), the Rust answer holds the typed reading of it;
+  the header of `anchors.rs` lists each case. `review_source_files` returns paths and leaves out entries
+  that are no text.
+- **`resolve_with`, `resolve_anchor` and `reresolve_explainer` return `Result`** (Decision 9): `Err` is the
+  `TypeError` TypeScript throws for an anchor of the head whose `file` is no text, or whose `symbol` is no
+  text. `validate` rules such an anchor out before it resolves it, so it can `expect` there; the CLI
+  commands that resolve unchecked anchors print the message as TypeScript does.
+- **`query` takes JavaScript regular expressions.** `src/query/js_regexp.rs` parses the pattern as V8 does
+  and writes it out for the `regex` crate, or for `fancy-regex` when it has a lookaround or a
+  backreference. Its header lists what is not covered (a lookbehind without a fixed length, backreferences
+  with `ignoreCase`, three V8 backtracking rules); `tests/query.rs` holds the patterns that show each gap.
+  The module is private to `query`: `glob.rs` and the fixed patterns of Decision 5 do not use it.
+- **`util::js_integer`** reads a whole number from loose JSON as `Number.isInteger` sees it (`2.0` is 2).
+- **Goldens of these modules.** `regexp.cases.json` (2234 patterns against V8), `source.cases.json` (small
+  worlds, with loose input) and `<name>.source.json` (every fixture index, and the committed explainers of
+  the ts, py and go fixtures). `common::golden_sources()` reads the last kind with the texts of the files;
+  set `XPL_REPO` to the checkout `regenerate.sh` read to compare xpl's own index as well.
