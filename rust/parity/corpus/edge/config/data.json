@@ -1,0 +1,10 @@
+{
+  "name": "edge",
+  "größe": 10,
+  "nested": { "deep": { "deeper": { "deepest": [1, 2, { "in": "array" }] } } },
+  "emoji 😀": "value 🎉",
+  "a.b": { "c#d": 1 },
+  "": "empty key",
+  "dup": 1,
+  "dup": 2
+}

@@ -1,0 +1,36 @@
+{
+  "nodes": [
+    {
+      "id": "grp:sketch-client",
+      "label": "Who sends jobs",
+      "sketch": true,
+      "role": "person",
+      "summary": "Some program hands the runner a job to do later."
+    },
+    {
+      "id": "grp:sketch-runner",
+      "label": "Job runner",
+      "sketch": true,
+      "role": "service",
+      "summary": "Runs each job, and tries a failed one again later."
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:sketch-submits",
+      "from": "grp:sketch-client",
+      "to": "grp:sketch-runner",
+      "kind": "custom",
+      "label": "hands it a job"
+    }
+  ],
+  "views": [
+    {
+      "id": "view:sketch",
+      "type": "graph",
+      "title": "A first sketch: who hands the runner work",
+      "include": ["grp:sketch-client", "grp:sketch-runner"],
+      "stubs": { "mode": "none" }
+    }
+  ]
+}

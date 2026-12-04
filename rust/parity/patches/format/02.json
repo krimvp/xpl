@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {
+      "id": "sym:src/runner.ts#Runner.dispatch",
+      "summary": "The dispatch loop: pop a job, lease a worker and run the job. Then ack it, requeue it with a delay, or dead-letter it.",
+      "detail": "Runs until `stop()` is called. When the queue has no job that is due, the loop sleeps for `idleDelayMs`.\n\nThe retry decision is in the last third of the loop; see the retry-policy concept."
+    },
+    {
+      "id": "file:src/queue.ts",
+      "label": "Queue",
+      "summary": "In-memory priority queue with an in-flight set, requeue-with-delay and a dead-letter list."
+    }
+  ]
+}

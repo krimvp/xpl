@@ -1,0 +1,75 @@
+{
+  "tours": [
+    {
+      "id": "tour:retries",
+      "title": "How a failed job is retried",
+      "summary": "The runner takes jobs from an in-memory queue and runs each one on a worker. When an attempt fails, the runner puts the job back with a growing delay. After `retry.maxRetries` retries it parks the job in a dead-letter list. This tour follows one failed job and leaves out metrics.",
+      "steps": [
+        {
+          "id": "t1",
+          "view": "view:overview",
+          "focus": ["grp:scheduling"],
+          "note": "### The runner decides, the queue stores\n\nTwo files do the retry work. `runner.ts` decides what happens to a finished attempt; `queue.ts` keeps the jobs and their due times.",
+          "code": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 25, "to": 41 },
+              "role": "definition"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.requeue", "role": "definition" }
+          ],
+          "editor": { "primary": "src/runner.ts" }
+        },
+        {
+          "id": "t2",
+          "view": "view:dispatch",
+          "focus": ["dispatch:2"],
+          "note": "### Each pass runs one attempt\n\nThe loop leases a free worker and runs the job once, with the configured timeout.",
+          "code": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 18, "to": 19 },
+              "role": "call-site"
+            },
+            { "file": "src/worker.ts", "symbol": "Worker.run", "role": "definition" }
+          ],
+          "editor": { "primary": "src/runner.ts" }
+        },
+        {
+          "id": "t3",
+          "view": "view:failure-path",
+          "focus": ["failure-path:3", "concept:retry-policy"],
+          "note": "### A failed job waits longer each time\n\nThe delay doubles with each failed attempt, up to `maxDelayMs`. The three numbers come from `config/default.yaml`.",
+          "code": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 31, "to": 36 },
+              "role": "call-site"
+            },
+            { "file": "src/runner.ts", "symbol": "backoffDelay", "role": "definition" }
+          ],
+          "editor": { "primary": "src/runner.ts" }
+        },
+        {
+          "id": "t4",
+          "view": "view:overview",
+          "focus": ["edge:job-completed"],
+          "note": "### Metrics hear about jobs through the bus\n\nWhen metrics are enabled, `registerMetrics` subscribes to `job.completed`. No call links the worker and the metrics code, so this link is not in the call graph.",
+          "code": [
+            {
+              "file": "src/worker.ts",
+              "symbol": "Worker.run",
+              "find": "this.bus.emit(\"job.completed\"",
+              "role": "call-site"
+            },
+            { "file": "src/metrics.ts", "symbol": "registerMetrics", "role": "definition" }
+          ],
+          "editor": { "primary": "src/worker.ts" }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "nodes": [
+    {
+      "id": "file:src/worker.ts",
+      "label": "runJob()",
+      "summary": "It is basically a very robust and powerful worker that seamlessly leverages the bus, and it is used by the runner, and jobs are run by it, and results are returned by it in order to make sure that everything always works."
+    },
+    {
+      "id": "file:src/metrics.ts",
+      "summary": "TODO: write this summary."
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour:intro",
+      "summary": "We leverage the queue.",
+      "stepsUpdate": [
+        {
+          "id": "t1",
+          "note": "### Step 1\n\nSo the node and its edge are shown here - the anchor is the evidence - and we upsert it."
+        }
+      ]
+    }
+  ]
+}

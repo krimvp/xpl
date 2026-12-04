@@ -1,0 +1,105 @@
+{
+  "title": "Edge corpus: größe, 日本語 and 😀",
+  "scope": { "audience": "Für Leser, die Umlaute mögen — 読者 😀" },
+  "nodes": [
+    {
+      "id": "sym:src/unicode.ts#afterEmoji",
+      "label": "After the emoji 😀",
+      "summary": "Joins the emoji string and 名前; the code sits after two characters outside the BMP.",
+      "anchors": [
+        { "file": "src/unicode.ts", "symbol": "afterEmoji", "role": "definition" },
+        {
+          "file": "src/unicode.ts",
+          "find": "export function 計算(値: number): number",
+          "role": "usage"
+        }
+      ]
+    },
+    {
+      "id": "file:src/naïve ünïcode.ts",
+      "summary": "A file whose name has accents and a space."
+    },
+    {
+      "id": "grp:odd-lines",
+      "kind": "group",
+      "parent": "repo",
+      "label": "Odd line ends",
+      "summary": "Files that end their lines with CR LF, with CR alone, or not at all.",
+      "members": [
+        "file:src/crlf.ts",
+        "file:src/cr-only.js",
+        "file:src/no-newline.ts",
+        "file:src/bom.ts"
+      ]
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept:columns",
+      "label": "Columns count UTF-16 units",
+      "summary": "Each anchor below starts after text that is longer in bytes than in UTF-16 units.",
+      "anchors": [
+        { "file": "src/unicode.ts", "symbol": "größe", "role": "definition" },
+        { "file": "src/unicode.ts", "symbol": "Größe.länge", "role": "definition" },
+        { "file": "src/unicode.ts", "span": { "from": 4, "to": 4 }, "role": "usage" },
+        {
+          "file": "src/crlf.ts",
+          "symbol": "crlfFunction",
+          "span": { "from": 1, "to": 2 },
+          "role": "definition"
+        },
+        { "file": "src/bom.ts", "symbol": "bomFunction", "role": "definition" },
+        {
+          "file": "src/tabs.ts",
+          "symbol": "Tabbed.method",
+          "span": { "from": 1, "to": 3 },
+          "role": "definition"
+        },
+        { "file": "src/long-line.js", "symbol": "afterLongLine", "role": "definition" },
+        { "file": "src/whitespace.ts", "symbol": "afterNel", "role": "definition" },
+        { "file": "py/app.py", "symbol": "Item.label", "role": "definition" },
+        { "file": "go/main.go", "symbol": "Größe.Name", "role": "definition" },
+        { "file": "config/settings.yaml", "find": "name: \"défaut 😀\"", "role": "config" },
+        { "file": "docs/read me.md", "role": "usage" }
+      ],
+      "related": ["sym:src/unicode.ts#afterEmoji", "file:src/naïve ünïcode.ts"]
+    }
+  ],
+  "views": [
+    {
+      "id": "view:unicode",
+      "type": "graph",
+      "title": "Unicode files",
+      "scope": { "root": "repo", "depth": 2, "question": "Wo steht die größe? どこ?" },
+      "include": [
+        "file:src/unicode.ts",
+        "file:src/naïve ünïcode.ts",
+        "grp:odd-lines",
+        "file:src/cli.ts",
+        "sym:src/unicode.ts#afterEmoji"
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour:unicode",
+      "title": "Text that is not ASCII",
+      "summary": "The corpus holds accents, CJK and emoji before code. Each step shows one such line.",
+      "steps": [
+        {
+          "id": "t1",
+          "view": "view:unicode",
+          "focus": ["file:src/unicode.ts"],
+          "note": "### Where the odd text is\n\n`unicode.ts` holds a café, 日本語 and 😀 before code on the same line."
+        },
+        {
+          "id": "t2",
+          "view": "view:unicode",
+          "focus": ["sym:src/unicode.ts#afterEmoji"],
+          "note": "### After the emoji\n\nThe function starts after two emoji, each two UTF-16 units long.",
+          "code": [{ "file": "src/unicode.ts", "symbol": "afterEmoji", "role": "definition" }]
+        }
+      ]
+    }
+  ]
+}

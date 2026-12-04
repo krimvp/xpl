@@ -1,0 +1,35 @@
+{
+  "concepts": [
+    {
+      "id": "concept:dead-letter-reason",
+      "label": "Dead-letter reason",
+      "summary": "The dead-letter entry now says how many attempts failed.",
+      "anchors": [
+        {
+          "file": "src/runner.ts",
+          "at": "base",
+          "find": "await this.queue.deadLetter(job, result.error);",
+          "role": "usage"
+        },
+        {
+          "file": "src/runner.ts",
+          "symbol": "Runner.dispatch",
+          "find": "await this.queue.deadLetter(job, `${result.error} (after ${attempts} attempts)`);",
+          "role": "usage"
+        },
+        {
+          "file": "src/legacy.ts",
+          "at": "base",
+          "span": { "from": 1, "to": 3 },
+          "role": "definition"
+        },
+        {
+          "file": "src/metrics.ts",
+          "at": "base",
+          "span": { "from": 2, "to": 7 },
+          "role": "definition"
+        }
+      ]
+    }
+  ]
+}

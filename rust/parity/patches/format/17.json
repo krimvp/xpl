@@ -1,0 +1,92 @@
+{
+  "nodes": [
+    {
+      "id": "grp:operator",
+      "label": "Operator",
+      "role": "person",
+      "tech": "command line",
+      "summary": "Starts the job runner, and may pass the path of a config file.",
+      "anchors": [
+        { "file": "src/main.ts", "symbol": "main", "find": "process.argv[2]", "role": "usage" }
+      ]
+    },
+    {
+      "id": "grp:jobrunner",
+      "label": "Job runner",
+      "role": "service",
+      "tech": "Node.js",
+      "opens": "view:inside",
+      "summary": "Runs background jobs from an in-memory queue and retries the ones that fail.",
+      "members": [
+        "file:src/main.ts",
+        "file:src/runner.ts",
+        "file:src/queue.ts",
+        "file:src/worker.ts",
+        "file:src/bus.ts",
+        "file:src/metrics.ts",
+        "file:src/config.ts"
+      ]
+    },
+    {
+      "id": "grp:config-file",
+      "label": "Config file",
+      "role": "storage",
+      "tech": "YAML",
+      "summary": "Holds the settings: queue size, worker count, retry delays and metrics.",
+      "anchors": [{ "file": "config/default.yaml", "role": "config" }]
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:operator-starts",
+      "from": "grp:operator",
+      "to": "file:src/main.ts",
+      "kind": "custom",
+      "label": "starts it",
+      "summary": "The operator runs the program and may pass the path of a config file as its first argument.",
+      "anchors": [
+        { "file": "src/main.ts", "symbol": "main", "find": "process.argv[2]", "role": "usage" }
+      ]
+    },
+    {
+      "id": "edge:reads-config",
+      "from": "file:src/config.ts",
+      "to": "grp:config-file",
+      "kind": "custom",
+      "label": "reads settings",
+      "summary": "At start, the runner reads the YAML file into typed settings. Without a path, it reads the default file.",
+      "anchors": [
+        { "file": "src/config.ts", "symbol": "loadConfig", "role": "definition" },
+        { "file": "config/default.yaml", "role": "config" }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "view:system",
+      "type": "graph",
+      "title": "The job runner and its surroundings",
+      "scope": { "root": "repo", "depth": 1, "question": "Who starts it, and what does it read?" },
+      "include": ["grp:operator", "grp:jobrunner", "grp:config-file"],
+      "stubs": { "mode": "none" }
+    },
+    {
+      "id": "view:inside",
+      "type": "graph",
+      "title": "Inside the job runner",
+      "include": [
+        "grp:operator",
+        "file:src/main.ts",
+        "file:src/runner.ts",
+        "file:src/queue.ts",
+        "file:src/worker.ts",
+        "file:src/bus.ts",
+        "file:src/metrics.ts",
+        "file:src/config.ts",
+        "grp:config-file"
+      ],
+      "excludeFiles": ["**/test/**"],
+      "stubs": { "mode": "none" }
+    }
+  ]
+}

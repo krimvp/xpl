@@ -1,0 +1,18 @@
+{
+  "views": [
+    {
+      "id": "view:overview",
+      "type": "graph",
+      "excludeFiles": [
+        "**/*_test.go",
+        "**/test/**",
+        "**/tests/**",
+        "**/*.test.*",
+        "**/test-d/**",
+        "**/test_*.py",
+        "**/examples/**",
+        "docs/**"
+      ]
+    }
+  ]
+}

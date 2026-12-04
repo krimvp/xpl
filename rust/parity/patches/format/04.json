@@ -1,0 +1,13 @@
+{
+  "edges": [
+    {
+      "id": "edge:start-runs-jobs",
+      "from": "sym:src/runner.ts#Runner.start",
+      "to": "sym:src/worker.ts#Worker.run",
+      "kind": "calls",
+      "label": "runs each job",
+      "via": ["sym:src/runner.ts#Runner.dispatch"],
+      "summary": "`Runner.start` starts the dispatch loop, which hands each popped job to a worker."
+    }
+  ]
+}

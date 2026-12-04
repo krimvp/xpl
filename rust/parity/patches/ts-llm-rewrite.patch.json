@@ -1,0 +1,16 @@
+{
+  "nodes": [
+    {
+      "id": "sym:src/runner.ts#Runner.dispatch",
+      "summary": "The agent rewrites what the user wrote."
+    }
+  ],
+  "views": [
+    {
+      "id": "view:overview",
+      "type": "graph",
+      "include": ["grp:scheduling", "file:src/worker.ts", "file:src/bus.ts"]
+    }
+  ],
+  "remove": ["concept:mine"]
+}

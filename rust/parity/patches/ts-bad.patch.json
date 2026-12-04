@@ -1,0 +1,34 @@
+{
+  "concepts": [
+    {
+      "id": "concept:ack-path",
+      "label": "Ack path",
+      "summary": "A job that succeeds is acknowledged and leaves the queue.",
+      "anchors": [
+        { "file": "src/runner.ts", "symbol": "Runner.dispach", "role": "definition" },
+        {
+          "file": "src/runner.ts",
+          "symbol": "Runner.dispatch",
+          "span": { "from": 24, "to": 28 },
+          "role": "usage"
+        },
+        { "file": "src/nope.ts", "role": "definition" },
+        {
+          "file": "src/queue.ts",
+          "symbol": "Queue.ack",
+          "span": { "from": 2, "to": 99 },
+          "role": "definition"
+        }
+      ],
+      "related": ["sym:src/runner.ts#Runner.dispatch", "file:src/missing.ts"]
+    }
+  ],
+  "views": [
+    {
+      "id": "view:dispatch",
+      "type": "sequence",
+      "stepsUpdate": [{ "id": "dispatch:9", "summary": "No such step." }]
+    }
+  ],
+  "tours": [{ "id": "tour:intro", "sumary": "A typo in the field name." }]
+}

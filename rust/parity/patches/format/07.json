@@ -1,0 +1,24 @@
+{
+  "views": [
+    {
+      "id": "view:overview",
+      "type": "graph",
+      "title": "Runner, queue, workers and metrics",
+      "scope": {
+        "root": "repo",
+        "depth": 2,
+        "question": "How does a job get from the queue to a worker?"
+      },
+      "include": [
+        "grp:scheduling",
+        "file:src/runner.ts",
+        "file:src/queue.ts",
+        "file:src/worker.ts",
+        "file:src/bus.ts",
+        "file:src/metrics.ts"
+      ],
+      "edgeKinds": ["calls", "imports"],
+      "hidden": ["edge:imports:file:src/worker.ts->file:src/queue.ts"]
+    }
+  ]
+}

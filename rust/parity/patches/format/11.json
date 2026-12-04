@@ -1,0 +1,130 @@
+{
+  "views": [
+    {
+      "id": "view:dispatch-loop",
+      "type": "flow",
+      "title": "How the runner takes one job after another",
+      "scope": {
+        "root": "repo",
+        "depth": 3,
+        "question": "What does the dispatch loop do with each job, and when does it stop?",
+        "entryPoints": ["src/runner.ts#Runner.dispatch"]
+      },
+      "participants": ["sym:src/runner.ts#Runner.dispatch"],
+      "steps": [
+        {
+          "id": "dispatch-loop:1",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Is the runner still running?",
+          "kind": "call",
+          "shape": "decision",
+          "summary": "The loop runs while `running` is true; `Runner.stop` sets it to false.",
+          "next": [
+            { "step": "dispatch-loop:2", "label": "yes" },
+            { "step": "dispatch-loop:6", "label": "no" }
+          ],
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "while (this.running) {",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "dispatch-loop:2",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Take the next due job",
+          "kind": "call",
+          "shape": "stage",
+          "summary": "`Queue.pop` gives the highest-priority, oldest due job, or nothing.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "const job = await this.queue.pop();",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "dispatch-loop:3",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Is the queue empty?",
+          "kind": "call",
+          "shape": "decision",
+          "summary": "No job means no job is due yet.",
+          "next": [
+            { "step": "dispatch-loop:4", "label": "yes" },
+            { "step": "dispatch-loop:5", "label": "no" }
+          ],
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "if (!job) {",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "dispatch-loop:4",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Wait a tick",
+          "kind": "call",
+          "shape": "stage",
+          "summary": "The loop sleeps for `idleDelayMs`, then checks again.",
+          "next": [{ "step": "dispatch-loop:1", "label": "check again" }],
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "await sleep(this.config.idleDelayMs);",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "dispatch-loop:5",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Run the job on a leased worker",
+          "kind": "call",
+          "shape": "stage",
+          "summary": "The runner leases a worker, runs one attempt and gives the worker back.",
+          "next": [{ "step": "dispatch-loop:1", "label": "next job" }],
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "const worker = await this.pool.lease();",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "dispatch-loop:6",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "The loop ends",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`dispatch` returns, and the promise of `Runner.start` settles.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "while (this.running) {",
+              "role": "call-site"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

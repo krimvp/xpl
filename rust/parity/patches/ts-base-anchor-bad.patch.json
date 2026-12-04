@@ -1,0 +1,26 @@
+{
+  "concepts": [
+    {
+      "id": "concept:bad-base",
+      "label": "Bad base anchors",
+      "summary": "Each anchor here is wrong in its own way.",
+      "anchors": [
+        { "file": "src/audit.ts", "at": "base", "span": { "from": 0, "to": 1 }, "role": "usage" },
+        { "file": "src/queue.ts", "at": "base", "span": { "from": 0, "to": 1 }, "role": "usage" },
+        { "file": "src/runner.ts", "at": "base", "symbol": "Runner.dispatch", "role": "usage" },
+        {
+          "file": "src/runner.ts",
+          "at": "base",
+          "find": "this text is not in the old file",
+          "role": "usage"
+        },
+        {
+          "file": "src/runner.ts",
+          "at": "base",
+          "span": { "from": 500, "to": 600 },
+          "role": "usage"
+        }
+      ]
+    }
+  ]
+}

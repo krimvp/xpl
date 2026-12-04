@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    {
+      "id": "sym:src/runner.ts#Runner.dispatch",
+      "summary": "The agent rewrites what the user wrote.",
+      "detail": "A detail the agent may add."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept:new",
+      "label": "Backoff",
+      "summary": "The delay doubles after each failed attempt.",
+      "anchors": [{ "file": "src/runner.ts", "symbol": "backoffDelay", "role": "definition" }]
+    }
+  ],
+  "views": [{ "id": "view:overview", "type": "graph", "includeAdd": ["file:src/bus.ts"] }]
+}

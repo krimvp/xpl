@@ -1,0 +1,114 @@
+{
+  "views": [
+    {
+      "id": "view:failure-path",
+      "type": "flow",
+      "title": "What happens after a job runs",
+      "scope": {
+        "root": "repo",
+        "depth": 3,
+        "question": "What does the runner do with a finished attempt?",
+        "entryPoints": ["src/runner.ts#Runner.dispatch"]
+      },
+      "participants": ["sym:src/runner.ts#Runner.dispatch", "file:src/queue.ts"],
+      "steps": [
+        {
+          "id": "failure-path:1",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Did the attempt succeed?",
+          "kind": "call",
+          "shape": "decision",
+          "summary": "`Runner.dispatch` checks `result.ok` after each attempt.",
+          "next": [
+            { "step": "failure-path:2", "label": "yes" },
+            { "step": "failure-path:3", "label": "no" }
+          ],
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "if (result.ok) {",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "failure-path:2",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "file:src/queue.ts",
+          "label": "Mark the job done",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`Queue.ack` removes the job from the in-flight set and counts it.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "await this.queue.ack(job);",
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.ack", "role": "definition" }
+          ]
+        },
+        {
+          "id": "failure-path:3",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "sym:src/runner.ts#Runner.dispatch",
+          "label": "Attempts left?",
+          "kind": "call",
+          "shape": "decision",
+          "summary": "An attempt is left while `attempts` is at most `retry.maxRetries`.",
+          "next": [
+            { "step": "failure-path:4", "label": "yes" },
+            { "step": "failure-path:5", "label": "no" }
+          ],
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "if (attempts <= this.config.retry.maxRetries) {",
+              "role": "call-site"
+            }
+          ]
+        },
+        {
+          "id": "failure-path:4",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "file:src/queue.ts",
+          "label": "Requeue with a delay",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`Queue.requeue` puts a copy of the job back, due after `backoffDelay(attempts)` milliseconds.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 33, "to": 36 },
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.requeue", "role": "definition" }
+          ]
+        },
+        {
+          "id": "failure-path:5",
+          "from": "sym:src/runner.ts#Runner.dispatch",
+          "to": "file:src/queue.ts",
+          "label": "Park it in the dead-letter list",
+          "kind": "call",
+          "shape": "terminal",
+          "summary": "`Queue.deadLetter` keeps the job with the error of its last attempt.",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "find": "await this.queue.deadLetter(job, result.error);",
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.deadLetter", "role": "definition" }
+          ]
+        }
+      ]
+    }
+  ]
+}

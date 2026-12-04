@@ -1,0 +1,27 @@
+{
+  "edges": [
+    {
+      "id": "edge:job-completed",
+      "from": "file:src/worker.ts",
+      "to": "file:src/metrics.ts",
+      "kind": "emits",
+      "label": "job.completed",
+      "summary": "`Worker.run` publishes `job.completed` on the event bus, and `registerMetrics` subscribes to that topic. No call links `worker.ts` and `metrics.ts`.",
+      "anchors": [
+        {
+          "file": "src/worker.ts",
+          "symbol": "Worker.run",
+          "find": "this.bus.emit(\"job.completed\"",
+          "role": "call-site"
+        },
+        {
+          "file": "src/metrics.ts",
+          "symbol": "registerMetrics",
+          "find": "bus.on<JobCompleted>(\"job.completed\"",
+          "role": "call-site"
+        },
+        { "file": "src/metrics.ts", "symbol": "onJobCompleted", "role": "definition" }
+      ]
+    }
+  ]
+}

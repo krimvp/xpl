@@ -1,0 +1,3 @@
+{
+  "remove": ["concept:retry-policy", "tour:intro", "edge:job-completed", "concept:never-existed"]
+}

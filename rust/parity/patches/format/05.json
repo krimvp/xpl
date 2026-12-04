@@ -1,0 +1,18 @@
+{
+  "edges": [
+    {
+      "id": "edge:calls:file:src/runner.ts->file:src/worker.ts",
+      "label": "run(job)",
+      "summary": "Runner.dispatch leases a worker and runs each popped job on it.",
+      "anchors": [
+        {
+          "file": "src/runner.ts",
+          "symbol": "Runner.dispatch",
+          "span": { "from": 18, "to": 19 },
+          "role": "call-site"
+        },
+        { "file": "src/worker.ts", "symbol": "Worker.run", "role": "definition" }
+      ]
+    }
+  ]
+}

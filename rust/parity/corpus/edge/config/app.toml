@@ -1,0 +1,19 @@
+# Tables, dotted keys, arrays of tables and a non-ASCII value.
+title = "défaut 😀"
+
+[owner]
+name = "Größe"
+"quoted key" = true
+
+[database.primary]
+host = "localhost"
+ports = [8000, 8001]
+
+[[servers]]
+name = "alpha"
+
+[[servers]]
+name = "beta"
+
+[tool.edge]
+"a.b" = 1

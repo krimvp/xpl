@@ -1,0 +1,23 @@
+{
+  "views": [
+    {
+      "id": "view:dispatch",
+      "type": "sequence",
+      "stepsUpdate": [
+        {
+          "id": "dispatch:4",
+          "summary": "While attempts <= retry.maxRetries, the job goes back on the queue, delayed by backoffDelay(attempts, retry).",
+          "anchors": [
+            {
+              "file": "src/runner.ts",
+              "symbol": "Runner.dispatch",
+              "span": { "from": 32, "to": 36 },
+              "role": "call-site"
+            },
+            { "file": "src/queue.ts", "symbol": "Queue.requeue", "role": "definition" }
+          ]
+        }
+      ]
+    }
+  ]
+}
