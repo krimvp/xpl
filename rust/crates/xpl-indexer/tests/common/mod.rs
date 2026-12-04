@@ -646,3 +646,557 @@ pub fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
         .join()
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
+
+// ─── The seam of the resolver, the HTTP pass and the resource pass ──────────────────────────────
+// Added with the port of `resolve/heuristic.rs`, `http.rs` and `resources.rs`. Until the language packs and
+// `build.rs` are ported, the tests of those three run them on what TypeScript handed its own
+// (`tests/golden/seam-wrap.mts` says what a recording holds).
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use xpl_core::{split_lines, Reference, ResourceReference};
+use xpl_indexer::http::{collect_http_sites, resolve_requests, HttpSites};
+use xpl_indexer::languages::types::{ExportFact, ImportBinding, SiteDraft, TypeFact};
+use xpl_indexer::repo::SourceRepoView;
+use xpl_indexer::resolve::heuristic::{resolve_heuristic, ResolverFile, ResolverInput};
+use xpl_indexer::resources::{collect_resource_sites, resolve_resources, ResourceSite};
+use xpl_indexer::symbols::SymbolEntry;
+
+/// A language pack that answers what TypeScript's pack answered while the recording was made. It panics on
+/// a question the recording does not hold: the port then asked something TypeScript never asks.
+#[derive(Debug, Deserialize)]
+pub struct RecordedPack {
+    #[serde(skip, default)]
+    pub id: &'static str,
+    #[serde(rename = "packageScope")]
+    pub package_scope: PackageScope,
+    #[serde(rename = "importsReexport")]
+    pub imports_reexport: bool,
+    /// The optional methods TypeScript's pack has.
+    pub has: Vec<String>,
+    #[serde(skip, default)]
+    pub answers: RecordedAnswers,
+    /// The paths TypeScript's pack read through the repository view. This pack reads them again when it is
+    /// asked for a module, for a caller that notes what a pack reads (the resolution experiment).
+    #[serde(skip, default)]
+    pub reads: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedAnswers {
+    /// By `<from>\0<spec>`.
+    pub resolve_module: HashMap<String, Vec<FilePath>>,
+    pub package_name: HashMap<String, String>,
+    pub off_by_default: HashMap<String, bool>,
+    /// By `<module>\0<name>`.
+    pub submodule_spec: HashMap<String, Option<String>>,
+}
+
+impl RecordedPack {
+    fn answer<'a, T>(&self, method: &str, answers: &'a HashMap<String, T>, key: String) -> &'a T {
+        answers.get(&key).unwrap_or_else(|| {
+            panic!(
+                "the recording holds no answer of the {} pack for {method}({})",
+                self.id,
+                key.replace('\0', ", ")
+            )
+        })
+    }
+}
+
+impl ConfigurationReader for RecordedPack {}
+
+impl LanguagePack for RecordedPack {
+    fn capabilities(&self) -> AnalysisCapabilities {
+        AnalysisCapabilities::new()
+    }
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn languages(&self) -> &'static [FileLanguage] {
+        &[]
+    }
+    fn grammar_for(&self, _language: FileLanguage) -> GrammarId {
+        GrammarId::Json
+    }
+    fn package_scope(&self) -> PackageScope {
+        self.package_scope
+    }
+    fn package_name(&self, file: &str, _repo: &dyn RepoView) -> String {
+        self.answer("packageName", &self.answers.package_name, file.to_string())
+            .clone()
+    }
+    fn imports_reexport(&self) -> bool {
+        self.imports_reexport
+    }
+    fn off_by_default(&self, path: &str, _repo: &dyn RepoView) -> bool {
+        self.has.iter().any(|name| name == "offByDefault")
+            && *self.answer(
+                "offByDefault",
+                &self.answers.off_by_default,
+                path.to_string(),
+            )
+    }
+    fn refs(&self) -> PackRefs {
+        PackRefs::Heuristic
+    }
+    fn extract(&self, _ctx: &FileContext<'_>) -> Result<FileFacts, Error> {
+        Ok(FileFacts::default())
+    }
+    fn classify_site(
+        &self,
+        _ctx: &FileContext<'_>,
+        _line: i64,
+        _col: i64,
+    ) -> Option<ClassifiedSite> {
+        None
+    }
+    fn resolve_module(&self, spec: &str, from_file: &str, repo: &dyn RepoView) -> Vec<FilePath> {
+        for path in &self.reads {
+            repo.read_text(path);
+        }
+        let key = format!("{from_file}\0{spec}");
+        self.answer("resolveModule", &self.answers.resolve_module, key)
+            .clone()
+    }
+    fn submodule_spec(&self, module: &str, name: &str) -> Option<String> {
+        if !self.has.iter().any(|name| name == "submoduleSpec") {
+            return None;
+        }
+        let key = format!("{module}\0{name}");
+        self.answer("submoduleSpec", &self.answers.submodule_spec, key)
+            .clone()
+    }
+}
+
+#[derive(Deserialize)]
+struct SeamFile {
+    path: FilePath,
+    language: FileLanguage,
+    pack: String,
+    sites: Vec<SiteDraft>,
+    imports: Vec<ImportBinding>,
+    #[serde(rename = "typeFacts")]
+    type_facts: Vec<TypeFact>,
+    exports: Vec<ExportFact>,
+}
+
+/// What a recording was compared on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SeamCounts {
+    /// Sites, import bindings and re-exports the resolver was given.
+    pub resolver_inputs: usize,
+    /// References the resolver gave, each equal to TypeScript's at the same place.
+    pub resolver_refs: usize,
+    pub name_matches: usize,
+    /// Files the two collectors read, and the routes, requests, mounts and resource sites they gave.
+    pub collected_files: usize,
+    pub http_sites: usize,
+    pub resource_sites: usize,
+    pub request_refs: usize,
+    pub resource_refs: usize,
+}
+
+impl std::ops::AddAssign for SeamCounts {
+    fn add_assign(&mut self, other: SeamCounts) {
+        self.resolver_inputs += other.resolver_inputs;
+        self.resolver_refs += other.resolver_refs;
+        self.name_matches += other.name_matches;
+        self.collected_files += other.collected_files;
+        self.http_sites += other.http_sites;
+        self.resource_sites += other.resource_sites;
+        self.request_refs += other.request_refs;
+        self.resource_refs += other.resource_refs;
+    }
+}
+
+fn seam_table<T: serde::de::DeserializeOwned>(recording: &Value, at: &Value, what: &str) -> T {
+    let Some(at) = at.as_u64() else {
+        // `null`: the function returns before it reads this argument
+        return serde_json::from_value(Value::Array(Vec::new())).expect("an empty list");
+    };
+    T::deserialize(&recording["tables"][at as usize])
+        .unwrap_or_else(|error| panic!("{what} of the recording: {error}"))
+}
+
+/// The first place two lists differ, for a failure a person can read.
+pub fn assert_same_list(what: &str, ours: &Value, theirs: &Value) {
+    if ours == theirs {
+        return;
+    }
+    let empty = Vec::new();
+    let (a, b) = (
+        ours.as_array().unwrap_or(&empty),
+        theirs.as_array().unwrap_or(&empty),
+    );
+    let at = (0..a.len().max(b.len()))
+        .find(|&i| a.get(i) != b.get(i))
+        .unwrap_or(0);
+    panic!(
+        "{what}: {} here, {} in TypeScript; they differ at {at}:\n  here:       {}\n  TypeScript: {}",
+        a.len(),
+        b.len(),
+        a.get(at).map_or("(nothing)".to_string(), Value::to_string),
+        b.get(at).map_or("(nothing)".to_string(), Value::to_string),
+    );
+}
+
+pub fn to_json<T: serde::Serialize>(value: &T) -> Value {
+    serde_json::to_value(value).expect("a value that is JSON")
+}
+
+/// The grammar TypeScript's packs parse a language with, for the languages the collectors read.
+fn seam_grammar(language: FileLanguage) -> GrammarId {
+    match language {
+        FileLanguage::Typescript => GrammarId::Typescript,
+        FileLanguage::Tsx | FileLanguage::Javascript => GrammarId::Tsx,
+        FileLanguage::Python => GrammarId::Python,
+        FileLanguage::Go => GrammarId::Go,
+        _ => GrammarId::Json,
+    }
+}
+
+/// The files and entries one `resolver` note of a recording holds, with packs that answer what TypeScript's
+/// answered and read `reads` again.
+pub fn seam_resolver_input(
+    recording: &Value,
+    note: &Value,
+    reads: &[String],
+) -> (Vec<ResolverFile>, Vec<SymbolEntry>) {
+    let facts: Vec<SeamFile> = seam_table(recording, &note["files"], "the resolver files");
+    let entries: Vec<SymbolEntry> = seam_table(recording, &note["entries"], "the entries");
+    let mut packs: HashMap<String, &'static RecordedPack> = HashMap::new();
+    for (id, pack) in note["packs"].as_object().expect("the packs") {
+        let mut pack = RecordedPack::deserialize(pack).expect("a recorded pack");
+        pack.id = Box::leak(id.clone().into_boxed_str());
+        pack.answers = RecordedAnswers::deserialize(&note["answers"][id]).expect("the answers");
+        pack.reads = reads.to_vec();
+        packs.insert(id.clone(), Box::leak(Box::new(pack)));
+    }
+    let files = facts
+        .into_iter()
+        .map(|file| ResolverFile {
+            pack: packs[&file.pack],
+            path: file.path,
+            language: file.language,
+            sites: file.sites,
+            imports: file.imports,
+            type_facts: file.type_facts,
+            exports: file.exports,
+            data: None,
+        })
+        .collect();
+    (files, entries)
+}
+
+/// Run the port on everything `name`d recording holds and compare each answer with TypeScript's: the
+/// references of `resolve_heuristic` in order (and what `on_name_match` was told), `collect_http_sites` and
+/// `collect_resource_sites` of every file, `resolve_requests` and `resolve_resources`. Panics at the first
+/// difference.
+pub fn check_seam_recording(name: &str, recording: &Value) -> SeamCounts {
+    let mut counts = SeamCounts::default();
+    let list = |key: &str| recording[key].as_array().cloned().unwrap_or_default();
+
+    for note in list("resolver") {
+        let (files, entries) = seam_resolver_input(recording, &note, &[]);
+        let resolve_files: Option<std::collections::HashSet<FilePath>> =
+            Option::deserialize(&note["resolveFiles"]).expect("resolveFiles");
+        let lookup = SymbolLookup::new(&entries);
+        let repo = SourceRepoView::new("/recorded", &[], None);
+        let told = std::cell::RefCell::new(Vec::new());
+        let on_name_match = |event: xpl_indexer::NameMatchEvent<'_>| {
+            told.borrow_mut().push(serde_json::json!({
+                "file": event.file,
+                "receiver": event.receiver,
+                "member": event.member,
+                "target": event.target.id,
+            }));
+        };
+        let result = resolve_heuristic(&ResolverInput {
+            files: &files,
+            resolve_files: resolve_files.as_ref(),
+            entries: &entries,
+            lookup: &lookup,
+            repo: &repo,
+            on_name_match: Some(&on_name_match),
+        });
+        for file in &files {
+            counts.resolver_inputs += file.sites.len() + file.imports.len() + file.exports.len();
+        }
+        match result {
+            Err(error) => assert_eq!(
+                Value::String(error.to_string()),
+                note["error"],
+                "{name}: the resolver failed"
+            ),
+            Ok(refs) => {
+                assert!(
+                    note["error"].is_null(),
+                    "{name}: TypeScript failed: {}",
+                    note["error"]
+                );
+                let theirs = &recording["tables"][note["refs"].as_u64().expect("refs") as usize];
+                assert_same_list(&format!("{name}: references"), &to_json(&refs), theirs);
+                assert_same_list(
+                    &format!("{name}: name matches"),
+                    &Value::Array(told.into_inner()),
+                    &note["nameMatches"],
+                );
+                counts.resolver_refs += refs.len();
+                counts.name_matches += note["nameMatches"].as_array().map_or(0, Vec::len);
+            }
+        }
+    }
+
+    let pool = ParserPool::new();
+    for note in list("files") {
+        let path = note["path"].as_str().expect("a path");
+        let language = FileLanguage::deserialize(&note["language"]).expect("a language");
+        // a language the collectors do not read: they answer before they look at the tree
+        let source = note["source"].as_str().unwrap_or("");
+        let tree = pool
+            .parse(seam_grammar(language), source)
+            .unwrap_or_else(|error| panic!("{name}: {path}: {error}"));
+        let lines = split_lines(source);
+        let ctx = FileContext {
+            file: path,
+            language,
+            source,
+            lines: &lines,
+            tree: &tree,
+        };
+        let http = collect_http_sites(&ctx);
+        assert_eq!(to_json(&http), note["http"], "{name}: HTTP sites of {path}");
+        let resources = collect_resource_sites(&ctx);
+        assert_same_list(
+            &format!("{name}: resource sites of {path}"),
+            &to_json(&resources),
+            &note["resources"],
+        );
+        counts.collected_files += 1;
+        counts.http_sites += http.map_or(0, |s| s.routes.len() + s.requests.len() + s.mounts.len());
+        counts.resource_sites += resources.len();
+    }
+
+    for note in list("requests") {
+        let sites = Vec::<HttpSites>::deserialize(&note["sites"]).expect("HTTP sites");
+        let entries: Vec<SymbolEntry> = seam_table(recording, &note["entries"], "the entries");
+        let refs: Vec<Reference> = seam_table(recording, &note["refs"], "the references");
+        match resolve_requests(&sites, &entries, &refs) {
+            Err(error) => assert_eq!(
+                Value::String(error.to_string()),
+                note["error"],
+                "{name}: resolve_requests failed"
+            ),
+            Ok(out) => {
+                assert_same_list(
+                    &format!("{name}: request references"),
+                    &to_json(&out),
+                    &note["out"],
+                );
+                counts.request_refs += out.len();
+            }
+        }
+    }
+
+    for note in list("resources") {
+        let sites = Vec::<ResourceSite>::deserialize(&note["sites"]).expect("resource sites");
+        let files: Vec<FilePath> = seam_table(recording, &note["files"], "the file list");
+        let entries: Vec<SymbolEntry> = seam_table(recording, &note["entries"], "the entries");
+        let out = resolve_resources(&sites, &files, &entries);
+        assert_same_list(
+            &format!("{name}: resource references"),
+            &to_json(&out),
+            &note["out"],
+        );
+        counts.resource_refs += out.len();
+    }
+    counts
+}
+
+/// What TypeScript's index held for the files of one `indexFiles` call of its unit tests.
+pub struct SeamCase {
+    /// `index.refs`.
+    pub refs: Vec<Reference>,
+    /// `index.resources ?? []`.
+    pub resources: Vec<ResourceReference>,
+    pub counts: SeamCounts,
+}
+
+impl SeamCase {
+    /// `refTriples(index, kind)`: `from -> to (kind)` of the references, of one kind when given.
+    pub fn ref_triples(&self, kind: Option<&str>) -> Vec<String> {
+        self.refs
+            .iter()
+            .filter(|r| kind.is_none_or(|kind| r.kind.as_str() == kind))
+            .map(|r| format!("{} -> {} ({})", r.from, r.to, r.kind.as_str()))
+            .collect()
+    }
+
+    /// `hasRef(index, from, to, kind)`.
+    pub fn has_ref(&self, from: &str, to: &str, kind: Option<&str>) -> bool {
+        self.refs.iter().any(|r| {
+            r.from == from && r.to == to && kind.is_none_or(|kind| r.kind.as_str() == kind)
+        })
+    }
+}
+
+/// Stands in for `indexFiles(files)` of a ported unit test until `build_index` is ported.
+///
+/// `tests/golden/seam-cases.mts` ran the TypeScript test and kept, for these very files (the key is a hash of
+/// their paths and texts, so a literal that was copied wrongly finds no case), what the resolver, the HTTP
+/// pass and the resource pass were given. This runs the port on that input and fails where an answer differs
+/// from TypeScript's (`check_seam_recording`). It returns the references and resources of TypeScript's index:
+/// what the port gave was just found equal at the seam, and the steps between the seam and the index (the
+/// language packs before it, merging and sorting after it) are not ported yet.
+pub fn seam_case<S: AsRef<str>>(files: &[(&str, S)]) -> SeamCase {
+    static CASES: OnceLock<Value> = OnceLock::new();
+    let cases = CASES.get_or_init(|| expected("seam-cases.json"));
+    let mut hash = Sha256::new();
+    for (path, text) in files {
+        hash.update(format!("{path}\0{}\0", text.as_ref()));
+    }
+    let key: String = hash
+        .finalize()
+        .iter()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let case = &cases[&key];
+    assert!(
+        !case.is_null(),
+        "tests/golden/seam-cases.json holds no case {key}: the files differ from those of the TypeScript \
+         test, or run tests/golden/regenerate.sh --seam"
+    );
+    let counts = check_seam_recording(&key, case);
+    SeamCase {
+        refs: Vec::deserialize(&case["indexRefs"]).expect("the references of the index"),
+        resources: Option::deserialize(&case["indexResources"])
+            .expect("the resources of the index")
+            .unwrap_or_default(),
+        counts,
+    }
+}
+
+/// `lines.join("\n") + "\n"`: the `src(...)` of the TypeScript tests.
+pub fn src(lines: &[&str]) -> String {
+    lines.join("\n") + "\n"
+}
+
+/// One file of a resolver input written by hand: `FileSpec` of `packages/indexer/test/resolver-packs.test.ts`.
+#[derive(Clone, Default)]
+pub struct FileSpec {
+    /// Number of lines the file has (positions of sites must lie inside symbols' line ranges). Default 30.
+    pub lines: Option<usize>,
+    /// `[path, kind, startLine, endLine, parentPath?]`
+    pub symbols: Vec<(&'static str, &'static str, i64, i64, Option<&'static str>)>,
+    /// `[kind, qualifier, name, line]`
+    pub sites: Vec<(&'static str, &'static str, &'static str, i64)>,
+    /// `[localName, module, importedName, line]`
+    pub imports: Vec<(&'static str, &'static str, Option<&'static str>, i64)>,
+    /// `TypeFact[]` as the JSON TypeScript writes; `Null` for none.
+    pub type_facts: Value,
+    /// `ExportFact[]` as the JSON TypeScript writes; `Null` for none.
+    pub exports: Value,
+}
+
+/// `sp(line)` of that test file: columns 1 to 10 of one line.
+pub fn sp(line: i64) -> xpl_indexer::Span {
+    xpl_indexer::Span::new(line, 1, line, 10)
+}
+
+/// The resolver input the `run` of that test file builds from `files`: every file's facts and the symbols
+/// `assemble_symbols` makes of its drafts.
+fn spec_input(
+    files: &[(&str, FileSpec)],
+    pack_for: impl Fn(&str) -> &'static dyn LanguagePack,
+) -> (Vec<ResolverFile>, Vec<SymbolEntry>) {
+    use xpl_indexer::languages::types::SymbolDraft;
+    let mut resolver_files = Vec::new();
+    let mut entries = Vec::new();
+    for (path, spec) in files {
+        let drafts: Vec<SymbolDraft> = spec
+            .symbols
+            .iter()
+            .map(|(p, kind, start, end, parent)| SymbolDraft {
+                parent_path: parent.map(str::to_string),
+                ..SymbolDraft::new(
+                    *p,
+                    xpl_core::SymbolKind::parse(kind).expect("a symbol kind"),
+                    xpl_indexer::Span::new(*start, 1, *end, 2),
+                )
+            })
+            .collect();
+        let text = "x\n".repeat(spec.lines.unwrap_or(30));
+        entries.extend(assemble_symbols(path, &split_lines(&text), &drafts).entries);
+        let list = |value: &Value| match value {
+            Value::Null => Value::Array(Vec::new()),
+            value => value.clone(),
+        };
+        resolver_files.push(ResolverFile {
+            path: path.to_string(),
+            language: FileLanguage::Go,
+            pack: pack_for(path),
+            sites: spec
+                .sites
+                .iter()
+                .map(|(kind, qualifier, name, line)| {
+                    SiteDraft::new(
+                        xpl_indexer::SiteKind::parse(kind).expect("a site kind"),
+                        *name,
+                        if qualifier.is_empty() {
+                            Vec::new()
+                        } else {
+                            qualifier.split('.').map(str::to_string).collect()
+                        },
+                        sp(*line),
+                    )
+                })
+                .collect(),
+            imports: spec
+                .imports
+                .iter()
+                .map(|(local_name, module, imported_name, line)| ImportBinding {
+                    local_name: local_name.to_string(),
+                    module: module.to_string(),
+                    imported_name: imported_name.map(str::to_string),
+                    site: sp(*line),
+                    implicit: false,
+                    type_only: false,
+                })
+                .collect(),
+            type_facts: Vec::deserialize(&list(&spec.type_facts)).expect("type facts"),
+            exports: Vec::deserialize(&list(&spec.exports)).expect("export facts"),
+            data: None,
+        });
+    }
+    (resolver_files, entries)
+}
+
+/// `run(files, packFor)` of that test file, with the references as they are: `resolve_heuristic` on
+/// `spec_input`, over a repository that holds exactly these files.
+pub fn resolve_specs(
+    files: &[(&str, FileSpec)],
+    pack_for: impl Fn(&str) -> &'static dyn LanguagePack,
+) -> Result<Vec<Reference>, Error> {
+    let (resolver_files, entries) = spec_input(files, pack_for);
+    let paths: Vec<FilePath> = files.iter().map(|(path, _)| path.to_string()).collect();
+    let repo = SourceRepoView::new("/repo", &paths, None);
+    resolve_heuristic(&ResolverInput {
+        files: &resolver_files,
+        resolve_files: None,
+        entries: &entries,
+        lookup: &SymbolLookup::new(&entries),
+        repo: &repo,
+        on_name_match: None,
+    })
+}
+
+/// `from -> to (kind)` of references.
+pub fn triples(refs: &[Reference]) -> Vec<String> {
+    refs.iter()
+        .map(|r| format!("{} -> {} ({})", r.from, r.to, r.kind.as_str()))
+        .collect()
+}

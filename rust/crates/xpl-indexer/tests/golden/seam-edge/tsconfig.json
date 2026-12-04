@@ -1,0 +1,4 @@
+{
+  // paths: the alias the client imports through
+  "compilerOptions": { "baseUrl": ".", "paths": { "@lib/*": ["web/lib/*"] } }
+}
