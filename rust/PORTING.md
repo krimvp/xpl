@@ -664,3 +664,24 @@ rules.
 - **Ids are the test.** Edge ids (`edge:<kind>:<from>-><to>`), ghost ids and stub ids are compared with
   TypeScript character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
   prints one can rely on that.
+
+### 23. Focus, related files, source files and pruning take the model and return `Result`
+
+`focus.rs`, `related_files.rs`, `source_files.rs` and `prune.rs` follow Decision 22; these are the shapes
+their callers (validate, lint, bundle, the viewer's data) pass and get.
+
+- **`Err` is what TypeScript throws** on an explainer validation would reject: the `RangeError` for a group
+  whose `parent` chain loops, and the `TypeError`s of junk (an edge end, a `via` hop or a concept's `related`
+  entry that is no text, an edge's `anchors` that is no list). After a clean `validate` a caller can `expect`.
+- **Options are structs with `Default`**: `FocusOptions { derived_edges }` (from `derived_edge_map(&graph)`;
+  pass it whenever a view's graph is at hand, or every derived edge rescans the index's references),
+  `ReferencedFilesOptions { stubs }`, `PruneOptions { files, explainer, both_ends }`. `related_files(ids,
+  &model, extra_focus)` takes TypeScript's optional third argument as a slice (`&[]` for none).
+- **`prune_index` takes the `IndexModel`** and returns `PruneResult { index: Cow<SymbolIndex>, .. }`:
+  `Cow::Borrowed` is "nothing to drop, the input itself". Serialise `result.index` as it is: its keys are the
+  indexer's, with `pruned` last.
+- **A `FocusRange` and a `RelatedFileSet` are typed** and serialise to TypeScript's objects for every
+  explainer validation accepts; a range's keys are always `startLine, startCol, endLine, endCol` (TypeScript
+  copies the order of the range it read). Junk in a stored anchor or edge reads as the module headers say.
+- **Ids are passed as `&[impl AsRef<str>]`**; an id that is no text is never passed (TypeScript skips it).
+  `build_reverse_index` returns a `ReverseIndex`; ask it with `lookup(file, line)`.
