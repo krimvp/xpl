@@ -5,7 +5,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
@@ -914,7 +914,21 @@ pub struct RelationshipResult {
     pub described_files: Option<Vec<String>>,
 }
 
-static REGISTRY: Mutex<Vec<Arc<dyn IndexProvider>>> = Mutex::new(Vec::new());
+/// The registry starts with the providers TypeScript registers when `build.ts` is imported, before any
+/// caller can read or change it: the tags providers (`tags/rust.js`, `tags/ruby.js`, `tags/php.js`), then the
+/// SCIP providers (`scip/index.js`). `register_tags_providers` and `register_scip_providers` register fresh
+/// ones again.
+static REGISTRY: LazyLock<Mutex<Vec<Arc<dyn IndexProvider>>>> = LazyLock::new(|| {
+    let mut providers: Vec<Arc<dyn IndexProvider>> = vec![
+        Arc::new(crate::tags::rust::provider()),
+        Arc::new(crate::tags::ruby::provider()),
+        Arc::new(crate::tags::php::provider()),
+    ];
+    providers.extend(crate::scip::create_scip_providers(
+        &crate::scip::ScipOptions::default(),
+    ));
+    Mutex::new(providers)
+});
 
 pub fn register_provider(provider: Arc<dyn IndexProvider>) {
     let mut registry = REGISTRY.lock().unwrap_or_else(PoisonError::into_inner);

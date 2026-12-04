@@ -59,7 +59,7 @@ pub fn find_syntax_errors(root: Node<'_>, pack: Option<&dyn LanguagePack>) -> Ve
 }
 
 /// A file whose syntax errors matter: the lines they start on, sorted and distinct.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SyntaxErrorFile {
     pub file: FilePath,
     pub lines: Vec<i64>,

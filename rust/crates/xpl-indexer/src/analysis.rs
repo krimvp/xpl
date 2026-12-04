@@ -41,7 +41,8 @@ pub static PRECISE_SUPPORT: LazyLock<AnalysisCapabilities> = LazyLock::new(|| {
 });
 
 /// `ExtractionOutcome.status` is one of `Supported`, `Partial` and `Failed`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Serialisable for the extraction cache, which stores it with the facts of a file.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ExtractionOutcome {
     pub status: AnalysisStatus,
     pub limitations: Vec<String>,

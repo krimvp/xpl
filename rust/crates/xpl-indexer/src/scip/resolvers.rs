@@ -18,12 +18,13 @@ use std::sync::Arc;
 
 use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
-use xpl_core::util::{is_js_whitespace, js_entries};
+use xpl_core::util::js_entries;
 use xpl_core::{split_lines, AnalysisCapabilities, Error, FileLanguage, Resolution};
 
 use crate::analysis::{relationship_output, PRECISE_SUPPORT};
 use crate::files::read_utf8;
 use crate::hash::FileHasher;
+use crate::languages::ts_modules::{parse_jsonc, read_project_configuration};
 use crate::languages::types::{ConfigurationReader, RepoView};
 use crate::providers::{
     file_of_id, IndexProvider, ProviderInput, ProviderOutput, RelationshipResult,
@@ -227,164 +228,6 @@ fn already_configured(repo: &dyn RepoView, instance: usize) -> bool {
     !fresh
 }
 
-// ─── Stand-ins for `languages/ts-modules.ts` ──────────────────────────────────────────────────────
-//
-// `resolvers.ts` imports `parseJsonc` and `readProjectConfiguration` from `../languages/ts-modules.js`, which
-// another port owns. Until `crate::languages::ts_modules` has them, these two are the same functions, ported
-// here. Replace them with the real ones when the two branches meet.
-
-/// Parse JSON with comments and trailing commas (tsconfig style). `None` if it is not valid.
-fn parse_jsonc(text: &str) -> Option<Value> {
-    let bytes = text.as_bytes();
-    let n = bytes.len();
-    let mut out: Vec<u8> = Vec::with_capacity(n);
-    let mut i = 0;
-    while i < n {
-        let c = bytes[i];
-        if c == b'"' {
-            let mut j = i + 1;
-            while j < n && bytes[j] != b'"' {
-                j += if bytes[j] == b'\\' { 2 } else { 1 };
-            }
-            out.extend_from_slice(&bytes[i..(j + 1).min(n)]);
-            i = j + 1;
-        } else if c == b'/' && bytes.get(i + 1) == Some(&b'/') {
-            while i < n && bytes[i] != b'\n' {
-                i += 1;
-            }
-        } else if c == b'/' && bytes.get(i + 1) == Some(&b'*') {
-            i = match text.get(i + 2..).and_then(|rest| rest.find("*/")) {
-                Some(end) => i + 2 + end + 2,
-                None => n,
-            };
-        } else {
-            out.push(c);
-            i += 1;
-        }
-    }
-    // A backslash before a character of several bytes can cut it; JavaScript cuts a surrogate pair there.
-    let out = String::from_utf8_lossy(&out);
-    // .replace(/,(\s*[}\]])/g, "$1")
-    let mut cleaned = String::with_capacity(out.len());
-    let mut rest: &str = &out;
-    while let Some(comma) = rest.find(',') {
-        cleaned.push_str(&rest[..comma]);
-        let after = &rest[comma + 1..];
-        let closing = after.trim_start_matches(is_js_whitespace);
-        if !(closing.starts_with('}') || closing.starts_with(']')) {
-            cleaned.push(',');
-            rest = after;
-            continue;
-        }
-        let end = after.len() - closing.len() + 1;
-        cleaned.push_str(&after[..end]);
-        rest = &after[end..];
-    }
-    cleaned.push_str(rest);
-    // .replace(/^\uFEFF/, "")
-    let cleaned = cleaned.strip_prefix('\u{FEFF}').unwrap_or(&cleaned);
-    serde_json::from_str(cleaned).ok()
-}
-
-/// One step of `readProjectConfiguration` that is left to do for a configuration file.
-enum ConfigurationStep {
-    /// An `extends` entry: the exact path, then with `.json`.
-    Extends(String),
-    /// A `references` entry.
-    Reference(String),
-}
-
-/// scip-typescript@0.4.0 src/main.ts delegates these local probes to TypeScript's config loader.
-///
-/// Rust: the recursion of the TypeScript is a stack here, in the same order.
-fn read_project_configuration(
-    repo: &dyn RepoView,
-    path: &str,
-    seen: &mut IndexSet<String>,
-) -> bool {
-    // What the function does before it recurses: `None` when the file is missing, else what is left to do.
-    let enter = |path: &str, seen: &mut IndexSet<String>| -> Option<Vec<ConfigurationStep>> {
-        if seen.contains(path) {
-            return Some(Vec::new());
-        }
-        let text = repo.read_text(path)?;
-        seen.insert(path.to_string());
-        let Some(Value::Object(config)) = parse_jsonc(&text) else {
-            return Some(Vec::new());
-        };
-        let target_of = |entry: &str| -> String {
-            if path::is_absolute(entry) {
-                path::relative(repo.root(), entry)
-            } else {
-                path::normalize(&path::join(&[&path::dirname(path), entry]))
-            }
-        };
-        let mut steps: Vec<ConfigurationStep> = Vec::new();
-        // TypeScript 5.9.3 lib/typescript.js getExtendsConfigPath: exact local path, then .json;
-        // a local extends is never a directory's tsconfig. Package extends are external dependencies.
-        let extended: Vec<&Value> = match config.get("extends") {
-            Some(Value::Array(entries)) => entries.iter().collect(),
-            Some(entry) => vec![entry],
-            None => Vec::new(),
-        };
-        for entry in extended {
-            let Value::String(entry) = entry else {
-                continue;
-            };
-            if !(entry.starts_with("./") || entry.starts_with("../") || path::is_absolute(entry)) {
-                continue;
-            }
-            steps.push(ConfigurationStep::Extends(target_of(entry)));
-        }
-        // src/main.ts indexSingleProject: reference directories select tsconfig.json;
-        // a reference naming a JSON file selects that file, without probing a sibling <dir>.json.
-        if let Some(Value::Array(references)) = config.get("references") {
-            for reference in references {
-                let Some(Value::String(reference)) =
-                    reference.as_object().and_then(|r| r.get("path"))
-                else {
-                    continue;
-                };
-                let target = target_of(reference);
-                steps.push(ConfigurationStep::Reference(if target.ends_with(".json") {
-                    target
-                } else {
-                    format!("{target}/tsconfig.json")
-                }));
-            }
-        }
-        steps.reverse();
-        Some(steps)
-    };
-    let Some(first) = enter(path, seen) else {
-        return false;
-    };
-    let mut stack: Vec<Vec<ConfigurationStep>> = vec![first];
-    while let Some(steps) = stack.last_mut() {
-        let Some(step) = steps.pop() else {
-            stack.pop();
-            continue;
-        };
-        match step {
-            ConfigurationStep::Extends(target) => match enter(&target, seen) {
-                Some(steps) => stack.push(steps),
-                None if !target.ends_with(".json") => {
-                    if let Some(steps) = enter(&format!("{target}.json"), seen) {
-                        stack.push(steps);
-                    }
-                }
-                None => {}
-            },
-            ConfigurationStep::Reference(target) => {
-                if let Some(steps) = enter(&target, seen) {
-                    stack.push(steps);
-                }
-            }
-        }
-    }
-    true
-}
-
 // ─── The providers ────────────────────────────────────────────────────────────────────────────────
 
 const TYPESCRIPT_LANGUAGES: [FileLanguage; 3] = [
@@ -414,7 +257,7 @@ impl ConfigurationReader for ScipTypescriptProvider {
         // .json; references select <directory>/tsconfig.json or the named JSON file (ts-modules.ts).
         // The tool's synthetic leftover config is generated, not a mutable repository input.
         if !already_configured(repo, self.instance) {
-            let mut seen: IndexSet<String> = IndexSet::new();
+            let mut seen: HashSet<String> = HashSet::new();
             for project in typescript_projects(repo.files().iter().map(String::as_str)) {
                 let config = if repo.files().contains(&project) {
                     project

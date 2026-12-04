@@ -4,8 +4,8 @@
 //! analysis.
 //!
 //! TypeScript registers a provider when its module is imported (`build.ts` imports `tags/rust.js`,
-//! `tags/ruby.js`, `tags/php.js`, in that order). A Rust module has no such moment: whoever runs providers
-//! calls [`register_tags_providers`] first.
+//! `tags/ruby.js`, `tags/php.js`, in that order). A Rust module has no such moment: the provider registry
+//! starts with them (`providers.rs`, `REGISTRY`). [`register_tags_providers`] registers fresh ones again.
 
 pub mod php;
 pub mod ruby;
