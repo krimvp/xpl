@@ -705,3 +705,180 @@ pub fn classified_everywhere(ctx: &FileContext<'_>, pack: &dyn LanguagePack) -> 
     }
     rows
 }
+
+// ─── The Go and Java packs ──────────────────────────────────────────────────────────────────────
+
+/// What tests/go_*.rs and tests/java_pack.rs share: the small functions each of TypeScript's `go-*.test.ts`
+/// declares for itself. They are in a module of their own so that names like `src` and `covered` cannot meet
+/// those of another pack's tests.
+pub mod go_java {
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+    use std::rc::Rc;
+
+    use indexmap::IndexSet;
+    use xpl_core::util::{js_slice, utf16_len};
+    use xpl_core::FilePath;
+    use xpl_indexer::languages::types::{PackCache, RepoView, SiteDraft, Span, TypeFact};
+
+    /// `src(...lines)`: the lines, each ended by a newline.
+    pub fn src(lines: &[&str]) -> String {
+        lines.join("\n") + "\n"
+    }
+
+    /// The source text a span covers (1-based inclusive lines and columns); newlines are shown as ⏎.
+    pub fn covered(source: &str, s: &Span) -> String {
+        let lines: Vec<&str> = source.split('\n').collect();
+        let mut out: Vec<&str> = Vec::new();
+        for line in s.start_line..=s.end_line {
+            let text = usize::try_from(line - 1)
+                .ok()
+                .and_then(|i| lines.get(i))
+                .copied()
+                .unwrap_or("");
+            let from = if line == s.start_line {
+                s.start_col - 1
+            } else {
+                0
+            };
+            let to = (line == s.end_line).then_some(s.end_col);
+            out.push(js_slice(text, from, to));
+        }
+        out.join("⏎")
+    }
+
+    /// 1-based line and column of the `«…»` marked position inside `context`, located in `source`.
+    pub fn locate(source: &str, context: &str) -> (i64, i64) {
+        let plain = context.replace(['«', '»'], "");
+        let index = source
+            .find(&plain)
+            .unwrap_or_else(|| panic!("context not found: {plain}"));
+        assert!(
+            !source[index + 1..].contains(&plain),
+            "context is ambiguous: {plain}"
+        );
+        let before = format!(
+            "{}{}",
+            &source[..index],
+            &context[..context.find('«').expect("a marked position")]
+        );
+        let lines: Vec<&str> = before.split('\n').collect();
+        (
+            lines.len() as i64,
+            utf16_len(lines[lines.len() - 1]) as i64 + 1,
+        )
+    }
+
+    /// `kind qualifier.name «covered text»` of a site.
+    pub fn show(source: &str, s: &SiteDraft) -> String {
+        format!(
+            "{} {} «{}»",
+            s.kind,
+            dotted(&s.qualifier, &s.name),
+            covered(source, &s.site)
+        )
+    }
+
+    /// `[...qualifier, name].join(".")`.
+    pub fn dotted(qualifier: &[String], name: &str) -> String {
+        qualifier
+            .iter()
+            .map(String::as_str)
+            .chain([name])
+            .collect::<Vec<_>>()
+            .join(".")
+    }
+
+    /// The sites of `source` as the file `a.go`, shown with [`show`]; `kinds` empty takes every kind.
+    pub fn sites_of(source: &str, kinds: &[&str]) -> Vec<String> {
+        super::extract("a.go", source)
+            .sites
+            .iter()
+            .filter(|s| kinds.is_empty() || kinds.contains(&s.kind.as_str()))
+            .map(|s| show(source, s))
+            .collect()
+    }
+
+    /// `kind scope::name type=… init=… chain=…` of a type fact.
+    pub fn fact(f: &TypeFact) -> String {
+        let mut out = format!("{} {}::{}", f.kind, f.scope_path, f.name);
+        if let Some(type_name) = &f.type_name {
+            out += &format!(" type={type_name}");
+        }
+        if let Some(init) = &f.init_call {
+            out += &format!(" init={}()", dotted(&init.qualifier, &init.name));
+        }
+        if let Some(chain) = &f.init_chain {
+            out += &format!(" chain={}", chain.join("."));
+        }
+        out
+    }
+
+    /// The type facts of `source` as the file `a.go`, shown with [`fact`]; `kinds` empty takes every kind.
+    pub fn facts_of(source: &str, kinds: &[&str]) -> Vec<String> {
+        super::extract("a.go", source)
+            .type_facts
+            .iter()
+            .filter(|f| kinds.is_empty() || kinds.contains(&f.kind.as_str()))
+            .map(fact)
+            .collect()
+    }
+
+    /// A repo view over `files` (path -> text), which records the paths it was asked to read: `repoOf` of
+    /// `go-modules.test.ts`.
+    pub struct MapRepo {
+        files: IndexSet<FilePath>,
+        texts: BTreeMap<String, String>,
+        dirs: BTreeMap<String, Vec<FilePath>>,
+        pub reads: RefCell<Vec<String>>,
+        cache: PackCache,
+    }
+
+    impl MapRepo {
+        pub fn new(files: &[(&str, &str)]) -> MapRepo {
+            let texts: BTreeMap<String, String> = files
+                .iter()
+                .map(|(path, text)| (path.to_string(), text.to_string()))
+                .collect();
+            // `Object.keys(files).sort()`: the paths here are ASCII, where byte order is UTF-16 order.
+            let paths: Vec<FilePath> = texts.keys().cloned().collect();
+            let mut dirs: BTreeMap<String, Vec<FilePath>> = BTreeMap::new();
+            for path in &paths {
+                let dir = path.rfind('/').map_or("", |slash| &path[..slash]);
+                dirs.entry(dir.to_string()).or_default().push(path.clone());
+            }
+            MapRepo {
+                files: paths.into_iter().collect(),
+                texts,
+                dirs,
+                reads: RefCell::new(Vec::new()),
+                cache: PackCache::default(),
+            }
+        }
+    }
+
+    impl RepoView for MapRepo {
+        fn root(&self) -> &str {
+            "/repo"
+        }
+
+        fn files(&self) -> &IndexSet<FilePath> {
+            &self.files
+        }
+
+        fn files_in_dir(&self, dir: &str) -> &[FilePath] {
+            self.dirs
+                .get(if dir == "." { "" } else { dir })
+                .map_or(&[], Vec::as_slice)
+        }
+
+        fn read_text(&self, path: &str) -> Option<Rc<str>> {
+            self.reads.borrow_mut().push(path.to_string());
+            self.texts.get(path).map(|text| Rc::from(text.as_str()))
+        }
+
+        fn cache(&self) -> &PackCache {
+            &self.cache
+        }
+    }
+}

@@ -1,0 +1,1 @@
+package edgevar cr = 1func onlyCR() { cr++ }
