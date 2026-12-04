@@ -17,6 +17,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 indexmap = { version = "2", features = ["serde"] }
 sha2 = "0.10"
+# the ETag of `xpl view`'s /api/explainer is a SHA-1, as server.ts makes it
+sha1 = "0.10"
 regex = "1"
 fancy-regex = "0.14"
 # localeCompare: Node resolves it to the ICU en-US collation; icu_collator carries the same CLDR data.
