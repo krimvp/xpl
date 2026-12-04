@@ -24,17 +24,18 @@ node rust/parity/parity.mjs --a "$TS" --b "$RUST"
 
 A is the oracle. The harness exits with 0 when every case passes and with 1 otherwise.
 
-| Option                   | What it does                                                                     |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `--filter <regex>`       | Run only the cases whose name matches, for example `'^index/'`                   |
-| `--corpus <name,...>`    | Run only the cases of these corpora                                              |
-| `--list`                 | Print every case and step, and a table of cases and steps per command            |
-| `--json <file>`          | Write everything both sides printed and every difference                         |
-| `--keep`                 | Keep the two folders of each case (`a/` and `b/`) to look at                     |
-| `--show`                 | Print what A printed at each step. Use it while you write a case                 |
-| `--raw`                  | Switch the normalisation rules off, to see what a rule hides                     |
-| `--ignore-files <regex>` | Leave written files whose path matches out of the comparison. It says so         |
-| `--with-precise`         | Also run the cases that download SCIP tools (`precise/…`). Not proven: see below |
+| Option                   | What it does                                                                      |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `--filter <regex>`       | Run only the cases whose name matches, for example `'^index/'`                    |
+| `--corpus <name,...>`    | Run only the cases of these corpora                                               |
+| `--list`                 | Print every case and step, and a table of cases and steps per command             |
+| `--json <file>`          | Write everything both sides printed and every difference                          |
+| `--keep`                 | Keep the two folders of each case (`a/` and `b/`) to look at                      |
+| `--show`                 | Print what A printed at each step. Use it while you write a case                  |
+| `--raw`                  | Switch the normalisation rules off, to see what a rule hides                      |
+| `--no-allowances`        | Switch the allowances off, to see what the documented differences of the port are |
+| `--ignore-files <regex>` | Leave written files whose path matches out of the comparison. It says so          |
+| `--with-precise`         | Also run the cases that download SCIP tools (`precise/…`). See below              |
 
 ### What it does
 
@@ -73,6 +74,7 @@ FAIL  cli/no-index  (25 steps, 0 files written, 7.5 s)
 - **Oracle surprises.** Steps where A did not end with the exit code the case names. The case then tests
   something else than it claims: fix the case. A surprise makes the run fail.
 - **Normalisation rules used**, with the number of texts each one changed.
+- **Allowances used**, with their decision in `rust/PORTING.md` and the number of cases each covered.
 
 ### Normalisation rules
 
@@ -96,17 +98,32 @@ To check that a rule is still needed, run A against A with `--raw` and read what
 
 Output whose order differs between two runs is a finding to report, not something to sort here.
 
+### Allowances
+
+A rule hides what moves between two runs of one implementation. An allowance covers a difference the port
+makes on purpose: one that `rust/PORTING.md` records as a numbered decision. Each one names its decision,
+covers only the files or the command output its pattern matches, compares them another way, and says what it
+still checks. They are at the top of `parity.mjs`, after the rules. A difference no decision names is a bug:
+fix it in `rust/crates/*/src`, never with an allowance.
+
+| Allowance                  | Decision | Covers                                                                                                                                                                                                                                          |
+| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extraction-cache-entries` | 18       | `.explainer/cache/extraction-v1/*.json`: the names and payloads differ. Still checked: every entry is whole (its checksum and name), and both sides cached the same files with the same path, language, provider, configuration and text        |
+| `doctor-runtime-rows`      | 12       | The `node` and `artifact` rows of `xpl doctor` and their `recovery`, and the `recovery` of the `grammars` row, in text and `--json`. Every other row is compared                                                                                |
+| `skill-launcher`           | 12       | `bin/xpl` of an installed skill (a Node script in A, an `sh` launcher in B) and the `cli` and `bin/xpl` hash in `xpl-install.json`. Still checked: the same folders, the mode, that B's launcher runs B, and the rest of the file byte for byte |
+
 Two steps print a state that the TypeScript service is still changing: `service resume` said "watch
 pending" in one run and "watch paused" in the next, and `service stop` sometimes adds a line about a lock.
 A case marks such a part with `timing: /regex/` on that step. Only that part of that step's stdout is left
-out, and the last line of the run says how many steps have such a mark.
+out, after the rules ran, and the last line of the run says how many steps have such a mark.
 
 ### Checking the harness itself
 
-After a change to `parity.mjs`, run the TypeScript CLI against itself: every case must pass, twice. Then
-run it against a copy of `packages/cli/dist` with one small change in `xpl.mjs` (drop a symbol in
-`writeIndex`, swap two refs, change a word of a message, change the exit code of `UsageError`, drop the
-last newline of the index file, move a key of the `--json` output). The harness must fail on each.
+After a change to `parity.mjs`, run the TypeScript CLI against itself: every case must pass, twice (the
+allowances are off when A and B are the same command). Then run it against a copy of `packages/cli/dist`
+with one small change in `xpl.mjs` (drop a symbol in `writeIndex`, swap two refs, change a word of a
+message, change the exit code of `UsageError`, drop the last newline of the index file, move a key of the
+`--json` output). The harness must fail on each.
 
 ### Adding a case
 
@@ -134,9 +151,11 @@ add("outline/kinds", "ts", [
   that tests an error must show that error, not an earlier one.
 - Use `--precise off` in every `index` step. Precise references need tools from the network.
 
-The `precise/…` cases are written but not proven. Where the harness was written, `index --precise
-require` could not fetch its tool in the 120 seconds a step gets, and it left files of npm and Node in
-`tmp/` that differ from run to run. Expect to add `--ignore-files` or a rule when you first get it to run.
+The `precise/…` cases fetch scip-typescript, scip-python and scip-go through npx and go, so they need the
+network (a proxy is fine). On 2026-12-04 a case took about 150 s, both sides together. The tools write
+caches below the sandbox (Node's compile cache in `tmp/`, Go's build cache and telemetry in `home/`) that
+differ between two runs of the TypeScript CLI, so these cases name them as `toolFiles`: they are left out
+and counted on the case line. Everything xpl writes is still compared.
 
 To add a corpus, add an entry to `CORPORA` in `corpora.mjs`. Commit through `commitAll` so the dates stay
 fixed.

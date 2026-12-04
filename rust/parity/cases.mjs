@@ -14,6 +14,9 @@
  *   serve(argv, during, stop)   a server command: start it, run the steps in `during`, stop it
  *   get(path) / send(method, path, body)   an HTTP request to the running server
  *
+ * A case may also name `toolFiles: /regex/`: files that a third-party tool the case runs writes below the
+ * sandbox (a compile cache, a build cache). They are left out of the comparison and counted on the case line.
+ *
  * The working folder of a step is the repository. Patches are at ../patches, and a command writes its
  * output files to ../out, outside the repository, as the CLI asks.
  *
@@ -1272,6 +1275,11 @@ add("live/once", "ts-change", [
   bad("live", "--once", "--agent-quiet", "soon"),
   no("lint", "live"),
   ok("bundle", "live", "-o", "../out/live.html", "--draft"),
+  // The Claude backend: the skill is missing, then the `claude` command is.
+  no("live", "--once", "--precise", "off", "--backend", "claude"),
+  no("live", "--once", "--precise", "off", "--backend", "claude", "--skill-dir", "../out/none"),
+  ok("skill", "install"),
+  no("live", "--once", "--precise", "off", "--backend", "claude", "--agent-quiet", "0"),
 ]);
 
 // ---------------------------------------------------------------------------------------------------
@@ -1835,6 +1843,7 @@ add(
     serve(["view", "pr", "--no-open", "--port", "${busyPort}"], []),
     serve(["view", "pr", "--no-open", "--port", "99999"], []),
     serve(["view", "pr", "--no-open", "--port", "0", "--host", "localhost"], [get("/api/guides")]),
+    serve(["view", "pr", "--no-open", "--port", "0", "--json"], [get("/api/guides")]),
     {
       serve: ["view", "pr", "--no-open", "--port", "0"],
       env: { XPL_VIEWER_HTML: "../patches/stub-viewer.html" },
@@ -1973,6 +1982,50 @@ add(
   { cleanup: [["service", "stop"]] },
 );
 
+const waitForWatchState = (state) =>
+  Object.assign(
+    async ({ repo }) => {
+      const file = join(repo, ".explainer/service/watch.json");
+      for (let i = 0; i < 400; i++) {
+        if (existsSync(file) && readFileSync(file, "utf8").includes(`"state": "${state}"`)) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error(`the watch did not reach the state ${state} in 20 s`);
+    },
+    { label: `wait for the watch state ${state}` },
+  );
+
+add(
+  "service/options",
+  "ts",
+  [
+    ...TS_READY,
+    bad("service", "start", "demo", "--precise", "off"), // only with --watch
+    bad("service", "start", "demo", "--scip", "../out/none.scip"),
+    // The Claude backend starts without the `claude` command; the saved settings come back next time.
+    ok("service", "start", "demo", "--background", "--port", "0", "--backend", "claude"),
+    json(ok("service", "status")),
+    { ...ok("service", "stop"), timing: LOCK_IN_FLIGHT },
+    ok("service", "start", "--background", "--job-timeout", "5", "--skill-dir", "../out/none"),
+    json(ok("service", "status")),
+    { ...ok("service", "stop"), timing: LOCK_IN_FLIGHT },
+    ok("service", "start", "--background", "--recover"), // no owner died: an ordinary start
+    { ...ok("service", "stop"), timing: LOCK_IN_FLIGHT },
+    bad("service", "start", "--background", "--watch", "--precise", "off", "--scip", "../x.scip"),
+    // A watch that cannot read its SCIP input says why. The start prints the watch as it is at that
+    // moment: "pending" in one run, "failed" in the next. The status after the wait compares all of it.
+    {
+      ...ok("service", "start", "--background", "--watch", "--scip", "../out/none.scip"),
+      timing: /^watch (?:pending|failed): .*$/m,
+    },
+    waitForWatchState("failed"),
+    ok("service", "status"),
+    json(ok("service", "status")),
+    { ...ok("service", "stop"), timing: LOCK_IN_FLIGHT },
+  ],
+  { cleanup: [["service", "stop"]] },
+);
+
 // ---------------------------------------------------------------------------------------------------
 // The real repositories: one long case each, so the index is built once per side
 // ---------------------------------------------------------------------------------------------------
@@ -2088,7 +2141,13 @@ for (const corpus of ["ts", "py", "go"])
       ),
       either("validate", "jobrunner", "--lenient"),
     ],
-    { group: "precise" },
+    {
+      group: "precise",
+      // The caches of the tools the step runs, not of xpl: Node's compile cache (npx, scip-typescript,
+      // scip-python) and Go's build cache and telemetry files (scip-go). They hold times and build ids,
+      // and differ between two runs of the TypeScript CLI. Each case line says how many it left out.
+      toolFiles: /^(?:tmp\/node-compile-cache|home\/\.cache\/go-build|home\/\.config\/go)\//,
+    },
   );
 
 export const CASES = cases;
