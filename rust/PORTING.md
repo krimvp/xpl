@@ -890,3 +890,16 @@ run_id)` is the status of a run, or `None`.
   (`to_value()` is its JSON), and `answer_context_reason` says why a stored answer no longer fits its guide.
 - **Time and ids.** `iso_now()`, `iso_string(millis)` and `random_uuid()` give `Date.toISOString` and
   `crypto.randomUUID` text. The differential tests replace v4 UUIDs and today's times before they compare.
+
+### 32. `xpl pr create` and `finish` run the installed launcher directly
+
+Decision 12 makes `bin/xpl` of a Rust build an `sh` launcher. `pr-creation.ts` runs that file with
+`process.execPath`, so a Rust build runs it directly (`pr_creation::installed_command`), as `doctor` does. A
+user sees it in two places, and the differential test (`tests/differential_stage_pr.rs`) replaces both:
+
+- **The handoff.** `command` in `handoff.json` and the printed `invocation` start with the launcher, with no
+  Node path before it.
+- **A failed installed command** reads `<launcher> <subcommand> failed: …` where TypeScript writes
+  `<node> <launcher> failed: …`.
+
+Whoever ports a caller of the installed skill does the same: run `bin/xpl` itself, never with a Node path.

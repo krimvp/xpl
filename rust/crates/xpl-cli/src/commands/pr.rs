@@ -1,17 +1,15 @@
 //! Port of `packages/cli/src/commands/pr.ts`.
-//!
-//! Ported so far: `prepare` and `cleanup`, and the checks of the command line before each action (they need
-//! `pr.rs` and `pr_checkout.rs` only). `create`, `finish`, `link` and `check-link` need `pr-creation.ts` and
-//! `pr-link.ts`, which are not ported yet: they say so (the block marked below).
 
 use serde_json::json;
 
 use crate::args::{Args, OptionDef, PositionalSpec};
-use crate::command::{not_ported, CommandSpec};
+use crate::command::CommandSpec;
 use crate::context::Ctx;
 use crate::errors::{CliError, CliResult};
 use crate::pr::{parse_pr, resolve_pr};
 use crate::pr_checkout::{cleanup_pr, pr_cache_directory, prepare_pr};
+use crate::pr_creation::{create_pr_handoff, finish_pr};
+use crate::pr_link::{check_pr_link, link_pr};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -77,7 +75,6 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         }
         return Ok(0);
     }
-    // ─── Not ported yet: link, check-link, finish (pr-link.ts, pr-creation.ts) ──────────────────
     if action == Some("link") {
         let url = args.str("url");
         let visibility = args.choice("visibility", &["team", "public"])?;
@@ -86,11 +83,36 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
                 "link takes one staged folder, --url <base-url> and --visibility team|public",
             ));
         }
-        return not_ported("pr link");
+        let visibility = if visibility == Some("public") {
+            "public"
+        } else {
+            "team"
+        };
+        let result = link_pr(
+            ctx,
+            args.positional(1).unwrap_or_default(),
+            url.unwrap_or_default(),
+            visibility,
+        )?;
+        if ctx.json {
+            ctx.emit(serde_json::to_value(&result).expect("a link result is JSON"));
+        } else {
+            ctx.out(&format!(
+                "PR link {}: {}\ncurrent: {}\nversion: {}",
+                result.action, result.pr, result.current, result.version
+            ));
+        }
+        return Ok(0);
     }
     if action == Some("check-link") {
-        parse_pr(args.positional(1).unwrap_or_default(), args.positional(2))?;
-        return not_ported("pr check-link");
+        let input = parse_pr(args.positional(1).unwrap_or_default(), args.positional(2))?;
+        let result = check_pr_link(ctx, &input)?;
+        if ctx.json {
+            ctx.emit(serde_json::to_value(&result).expect("a check result is JSON"));
+        } else {
+            ctx.out(&format!("PR link {}: {}", result.action, result.pr));
+        }
+        return Ok(0);
     }
     if action == Some("finish") {
         if given(args.positional(2)) || given(args.str("precise")) {
@@ -98,10 +120,39 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
                 "finish takes one owned input directory and no --precise option",
             ));
         }
-        pr_cache_directory(ctx, args.str("cache-dir"))?;
-        return not_ported("pr finish");
+        let cache = pr_cache_directory(ctx, args.str("cache-dir"))?;
+        let result = finish_pr(
+            ctx,
+            args.positional(1).unwrap_or_default(),
+            &cache,
+            args.str("note"),
+            args.flag("require-review"),
+        )?;
+        let ready = result.status == "ready";
+        if ctx.json {
+            ctx.emit(json!({
+                "ok": ready,
+                "directory": result.directory,
+                "manifestPath": result.manifest_path,
+                "status": result.status,
+                "pr": result.manifest.get("pr"),
+                "observed": result.manifest.get("observed"),
+                "readiness": result.manifest.get("readiness"),
+            }));
+        } else {
+            ctx.out(&format!(
+                "{}: {}{}",
+                result.status,
+                result.manifest_path,
+                if ready {
+                    "\nLocal result only; publishing must recheck the PR before promoting current."
+                } else {
+                    "\nPR base/head changed; this output is kept as history. Create the updated PR."
+                }
+            ));
+        }
+        return Ok(if ready { 0 } else { 1 });
     }
-    // ─── End of what is not ported yet ──────────────────────────────────────────────────────────
     if action != Some("prepare") && action != Some("create") {
         return Err(CliError::usage(
             "use xpl pr prepare/create for a GitHub PR, finish for an authored input, cleanup for an owned input, or link/check-link for its preview comment",
@@ -124,24 +175,42 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
     let cache = pr_cache_directory(ctx, args.str("cache-dir"))?;
     let pr = resolve_pr(&input, &ctx.cwd, &ctx.env, ctx.io.signal.as_ref())?;
     let prepared = prepare_pr(ctx, &pr, &cache, precise)?;
-    // ─── Not ported yet: create hands the input to the installed skill (pr-creation.ts) ─────────
-    if action == Some("create") {
-        return not_ported("pr create");
-    }
-    // ─── End of what is not ported yet ──────────────────────────────────────────────────────────
+    let handoff = if action == Some("create") {
+        Some(create_pr_handoff(
+            ctx,
+            &prepared,
+            args.str("name").unwrap_or_default(),
+            args.str("audience").unwrap_or_default(),
+            args.str("question").unwrap_or_default(),
+            args.str("skill-dir"),
+        )?)
+    } else {
+        None
+    };
     for warning in &prepared.manifest.warnings {
         ctx.warn(warning);
     }
     if ctx.json {
-        ctx.emit(json!({
+        let mut data = json!({
             "directory": prepared.directory,
             "repository": prepared.repository,
             "manifestPath": prepared.manifest_path,
             "pr": pr,
-        }));
+        });
+        if let Some(handoff) = &handoff {
+            data["handoffPath"] = json!(handoff.handoff_path);
+            data["invocation"] = json!(handoff.invocation);
+        }
+        ctx.emit(data);
     } else {
+        let next = match &handoff {
+            Some(handoff) => format!("Start the installed skill:\n{}", handoff.invocation),
+            None => {
+                "Wrote the input only. To hand it to your agent, run `xpl pr create`.".to_string()
+            }
+        };
         ctx.out(&format!(
-            "prepared {}\nbase: {}\nhead: {}\nrepository: {}\ninput manifest: {}\nWrote the input only. To hand it to your agent, run `xpl pr create`.",
+            "prepared {}\nbase: {}\nhead: {}\nrepository: {}\ninput manifest: {}\n{next}",
             pr.url, pr.base.sha, pr.head.sha, prepared.repository, prepared.manifest_path
         ));
     }

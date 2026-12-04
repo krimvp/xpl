@@ -27,7 +27,7 @@ use xpl_indexer::{
 
 use crate::context::Ctx;
 use crate::errors::{CliError, CliResult};
-use crate::fsutil::{atomic_write, fs_error, json_file, realpath, to_posix, working_tree_reader};
+use crate::fsutil::{atomic_write, fs_error, json_file, to_posix, working_tree_reader, FsError};
 use crate::git::{compute_change, git_show_reader};
 use crate::node_path::{basename, dirname, is_absolute, join, relative, resolve, SEP};
 use crate::pr::{pr_git_options, pr_process, ResolvedPr};
@@ -104,12 +104,20 @@ fn within(root: &str, path: &str) -> bool {
 
 /// `await realpath(path)`: Node's error is thrown as it is.
 fn real(path: &str) -> CliResult<String> {
-    realpath(path).map_err(|error| CliError::other(error.message))
+    native_realpath(path).map_err(|error| CliError::other(error.message))
+}
+
+/// `realpath` of `node:fs/promises`: the system's `realpath(3)`, whose error names the whole path as given
+/// (`fsutil::realpath` is `realpathSync`, whose error names the first part that is missing).
+pub(crate) fn native_realpath(path: &str) -> Result<String, FsError> {
+    std::fs::canonicalize(path)
+        .map(|real| real.to_string_lossy().into_owned())
+        .map_err(|error| fs_error(&error, "realpath", path))
 }
 
 /// Resolve existing ancestors before creating anything, so a symlink cannot bypass the outside-tree guard.
 fn canonical(path: &str) -> CliResult<String> {
-    match realpath(path) {
+    match native_realpath(path) {
         Ok(real) => Ok(real),
         Err(error) if error.code != "ENOENT" => Err(CliError::other(error.message)),
         Err(error) => {
@@ -303,7 +311,7 @@ pub fn verify_pr_checkout(
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// `mkdtemp(prefix)`: six random letters and digits after the prefix.
-fn mkdtemp(prefix: &str) -> CliResult<String> {
+pub(crate) fn mkdtemp(prefix: &str) -> CliResult<String> {
     const CHARS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     loop {
         let seed = format!(
@@ -334,7 +342,7 @@ fn mkdtemp(prefix: &str) -> CliResult<String> {
 }
 
 /// `new Date().toISOString()`.
-fn iso_now() -> String {
+pub(crate) fn iso_now() -> String {
     let since = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();

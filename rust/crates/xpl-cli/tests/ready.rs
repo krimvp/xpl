@@ -1,17 +1,15 @@
 //! Port of the `xpl ready` tests of `packages/cli/test/bundle.test.ts` (its `describe("xpl ready")`). The other
 //! tests of that file are the bundle command's.
 //!
-//! `xpl new`, `apply`, `draft`, `validate` and `bundle` are not ported yet: they run in the TypeScript CLI
-//! (`xpl_ts`). So these tests also check that the report of the Rust `ready` is the one TypeScript's `bundle`
-//! puts in the page. When `bundle` is ported, run it with `xpl`.
+//! `xpl new`, `apply`, `draft` and `validate` are not ported yet: they run in the TypeScript CLI (`xpl_ts`).
 
 mod common;
 
 use std::sync::LazyLock;
 
 use common::{
-    bundle_of, clone_dir, indexed_copy, make_temp_dir_named, patch_path, read_file, read_json,
-    xpl_json, xpl_ts, xpl_ts_with, Invocation,
+    bundle_of, clone_dir, indexed_copy, invoke, make_temp_dir_named, patch_path, read_file,
+    read_json, write_viewer_stub, xpl_json, xpl_ts, xpl_ts_with, Invocation, InvokeOptions,
 };
 use serde_json::{json, Value};
 use xpl_core::{review_fingerprint, Explainer, IndexModel, SymbolIndex, TextCache};
@@ -69,7 +67,21 @@ fn bundle(dir: &str, argv: &[&str]) -> Invocation {
     let mut all = vec!["bundle", "demo"];
     all.extend_from_slice(argv);
     all.extend_from_slice(&["--root", dir]);
-    xpl_ts(dir, &all)
+    in_dir(dir, &all)
+}
+
+static VIEWER: LazyLock<String> = LazyLock::new(write_viewer_stub);
+
+/// `invoke(argv, { cwd: dir, env: viewerEnv })`.
+fn in_dir(dir: &str, argv: &[&str]) -> Invocation {
+    invoke(
+        argv,
+        InvokeOptions {
+            cwd: Some(dir.to_string()),
+            env: vec![("XPL_VIEWER_HTML".to_string(), Some(VIEWER.clone()))],
+            ..InvokeOptions::default()
+        },
+    )
 }
 
 /// `{ ok: _ok, ...rest }`: the object without the keys named.
@@ -182,7 +194,7 @@ fn checks_a_real_untouched_path_draft_without_lint_refuses_html_and_records_mach
         .count();
     assert_eq!(todo, 39);
     let out = format!("{scratch}/ready.html");
-    let exported = xpl_ts(&dir, &["bundle", "path", "-o", &out, "--json"]);
+    let exported = in_dir(&dir, &["bundle", "path", "-o", &out, "--json"]);
     assert_eq!(exported.code, 1);
     let report = without(&checked.json, &["ok", "decisionNote"]);
     let readiness = &serde_json::from_str::<Value>(&exported.out).expect("JSON")["readiness"];

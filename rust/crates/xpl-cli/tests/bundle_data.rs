@@ -1,10 +1,9 @@
 //! Port of `packages/cli/test/bundle-boundary.test.ts` and `bundle-prune.test.ts`: the files and the index a
 //! bundle embeds (`bundle_data.rs`).
 //!
-//! Most of their tests run `xpl bundle`, which is not ported yet: they are ignored. The boundary tests carry their
-//! body, to run with `xpl` once `bundle` is ported. The command tests of bundle-prune.test.ts and its tests on a
-//! synthetic repository carry the TypeScript test's name only: the synthetic repository and `expectSameViewer`
-//! are helpers of `xpl-core/tests/prune.rs`, which this crate cannot reach. `differential_ready.rs` compares
+//! The tests that check what the viewer derives from a pruned index (`expectSameViewer`) and the tests on a
+//! synthetic repository carry the TypeScript test's name only and are ignored: the synthetic repository and
+//! `expectSameViewer` are private helpers of `xpl-core/tests/prune.rs`, which this crate cannot reach. `differential_ready.rs` compares
 //! what `bundle_data.rs` makes with what TypeScript's `xpl bundle` writes, for every committed explainer.
 
 mod common;
@@ -12,11 +11,13 @@ mod common;
 use std::sync::LazyLock;
 
 use common::{
-    bundle_of, clone_dir, full_index, indexed_copy, invoke, make_temp_dir_named, read_file,
-    read_json, write_viewer_stub, xpl_ts, xpl_ts_with, Invocation, InvokeOptions,
+    bundle_of, clone_dir, full_index, index_files, indexed_copy, invoke, make_temp_dir_named,
+    patch_path, read_file, read_json, write_viewer_stub, xpl_ts, xpl_ts_with, Invocation,
+    InvokeOptions,
 };
 use serde_json::{json, Value};
 use xpl_cli::bundle_data::{boundary_files, default_index_choice, FilesChoice, IndexChoice};
+use xpl_core::util::{json_stringify, JsonMap};
 use xpl_core::{Explainer, IndexModel};
 
 // ─── bundle-boundary.test.ts ────────────────────────────────────────────────────────────────────
@@ -80,7 +81,6 @@ fn file_names(bundle: &xpl_core::util::JsonMap) -> Vec<String> {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn adds_the_files_of_direct_callers_callees_and_tests_and_says_so() {
     let dir = &*METRICS;
     let referenced = bundle(dir, "metrics", "ref.html", &[]);
@@ -114,7 +114,6 @@ fn adds_the_files_of_direct_callers_callees_and_tests_and_says_so() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn json_lists_what_was_added_and_why() {
     let result = bundle(
         &METRICS,
@@ -145,7 +144,6 @@ fn json_lists_what_was_added_and_why() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn boundary_max_caps_the_files_added_and_names_the_ones_cut() {
     let dir = &*METRICS;
     let result = bundle(
@@ -222,7 +220,6 @@ fn the_cap_takes_callers_tests_and_callees_in_turn() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn a_constructor_is_called_through_its_class_main_and_the_test_reach_queue_constructor() {
     let ctor = clone_dir(&METRICS);
     anchored_at(
@@ -243,7 +240,7 @@ fn a_constructor_is_called_through_its_class_main_and_the_test_reach_queue_const
 }
 
 #[test]
-#[ignore = "needs xpl bundle, and expectSameViewer of xpl-core/tests/prune.rs"]
+#[ignore = "needs expectSameViewer of xpl-core/tests/prune.rs"]
 fn the_pruned_index_is_cut_for_the_embedded_files_the_viewer_derives_the_same_as_from_the_whole_index(
 ) {
     // bundle-boundary.test.ts: bundles `demo` (the example patch) and `narrow` with --files boundary, checks
@@ -252,7 +249,6 @@ fn the_pruned_index_is_cut_for_the_embedded_files_the_viewer_derives_the_same_as
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn an_explainer_without_anchored_symbols_adds_nothing_boundary_max_needs_files_boundary() {
     // the demo explainer anchors files and symbols whose neighbours the views already embed
     let plain = clone_dir(&METRICS);
@@ -282,29 +278,225 @@ fn an_explainer_without_anchored_symbols_adds_nothing_boundary_max_needs_files_b
 
 // ─── bundle-prune.test.ts ───────────────────────────────────────────────────────────────────────
 
-#[test]
-#[ignore = "needs xpl bundle"]
-fn embeds_a_pruned_index_by_default_marked_with_the_counts_of_the_full_one() {}
+/// The fixture with the example explainer (`--embed-index`'s `beforeAll`).
+static DEMO: LazyLock<String> = LazyLock::new(|| {
+    let demo = clone_dir(&indexed_copy("ts-jobrunner"));
+    assert_eq!(xpl_ts(&demo, &["new", "demo"]).code, 0);
+    assert_eq!(xpl_ts(&demo, &["apply", "demo", &patch_path()]).code, 0);
+    demo
+});
+
+/// `xpl bundle --draft <name> -o <out> ... --root <dir>` in `dir`, which must succeed, and the bundle it wrote.
+fn bundled(dir: &str, name: &str, out: &str, argv: &[&str]) -> (Invocation, JsonMap) {
+    let mut all = vec!["bundle", "--draft", name, "-o", out];
+    all.extend_from_slice(argv);
+    all.extend_from_slice(&["--root", dir]);
+    let result = invoke(
+        &all,
+        InvokeOptions {
+            cwd: Some(dir.to_string()),
+            env: vec![("XPL_VIEWER_HTML".to_string(), Some(VIEWER.clone()))],
+            ..InvokeOptions::default()
+        },
+    );
+    assert_eq!(result.code, 0, "{}{}", result.err, result.out);
+    let data = bundle_of(&read_file(dir, out));
+    (result, data)
+}
+
+/// `Buffer.byteLength(JSON.stringify(value))`.
+fn size_of(value: &Value) -> usize {
+    json_stringify(value).len()
+}
+
+fn full_json() -> Value {
+    serde_json::to_value(full_index(&DEMO)).expect("JSON")
+}
+
+fn len(value: &Value) -> usize {
+    value.as_array().map_or(0, Vec::len)
+}
 
 #[test]
-#[ignore = "needs xpl bundle"]
-fn files_all_embeds_the_whole_index_unmarked() {}
+fn embeds_a_pruned_index_by_default_marked_with_the_counts_of_the_full_one() {
+    let full = full_json();
+    let (result, data) = bundled(&DEMO, "demo", "pruned.html", &[]);
+    let pruned = &data["index"];
+    assert_eq!(
+        pruned["pruned"],
+        json!({
+            "files": len(&full["files"]),
+            "symbols": len(&full["symbols"]),
+            "refs": len(&full["refs"]),
+        })
+    );
+    // every file stays, and so does everything else the index says about itself
+    assert_eq!(pruned["files"], full["files"]);
+    for key in ["schema", "commit", "tool", "languages"] {
+        assert_eq!(pruned[key], full[key], "{key}");
+    }
+    assert!(len(&pruned["symbols"]) < len(&full["symbols"]));
+    assert!(len(&pruned["refs"]) < len(&full["refs"]));
+    // what is kept is an unchanged selection of the full index, in its order
+    let symbols: std::collections::HashSet<String> = full["symbols"]
+        .as_array()
+        .expect("symbols")
+        .iter()
+        .map(json_stringify)
+        .collect();
+    for symbol in pruned["symbols"].as_array().expect("symbols") {
+        assert!(symbols.contains(&json_stringify(symbol)));
+    }
+    // the summary line says what that saved
+    assert!(
+        common::is_match(
+            &result.out,
+            r"index (\d+(?:\.\d)? (?:B|KB|MB)) as JSON \((\d+(?:\.\d)? (?:B|KB|MB)) packed\), pruned from (\d+(?:\.\d)? (?:B|KB|MB))"
+        ),
+        "{}",
+        result.out
+    );
+    // and the explainer is exactly what the file holds
+    assert_eq!(
+        data["explainer"],
+        read_json(&DEMO, ".explainer/demo.explainer.json")
+    );
+}
 
 #[test]
-#[ignore = "needs xpl bundle"]
-fn embed_index_full_keeps_the_whole_index_next_to_the_referenced_files() {}
+fn files_all_embeds_the_whole_index_unmarked() {
+    let (result, data) = bundled(&DEMO, "demo", "all.html", &["--files", "all"]);
+    assert_eq!(data["index"], full_json());
+    assert!(data["index"].get("pruned").is_none());
+    assert!(common::is_match(
+        &result.out,
+        r", index \d+(\.\d)? KB as JSON \(\d+(\.\d)? KB packed\), mode explore, draft preview$"
+    ));
+    assert!(!result.out.contains("pruned"));
+}
 
 #[test]
-#[ignore = "needs xpl bundle"]
-fn embed_index_pruned_with_files_all_embeds_every_file_and_finds_nothing_to_prune() {}
+fn embed_index_full_keeps_the_whole_index_next_to_the_referenced_files() {
+    let (result, data) = bundled(&DEMO, "demo", "keep.html", &["--embed-index", "full"]);
+    assert_eq!(data["index"], full_json());
+    assert_eq!(data["files"].as_object().expect("files").len(), 8);
+    assert!(result.out.contains("8 of 12 files embedded"));
+    assert!(!result.out.contains("pruned"));
+    // it is the bigger page
+    let (_, pruned) = bundled(&DEMO, "demo", "smaller.html", &[]);
+    assert!(read_file(&DEMO, "smaller.html").len() < read_file(&DEMO, "keep.html").len());
+    assert!(len(&pruned["index"]["refs"]) < len(&data["index"]["refs"]));
+}
 
 #[test]
-#[ignore = "needs xpl bundle"]
-fn json_reports_what_was_embedded_of_the_index() {}
+fn embed_index_pruned_with_files_all_embeds_every_file_and_finds_nothing_to_prune() {
+    let full = full_json();
+    let (result, data) = bundled(
+        &DEMO,
+        "demo",
+        "nothing.html",
+        &["--files", "all", "--embed-index", "pruned"],
+    );
+    assert_eq!(data["files"].as_object().expect("files").len(), 12);
+    // every file's code is there, so everything its symbols and references say is kept
+    assert_eq!(len(&data["index"]["symbols"]), len(&full["symbols"]));
+    assert_eq!(len(&data["index"]["refs"]), len(&full["refs"]));
+    assert!(data["index"].get("pruned").is_none());
+    assert!(!result.out.contains("pruned from"));
+}
 
 #[test]
-#[ignore = "needs xpl bundle"]
-fn rejects_a_value_that_is_not_full_or_pruned_and_leaves_index_to_pick_the_index_file() {}
+fn json_reports_what_was_embedded_of_the_index() {
+    let full = full_json();
+    let (result, data) = bundled(&DEMO, "demo", "j.html", &["--json"]);
+    let json: Value = serde_json::from_str(&result.out).expect("JSON");
+    let index = &json["index"];
+    assert_eq!(index["commit"], full["commit"]);
+    assert_eq!(index["choice"], "pruned");
+    assert_eq!(index["pruned"], true);
+    assert_eq!(index["bytes"], size_of(&data["index"]));
+    assert_eq!(index["fullBytes"], size_of(&full));
+    assert_eq!(
+        index["symbols"],
+        json!({ "embedded": len(&data["index"]["symbols"]), "indexed": len(&full["symbols"]) })
+    );
+    assert_eq!(
+        index["refs"],
+        json!({ "embedded": len(&data["index"]["refs"]), "indexed": len(&full["refs"]) })
+    );
+    assert!(common::is_match(
+        index["path"].as_str().expect("a path"),
+        r"^\.explainer/index-.+\.json$"
+    ));
+    let bytes = index["bytes"].as_f64().expect("a number");
+    assert!(bytes < index["fullBytes"].as_f64().expect("a number"));
+    // the page holds it packed, and that is what the size says
+    assert!(index["packedBytes"].as_f64().expect("a number") < bytes / 2.0);
+    assert!(read_file(&DEMO, "j.html").contains("\"packing\":\"xpl-index-pack@1\""));
+
+    let (whole, _) = bundled(&DEMO, "demo", "j2.html", &["--json", "--files", "all"]);
+    let whole: Value = serde_json::from_str(&whole.out).expect("JSON");
+    assert_eq!(whole["index"]["choice"], "full");
+    assert_eq!(whole["index"]["pruned"], false);
+    assert_eq!(whole["index"]["bytes"], size_of(&full));
+    assert_eq!(whole["index"]["fullBytes"], size_of(&full));
+    assert_eq!(
+        whole["index"]["symbols"],
+        json!({ "embedded": len(&full["symbols"]), "indexed": len(&full["symbols"]) })
+    );
+    assert_eq!(
+        whole["index"]["refs"],
+        json!({ "embedded": len(&full["refs"]), "indexed": len(&full["refs"]) })
+    );
+}
+
+#[test]
+fn rejects_a_value_that_is_not_full_or_pruned_and_leaves_index_to_pick_the_index_file() {
+    let demo = &*DEMO;
+    let in_demo = |argv: &[&str]| {
+        invoke(
+            argv,
+            InvokeOptions {
+                cwd: Some(demo.clone()),
+                env: vec![("XPL_VIEWER_HTML".to_string(), Some(VIEWER.clone()))],
+                ..InvokeOptions::default()
+            },
+        )
+    };
+    let bad = in_demo(&[
+        "bundle",
+        "--draft",
+        "demo",
+        "-o",
+        "x.html",
+        "--embed-index",
+        "some",
+        "--root",
+        demo,
+    ]);
+    assert_eq!(bad.code, 2);
+    assert!(bad
+        .err
+        .contains("--embed-index must be one of full, pruned (got \"some\")"));
+    // `--index` is the global option that names an index file, for bundle as for every command
+    let file = index_files(demo).remove(0);
+    let (_, chosen) = bundled(
+        demo,
+        "demo",
+        "chosen.html",
+        &["--index", &format!(".explainer/{file}")],
+    );
+    assert_eq!(chosen["index"]["commit"], full_json()["commit"]);
+    let wrong = in_demo(&[
+        "bundle", "--draft", "demo", "-o", "x.html", "--index", "pruned", "--root", demo,
+    ]);
+    assert_eq!(wrong.code, 1);
+    assert!(wrong.err.contains("index file \"pruned\" not found"));
+    // the help says so
+    let help = invoke(&["bundle", "--draft", "--help"], InvokeOptions::default());
+    assert!(help.out.contains("--embed-index full|pruned"));
+    assert!(help.out.contains("--index <path>"));
+}
 
 #[test]
 fn chooses_full_for_files_all_and_pruned_otherwise() {
@@ -317,17 +509,17 @@ fn chooses_full_for_files_all_and_pruned_otherwise() {
 
 /// `for (const fixture of FIXTURES)`: three tests per fixture.
 #[test]
-#[ignore = "needs xpl bundle, and expectSameViewer of xpl-core/tests/prune.rs"]
+#[ignore = "needs expectSameViewer of xpl-core/tests/prune.rs"]
 fn the_index_pruned_for_the_fixture_explainers_the_committed_example_explainer() {}
 
 #[test]
-#[ignore = "needs xpl bundle, and expectSameViewer of xpl-core/tests/prune.rs"]
+#[ignore = "needs expectSameViewer of xpl-core/tests/prune.rs"]
 fn the_index_pruned_for_the_fixture_explainers_an_explainer_of_one_file_and_a_concept_anchored_in_another(
 ) {
 }
 
 #[test]
-#[ignore = "needs xpl bundle, and expectSameViewer of xpl-core/tests/prune.rs"]
+#[ignore = "needs expectSameViewer of xpl-core/tests/prune.rs"]
 fn the_index_pruned_for_the_fixture_explainers_a_sequence_view_has_no_references_to_draw() {}
 
 #[test]
