@@ -2485,3 +2485,1769 @@ function feedbackCases(): Record<string, unknown[]> {
 }
 
 write("feedback.cases.json", feedbackCases());
+
+// ─── Added with anchors.rs, change.rs, implementations.rs, review.rs and query.rs ───────────────
+//
+// `regexp.cases.json` holds what V8 says about regular expressions through `query`: the message for a
+// pattern it rejects, the hits for one it accepts. `source.cases.json` holds the answers that need no real
+// index. `<name>.source.json` holds what the five modules answer about `<name>.index.json` and the files it
+// was built from.
+
+/** A generator of numbers below one that gives the same numbers on every run. */
+function mulberry(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const RX_LINES = [
+  "",
+  "a",
+  "abc",
+  "ABC",
+  "aBc abc ABC",
+  "foo bar baz",
+  "foo.bar(baz)",
+  "const x = 42;",
+  "  indented(line) { return a+b; }",
+  "function dispatch(job: Job): Promise<void> {",
+  'import { Runner } from "./runner.js";',
+  "a1b22c333",
+  "___",
+  "x_y-z",
+  "aaa",
+  "aab",
+  "abab",
+  "abcabc",
+  "aa bb aa",
+  "ab12ab",
+  "1 22 333 4444",
+  "tab\there",
+  "carriage\rreturn",
+  "line\u2028sep",
+  "para\u2029sep",
+  "héllo wörld",
+  "ÉCOLE école",
+  "straße STRASSE",
+  "σοφός ΣΟΦΟΣ ς",
+  "İstanbul ıi I",
+  "K \u212A k",
+  "ſ s S",
+  "ǅ ǆ Ǆ",
+  "日本語のテキスト",
+  "a😀b",
+  "😀😀",
+  "x😀",
+  "😁 smile",
+  "a.b*c+d?e",
+  "[x] {y} (z) |w| ^v$",
+  "\\back\\slash",
+  "/slash/",
+  "end$",
+  "^start",
+  "{1,2}",
+  "a{2}",
+  "]",
+  "\u00a0nbsp",
+  "\ufeffbom",
+  "x\vy\fz",
+  "\u0000nul",
+  "0123456789",
+  "ÿ Ÿ",
+  "µ Μ μ",
+  "ﬁ FI fi",
+  "ẞ ß",
+  "word boundary-test: é_a",
+  "aA",
+  "Aa",
+  "xyzzy",
+  "the quick brown fox",
+  "The Quick Brown Fox",
+  "a\u0301 e\u0301",
+  "\u{1F600}\u{1F601}a",
+  "k8s",
+  "A\tB",
+  "\x1b[0m",
+  "\b\x07",
+  "@#%&=~`'\";:,<>!",
+];
+
+/** Patterns written by hand: what V8 rejects, the Annex B leniencies, and what people search for. */
+const RX_PATTERNS = [
+  // rejected, one for each message
+  "(",
+  ")",
+  "a)",
+  "(?",
+  "(?x)",
+  "(?i:a)",
+  "(?#c)",
+  "(?>a)",
+  "(?P<n>a)",
+  "*",
+  "a**",
+  "a*+",
+  "+a",
+  "?",
+  "{1}",
+  "{1,}",
+  "{1,2}",
+  "^*",
+  "$+",
+  "\\b+",
+  "\\B*",
+  "a|*",
+  "(*)",
+  "a++",
+  "a?+",
+  "a{2}+",
+  "a{2,1}",
+  "a{2,1",
+  "[",
+  "[a",
+  "[b-a]",
+  "[\\d-\\w",
+  "\\",
+  "a\\",
+  "[\\",
+  "(?<",
+  "(?<a",
+  "(?<1>a)",
+  "(?<a-b>x)",
+  "(?<>x)",
+  "(?<a>x)\\k<",
+  "(?<a>)\\k<a",
+  "(?<a>x)(?<a>y)",
+  "(?<a>x)|(?<a>y)",
+  "(?<a>x)\\k",
+  "(?<a>x)\\k<b>",
+  "(?<=a)*",
+  "(?<=a)+b",
+  "(?<!a)?",
+  "(?<n>a)[\\k]",
+  "(?<a>",
+  "(?:",
+  "(?=",
+  "(?<=",
+  "((a)",
+  "a(b",
+  "x{1}{2}",
+  "x*{2}",
+  "(?<a>x)\\k<a",
+  "/(/",
+  "a\nb(",
+  // accepted: Annex B
+  "a{",
+  "a{1",
+  "a{1,",
+  "a{,2}",
+  "a{ 1}",
+  "a{1,2",
+  "{",
+  "}",
+  "]",
+  "x{y}",
+  "[\\w-a]",
+  "[a-\\w]",
+  "[\\d-\\d]",
+  "[a-\\d-z]",
+  "\\k<a>",
+  "\\k",
+  "(?=a)*",
+  "(?=a)+b",
+  "(?!a){2}",
+  "(?=a)?a",
+  "(?:)*",
+  "()+",
+  "\\1",
+  "\\1(a)",
+  "(a)\\2",
+  "(a)\\10",
+  "\\8",
+  "\\9",
+  "\\08",
+  "\\0",
+  "\\00",
+  "\\01",
+  "\\377",
+  "\\400",
+  "\\47",
+  "\\c",
+  "\\ca",
+  "\\cJ",
+  "\\c1",
+  "[\\c1]",
+  "[\\c_]",
+  "[\\c]",
+  "[\\c*]",
+  "\\x4",
+  "\\x41",
+  "\\x",
+  "\\u004",
+  "\\u0041",
+  "\\u",
+  "\\u{41}",
+  "\\p{L}",
+  "\\P{L}",
+  "\\e",
+  "\\a",
+  "\\-",
+  "\\_",
+  "\\é",
+  "\\😀",
+  "a{99999999999}",
+  "a{0}",
+  "a{0,0}b",
+  "a{2,}",
+  "a{2,3}?",
+  "[]",
+  "[^]",
+  "[]a]",
+  "[^]a]",
+  "[a-]",
+  "[-a]",
+  "[a-b-c]",
+  "[--a]",
+  "[\\b]",
+  "[\\B]",
+  "[\\-]",
+  "[\\]]",
+  "[[]",
+  "[a\\]b]",
+  "[\\x41-\\x43]",
+  "[\\u00e0-\\u00ff]",
+  "[\\0]",
+  "[\\1]",
+  "[\\8]",
+  "[^\\W\\d]",
+  "[\\s\\S]",
+  "[^\\s\\S]",
+  "[\\D\\d]+",
+  "[😀]",
+  "[^😀]",
+  "[\\ud83d]",
+  "\\ud83d\\ude00",
+  "\\ud83d",
+  "\\ude00",
+  "(?<$a_1>x)",
+  "(?<é>x)",
+  "(?<\\u0061>x)\\k<a>",
+  "\\k<n>(?<n>a)",
+  "(?<n>\\k<n>a)",
+  "(?<n>a)\\k<n>",
+  "(a\\1)*",
+  "(a)\\1",
+  "(a)(b)\\2\\1",
+  "(a|b)\\1",
+  "(\\w)\\1",
+  "(\\w+) \\1",
+  "(?:(a)|b)\\1",
+  "(a)?\\1b",
+  "\\2(a)(b)",
+  "(?<=a|bc)d",
+  "(?<=a)b",
+  "(?<!a)b",
+  "(?<=\\d)\\D",
+  "(?<=^|\\s)\\w",
+  "(?<!\\w)a",
+  "(?<=(a))\\1",
+  "(?=(a))\\1",
+  "(?!(a))\\1b",
+  "a(?=b)",
+  "a(?!b)",
+  "(?=.*\\d)\\w+",
+  "^(?!.*foo)",
+  // what people search for
+  "a",
+  "A",
+  "abc",
+  "foo|bar",
+  "^a",
+  "a$",
+  "^$",
+  "^",
+  "$",
+  ".",
+  ".*",
+  ".+",
+  ".?",
+  "a.c",
+  "a.*c",
+  "a.*?c",
+  "a+",
+  "a+?",
+  "a*",
+  "a??",
+  "(a|ab)(c|bcd)",
+  "ab|a",
+  "a|ab",
+  "\\d+",
+  "\\D+",
+  "\\w+",
+  "\\W+",
+  "\\s+",
+  "\\S+",
+  "\\bfoo\\b",
+  "\\b\\w",
+  "\\w\\b",
+  "\\B\\w",
+  "\\b",
+  "\\B",
+  "\\bé",
+  "é\\b",
+  "\\b😀",
+  "[abc]+",
+  "[^abc]+",
+  "[a-z]+",
+  "[A-Z]+",
+  "[a-zA-Z_][a-zA-Z0-9_]*",
+  "[0-9]{2,}",
+  "\\(.*\\)",
+  "\\{.*?\\}",
+  "\\[x\\]",
+  "function\\s+\\w+",
+  "import .* from",
+  "\\.js\"",
+  "x = \\d+;",
+  "\\t",
+  "\\r",
+  "\\n",
+  "\\v",
+  "\\f",
+  "\\0nul",
+  "\\x00",
+  "\\u2028",
+  "\\u2029",
+  ".sep",
+  "e.r",
+  "\\s",
+  "\\S\\s\\S",
+  "é",
+  "É",
+  "ß",
+  "SS",
+  "σ",
+  "Σ",
+  "ς",
+  "i",
+  "I",
+  "İ",
+  "ı",
+  "k",
+  "K",
+  "\u212A",
+  "s",
+  "ſ",
+  "ǅ",
+  "ǆ",
+  "Ǆ",
+  "ÿ",
+  "Ÿ",
+  "µ",
+  "μ",
+  "Μ",
+  "ﬁ",
+  "ẞ",
+  "[a-z]",
+  "[A-Z]",
+  "[α-ω]",
+  "[Α-Ω]",
+  "[à-þ]",
+  "[À-Þ]",
+  "[^a-z]",
+  "[^A-Z ]",
+  "[k]",
+  "[^k]",
+  "[\u212A]",
+  "[^\u212A]",
+  "[ſ]",
+  "[^s ]",
+  "[_-a]",
+  "[Z-a]",
+  "[^Z-a]",
+  "[X-c]",
+  "\\w",
+  "\\W",
+  "[\\W]",
+  "[^\\W]",
+  "[\\w]",
+  "[^\\w]",
+  "日本",
+  "[日-語]",
+  "😀",
+  "😀+",
+  "😀{2}",
+  "😀?b",
+  ".😀",
+  "a.b",
+  "a..b",
+  "a[^x]b",
+  "a[^x][^x]b",
+  "^.$",
+  "^..$",
+  "\\S{2}$",
+  "x.$",
+  "^\\S+$",
+  "[\\ud800-\\udbff]",
+  "[\\ud800-\\udbff][\\udc00-\\udfff]",
+  "[^\\ud800-\\udfff]+",
+  "\\ud83d[\\ude00\\ude01]",
+  "e\\u0301",
+  "/",
+  "\\/",
+  "a/b",
+  "<void>",
+  "#",
+  "@#%&=~`'\";:,<>!",
+  "-",
+  "a-z",
+  "\\$",
+  "\\^",
+  "\\.",
+  "\\*",
+  "\\+",
+  "\\?",
+  "\\|",
+  "\\\\",
+  "\\{1,2\\}",
+  "a\\{2\\}",
+  "(?:a|b)+",
+  "(?:ab)+",
+  "(?:ab)*c",
+  "(ab)*?c",
+  "(a+)+b",
+  "(a|b)*c",
+  "(?:a{2}){2}",
+  "a{1,3}?b",
+  "(?:a|b){2,3}",
+  "x*",
+  "x*y",
+  "(x*)y",
+  "(?:x|y|z)zy",
+  "\\x1b\\[",
+  "[\\b\\x07]+",
+  "\\cI",
+  "[\\cI]",
+  "[\\ci]",
+  // what the Rust port does not cover (js_regexp.rs lists these)
+  "(?<!a+)b",
+  "(?<=a*)b",
+  "(?<=\\w+ )bar",
+  "((?<=a))*",
+  "(?:|a)+",
+  "(?:|a)+b",
+  "(a*)*b",
+  "(a?)+",
+  "(?:a?)*?b",
+  "(?:a|)*",
+  "(a*)+$",
+  "(?:(a)|b)*\\1",
+  "(?:(a)|(b))+\\1\\2",
+  "(?<=\\1(a))b",
+  "(?<=(a)\\1)b",
+];
+
+/** A pattern made from a grammar that stays inside what the Rust port promises (see js_regexp.rs). */
+function madePattern(random: () => number, allowBackref: boolean): string {
+  const pick = <T,>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+  const CHARS = [
+    ..."abcABCxyz_ 12-=;(",
+    "é",
+    "É",
+    "ß",
+    "σ",
+    "Σ",
+    "ς",
+    "k",
+    "K",
+    "\u212A",
+    "s",
+    "ſ",
+    "i",
+    "İ",
+    "ı",
+    "😀",
+    "日",
+  ].map((c) => ("(".includes(c) ? `\\${c}` : c));
+  const ESCAPES = ["\\d", "\\w", "\\s", "\\D", "\\W", "\\S", ".", "\\.", "\\t", "\\x41", "\\u00e9", "\\/"];
+  const CLASS_ITEMS = [
+    "a",
+    "b",
+    "c",
+    "A",
+    "Z",
+    "_",
+    "1",
+    " ",
+    "é",
+    "É",
+    "ß",
+    "σ",
+    "Σ",
+    "k",
+    "\u212A",
+    "ſ",
+    "s",
+    "ı",
+    "a-c",
+    "A-Z",
+    "a-z",
+    "0-9",
+    "à-þ",
+    "α-ω",
+    "X-c",
+    "\\d",
+    "\\w",
+    "\\s",
+    "\\W",
+    "\\D",
+    "\\S",
+    "\\-",
+    "\\]",
+    ".",
+    "日",
+    "\\ud83d",
+    "\\ude00",
+  ];
+  const ASSERTIONS = ["^", "$", "\\b", "\\B"];
+  const QUANTIFIERS = ["*", "+", "?", "{2}", "{1,2}", "{0,1}", "{2,}", "*?", "+?", "??", "{1,2}?"];
+  const klass = (): string => {
+    const count = 1 + Math.floor(random() * 3);
+    let body = "";
+    for (let n = 0; n < count; n++) body += pick(CLASS_ITEMS);
+    return `[${random() < 0.25 ? "^" : ""}${body}]`;
+  };
+  /** Something that takes at least one unit, so that a repeat of it never repeats the empty string. */
+  const solid = (depth: number): string => {
+    const roll = random();
+    if (roll < 0.45) return pick(CHARS);
+    if (roll < 0.65) return pick(ESCAPES);
+    if (roll < 0.85 || depth > 2) return klass();
+    const parts = Array.from({ length: 1 + Math.floor(random() * 2) }, () => {
+      let part = "";
+      const terms = 1 + Math.floor(random() * 2);
+      for (let n = 0; n < terms; n++) part += solid(depth + 1);
+      return part;
+    });
+    return `(?:${parts.join("|")})`;
+  };
+  const term = (depth: number): string => {
+    const roll = random();
+    if (roll < 0.08) return pick(ASSERTIONS);
+    if (roll < 0.14) {
+      const body = solid(depth + 1);
+      return `${pick(["(?=", "(?!"])}${body})`;
+    }
+    if (roll < 0.19) {
+      // a lookbehind of fixed length
+      const body = random() < 0.5 ? pick(CHARS) : klass();
+      return `${pick(["(?<=", "(?<!"])}${body})`;
+    }
+    if (roll < 0.3 && depth < 3) {
+      const parts = Array.from({ length: 1 + Math.floor(random() * 3) }, () => sequence(depth + 1));
+      return `(?:${parts.join("|")})`;
+    }
+    const atom = solid(depth);
+    return random() < 0.35 ? atom + pick(QUANTIFIERS) : atom;
+  };
+  const sequence = (depth: number): string => {
+    let outText = "";
+    const terms = 1 + Math.floor(random() * 3);
+    for (let n = 0; n < terms; n++) outText += term(depth);
+    return outText;
+  };
+  if (allowBackref && random() < 0.12) {
+    // a group outside every repeat, referred to after it
+    const body = `${solid(1)}${random() < 0.5 ? pick(["+", "*", "{1,2}"]) : ""}`;
+    return `${random() < 0.5 ? sequence(1) : ""}(${body})${random() < 0.5 ? solid(1) : ""}\\1`;
+  }
+  const alternatives = Array.from({ length: random() < 0.2 ? 2 : 1 }, () => sequence(0));
+  return alternatives.join("|");
+}
+
+/** A tiny index over one text file: `query` then answers about its lines alone. */
+function oneFileIndex(path: string, text: string, language = "text") {
+  return {
+    schema: core.INDEX_SCHEMA,
+    commit: "c1",
+    tool: "golden",
+    languages: {},
+    files: [{ path, language, hash: core.hashText(text), lines: text.split("\n").length }],
+    symbols: [],
+    refs: [],
+  };
+}
+
+function regexpCases(): Record<string, unknown[]> {
+  const text = RX_LINES.join("\n");
+  const model = new core.IndexModel(oneFileIndex("lines.txt", text));
+  const texts = new core.TextCache(() => text);
+  /** `[pattern, ignoreCase, message]` or `[pattern, ignoreCase, null, hits]`, a hit as `[line, startCol, endCol]`. */
+  const ask = (pattern: string, ignoreCase: boolean): unknown[] => {
+    try {
+      const result = core.query(model, texts, { pattern, regex: true, ignoreCase, kinds: ["source"], limit: 0 });
+      return [
+        pattern,
+        ignoreCase,
+        null,
+        result.hits.map((hit: any) => [hit.line, orNull(hit.range.startCol), orNull(hit.range.endCol)]),
+      ];
+    } catch (error) {
+      return [pattern, ignoreCase, (error as Error).message];
+    }
+  };
+  const written = RX_PATTERNS.flatMap((pattern) => [ask(pattern, false), ask(pattern, true)]);
+  const random = mulberry(20261203);
+  const made: unknown[] = [];
+  for (let n = 0; n < 1500; n++) {
+    const ignoreCase = n % 2 === 1;
+    // with `i`, the Rust port compares a backreference exactly: those patterns are left out
+    made.push(ask(madePattern(random, !ignoreCase), ignoreCase));
+  }
+  return { lines: [RX_LINES], written, made };
+}
+
+write("regexp.cases.json", regexpCases());
+
+// ─── source.cases.json: anchors.ts, change.ts, review.ts and query.ts without a real index ──────
+
+const helpers = await import(join(repo, "packages/core/test/helpers.ts"));
+
+const SRC_A = [
+  "import { x } from './x';",
+  "",
+  "export class Runner {",
+  "  run(job) {",
+  "    const a = 1;",
+  "    const b = 2;",
+  "    if (a > b) {",
+  "      retry(job);",
+  "      log('retrying');",
+  "    }",
+  "    return a + b;",
+  "  }",
+  "}",
+  "",
+  "export function helper() {",
+  "  return 42;",
+  "}",
+];
+const SRC_UNI = [
+  "// héllo wörld 😀 – ünïcode, and a tab\there",
+  "export function grüße(名前: string) {",
+  '  const 😀 = "smile 😀"; const x = 1;',
+  "  return `こんにちは ${名前}`; // ｆｕｌｌ　ｗｉｄｔｈ",
+  "}",
+  "const İ = 'İstanbul'; // REQUEUE requeue",
+  "const 😀😀 = '😀'; requeue(😀😀);",
+];
+const SOURCE_SYMBOLS = [
+  { id: "src/a.ts#Runner", kind: "class", start: 3, end: 13 },
+  { id: "src/a.ts#Runner.run", start: 4, end: 12 },
+  { id: "src/a.ts#helper", kind: "function", start: 15, end: 17 },
+  { id: "src/uni.ts#grüße", kind: "function", start: 2, end: 5 },
+  { id: "src/uni.ts#İ", kind: "variable", start: 6, end: 6 },
+  { id: "test/a.test.ts#runs", kind: "function", start: 2, end: 6 },
+];
+const SOURCE_REFS = [
+  { from: "src/a.ts#Runner.run", to: "src/a.ts#helper", line: 8 },
+  { from: "src/uni.ts#grüße", to: "src/a.ts#Runner.run", line: 3 },
+  { from: "test/a.test.ts#runs", to: "src/a.ts#Runner.run", line: 3 },
+  { from: "test/a.test.ts#runs", to: "src/a.ts#Runner", line: 4 },
+  { from: "src/uni.ts#", to: "src/a.ts#helper", kind: "read", line: 7 },
+];
+/** The world the answers are about, and the same world after an edit: lines moved, one line changed. */
+const sourceWorld = (edited: boolean) =>
+  helpers.makeWorld({
+    commit: edited ? "c2" : "c1",
+    files: [
+      {
+        path: "src/a.ts",
+        text: (edited
+          ? ["// new", ...SRC_A.slice(0, 6), "    const c = 3;", ...SRC_A.slice(6, 15), "  return 43;", "}"]
+          : SRC_A
+        ).join("\n"),
+      },
+      { path: "src/uni.ts", text: (edited ? ["", "// ΑΣ", ...SRC_UNI] : SRC_UNI).join("\n") },
+      { path: "crlf.txt", language: "text", text: "one\r\ntwo\r\nthree\r\n\r\nrequeue two\r\n" },
+      { path: "conf.yaml", language: "yaml", text: "queue:\n  retry: 3\n  name: requeue\n" },
+      { path: "test/a.test.ts", lines: 8 },
+      ...(edited ? [] : [{ path: "src/gone.ts", lines: 4 }]),
+    ],
+    symbols: edited
+      ? [
+          { id: "src/a.ts#Runner", kind: "class", start: 4, end: 15 },
+          { id: "src/a.ts#Runner.run", start: 5, end: 14 },
+          { id: "src/a.ts#helper", kind: "function", start: 17, end: 19 },
+          { id: "src/uni.ts#grüße", kind: "function", start: 4, end: 7 },
+          { id: "src/uni.ts#Other.grüße", kind: "function", start: 8, end: 8 },
+          { id: "test/a.test.ts#runs", kind: "function", start: 2, end: 6 },
+        ]
+      : SOURCE_SYMBOLS,
+    refs: edited ? SOURCE_REFS.slice(0, 4) : SOURCE_REFS,
+  });
+
+const SHA_A = "a".repeat(40);
+const SHA_B = "b".repeat(40);
+const SOURCE_BASE_TEXTS: Record<string, string> = {
+  "src/a.ts": ["// was", ...SRC_A.slice(0, 10), "    return a - b; // ünï 😀", ...SRC_A.slice(11)].join("\n"),
+  "src/before.ts": "one\ntwo\nthree\n",
+  "src/old.ts": "gone\r\nfor\r\ngood\r\n",
+};
+const SOURCE_CHANGE = {
+  base: SHA_A,
+  head: SHA_B,
+  files: [
+    {
+      path: "src/a.ts",
+      status: "modified",
+      hunks: [
+        { oldStart: 12, oldLines: 1, newStart: 11, newLines: 1 },
+        { oldStart: 1, oldLines: 1, newStart: 0, newLines: 0 },
+      ],
+    },
+    { path: "src/uni.ts", status: "added", hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 7 }] },
+    { path: "crlf.txt", status: "renamed", oldPath: "src/before.ts", hunks: [] },
+    { path: "src/old.ts", status: "deleted", hunks: [{ oldStart: 1, oldLines: 3, newStart: 0, newLines: 0 }] },
+    {
+      path: "test/a.test.ts",
+      status: "modified",
+      hunks: [{ oldStart: 2, oldLines: 0, newStart: 3, newLines: 2 }],
+    },
+    { path: "big.bin", status: "modified", hunks: [], excluded: "binary" },
+  ],
+};
+
+/** Change records: valid ones, and loose values the functions that read a stored record must take. */
+const LOOSE_CHANGES: unknown[] = [
+  SOURCE_CHANGE,
+  { ...SOURCE_CHANGE, head: "wt-35af5f4417", worktree: true },
+  { ...SOURCE_CHANGE, base: "ABCDEF1234", head: "c1" },
+  { base: SHA_A, head: SHA_B, files: [] },
+  { base: "abc", head: SHA_B, files: [{ path: "a", status: "moved", hunks: [] }] },
+  {
+    base: SHA_A.toUpperCase(),
+    head: SHA_B.slice(1),
+    files: [
+      { path: "a", status: "renamed", hunks: [{ oldStart: 1 }] },
+      { path: "a", status: "renamed", oldPath: "", hunks: [{ oldStart: 1, oldLines: 1.5, newStart: -1, newLines: 0 }] },
+      { path: "b", status: "added", oldPath: "c", hunks: "x" },
+      { path: "d.html", status: "modified", hunks: [], excluded: "oversized" },
+      { path: "e", status: "modified", hunks: [null, 3, []], excluded: "huge" },
+      { path: "", status: "deleted", hunks: [] },
+      { path: 3, status: 4, hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, extra: true }] },
+      null,
+      "text",
+      { path: "f", status: "modified", oldPath: null, hunks: [], excluded: null, more: 1 },
+    ],
+    extra: 1,
+  },
+  { ...SOURCE_CHANGE, head: "wt 35af", worktree: true },
+  { ...SOURCE_CHANGE, worktree: "yes" },
+  { ...SOURCE_CHANGE, worktree: false },
+  { ...SOURCE_CHANGE, base: "wt-35af5f4417", head: "wt-35af5f4417", worktree: true },
+  { base: 1, head: null },
+  { base: SHA_A, head: SHA_B, files: {} },
+  {},
+  [],
+  null,
+  "x",
+  3,
+  true,
+];
+const CHANGE_FILES = ["src/a.ts", "src/uni.ts", "crlf.txt", "src/before.ts", "src/old.ts", "big.bin", "nope.ts", ""];
+const INDEX_COMMITS = ["c1", SHA_B, SHA_B.slice(0, 7), SHA_B.slice(0, 6), "BBBBBBB", "wt-35af5f4417", "abcdef1", "ABCDEF1234", ""];
+
+function changeCases(): Record<string, unknown[]> {
+  const valid = LOOSE_CHANGES.slice(0, 4) as any[];
+  const w = sourceWorld(false);
+  const records = [
+    SOURCE_CHANGE,
+    { base: SHA_A, head: SHA_B, files: [] },
+    {
+      base: SHA_A,
+      head: SHA_B,
+      files: [
+        {
+          path: "src/a.ts",
+          status: "modified",
+          hunks: [
+            { oldStart: 3, oldLines: 2, newStart: 4, newLines: 9 },
+            { oldStart: 15, oldLines: 0, newStart: 14, newLines: 1 },
+            { oldStart: 16, oldLines: 1, newStart: 16, newLines: 1 },
+          ],
+        },
+        { path: "src/uni.ts", status: "modified", hunks: [{ oldStart: 1, oldLines: 7, newStart: 1, newLines: 7 }] },
+        { path: "conf.yaml", status: "added", hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 4 }] },
+        { path: "nope.ts", status: "modified", hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1 }] },
+      ],
+    },
+    {
+      base: SHA_A,
+      head: "c1",
+      worktree: true,
+      files: [
+        { path: "src/a.ts", status: "added", hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 17 }] },
+        { path: "test/a.test.ts", status: "added", hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 8 }] },
+      ],
+    },
+  ];
+  const ranges = [
+    { startLine: 1, endLine: 1 },
+    { startLine: 4, endLine: 12 },
+    { startLine: 11, endLine: 11 },
+    { startLine: 12, endLine: 20 },
+    { startLine: 14, endLine: 14 },
+    { startLine: 16, endLine: 16 },
+    { startLine: 0, endLine: 0 },
+  ];
+  return {
+    shas: ["", "abc", SHA_A, "wt-35af5f4417", "1234567", "12345678", "é😀abcdefgh"].map((sha) => [sha, core.shortSha(sha)]),
+    shapes: LOOSE_CHANGES.map((value) => [value, core.changeShapeIssues(value)]),
+    // the helpers that read a record: on the valid ones, and on no record at all
+    records: [null, ...valid].map((change) => ({
+      change,
+      describe: change ? core.describeChange(change) : null,
+      headText: change ? core.changeHeadText(change) : null,
+      matches: change ? INDEX_COMMITS.map((commit) => [commit, core.changeMatchesIndex(change, commit)]) : [],
+      baseVersionFiles: core.baseVersionFiles(change ?? undefined),
+      headPaths: core.headPathsOf(change ?? undefined),
+      files: CHANGE_FILES.map((file) => {
+        const found = core.changedFile(change ?? undefined, file);
+        return {
+          file,
+          changed: orNull(found),
+          base: orNull(core.baseFileOf(change ?? undefined, file)),
+          hasBase: found ? core.hasBaseVersion(found) : null,
+          basePath: found ? core.basePathOf(found) : null,
+          noBase: change ? core.describeNoBase(change, file) : null,
+        };
+      }),
+    })),
+    index: [w.index],
+    texts: [w.texts],
+    analyses: records.flatMap((record) => [
+      [record, true, core.analyzeChange(record, w.model, w.getText)],
+      [record, false, core.analyzeChange(record, w.model)],
+    ]),
+    statusOfRange: records.flatMap((record: any) =>
+      record.files.flatMap((file: any) =>
+        ranges.map((range) => [file, range, orNull(core.changeStatusOfRange(file, range))]),
+      ),
+    ),
+    constants: [
+      {
+        statuses: core.CHANGE_STATUSES,
+        instanceEntryMethods: [...core.INSTANCE_ENTRY_METHODS],
+        constructorMethods: [...core.CONSTRUCTOR_METHODS],
+        anchorRoles: core.ANCHOR_ROLES,
+        noChangeRecord: core.NO_CHANGE_RECORD,
+      },
+    ],
+  };
+}
+
+/** Inputs of `makeAnchor`: what a model writes, right and wrong. */
+const ANCHOR_INPUTS: unknown[] = [
+  { file: "src/a.ts", role: "definition" },
+  { file: "src/a.ts", symbol: "Runner.run", role: "definition" },
+  { file: "src/a.ts", symbol: "Runner.run", span: { from: 4, to: 5 }, role: "call-site" },
+  { file: "src/a.ts", symbol: "Runner.run", span: { from: 4.0, to: 5 }, role: "call-site" },
+  { file: "src/a.ts", span: { from: 14, to: 16 }, role: "config" },
+  { file: "src/a.ts", symbol: "Runner.run", find: "retry(job);", role: "usage" },
+  { file: "src/a.ts", symbol: "Runner.run", find: "retry(job); log('retrying');", role: "usage" },
+  { file: "src/a.ts", symbol: "Runner.run", find: "\n  retry(job);\n\tlog('retrying');\n", role: "usage" },
+  { file: "src/a.ts", symbol: "Runner.run", find: "const", role: "usage" },
+  { file: "src/a.ts", symbol: "Runner.run", find: "return 42;", role: "usage" },
+  { file: "src/a.ts", find: "return 42;", role: "usage" },
+  { file: "src/a.ts", find: "retry(job);\n      nothing();", role: "usage" },
+  { file: "src/a.ts", find: "   ", role: "usage" },
+  { file: "src/a.ts", find: "}", role: "usage" },
+  { file: "src/a.ts", find: "a", role: "usage" },
+  { file: "src/a.ts", find: "import { x } from './x';\n\nexport class Runner {", role: "usage" },
+  { file: "src/a.ts", find: "import { x } from './x'; export class Runner {", role: "usage" },
+  { file: "src/a.ts", symbol: "Runner.run", find: "retry(job);", span: { from: 1, to: 1 }, role: "usage" },
+  // text that is not ASCII, before and inside the span
+  { file: "src/uni.ts", role: "definition" },
+  { file: "src/uni.ts", symbol: "grüße", role: "definition" },
+  { file: "src/uni.ts", symbol: "grüße", span: { from: 1, to: 2 }, role: "usage" },
+  { file: "src/uni.ts", symbol: "grüße", find: 'const 😀 = "smile 😀";', role: "usage" },
+  { file: "src/uni.ts", symbol: "grüße", find: "const x = 1;", role: "usage" },
+  { file: "src/uni.ts", symbol: "grüße", find: "こんにちは ${名前}", role: "usage" },
+  { file: "src/uni.ts", symbol: "grüße", find: "ｆｕｌｌ ｗｉｄｔｈ", role: "usage" },
+  { file: "src/uni.ts", find: "😀", role: "usage" },
+  { file: "src/uni.ts", find: "requeue(😀😀);", role: "usage" },
+  { file: "src/uni.ts", find: "const   x\u00a0=\t1;", role: "usage" },
+  { file: "src/uni.ts", find: "const İ = 'İstanbul'; // REQUEUE requeue\nconst 😀😀", role: "usage" },
+  { file: "src/uni.ts", find: "ünïcode,   and a tab here", role: "usage" },
+  { file: "src/uni.ts", find: "héllo wörld 😀 — ünïcode", role: "usage" },
+  { file: "src/uni.ts", symbol: "İ", role: "definition" },
+  { file: "src/uni.ts", symbol: "grusse", role: "definition" },
+  { file: "src/uni.ts", symbol: "Grüße", role: "definition" },
+  // CRLF and other files
+  { file: "crlf.txt", find: "two\r\nthree", role: "usage" },
+  { file: "crlf.txt", find: "two\nthree", role: "usage" },
+  { file: "crlf.txt", find: "two", role: "usage" },
+  { file: "crlf.txt", span: { from: 3, to: 3 }, role: "usage" },
+  { file: "crlf.txt", span: { from: 3, to: 4 }, role: "usage" },
+  { file: "crlf.txt", span: { from: 5, to: 5 }, role: "usage" },
+  { file: "crlf.txt", span: { from: 5, to: 6 }, role: "usage" },
+  { file: "conf.yaml", find: "retry: 3", role: "config" },
+  { file: "conf.yaml", symbol: "queue.retry", role: "config" },
+  // hashes
+  { file: "src/a.ts", symbol: "helper", role: "definition", hash: "sha256:000000000000" },
+  { file: "src/a.ts", symbol: "helper", role: "definition", hash: "" },
+  { file: "src/a.ts", symbol: "helper", span: { from: 1, to: 1 }, role: "usage", hash: core.hashText("  return 42;") },
+  { file: "src/a.ts", symbol: "helper", role: "definition", resolved: { commit: "old", range: { startLine: 1, endLine: 2 }, status: "missing" } },
+  // wrong names
+  { file: "a.ts", role: "usage" },
+  { file: "src/A.ts", role: "usage" },
+  { file: "nowhere/zzz.ts", role: "usage" },
+  { file: "./src/a.ts", role: "usage" },
+  { file: "src/a.ts", symbol: "Runer.run", role: "definition" },
+  { file: "src/a.ts", symbol: "run", role: "definition" },
+  { file: "src/a.ts", symbol: "Zzz", role: "definition" },
+  { file: "src/a.ts", symbol: "src/a.ts#Runner.run", role: "definition" },
+  { file: "src/a.ts", symbol: "sym:src/a.ts#Runner.run", role: "definition" },
+  { file: "src/uni.ts", symbol: "helper", role: "definition" },
+  { file: "src/gone.ts", symbol: "Runner.run", role: "definition" },
+  // wrong shapes
+  { file: "src/a.ts", symbol: "Runner.run", span: { from: 2, to: 20 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 3, to: 1 }, role: "usage" },
+  { file: "src/a.ts", span: { from: -1, to: 1 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 1.5, to: 2 }, role: "usage" },
+  { file: "src/a.ts", span: { from: "1", to: 2 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 1 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 1, to: 2, more: 3 }, role: "usage" },
+  { file: "src/a.ts", span: [1, 2], role: "usage" },
+  { file: "src/a.ts", span: "1..2", role: "usage" },
+  { file: "src/a.ts", span: { from: 1, to: 1 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 13, to: 13 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 17, to: 17 }, role: "usage" },
+  { file: "src/a.ts", span: { from: 0, to: 1e300 }, role: "usage" },
+  { file: "src/a.ts", role: "nope" },
+  { file: "src/a.ts", role: 3 },
+  { file: "src/a.ts" },
+  { file: "src/a.ts", role: "usage", bogus: 1 },
+  { file: "src/a.ts", role: "usage", bogus: 1, other: 2 },
+  { file: "", role: "usage" },
+  { file: 3, role: "usage" },
+  { role: "usage" },
+  { file: "src/a.ts", role: "usage", symbol: 3 },
+  { file: "src/a.ts", role: "usage", symbol: "" },
+  { file: "src/a.ts", role: "usage", find: 3 },
+  { file: "src/a.ts", role: "usage", find: "" },
+  { file: "src/a.ts", role: "usage", hash: 3 },
+  { file: "src/a.ts", symbol: "Runner.run", role: "definition", span: null, find: null, hash: null },
+  { file: "src/a.ts", symbol: null, role: "test" },
+  { file: null, role: "test" },
+  { file: "src/a.ts", role: "usage", at: "head" },
+  { file: "src/a.ts", role: "usage", at: null },
+  { file: "src/a.ts", role: "usage", at: 3 },
+  null,
+  "src/a.ts",
+  [],
+  3,
+  // the code before the change
+  { file: "src/a.ts", at: "base", find: "return a - b;", role: "usage" },
+  { file: "src/a.ts", at: "base", find: "ünï 😀", role: "usage" },
+  { file: "src/a.ts", at: "base", span: { from: 0, to: 0 }, role: "usage" },
+  { file: "src/a.ts", at: "base", span: { from: 30, to: 31 }, role: "usage" },
+  { file: "src/a.ts", at: "base", role: "definition" },
+  { file: "src/a.ts", at: "base", symbol: "Runner.run", role: "definition" },
+  { file: "src/a.ts", at: "base", find: "nothing()", role: "usage" },
+  { file: "src/a.ts", at: "base", find: "const", role: "usage" },
+  { file: "src/before.ts", at: "base", span: { from: 1, to: 2 }, role: "definition" },
+  { file: "crlf.txt", at: "base", find: "two", role: "definition" },
+  { file: "src/old.ts", at: "base", find: "for\ngood", role: "usage" },
+  { file: "src/old.ts", at: "base", span: { from: 0, to: 3 }, role: "usage" },
+  { file: "src/uni.ts", at: "base", span: { from: 0, to: 0 }, role: "usage" },
+  { file: "test/a.test.ts", at: "base", span: { from: 0, to: 0 }, role: "usage" },
+  { file: "conf.yaml", at: "base", span: { from: 0, to: 0 }, role: "usage" },
+  { file: "big.bin", at: "base", span: { from: 0, to: 0 }, role: "usage" },
+  { file: "nope.ts", at: "base", span: { from: 0, to: 0 }, role: "usage" },
+  { file: "src/a.ts", at: "base", find: "return a - b;", role: "usage", hash: "sha256-v2:000000000000" },
+];
+
+/** What a stored anchor can hold where a tool or a hand wrote something else. */
+function looseAnchors(valid: any[]): unknown[] {
+  const out: unknown[] = [...valid];
+  // one of each kind gets every variant: a file, a symbol, spans in both, text that is not ASCII, the base
+  const kinds = new Map<string, any>();
+  for (const a of valid) {
+    const kind = [a.file, a.at ?? "", a.symbol === undefined ? "" : "symbol", a.span === undefined ? "" : "span"].join(" ");
+    if (!kinds.has(kind)) kinds.set(kind, a);
+  }
+  for (const a of sample([...kinds.values()], 9)) {
+    const { resolved: _resolved, ...bare } = a;
+    out.push(
+      bare,
+      { ...a, hash: "sha256:legacy" },
+      { ...a, hash: "sha256-v2:000000000000" },
+      { ...a, hash: "" },
+      { ...a, hash: 3 },
+      { ...bare, hash: "sha256-v2:000000000000" },
+      { ...a, resolved: null },
+      { ...a, resolved: "x" },
+      { ...a, resolved: { commit: "c0", range: "x", status: "ok" } },
+      { ...a, resolved: { commit: "c0", range: { startLine: "4", endLine: 12 }, status: "ok" } },
+      { ...a, resolved: { commit: "c0", range: { startLine: 4.5, endLine: 12 }, status: "ok" } },
+      { ...a, resolved: { commit: "c0", range: { startLine: 2, endLine: 3 }, status: "moved" } },
+      { ...a, resolved: { commit: "c0", range: { startLine: 2, endLine: 3, startCol: 1, endCol: 9 }, status: "drifted" } },
+      { ...a, resolved: { commit: "c0", range: { startLine: 2 }, status: "missing" } },
+      { ...a, resolved: { range: { startLine: 0, endLine: 0 } } },
+      { ...a, resolved: { range: { startLine: 1e300, endLine: 1e300 } } },
+      { ...a, resolved: { range: null, status: "nope" } },
+      { ...a, resolved: [] },
+      { ...a, span: null },
+      { ...a, span: { from: 5, to: 2 } },
+      { ...a, span: { from: -1, to: 2 } },
+      { ...a, span: { from: 0, to: 0 } },
+      { ...a, span: { from: 1, to: 300 } },
+      { ...a, span: { from: 2.0, to: 3.0 } },
+      { ...a, span: { from: 1.5, to: 3 } },
+      { ...a, span: { from: "1", to: 3 } },
+      { ...a, span: { from: 1 } },
+      { ...a, span: [1, 2] },
+      { ...a, span: "1..2" },
+      { ...a, span: 0 },
+      { ...a, span: false },
+      { ...a, span: true },
+      { ...a, span: {} },
+      { ...a, symbol: null },
+      { ...a, symbol: "" },
+      { ...a, symbol: 3 },
+      { ...a, symbol: "Nope.thing" },
+      { ...a, symbol: "run" },
+      { ...a, file: "src/gone.ts" },
+      { ...a, file: "nope.ts" },
+      { ...a, file: 3 },
+      { ...a, file: null },
+      { ...a, at: "base" },
+      { ...a, at: "head" },
+      { ...a, at: null },
+      { ...a, role: "nope" },
+    );
+  }
+  out.push({}, { file: "src/a.ts" }, { file: "src/a.ts", hash: 1, span: { from: 0, to: 0 } });
+  return out;
+}
+
+function anchorCases(): Record<string, unknown[]> {
+  const w = sourceWorld(false);
+  const edited = sourceWorld(true);
+  const textAt = (commit: string, path: string) => (commit === SHA_A ? SOURCE_BASE_TEXTS[path] : undefined);
+  const texts = () => new core.TextCache(w.getText, textAt);
+  const editedTexts = () => new core.TextCache(edited.getText, textAt);
+  const otherBase = "c".repeat(40);
+  const otherChange = { ...SOURCE_CHANGE, base: otherBase };
+  const otherTexts = () =>
+    new core.TextCache(edited.getText, (commit: string, path: string) =>
+      commit === otherBase && path === "src/a.ts" ? `x\ny\n${SOURCE_BASE_TEXTS[path]}` : undefined,
+    );
+  const made = ANCHOR_INPUTS.map((input) => [
+    input,
+    safe(() => core.makeAnchor(input as never, w.index, texts())),
+    safe(() => core.makeAnchor(input as never, w.index, texts(), { change: SOURCE_CHANGE })),
+    safe(() => core.makeAnchor(input as never, w.index, new core.TextCache(() => undefined))),
+  ]);
+  const valid = made.flatMap(([, , withChange]: any[]) => (withChange.ok ? [withChange.anchor] : []));
+  const resolved = looseAnchors(valid).map((anchor) => [
+    anchor,
+    safe(() => core.describeAnchor(anchor as never)),
+    safe(() => core.isBaseAnchor(anchor as never)),
+    safe(() => core.resolveWith(anchor as never, w.model, texts(), SOURCE_CHANGE as never)),
+    safe(() => core.resolveWith(anchor as never, w.model, texts())),
+    safe(() => core.resolveWith(anchor as never, edited.model, editedTexts(), SOURCE_CHANGE as never)),
+    safe(() => core.resolveWith(anchor as never, edited.model, otherTexts(), otherChange as never)),
+    safe(() => core.resolveWith(anchor as never, w.model, new core.TextCache(() => undefined), SOURCE_CHANGE as never)),
+  ]);
+
+  // explainers: a well-formed one over the valid anchors, and ones with entries of the wrong type
+  const A = (n: number) => valid[n % valid.length];
+  const full = helpers.emptyExplainer({
+    change: SOURCE_CHANGE,
+    nodes: [
+      helpers.group("grp:g", ["file:src/a.ts"], { anchors: [A(0), { ...A(1), symbol: "gone" }] }),
+      helpers.group("grp:user", ["file:src/uni.ts"], { anchors: [A(2)], provenance: { origin: "user" } }),
+    ],
+    edges: [
+      helpers.edge("edge:e", "file:src/a.ts", "file:src/uni.ts", [A(3), A(4)], { provenance: { origin: "static" } }),
+    ],
+    concepts: [
+      helpers.concept("concept:a", valid.slice(0, 5), { provenance: { origin: "llm", userFields: ["summary"], commit: "c1" } }),
+      helpers.concept("concept:b", valid.slice(20, 24), { provenance: { origin: "user" } }),
+      helpers.concept("concept:c", valid.filter((a: any) => a.at === "base").slice(0, 3)),
+      helpers.concept("concept:none", []),
+    ],
+    views: [
+      helpers.sequenceView(
+        "view:s",
+        ["file:src/a.ts"],
+        [
+          { id: "s:1", from: "file:src/a.ts", to: "file:src/a.ts", label: "x", kind: "call", anchors: [A(5), { ...A(1), file: "src/gone.ts" }] },
+          { id: "s:2", from: "file:src/a.ts", to: "file:src/a.ts", label: "y", kind: "call", anchors: [] },
+        ],
+        { provenance: { origin: "llm", userFields: ["steps", 3] } },
+      ),
+      { id: "view:g", type: "graph", title: "G", scope: { root: "repo", depth: 1 }, include: [], provenance: { origin: "llm" } },
+      { id: "view:f", type: "flow", title: "F", scope: { root: "repo", depth: 1 }, steps: [{ id: "f:1", label: "one", anchors: [A(6)] }], provenance: { origin: "user" } },
+    ],
+    tours: [
+      { id: "tour:t", title: "T", steps: [{ id: "t1", view: "view:s", focus: [], code: [A(7), A(8)] }, { id: "t2", view: "view:s", focus: [] }] },
+      { id: "tour:u", title: "U", provenance: { origin: "user", userFields: ["steps"] }, steps: [{ id: "u1", view: "view:s", focus: [], code: [A(9)] }] },
+    ],
+  });
+  const odd = [
+    full,
+    { ...full, change: undefined },
+    { ...full, nodes: [null, "text", 3, { id: "grp:x" }, { id: 4, anchors: [A(0)] }, { anchors: [A(1), null, "a", 3] }, { id: "grp:y", anchors: "nope" }] },
+    { ...full, edges: undefined, concepts: {}, views: "x", tours: null },
+    { ...full, views: [null, { id: "view:x", type: "sequence", steps: [null, "s", { id: "s:9", anchors: [A(2)] }, { anchors: [A(3)] }, { id: 7, anchors: [A(4)] }] }, { id: "view:y", steps: "nope" }, { id: "view:z", type: "graph", steps: [{ id: "g:1", anchors: [A(5)] }] }] },
+    { ...full, tours: [null, "t", { id: "tour:x", steps: [null, "text", { id: "x1", code: [A(0)] }, { code: [A(1)] }, { id: "x2", code: "nope" }, { id: 5, code: [A(2)] }] }, { id: "tour:broken", title: "Broken", steps: "nope" }, { steps: [{ id: "y1", code: [A(3)] }] }] },
+    { ...full, concepts: [{ id: "concept:p", anchors: [A(0)], provenance: null }, { id: "concept:q", anchors: [A(1)], provenance: "user" }, { id: "concept:r", anchors: [A(2)], provenance: { origin: 3, userFields: "summary" } }, { id: "concept:s", anchors: [A(3)], provenance: { origin: "nobody", userFields: [1, "a", null] } }] },
+    { ...full, index: undefined, repo: undefined },
+    { ...full, index: "x", repo: 3 },
+    { ...full, index: { path: 3 }, repo: { name: "n", url: "u", commit: "old" } },
+    { schema: "x" },
+    {},
+  ].map((explainer) => JSON.parse(JSON.stringify(explainer)));
+  const sites = (explainer: any) =>
+    core.collectAnchors(explainer).map((site: any) => ({
+      path: site.path,
+      elementId: site.elementId,
+      owner: site.owner,
+      origin: orNull(site.origin),
+      userFields: site.userFields,
+      viewId: orNull(site.viewId),
+      anchor: site.anchor,
+    }));
+  const explainers = odd.map((explainer) => ({
+    explainer,
+    sites: safe(() => sites(explainer)),
+    reresolved: safe(() => core.reresolveExplainer(explainer, edited.model, editedTexts())),
+    withPath: safe(() => {
+      const result = core.reresolveExplainer(explainer, w.model, texts(), { indexPath: ".explainer/index-new.json" });
+      const out = result.explainer;
+      return { hash: core.hashText(JSON.stringify(out)), index: orNull(out.index), repo: orNull(out.repo), report: result.report };
+    }),
+    unread: safe(() => core.reresolveExplainer(explainer, edited.model, new core.TextCache(() => undefined)).report),
+    hints: safe(() => {
+      const hint = core.storedSymbolHints(explainer);
+      return [
+        ["src/a.ts", "Runner.run"],
+        ["src/a.ts", "helper"],
+        ["src/a.ts", "gone"],
+        ["src/uni.ts", "grüße"],
+        ["src/gone.ts", "Runner.run"],
+      ].map(([file, symbol]) => [file, symbol, orNull(hint(file!, symbol!))]);
+    }),
+  }));
+  // a hint steers the candidates of a symbol that is gone
+  const hinted = [
+    { file: "src/uni.ts", symbol: "grüße", role: "definition" },
+    { file: "src/a.ts", symbol: "Runner.go", role: "definition" },
+    { file: "src/a.ts", symbol: "helper2", role: "definition" },
+  ].map((input) => [
+    input,
+    core.makeAnchor(input as never, edited.index, editedTexts(), { symbolHint: core.storedSymbolHints(full) }),
+    core.makeAnchor(input as never, edited.index, editedTexts()),
+  ]);
+  return {
+    index: [w.index],
+    texts: [w.texts],
+    editedIndex: [edited.index],
+    editedTexts: [edited.texts],
+    baseTexts: [SOURCE_BASE_TEXTS],
+    change: [SOURCE_CHANGE],
+    made,
+    resolved,
+    explainers,
+    hintExplainer: [JSON.parse(JSON.stringify(full))],
+    hinted,
+  };
+}
+
+const REVIEW_TIMES = [
+  "2026-10-04T12:00:00.000Z",
+  "2026-10-04T12:00:00Z",
+  "2026-02-30T12:00:00Z",
+  "2024-02-29T23:59:59Z",
+  "2023-02-29T00:00:00Z",
+  "2026-10-04T24:00:00Z",
+  "2026-10-04T23:60:00Z",
+  "2026-10-04T23:59:60Z",
+  "2026-13-01T00:00:00Z",
+  "2026-00-10T00:00:00Z",
+  "2026-01-00T00:00:00Z",
+  "2026-04-31T00:00:00Z",
+  "2026-12-31T23:59:59.999Z",
+  "0000-01-01T00:00:00Z",
+  "0001-01-01T00:00:00.000Z",
+  "9999-12-31T23:59:59Z",
+  "2000-02-29T00:00:00Z",
+  "1900-02-29T00:00:00Z",
+  "2026-10-04T12:00:00.00Z",
+  "2026-10-04T12:00:00.0000Z",
+  "2026-10-04T12:00:00+00:00",
+  "2026-10-04 12:00:00Z",
+  "2026-10-04T12:00Z",
+  "2026-10-04",
+  " 2026-10-04T12:00:00Z",
+  "2026-10-04T12:00:00Z\n",
+  "２０２６-10-04T12:00:00Z",
+  "",
+];
+
+function reviewCases(): Record<string, unknown[]> {
+  const w = sourceWorld(false);
+  const all = anchorCases();
+  const explainer: any = all.hintExplainer![0];
+  const textAt = (commit: string, path: string) => (commit === SHA_A ? SOURCE_BASE_TEXTS[path] : undefined);
+  const texts = () => new core.TextCache(w.getText, textAt);
+  // the well-formed explainer has anchors that are stale on purpose: this one has only current ones
+  const clean = JSON.parse(JSON.stringify(explainer));
+  clean.nodes[0].anchors = [clean.nodes[0].anchors[0]];
+  clean.views[0].steps[0].anchors = [clean.views[0].steps[0].anchors[0]];
+  const scopes: unknown[] = [
+    { content: "all", source: "anchored" },
+    { content: "all", source: "repository" },
+    { content: "all", source: "anchored", files: ["conf.yaml", "crlf.txt", "conf.yaml"] },
+    { content: "all", source: "anchored", files: ["nope.ts"] },
+    { content: "all", source: "repository", files: ["src/a.ts", 3, null] },
+    { content: ["concept:a"], source: "anchored" },
+    { content: ["concept:c", "grp:g", "view:s", "tour:t", "edge:e"], source: "anchored" },
+    { content: ["tour:t", "concept:c"], source: "anchored", files: ["src/uni.ts"] },
+    { content: ["concept:a", "concept:a"], source: "anchored" },
+    { content: ["concept:nope"], source: "anchored" },
+    { content: ["concept:a", 3], source: "anchored" },
+    { content: [], source: "anchored" },
+    { content: "concept:a", source: "anchored" },
+    { content: "", source: "anchored" },
+    { content: null, source: "anchored" },
+    { source: "anchored" },
+    { content: 5, source: "anchored" },
+    { content: true },
+    { content: {}, source: "x" },
+    { content: "all" },
+    { content: "all", source: "anchored", extra: { b: 1, a: [2, { d: 1, c: null }] } },
+  ];
+  const fingerprints: unknown[] = [];
+  const subjects: unknown[] = [];
+  for (const [name, subject] of [
+    ["clean", clean],
+    ["stale", explainer],
+    ["no change", { ...clean, change: undefined }],
+    ["no repo", { ...clean, repo: undefined }],
+    ["no nodes", { ...clean, nodes: undefined }],
+    ["null entries", { ...clean, concepts: [null, ...clean.concepts], tours: ["text", ...clean.tours] }],
+    ["bare", { title: "T", repo: { name: "n" }, nodes: [], edges: [], concepts: [], views: [], tours: [] }],
+  ] as [string, any][]) {
+    const stored = JSON.parse(JSON.stringify(subject));
+    subjects.push([name, stored]);
+    for (const scope of scopes)
+      fingerprints.push([
+        name,
+        scope,
+        safe(() => core.reviewFingerprint(stored, w.index, texts(), scope as never)),
+        safe(() => core.reviewFingerprint(stored, w.index, new core.TextCache(w.getText), scope as never)),
+      ]);
+  }
+  const good = (scope: any) => ({
+    reviewer: "Alex (self-reported)",
+    reviewedAt: "2026-10-04T12:00:00.000Z",
+    scope,
+    omissions: ["Runtime initialization is outside this review."],
+    fingerprint: core.reviewFingerprint(clean, w.index, texts(), scope),
+  });
+  const record = good({ content: ["concept:a"], source: "anchored" });
+  const stored = { ...record, sourceCommit: "c1" };
+  const shapes: unknown[] = [
+    record,
+    stored,
+    ...REVIEW_TIMES.map((reviewedAt) => ({ ...record, reviewedAt })),
+    { ...record, reviewedAt: 3 },
+    { ...record, reviewer: " " },
+    { ...record, reviewer: "\u00a0\ufeff" },
+    { ...record, reviewer: 3 },
+    { ...record, omissions: [""] },
+    { ...record, omissions: [] },
+    { ...record, omissions: "none" },
+    { ...record, omissions: ["a", "a"] },
+    { ...record, omissions: ["a", " a"] },
+    { ...record, scope: { content: [], source: "anchored" } },
+    { ...record, scope: { content: ["concept:value", "concept:value"], source: "anchored" } },
+    { ...record, scope: { content: "all", source: "unknown" } },
+    { ...record, scope: { content: "some", source: "anchored" } },
+    { ...record, scope: { content: "all", source: "anchored", files: ["../a.ts"] } },
+    { ...record, scope: { content: "all", source: "anchored", files: ["/a.ts"] } },
+    { ...record, scope: { content: "all", source: "anchored", files: ["a/../b.ts", "a\\b.ts", "./a.ts", "a//b.ts", "a/./b", "a/", "", " ", "ok/é.ts", "C:/x"] } },
+    { ...record, scope: { content: "all", source: "anchored", files: [] } },
+    { ...record, scope: { content: "all", source: "anchored", files: "a.ts" } },
+    { ...record, scope: { content: "all", source: "repository", files: ["a.ts", "a.ts"] } },
+    { ...record, scope: { content: "all", source: "anchored", more: 1 } },
+    { ...record, scope: null },
+    { ...record, scope: "all" },
+    { ...record, scope: [] },
+    { ...record, fingerprint: { version: "unknown", contentHash: "fake", evidenceHash: "fake" } },
+    { ...record, fingerprint: { ...record.fingerprint, contentHash: "sha256-v2:ABCDEF012345" } },
+    { ...record, fingerprint: { ...record.fingerprint, evidenceHash: "sha256-v2:abcdef0123456" } },
+    { ...record, fingerprint: { ...record.fingerprint, extra: 1 } },
+    { ...record, fingerprint: null },
+    { ...record, fingerprint: "x" },
+    { ...record, sourceCommit: "forged" },
+    { ...record, sourceCommit: "" },
+    { ...record, sourceCommit: 3 },
+    { ...record, origin: "user" },
+    { reviewer: "A" },
+    {},
+    [],
+    null,
+    "review",
+    3,
+  ];
+  // `{ ...clean, review, ...over }`: the file holds the two parts, the Rust test puts them over `clean`
+  const checks: unknown[] = [];
+  const NO_REVIEW = "(no review)";
+  const variants: [unknown, Record<string, unknown>][] = [
+    [NO_REVIEW, {}],
+    [stored, {}],
+    [record, {}],
+    [{ ...stored, sourceCommit: "" }, {}],
+    [{ ...stored, reviewer: "Another name", omissions: ["More."] }, {}],
+    [{ ...stored, reviewedAt: "2026-02-30T12:00:00Z" }, {}],
+    [{ ...stored, fingerprint: { ...stored.fingerprint, contentHash: "sha256-v2:000000000000" } }, {}],
+    [{ ...stored, fingerprint: { ...stored.fingerprint, evidenceHash: "sha256-v2:000000000000" } }, {}],
+    [stored, { title: "Another title" }],
+    [stored, { concepts: clean.concepts.slice(1) }],
+    [stored, { concepts: [{ ...clean.concepts[0], summary: "Changed." }, ...clean.concepts.slice(1)] }],
+    [stored, { concepts: [{ ...clean.concepts[0], provenance: { origin: "user", commit: "c9" } }, ...clean.concepts.slice(1)] }],
+    [{ ...good({ content: "all", source: "anchored" }), sourceCommit: "c1" }, {}],
+    [{ ...good({ content: "all", source: "anchored" }), sourceCommit: "c1" }, { title: "Another title" }],
+    [{ ...good({ content: "all", source: "repository" }), sourceCommit: "c1" }, {}],
+    [{ ...good({ content: ["concept:c"], source: "anchored", files: ["crlf.txt"] }), sourceCommit: "c1" }, {}],
+    [null, {}],
+    ["x", {}],
+    [0, {}],
+    [false, {}],
+    [{}, {}],
+  ];
+  for (const [review, over] of variants) {
+    const subject = JSON.parse(JSON.stringify({ ...clean, ...(review === NO_REVIEW ? {} : { review }), ...over }));
+    const edited = sourceWorld(true);
+    checks.push([
+      review,
+      over,
+      safe(() => core.checkReview(subject, w.index, texts())),
+      // without the reader of the base, and against the edited files
+      safe(() => core.checkReview(subject, w.index, new core.TextCache(w.getText))),
+      safe(() => core.checkReview(subject, edited.index, new core.TextCache(edited.getText, textAt))),
+      safe(() => core.checkReview(subject, w.index, new core.TextCache(() => undefined))),
+    ]);
+  }
+  return {
+    index: all.index!,
+    texts: all.texts!,
+    editedIndex: all.editedIndex!,
+    editedTexts: all.editedTexts!,
+    baseTexts: all.baseTexts!,
+    shapes: shapes.flatMap((value) => [
+      [value, true, core.reviewShapeIssues(value, true)],
+      [value, false, core.reviewShapeIssues(value, false)],
+    ]),
+    sourceFiles: scopes.map((scope) => [scope, safe(() => core.reviewSourceFiles(scope as never, w.index))]),
+    subjects,
+    fingerprints,
+    clean: [clean],
+    checks,
+  };
+}
+
+function queryCases(): Record<string, unknown[]> {
+  const w = sourceWorld(false);
+  const all = anchorCases();
+  const guide: any = all.hintExplainer![0];
+  const guides = [
+    { id: "full", explainer: guide },
+    {
+      id: "retry-guide",
+      explainer: {
+        schema: "code-explainer@0",
+        title: "How does retry work?",
+        repo: { name: "jobs", commit: "old" },
+        index: { path: ".explainer/index-old.json", commit: "old" },
+        scope: { audience: "Queue maintainers" },
+        nodes: [],
+        edges: [],
+        concepts: [
+          { id: "concept:retry", label: "Retry policy", summary: "Requeue failed jobs", anchors: [], provenance: { origin: "llm" } },
+          { id: "concept:bare", label: "Bare" },
+          { id: "concept:İ", label: "İstanbul", summary: "" },
+        ],
+        views: [
+          { id: "view:retry", title: "Retry", type: "graph", scope: { root: "repo", depth: 3, question: "When do jobs return to the queue?" }, include: [], provenance: { origin: "llm" } },
+          { id: "view:seq", title: "Seq", type: "sequence", scope: { root: "dir:src", depth: 1, question: "When do jobs return to the queue?" }, participants: [], steps: [{ id: "s:1", label: "requeue the job", summary: "after a wait" }, { id: "s:2", label: "done" }], provenance: { origin: "llm" } },
+          { id: "view:flow", title: "Flow", type: "flow", scope: { root: "dir:src", depth: 1, question: "" }, steps: [{ id: "f:1", label: "Requeue?", summary: "" }] },
+        ],
+        tours: [
+          { id: "tour:retry", title: "Retry lifecycle", summary: "Failures wait before requeue", steps: [{ id: "retry-wait", view: "view:retry", focus: ["concept:retry"], note: "Wait with exponential backoff" }, { id: "no-note", view: "view:retry", focus: [] }, { id: "empty-note", view: "view:seq", focus: [], note: "" }] },
+          { id: "tour:plain", title: "Plain", steps: [] },
+        ],
+      },
+    },
+    { id: "change", explainer: { ...guide, title: "requeue change", change: SOURCE_CHANGE, views: [] } },
+    { id: "empty", explainer: { schema: "x", title: "", repo: { name: "n", commit: "r" }, index: { path: "p", commit: "i" }, nodes: [], edges: [], concepts: [], views: [], tours: [] } },
+  ].map((entry) => JSON.parse(JSON.stringify(entry)));
+  const pruned = { ...w.index, symbols: w.index.symbols.slice(0, 2), refs: [], pruned: { files: 9, symbols: 6, refs: 5 } };
+  const analysed = {
+    ...w.index,
+    analysis: [
+      {
+        provider: "parser",
+        capabilities: { symbols: "supported" },
+        files: ["src/a.ts"],
+        results: [{ capabilities: ["symbols"], status: "failed", analyzedFiles: [], limitations: ["Could not parse this file."] }],
+      },
+    ],
+  };
+  const asks: any[] = [
+    { pattern: "requeue" },
+    { pattern: "requeue", ignoreCase: true },
+    { pattern: "REQUEUE", ignoreCase: true, limit: 0 },
+    { pattern: "requeue", limit: 1 },
+    { pattern: "requeue", limit: 1, offset: 1 },
+    { pattern: "requeue", limit: 2, offset: 3 },
+    { pattern: "requeue", limit: 0, offset: 2 },
+    { pattern: "requeue", offset: 99 },
+    { pattern: "requeue", kinds: ["source"] },
+    { pattern: "requeue", kinds: ["symbol"] },
+    { pattern: "r", kinds: ["symbol"], limit: 0 },
+    { pattern: "R", kinds: ["symbol"], ignoreCase: true, limit: 0 },
+    { pattern: "requeue", kinds: ["guide"], ignoreCase: true },
+    { pattern: "requeue", kinds: ["concept", "tour", "step"], ignoreCase: true, limit: 0 },
+    { pattern: "requeue", kinds: [], limit: 0 },
+    { pattern: "requeue", codeOnly: true, limit: 0 },
+    { pattern: "requeue", textOrigin: "working-tree" },
+    { pattern: "two", limit: 0 },
+    { pattern: "😀", limit: 0 },
+    { pattern: "İ", limit: 0 },
+    { pattern: "İ", ignoreCase: true, limit: 0 },
+    { pattern: "i̇", ignoreCase: true, limit: 0 },
+    { pattern: "i", ignoreCase: true, kinds: ["source"], limit: 0 },
+    { pattern: "STANBUL", ignoreCase: true, limit: 0 },
+    { pattern: "İSTANBUL'", ignoreCase: true, limit: 0 },
+    { pattern: "wörld 😀", limit: 0 },
+    { pattern: "WÖRLD 😀", ignoreCase: true, limit: 0 },
+    { pattern: "ｗｉｄｔｈ", ignoreCase: true, limit: 0 },
+    { pattern: " ", limit: 3 },
+    { pattern: "\t", limit: 0 },
+    { pattern: "\n", limit: 0 },
+    { pattern: "retry", limit: 0 },
+    { pattern: "Retry", limit: 0 },
+    { pattern: "wait", ignoreCase: true, limit: 0 },
+    { pattern: "queue", limit: 0, kinds: ["guide", "concept", "tour", "step"] },
+    { pattern: "", limit: 0 },
+    { pattern: "requeue", limit: -1 },
+    { pattern: "requeue", offset: -1 },
+    { pattern: "re(queue|try)", regex: true, limit: 0 },
+    { pattern: "RE(QUEUE|TRY)", regex: true, ignoreCase: true, limit: 0 },
+    { pattern: "^\\s*(const|return)\\b", regex: true, limit: 0 },
+    { pattern: "^$", regex: true, limit: 0 },
+    { pattern: "\\bİ", regex: true, limit: 0 },
+    { pattern: "😀+", regex: true, limit: 0 },
+    { pattern: ".", regex: true, limit: 2, offset: 5 },
+    { pattern: "(", regex: true },
+    { pattern: "a{2,1}", regex: true, ignoreCase: true },
+    { pattern: "(", limit: 0 },
+  ];
+  const answers: unknown[] = [];
+  for (const [n, ask] of asks.entries()) {
+    for (const [which, index] of [["plain", w.index], ["pruned", pruned], ["analysed", analysed]] as [string, any][]) {
+      // every ask on the plain index; the others on a few, for the scope they report
+      if (which !== "plain" && n % 9 !== 0) continue;
+      answers.push([which, ask, true, safe(() => core.query(index, w.getText, { ...ask, guides }))]);
+    }
+    if (n % 7 === 0)
+      answers.push(["plain", ask, false, safe(() => core.query(w.index, (file: string) => (file === "src/uni.ts" ? undefined : w.texts[file]), { ...ask, guides }))]);
+  }
+  return {
+    index: all.index!,
+    texts: all.texts!,
+    pruned: [pruned],
+    analysed: [analysed],
+    guides,
+    catalog: [core.guideCatalog(guides)],
+    answers,
+  };
+}
+
+write("source.cases.json", {
+  integers: [[2, 2.5, -0, -3, 1e300, -1e300, 2 ** 53, 0.1 + 0.2, 5e-324, "2", "", null, true, false, [], [2], {}].map(
+    (value) => [value, Number.isInteger(value)],
+  )],
+  ...Object.fromEntries(Object.entries(changeCases()).map(([key, value]) => [`change.${key}`, value])),
+  ...Object.fromEntries(Object.entries(anchorCases()).map(([key, value]) => [`anchors.${key}`, value])),
+  ...Object.fromEntries(Object.entries(reviewCases()).map(([key, value]) => [`review.${key}`, value])),
+  ...Object.fromEntries(Object.entries(queryCases()).map(([key, value]) => [`query.${key}`, value])),
+});
+
+// ─── <name>.source.json: the same five modules on the real indexes and the committed explainers ─
+
+/** Where the files of an index are in the repository. */
+const SOURCE_ROOTS: [string, string, string | undefined][] = [
+  ["ts-jobrunner", "fixtures/ts-jobrunner", "fixtures/ts-jobrunner/.explainer/jobrunner.explainer.json"],
+  ["py-jobrunner", "fixtures/py-jobrunner", "fixtures/py-jobrunner/.explainer/jobrunner.explainer.json"],
+  ["go-jobrunner", "fixtures/go-jobrunner", "fixtures/go-jobrunner/.explainer/jobrunner.explainer.json"],
+  ["java-jobrunner", "fixtures/java-jobrunner", undefined],
+  ["php-jobrunner", "fixtures/php-jobrunner", undefined],
+  ["rb-jobrunner", "fixtures/rb-jobrunner", undefined],
+  ["rs-jobrunner", "fixtures/rs-jobrunner", undefined],
+  ["xpl", "", ".explainer/xpl.explainer.json"],
+];
+
+/** The line every file starts with in the "shifted" texts: the code moved down, behind text that is not ASCII. */
+const SHIFT_LINE = "// é😀 moved\n";
+
+/** The last segment of a symbol's path: the name its declaration carries. */
+const lastName = (s: { path: string }): string => s.path.split(".").pop()!;
+
+function realSource(name: string, root: string, explainerPath: string | undefined, index: any): Record<string, unknown> {
+  const m = new core.IndexModel(index);
+  // a file's text counts only when it is the text the index was built from
+  const real: Record<string, string> = {};
+  for (const file of index.files) {
+    try {
+      const text = readFileSync(join(repo, root, file.path), "utf8");
+      if (core.hashText(text) === file.hash) real[file.path] = text;
+    } catch {
+      // not in this checkout
+    }
+  }
+  const READERS: Record<string, (file: string) => string | undefined> = {
+    real: (file) => real[file],
+    none: () => undefined,
+    shifted: (file) => (real[file] === undefined ? undefined : SHIFT_LINE + real[file]),
+  };
+  const cache = (which: string) => new core.TextCache(READERS[which]!);
+  const explainerText = explainerPath === undefined ? undefined : readFileSync(join(repo, explainerPath), "utf8");
+  const explainer: any = explainerText === undefined ? undefined : JSON.parse(explainerText);
+  const small = name !== "xpl";
+
+  // implementations.ts: every symbol that has an answer, and some that have none
+  const implementations: unknown[] = [];
+  const asked = new Set<string>(sample(m.symbols, 40).map((s: any) => s.id));
+  for (const s of m.symbols as any[]) {
+    const row = [
+      core.implementationsOf(m, s.id),
+      core.implementedBy(m, s.id),
+      core.overridesOf(m, s.id),
+      core.overriddenBy(m, s.id),
+    ];
+    if (asked.has(s.id) || row.some((list) => list.length > 0)) implementations.push([s.id, ...row]);
+  }
+  implementations.push(["sym:nowhere.ts#Nope", [], [], [], []].map((x, n) => (n === 0 ? x : core.implementationsOf(m, "sym:nowhere.ts#Nope"))));
+
+  // anchors.ts: makeAnchor for symbols by id parts, lines inside them, text of their first line, and typos
+  const inputs: any[] = [];
+  for (const s of sample(m.symbols, small ? 30 : 120) as any[]) {
+    const text = real[s.file];
+    const lines = text === undefined ? [] : text.split("\n");
+    const first = (lines[s.range.startLine - 1] ?? "").replace(/\r$/, "");
+    const length = s.range.endLine - s.range.startLine;
+    inputs.push({ file: s.file, symbol: s.path, role: "definition" });
+    inputs.push({ file: s.file, symbol: s.path, span: { from: 0, to: Math.min(1, length) }, role: "usage" });
+    inputs.push({ file: s.file, symbol: s.path, span: { from: length, to: length + 1 }, role: "usage" });
+    inputs.push({ file: s.file, span: { from: s.range.startLine - 1, to: s.range.endLine - 1 }, role: "usage" });
+    inputs.push({ file: s.file, symbol: swapMiddle(s.path), role: "definition" });
+    inputs.push({ file: s.file, symbol: lastName(s), role: "definition" });
+    if (first.trim().length > 0) {
+      inputs.push({ file: s.file, find: first.trim(), role: "usage" });
+      inputs.push({ file: s.file, symbol: s.path, find: first.trim().slice(0, 12), role: "usage" });
+    }
+  }
+  for (const f of sample(index.files, 12) as any[]) {
+    inputs.push({ file: f.path, role: "config" });
+    inputs.push({ file: swapMiddle(f.path), role: "config" });
+    inputs.push({ file: f.path.split("/").pop(), role: "config" });
+    inputs.push({ file: f.path, span: { from: f.lines - 1, to: f.lines }, role: "usage" });
+  }
+  const made = inputs.map((input) => [
+    input,
+    safe(() => core.makeAnchor(input, m, cache("real"))),
+    safe(() => core.makeAnchor(input, m, cache("none"))),
+  ]);
+
+  const out: Record<string, unknown> = {
+    root: [root],
+    readable: [Object.keys(real).length, index.files.length],
+    explainer: [explainerPath === undefined ? null : [explainerPath, core.hashText(explainerText!)]],
+    implementations,
+    made,
+  };
+
+  // change.ts: records made from the index
+  const SHA = "d".repeat(40);
+  const hunkOf = (s: any) => ({ oldStart: s.range.startLine, oldLines: 1, newStart: s.range.startLine, newLines: Math.max(1, Math.min(3, s.range.endLine - s.range.startLine + 1)) });
+  const firstOf = (path: string) => (m.symbols as any[]).filter((s) => s.file === path && s.kind !== "module");
+  const changedFiles = (step: number, pick: (symbols: any[]) => any[]) =>
+    (index.files as any[])
+      .filter((_, n) => n % step === 0)
+      .map((f) => ({ path: f.path, status: "modified", hunks: pick(firstOf(f.path)).map(hunkOf) }));
+  const records: any[] = [
+    { base: SHA, head: index.commit, files: changedFiles(2, (symbols) => symbols.slice(0, 1)) },
+    { base: SHA, head: index.commit, files: changedFiles(3, (symbols) => sample(symbols, 4)) },
+    { base: SHA, head: index.commit, files: changedFiles(5, (symbols) => symbols.slice(-2)) },
+    {
+      base: SHA,
+      head: index.commit,
+      worktree: true,
+      files: [
+        ...(index.files as any[]).slice(0, 2).map((f) => ({ path: f.path, status: "added", hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: f.lines }] })),
+        ...(index.files as any[]).slice(2, 4).map((f) => ({ path: f.path, status: "renamed", oldPath: `old/${f.path}`, hunks: [{ oldStart: 2, oldLines: 2, newStart: 2, newLines: 1 }] })),
+        { path: "gone/file.ts", status: "deleted", hunks: [{ oldStart: 1, oldLines: 9, newStart: 0, newLines: 0 }] },
+        ...(index.files as any[]).slice(4, 5).map((f) => ({ path: f.path, status: "modified", binary: true, hunks: [] })),
+      ],
+    },
+    { base: SHA, head: index.commit, files: [] },
+  ];
+  out.analyses = records.flatMap((record, n) => [
+    [record, "real", core.analyzeChange(record, m, READERS.real)],
+    // without the text every changed line counts, blank and comment lines too
+    ...(n === 1 ? [[record, "none", core.analyzeChange(record, m)]] : []),
+  ]);
+  out.statusOfRange = records.slice(0, 2).flatMap((record) =>
+    record.files.slice(0, 6).flatMap((file: any) =>
+      firstOf(file.path)
+        .slice(0, 6)
+        .map((s: any) => [file, s.range, orNull(core.changeStatusOfRange(file, s.range))]),
+    ),
+  );
+
+  // query.ts: words of the index, with and without case, regular expressions, pages, kinds
+  const names: string[] = [...new Set((sample(m.symbols, 12) as any[]).map(lastName))].filter((n) => n.length > 2);
+  const guides = explainer === undefined ? [] : [{ id: name, explainer }];
+  const asks: any[] = [
+    ...names.flatMap((n, i) => [
+      { pattern: n, limit: 5 },
+      { pattern: i % 2 === 0 ? n.toUpperCase() : n.toLowerCase(), ignoreCase: true, limit: 5, offset: i },
+      { pattern: `\\b${n.slice(0, 3)}\\w*\\b`, regex: true, limit: 4 },
+    ]),
+    { pattern: "job", ignoreCase: true, limit: 10, offset: 20 },
+    { pattern: "retry", ignoreCase: true, kinds: ["guide", "concept", "tour", "step"], limit: 0 },
+    { pattern: "retry", ignoreCase: true, kinds: ["symbol"], limit: 0 },
+    { pattern: "retry", kinds: ["source"], codeOnly: true, limit: 0 },
+    { pattern: "the", limit: 3, textOrigin: "working-tree" },
+    { pattern: "^\\s*(import|from|use|package|require)\\b.*$", regex: true, limit: 0 },
+    { pattern: "(?<![\\w.])(?:[A-Z][a-z]+){2,}(?=\\()", regex: true, limit: 0 },
+    { pattern: "\\b(\\w+)\\s*=\\s*\\1\\b", regex: true, limit: 0 },
+    { pattern: "[^\\x00-\\x7f]+", regex: true, limit: 0 },
+    { pattern: "\\d+(?:\\.\\d+)?", regex: true, limit: 2, offset: 7 },
+    { pattern: "TODO|FIXME|XXX", regex: true, ignoreCase: true, limit: 0 },
+    { pattern: "[", regex: true },
+    { pattern: "zzz-not-there", limit: 0 },
+  ];
+  const whole = (result: any) => result;
+  out.queries = asks.flatMap((ask) => [
+    [ask, "real", safe(() => whole(core.query(index, READERS.real, { ...ask, guides })))],
+    ...(ask.limit === 0 || ask.regex ? [] : [[ask, "none", safe(() => whole(core.query(index, READERS.none, { ...ask, guides })))]]),
+  ]);
+  // the scope is long and the same for every ask of one reader: keep it once per reader
+  const scopes: Record<string, string> = {};
+  for (const row of out.queries as any[]) {
+    const result = row[2];
+    if (result.scope === undefined) continue;
+    const text = JSON.stringify(result.scope);
+    scopes[row[1]] ??= text;
+    if (scopes[row[1]] === text) result.scope = "(the scope of this reader)";
+  }
+  out.queryScopes = [Object.fromEntries(Object.entries(scopes).map(([which, text]) => [which, JSON.parse(text)]))];
+  out.catalog = [core.guideCatalog(guides)];
+
+  if (explainer === undefined) return out;
+
+  // anchors.ts: every anchor of the explainer, against the real texts, without text, and with every file
+  // moved down by a line
+  const hints = core.storedSymbolHints(explainer);
+  const sites: any[] = core.collectAnchors(explainer);
+  out.sites = sites.map((site) => [site.elementId, site.path, orNull(site.origin), orNull(site.userFields)]);
+  out.resolved = sites.map((site) => [
+    site.anchor,
+    core.describeAnchor(site.anchor),
+    ...["real", "none", "shifted"].map((which) => safe(() => core.resolveWith(site.anchor, m, cache(which), explainer.change))),
+  ]);
+  out.hints = [
+    ...new Map(
+      sites
+        .filter((site) => typeof site.anchor.symbol === "string")
+        .map((site) => [`${site.anchor.file}#${site.anchor.symbol}`, [site.anchor.file, site.anchor.symbol, orNull(hints(site.anchor.file, site.anchor.symbol))]]),
+    ).values(),
+  ];
+  out.reresolved = ["real", "none", "shifted"].flatMap((which) =>
+    [undefined, ".explainer/index-next.json"].map((indexPath) => {
+      const result = core.reresolveExplainer(explainer, m, cache(which), indexPath === undefined ? {} : { indexPath });
+      // the explainer is long: its hash stands for it, and the anchors that changed are in `resolved` above
+      return [which, orNull(indexPath), core.hashText(JSON.stringify(result.explainer)), result.report];
+    }),
+  );
+  // the second pass over the shifted texts: what moved is now where the explainer says
+  const once = core.reresolveExplainer(explainer, m, cache("shifted")).explainer;
+  const twice = core.reresolveExplainer(once, m, cache("shifted"));
+  out.settled = [[core.hashText(JSON.stringify(twice.explainer)), twice.report]];
+
+  // review.ts: the files and fingerprints of scopes over the explainer, and records checked against them
+  const ids: string[] = [
+    ...(explainer.concepts ?? []).slice(0, 2).map((c: any) => c.id),
+    ...(explainer.views ?? []).slice(0, 1).map((v: any) => v.id),
+    ...(explainer.tours ?? []).slice(0, 1).map((t: any) => t.id),
+    ...(explainer.nodes ?? []).slice(0, 1).map((n: any) => n.id),
+    ...(explainer.edges ?? []).slice(0, 1).map((e: any) => e.id),
+  ];
+  const reviewScopes: any[] = [
+    { content: "all", source: "anchored" },
+    { content: "all", source: "repository" },
+    { content: "all", source: "anchored", files: (sample(index.files, 3) as any[]).map((f) => f.path) },
+    { content: ids, source: "anchored" },
+    ...ids.map((id) => ({ content: [id], source: "anchored" })),
+    { content: ids.slice(0, 1), source: "repository" },
+    { content: ["concept:not-there"], source: "anchored" },
+  ];
+  out.fingerprints = reviewScopes.map((scope) => [
+    scope,
+    safe(() => core.reviewSourceFiles(scope, m)),
+    ...["real", "none", "shifted"].map((which) => safe(() => core.reviewFingerprint(explainer, m, cache(which), scope))),
+  ]);
+  out.checks = reviewScopes.slice(0, 5).flatMap((scope) => {
+    const fingerprint: any = safe(() => core.reviewFingerprint(explainer, m, cache("real"), scope));
+    if (fingerprint.throws !== undefined) return [];
+    const review = {
+      reviewer: "Alex (self-reported)",
+      reviewedAt: "2026-10-04T12:00:00Z",
+      scope,
+      omissions: [],
+      fingerprint,
+      sourceCommit: index.commit,
+    };
+    return ["real", "none", "shifted"].map((which) => [
+      review,
+      which,
+      safe(() => core.checkReview({ ...explainer, review }, m, cache(which))),
+      safe(() => core.checkReview({ ...explainer, title: `${explainer.title}!`, review }, m, cache(which))),
+    ]);
+  });
+  return out;
+}
+
+for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  write(`${name}.source.json`, realSource(name, root, explainerPath, JSON.parse(indexText)));
+}

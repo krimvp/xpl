@@ -15,7 +15,7 @@
 //! [`golden_indexes`] and [`expected`] for `tests/golden/`, where `regenerate.sh` stores real indexes and what
 //! the TypeScript answers about them.
 //!
-//! Not here yet: `anchor(world, input)`. It needs `make_anchor`; whoever ports `anchors.rs` adds it below.
+//! `anchor(world, input)` is in the block of `anchors.rs` at the end of this file.
 //!
 //! Add helpers freely. Do not change what an existing one builds: other test files assert on it.
 
@@ -672,4 +672,202 @@ pub fn feedback_cases(section: &str) -> Vec<Value> {
         .as_array()
         .unwrap_or_else(|| panic!("feedback.cases.json has a list {section}"))
         .clone()
+}
+
+// ─── Added with anchors.rs, change.rs, implementations.rs, review.rs and query.rs ───────────────
+//
+// One block, so that it merges with what other porters add: `anchor(world, input)`, text caches over a
+// world, and `tests/golden/regexp.cases.json`, `source.cases.json` and `<name>.source.json`.
+
+/// A text cache over the current texts of a world: TypeScript's `new TextCache(world.getText)`.
+pub fn world_texts(world: &World) -> xpl_core::TextCache<'_> {
+    xpl_core::TextCache::new(|file| world.texts.get(file).cloned())
+}
+
+/// TypeScript's `anchor(world, input)`: the anchor `make_anchor` builds, or a panic with its message.
+#[track_caller]
+pub fn anchor(world: &World, input: Value) -> Anchor {
+    let texts = world_texts(world);
+    match xpl_core::make_anchor(&input, &world.model, &texts, &Default::default()) {
+        Ok(anchor) => anchor,
+        Err(error) => panic!("anchor({input}): {error}"),
+    }
+}
+
+/// One list of `tests/golden/<file>`: every golden file of this block is an object of lists.
+pub fn golden_list(file: &str, section: &str) -> Vec<Value> {
+    golden_json(file)[section]
+        .as_array()
+        .unwrap_or_else(|| panic!("{file} has a list {section}"))
+        .clone()
+}
+
+/// An index a golden file carries, as a model.
+pub fn model_of(index: &Value) -> IndexModel {
+    IndexModel::new(serde_json::from_value::<SymbolIndex>(index.clone()).expect("an index"))
+}
+
+/// The text of a file in the JSON object of texts a golden file carries (`{ "src/a.ts": "..." }`).
+pub fn text_in(texts: &Value, file: &str) -> Option<String> {
+    texts.get(file).and_then(Value::as_str).map(str::to_string)
+}
+
+/// What TypeScript threw where the golden file expected an answer (`{ "throws": message }`, written by
+/// `safe()` in golden.mts).
+pub fn thrown(answer: &Value) -> Option<&str> {
+    match answer.as_object() {
+        Some(object) if object.len() == 1 => object.get("throws").and_then(Value::as_str),
+        _ => None,
+    }
+}
+
+/// Compares many answers and reports every one that differs, not only the first.
+#[derive(Default)]
+pub struct Differences {
+    seen: usize,
+    wrong: Vec<String>,
+}
+
+impl Differences {
+    /// The same values, whatever the order of the keys (what `toEqual` checks).
+    pub fn same(&mut self, what: impl FnOnce() -> String, actual: &Value, expected: &Value) {
+        self.seen += 1;
+        if actual != expected {
+            self.wrong.push(format!(
+                "{}\n   rust: {actual}\n   ts:   {expected}",
+                what()
+            ));
+        }
+    }
+
+    /// The same text: the same values with the keys in the same order.
+    pub fn same_text(&mut self, what: impl FnOnce() -> String, actual: &Value, expected: &Value) {
+        self.seen += 1;
+        let (actual_text, expected_text) = (actual.to_string(), expected.to_string());
+        if actual_text != expected_text {
+            self.wrong.push(format!(
+                "{}\n   rust: {actual}\n   ts:   {expected}",
+                what()
+            ));
+        }
+    }
+
+    #[track_caller]
+    pub fn finish(self) {
+        assert!(self.seen > 0, "nothing was compared");
+        assert!(
+            self.wrong.is_empty(),
+            "{} of {} answers differ from TypeScript:\n{}",
+            self.wrong.len(),
+            self.seen,
+            self.wrong.join("\n")
+        );
+    }
+}
+
+/// A real index with what TypeScript answers about it (`tests/golden/<name>.source.json`), the texts of its
+/// files, and the committed explainer of that repository where there is one.
+pub struct GoldenSource {
+    pub name: String,
+    pub index: IndexModel,
+    pub explainer: Option<xpl_core::Explainer>,
+    answers: Value,
+    texts: std::collections::HashMap<String, String>,
+}
+
+impl GoldenSource {
+    /// One list of the answers.
+    pub fn list(&self, section: &str) -> Vec<Value> {
+        self.answers[section]
+            .as_array()
+            .unwrap_or_else(|| panic!("{}.source.json has a list {section}", self.name))
+            .clone()
+    }
+
+    /// What a reader of golden.mts answers for a file: `real` is the text the index was built from, `none`
+    /// has no text, and `shifted` is the real text one line further down, behind a line that is not ASCII.
+    pub fn read(&self, reader: &str, file: &str) -> Option<String> {
+        let text = self.texts.get(file);
+        match reader {
+            "real" => text.cloned(),
+            "none" => None,
+            "shifted" => text.map(|text| format!("// é😀 moved\n{text}")),
+            other => panic!("no reader {other}"),
+        }
+    }
+
+    /// A text cache over one of the readers.
+    pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
+        xpl_core::TextCache::new(move |file| self.read(reader, file))
+    }
+}
+
+/// The real indexes that have a `<name>.source.json`: the seven fixtures, and xpl's own when `regenerate.sh`
+/// built it on this machine (git ignores it) and the files are still the ones it read.
+///
+/// The files are read from this checkout, or from the one `XPL_REPO` names: `regenerate.sh` takes them from
+/// there, so `XPL_REPO=/path/to/checkout cargo test -p xpl-core` right after it compares xpl's own index too.
+pub fn golden_sources() -> Vec<GoldenSource> {
+    let dir = golden_dir();
+    let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
+    let mut found = Vec::new();
+    for (name, index_text) in golden_indexes() {
+        if !dir.join(format!("{name}.source.json")).exists() {
+            continue;
+        }
+        let answers = golden_json(&format!("{name}.source.json"));
+        let index = read_index(&index_text);
+        let root = checkout.join(answers["root"][0].as_str().expect("a directory"));
+        let texts: std::collections::HashMap<String, String> = index
+            .files
+            .iter()
+            .filter_map(|file| {
+                // as Node reads a file: bytes that are not UTF-8 become U+FFFD
+                let text =
+                    String::from_utf8_lossy(&fs::read(root.join(&file.path)).ok()?).into_owned();
+                (hash_text(&text) == file.hash).then(|| (file.path.clone(), text))
+            })
+            .collect();
+        let explainer = answers["explainer"][0].as_array().map(|entry| {
+            let path = entry[0].as_str().expect("a path");
+            let text =
+                fs::read_to_string(checkout.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+            (hash_text(&text).as_str() == entry[1].as_str().expect("a hash")).then(|| {
+                serde_json::from_str::<Value>(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+            })
+        });
+        let same_files = answers["readable"][0].as_u64() == Some(texts.len() as u64);
+        if !same_files || explainer == Some(None) {
+            // xpl's own files change with every commit; a fixture changes only together with its index
+            assert_eq!(name, "xpl", "fixtures/{name} changed after {name}.source.json was written: run tests/golden/regenerate.sh");
+            eprintln!(
+                "xpl.source.json is left out: {} of the {} files it was written from are the same here",
+                texts.len(),
+                answers["readable"][0]
+            );
+            continue;
+        }
+        found.push(GoldenSource {
+            index: IndexModel::new(index),
+            explainer: explainer.flatten().map(|value| {
+                xpl_core::Explainer::from_value(value).expect("an explainer is an object")
+            }),
+            answers,
+            texts,
+            name,
+        });
+    }
+    assert!(
+        found.len() >= 7,
+        "the source answers of the fixtures are committed"
+    );
+    eprintln!(
+        "compared with TypeScript on {}",
+        found
+            .iter()
+            .map(|source| source.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    found
 }

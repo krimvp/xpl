@@ -242,3 +242,26 @@ fn fields_are_set_and_deleted_as_javascript_does_it() {
     assert!(arr(value.get("name")).is_empty());
     assert!(arr(value.get("missing")).is_empty());
 }
+
+#[test]
+fn js_integer_is_number_is_integer_and_keeps_the_value() {
+    use xpl_core::util::js_integer;
+    // `[value, Number.isInteger(value)]`, written by golden.mts
+    let cases = common::golden_list("source.cases.json", "integers").remove(0);
+    let cases = cases.as_array().expect("a list");
+    assert!(cases.len() >= 17);
+    for case in cases {
+        assert_eq!(
+            js_integer(&case[0]).is_some(),
+            case[1].as_bool().expect("a flag"),
+            "{}",
+            case[0]
+        );
+    }
+    assert_eq!(js_integer(&json!(2)), Some(2));
+    assert_eq!(js_integer(&json!(2.0)), Some(2));
+    assert_eq!(js_integer(&json!(-3)), Some(-3));
+    // a whole number outside `i64` is the nearest end of it
+    assert_eq!(js_integer(&json!(1e300)), Some(i64::MAX));
+    assert_eq!(js_integer(&json!(-1e300)), Some(i64::MIN));
+}
