@@ -39,11 +39,11 @@ use xpl_cli::bundle_data::{
     CollectOptions, EmbedOptions, FilesChoice, IndexChoice,
 };
 use xpl_cli::context::{create_ctx, process_env, Ctx, CtxOptions, Io};
-use xpl_cli::errors::CliResult;
-use xpl_cli::guide_library::{guide_snapshot, SnapshotOptions};
+use xpl_cli::errors::{CliError, CliResult};
+use xpl_cli::guide_library::{guide_snapshot, SnapshotOptions, LIBRARY_MAX_BYTES};
 use xpl_cli::readiness::workspace_readiness;
 use xpl_cli::repo::{load_explainer, load_repository_guides};
-use xpl_core::util::JsonMap;
+use xpl_core::util::{json_stringify, JsonMap};
 use xpl_core::{serialize_bundle, SerializeOptions};
 
 /// A line on the real stderr: the test harness shows it also when the test passes.
@@ -495,6 +495,7 @@ fn rust_bundle(case: &BundleCase) -> CliResult<JsonMap> {
     if !case.include.is_empty() {
         let entries = load_repository_guides(&ctx)?;
         let mut guides = Vec::new();
+        let mut bytes = 0;
         for id in &case.include {
             let entry = entries
                 .iter()
@@ -513,7 +514,14 @@ fn rust_bundle(case: &BundleCase) -> CliResult<JsonMap> {
                     ..SnapshotOptions::default()
                 },
             )?;
-            guides.push(Value::Object(snapshot));
+            let snapshot = Value::Object(snapshot);
+            bytes += json_stringify(&snapshot).len();
+            if bytes > LIBRARY_MAX_BYTES {
+                return Err(CliError::new(
+                    "Included guides exceed the 20 MiB library limit. Include fewer guides or fewer source files.",
+                ));
+            }
+            guides.push(snapshot);
         }
         bundle.insert("guides".to_string(), Value::Array(guides));
     }
