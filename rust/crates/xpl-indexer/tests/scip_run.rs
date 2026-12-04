@@ -1,7 +1,8 @@
 //! Running the SCIP tools (src/scip/run.rs): arguments, temp files, timeouts and failures.
 //!
-//! The first part is `packages/indexer/test/scip-run.test.ts` up to its `buildIndex` block (that block is
-//! replayed by tests/scip_replay.rs), one test per `it(...)` with the same literals. The tools are faked;
+//! The first part is `packages/indexer/test/scip-run.test.ts`, its block "buildIndex with the SCIP resolvers"
+//! included, one test per `it(...)` with the same literals (tests/scip_replay.rs also replays what that
+//! block gave the providers). The tools are faked;
 //! `run_command` runs real processes. TypeScript starts `node -e` there; these tests start `sh -c` with a
 //! script that does the same, so that they need no Node.
 //!
@@ -19,7 +20,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use common::scip::{base64, encode_index, DocumentSpec, IndexSpec};
+use common::scip::{
+    base64, encode_index, marked, module_def, occs, ts, DocumentSpec, IndexSpec, Marked, DEF,
+};
 use common::{empty_dir, golden_dir, make_dir, sorted_keys, TempDir};
 use regex::Regex;
 use serde_json::{json, Value};
@@ -28,7 +31,9 @@ use xpl_core::schema::{FileLanguage, IndexedFile};
 use xpl_core::util::{js_slice, json_quote, json_stringify, utf16_len};
 use xpl_core::Error;
 use xpl_indexer::abort::{AbortSignal, ABORT_MESSAGE};
+use xpl_indexer::build::{build_index, BuildIndexOptions, BuildIndexResult};
 use xpl_indexer::scip::node;
+use xpl_indexer::scip::resolvers::{create_scip_providers, ScipOptions};
 use xpl_indexer::scip::run::{
     default_timeout_ms, extract_warnings, go_modules, output_tail, process_env,
     python_project_name, python_source_roots, run_command, run_scip_go, run_scip_python,
@@ -1455,6 +1460,346 @@ fn fails_without_a_go_mod_and_names_the_module_that_failed() {
         )),
         r"scip-go@v0\.2\.7 \(svc\) exited with code 1:\nrequires go >= 1\.25\.0"
     ));
+}
+
+// ─── buildIndex with the SCIP resolvers ───────────────────────────────────────────────────────────
+
+fn ts_src() -> Marked {
+    marked("export class ⟦A⟧ {\n  ⟦run⟧(): void {}\n}\nexport function ⟦use⟧(): void {\n  new ⟦A⟧().⟦run⟧();\n}\n")
+}
+
+fn ts_project() -> Vec<(&'static str, String)> {
+    vec![("tsconfig.json", "{}".to_string()), ("a.ts", ts_src().text)]
+}
+
+/// A tool that indexes `a.ts` like scip-typescript would, and says which version it is.
+fn ts_tool(call: &Call, _: usize) -> CommandResult {
+    let src = ts_src();
+    let mut occurrences = vec![module_def("a.ts")];
+    occurrences.extend(occs(
+        &src,
+        &[
+            (0, &ts("a.ts", "A#"), DEF),
+            (1, &ts("a.ts", "A#run()."), DEF),
+            (2, &ts("a.ts", "use()."), DEF),
+            (3, &ts("a.ts", "A#"), 0),
+            (4, &ts("a.ts", "A#run()."), 0),
+        ],
+    ));
+    write_index_to(
+        call,
+        &IndexSpec {
+            tool: Some(("scip-typescript".to_string(), "9.9.9".to_string())),
+            documents: vec![DocumentSpec {
+                path: "a.ts".to_string(),
+                occurrences,
+                ..DocumentSpec::default()
+            }],
+            ..IndexSpec::default()
+        },
+    );
+    done()
+}
+
+/// `buildIndex({ root, precise, providers: createScipProviders(options) })`.
+fn build_scip(root: &str, precise: &str, options: ScipOptions) -> Result<BuildIndexResult, Error> {
+    build_index(BuildIndexOptions {
+        precise: Some(precise),
+        providers: Some(create_scip_providers(&options)),
+        ..BuildIndexOptions::new(root)
+    })
+}
+
+fn with_run(run: CommandRunner) -> ScipOptions {
+    ScipOptions {
+        run: Some(run),
+        ..ScipOptions::default()
+    }
+}
+
+fn language(index: &xpl_core::SymbolIndex, name: &str) -> Value {
+    common::to_json(&index.languages)[name].clone()
+}
+
+#[test]
+fn auto_a_failing_tool_becomes_a_warning_and_the_language_keeps_its_heuristic_references() {
+    let dir = make_dir(&ts_project());
+    let (run, calls) = fake_runner(|_, _| failed(1, "", "npm ERR! network offline"));
+    let built = build_scip(
+        dir.path(),
+        "auto",
+        ScipOptions {
+            timeout_ms: Some(1000.0),
+            ..with_run(run)
+        },
+    )
+    .unwrap();
+    assert!(!calls_of(&calls).is_empty());
+    assert_eq!(built.warnings.len(), 1);
+    let warning = &built.warnings[0];
+    assert!(
+        Regex::new(r#"^precise provider "scip-typescript" failed \(scip-typescript@0\.4\.0 exited with code 1:"#)
+            .unwrap()
+            .is_match(warning),
+        "{warning}"
+    );
+    assert!(
+        Regex::new(r"(?s)exited with code 1: npm ERR! network offline; and with default compiler options: .*npm ERR! network offline\); using heuristic references for typescript")
+            .unwrap()
+            .is_match(warning),
+        "{warning}"
+    );
+    assert_eq!(language(&built.index, "typescript")["refs"], "heuristic");
+    assert!(!built.index.refs.is_empty());
+    assert!(built
+        .index
+        .refs
+        .iter()
+        .all(|r| r.resolution.as_str() == "heuristic"));
+}
+
+#[test]
+fn require_a_failing_tool_fails_the_build() {
+    let dir = make_dir(&ts_project());
+    let (run, _) = fake_runner(|_, _| failed(1, "", "boom"));
+    let Err(error) = build_scip(dir.path(), "require", with_run(run)) else {
+        panic!("the build succeeded");
+    };
+    assert!(
+        Regex::new(r#"precise provider "scip-typescript" failed: scip-typescript@0\.4\.0 exited with code 1"#)
+            .unwrap()
+            .is_match(&error.message),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn off_no_tool_is_run() {
+    let dir = make_dir(&ts_project());
+    let (run, calls) = idle_runner();
+    build_scip(dir.path(), "off", with_run(run)).unwrap();
+    assert!(calls_of(&calls).is_empty());
+}
+
+#[test]
+fn names_the_tool_from_the_index_metadata_and_marks_the_language_precise() {
+    let dir = make_dir(&ts_project());
+    let (run, _) = fake_runner(ts_tool);
+    let built = build_scip(dir.path(), "require", with_run(run)).unwrap();
+    assert_eq!(built.warnings, Vec::<String>::new());
+    common::assert_match(
+        &language(&built.index, "typescript"),
+        json!({ "refs": "precise", "tool": "scip-typescript@9.9.9" }),
+    );
+    // the references are the tool's, not the heuristic resolver's
+    let refs: Vec<String> = built
+        .index
+        .refs
+        .iter()
+        .map(|r| {
+            format!(
+                "{} {} -> {} {}",
+                r.kind.as_str(),
+                r.from,
+                r.to,
+                r.resolution.as_str()
+            )
+        })
+        .collect();
+    assert_eq!(
+        refs,
+        [
+            "call a.ts#use -> a.ts#A precise",
+            "call a.ts#use -> a.ts#A.run precise",
+        ]
+    );
+}
+
+#[test]
+fn falls_back_to_the_pinned_version_when_the_index_carries_no_tool_information() {
+    let dir = make_dir(&ts_project());
+    let (run, _) = fake_runner(|call, _| {
+        write_index_to(call, &index_of(&["a.ts"]));
+        done()
+    });
+    let built = build_scip(dir.path(), "auto", with_run(run)).unwrap();
+    assert_eq!(
+        language(&built.index, "typescript")["tool"],
+        "scip-typescript@0.4.0"
+    );
+}
+
+#[test]
+fn a_failing_tool_only_costs_its_own_languages_their_precise_references() {
+    let mut files = ts_project();
+    files.push(("pkg/__init__.py", String::new()));
+    files.push((
+        "pkg/m.py",
+        "class M:\n    def go(self) -> None:\n        pass\n".to_string(),
+    ));
+    let dir = make_dir(&files);
+    let (run, calls) = fake_runner(|call, _| {
+        if call.args.iter().any(|a| a.contains("scip-python")) {
+            return failed(1, "", "python broke");
+        }
+        write_index_to(
+            call,
+            &IndexSpec {
+                tool: Some(("scip-typescript".to_string(), "0.4.0".to_string())),
+                ..index_of(&["a.ts"])
+            },
+        );
+        done()
+    });
+    let built = build_scip(dir.path(), "auto", with_run(run)).unwrap();
+    assert_eq!(language(&built.index, "typescript")["refs"], "precise");
+    assert_eq!(language(&built.index, "python")["refs"], "heuristic");
+    let precise: Vec<&String> = built
+        .warnings
+        .iter()
+        .filter(|w| w.starts_with("precise provider"))
+        .collect();
+    assert_eq!(precise.len(), 1);
+    assert!(
+        Regex::new(r#"^precise provider "scip-python" failed \(scip-python@0\.6\.6 exited with code 1:\npython broke\); using heuristic references for python$"#)
+            .unwrap()
+            .is_match(precise[0]),
+        "{}",
+        precise[0]
+    );
+    let commands: Vec<String> = calls_of(&calls).into_iter().map(|c| c.command).collect();
+    assert_eq!(commands, ["npx", "npx"]);
+}
+
+#[test]
+fn a_file_with_occurrences_that_do_not_fit_it_changed_while_indexing_line_directives_keeps_heuristic_references(
+) {
+    let dir = make_dir(&ts_project());
+    let (run, _) = fake_runner(|call, _| {
+        write_index_to(
+            call,
+            &IndexSpec {
+                documents: vec![DocumentSpec {
+                    path: "a.ts".to_string(),
+                    occurrences: vec![common::scip::OccurrenceSpec {
+                        range: vec![99, 0, 1],
+                        symbol: Some("x".to_string()),
+                        roles: Some(DEF),
+                        enclosing_range: None,
+                    }],
+                    ..DocumentSpec::default()
+                }],
+                ..IndexSpec::default()
+            },
+        );
+        done()
+    });
+    let built = build_scip(dir.path(), "auto", with_run(run)).unwrap();
+    assert_eq!(
+        built.warnings,
+        [
+            "scip-typescript@0.4.0: 1 file(s) have positions outside their text (changed while indexing, or `//line` directives of generated code); they keep heuristic references: a.ts",
+            r#"precise provider "scip-typescript" failed (the tool described none of the 1 typescript file(s)); using heuristic references for typescript"#,
+        ]
+    );
+}
+
+#[test]
+fn files_the_tool_did_not_describe_keep_their_heuristic_references_and_are_counted_and_named_in_a_warning_not_vendored_or_test_data(
+) {
+    let mut files = ts_project();
+    files.push((
+        "extra.ts",
+        "import { A } from \"./a.ts\";\nexport function extra(): void {\n  new A().run();\n}\n"
+            .to_string(),
+    ));
+    files.push(("testdata/sample.ts", "export const y = 1;\n".to_string()));
+    let dir = make_dir(&files);
+    // the (fake) tool describes a.ts only, in both passes
+    let (run, _) = fake_runner(ts_tool);
+    let built = build_scip(dir.path(), "auto", with_run(run)).unwrap();
+    assert_eq!(built.warnings.len(), 1);
+    assert!(
+        Regex::new(r"^scip-typescript@9\.9\.9 did not describe 1 file\(s\).*; their references stay heuristic: extra\.ts$")
+            .unwrap()
+            .is_match(&built.warnings[0]),
+        "{}",
+        built.warnings[0]
+    );
+    common::assert_match(
+        &language(&built.index, "typescript"),
+        json!({
+            "refs": "precise",
+            "tool": "scip-typescript@9.9.9",
+            "heuristicFiles": 2, // extra.ts and testdata/sample.ts
+        }),
+    );
+    let by = |file: &str| -> Vec<&xpl_core::Reference> {
+        built
+            .index
+            .refs
+            .iter()
+            .filter(|r| r.from.starts_with(&format!("{file}#")))
+            .collect()
+    };
+    let resolutions: Vec<&str> = by("a.ts").iter().map(|r| r.resolution.as_str()).collect();
+    assert_eq!(resolutions, ["precise", "precise"]);
+    assert!(!by("extra.ts").is_empty());
+    assert!(by("extra.ts")
+        .iter()
+        .all(|r| r.resolution.as_str() == "heuristic"));
+    let extra: Vec<String> = by("extra.ts")
+        .iter()
+        .map(|r| format!("{} {} -> {}", r.kind.as_str(), r.from, r.to))
+        .collect();
+    assert!(extra.contains(&"call extra.ts#extra -> a.ts#A.run".to_string()));
+}
+
+#[test]
+fn real_processes_tools_that_are_not_installed_degrade_to_a_warning_auto_or_fail_require() {
+    let dir = make_dir(&ts_project());
+    // an empty PATH: `npx` cannot be found, whatever the machine has installed
+    let options = || ScipOptions {
+        env: Some(env(&[("PATH", "")])),
+        ..ScipOptions::default()
+    };
+    let auto = build_scip(dir.path(), "auto", options()).unwrap();
+    assert_eq!(auto.warnings.len(), 1);
+    assert!(
+        Regex::new(r#"^precise provider "scip-typescript" failed \(scip-typescript@0\.4\.0 could not be started \(is `npx` installed and on PATH\?\).*\); using heuristic references for typescript$"#)
+            .unwrap()
+            .is_match(&auto.warnings[0]),
+        "{}",
+        auto.warnings[0]
+    );
+    assert_eq!(language(&auto.index, "typescript")["refs"], "heuristic");
+    let Err(error) = build_scip(dir.path(), "require", options()) else {
+        panic!("the build succeeded");
+    };
+    assert!(
+        Regex::new(r#"precise provider "scip-typescript" failed: scip-typescript@0\.4\.0 could not be started"#)
+            .unwrap()
+            .is_match(&error.message),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn passes_the_configured_timeout_to_the_tools() {
+    let dir = make_dir(&ts_project());
+    let (run, calls) = fake_runner(ts_tool);
+    build_scip(
+        dir.path(),
+        "auto",
+        ScipOptions {
+            timeout_ms: Some(4242.0),
+            ..with_run(run)
+        },
+    )
+    .unwrap();
+    assert!(calls_of(&calls).iter().all(|c| c.timeout_ms == 4242.0));
 }
 
 // ─── What TypeScript does with made-up tools on PATH (tests/golden/scip/tools.mts) ────────────────
