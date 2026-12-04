@@ -1,14 +1,11 @@
 //! Port of the tests of `packages/cli/test/change.test.ts` ("base anchors through the CLI") that are about
 //! `show --at base`. The rest of that file comes with `xpl change`, `apply`, `anchors` and `validate`.
-//!
-//! The index, the guide and its change record are made by the TypeScript CLI until `xpl index`, `new` and
-//! `change` are ported (`common::build_index`, `common::xpl_ts`).
 
 mod common;
 
 use std::sync::LazyLock;
 
-use common::{clone_dir, git, index_dir, lines, make_temp_dir_named, write_file, xpl, xpl_ts};
+use common::{clone_dir, git, index_dir, lines, make_temp_dir_named, write_file, xpl};
 
 const APP_V1: &str = r#"class App:
     def __init__(self, name):
@@ -79,9 +76,9 @@ def test_helper():
     assert helper("p") == "p"
 "#;
 
-/// `xpl <argv>` by the TypeScript CLI, which must succeed.
-fn ts_ok(dir: &str, argv: &[&str]) {
-    let result = xpl_ts(dir, argv);
+/// `xpl <argv>`, which must succeed.
+fn xpl_ok(dir: &str, argv: &[&str]) {
+    let result = xpl(dir, argv);
     assert_eq!(result.code, 0, "xpl {argv:?}: {}", result.err);
 }
 
@@ -109,7 +106,7 @@ fn make_repo() -> String {
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "head"]);
     index_dir(&dir);
-    ts_ok(&dir, &["new", "demo"]);
+    xpl_ok(&dir, &["new", "demo"]);
     dir
 }
 
@@ -118,7 +115,7 @@ static REPO: LazyLock<String> = LazyLock::new(make_repo);
 /// `beforeAll` of "base anchors through the CLI": a copy with the change recorded.
 static DIR: LazyLock<String> = LazyLock::new(|| {
     let dir = clone_dir(&REPO);
-    ts_ok(&dir, &["change", "demo", "HEAD~1..HEAD"]);
+    xpl_ok(&dir, &["change", "demo", "HEAD~1..HEAD"]);
     dir
 });
 
@@ -163,9 +160,9 @@ fn xpl_show_at_base_prints_the_base_file_with_offsets_and_the_lines_the_change_r
 #[test]
 fn xpl_show_at_base_selects_the_discovered_change_guide_despite_a_colliding_root_json_file() {
     let copy = clone_dir(&REPO);
-    ts_ok(&copy, &["new", "retry.json", "--title", "Retry change"]);
-    ts_ok(&copy, &["change", "retry.json", "HEAD~1..HEAD"]);
-    ts_ok(&copy, &["new", "decoy", "--title", "Root JSON decoy"]);
+    xpl_ok(&copy, &["new", "retry.json", "--title", "Retry change"]);
+    xpl_ok(&copy, &["change", "retry.json", "HEAD~1..HEAD"]);
+    xpl_ok(&copy, &["new", "decoy", "--title", "Root JSON decoy"]);
     std::fs::copy(
         format!("{copy}/.explainer/decoy.explainer.json"),
         format!("{copy}/retry.json"),

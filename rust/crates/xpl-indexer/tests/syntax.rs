@@ -88,7 +88,7 @@ fn every_node_of_the_fixtures_is_what_web_tree_sitter_gives() {
 /// the list from the HEAD commit of its checkout and git ignores it. The files are read from this checkout,
 /// or from the directory `XPL_SYNTAX_ROOT` names; a file that changed since the list was written is skipped.
 #[test]
-#[ignore = "slow, and needs tests/golden/syntax-xpl.json from regenerate.sh"]
+#[ignore = "compares with web-tree-sitter on every file of this repository: needs tests/golden/syntax-xpl.json, which regenerate.sh writes with Node (git-ignored)"]
 fn every_node_of_this_repository_is_what_web_tree_sitter_gives() {
     let list = expected("syntax-xpl.json");
     let root = std::env::var("XPL_SYNTAX_ROOT").map_or_else(|_| repo_root(), Into::into);

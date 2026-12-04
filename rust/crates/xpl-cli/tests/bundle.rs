@@ -1,6 +1,6 @@
 //! Port of `packages/cli/test/bundle.test.ts`, except its `describe("xpl ready")`, which is in `ready.rs`.
 //!
-//! `xpl new` and `apply` are not ported yet: they run in the TypeScript CLI (`xpl_ts`). Not ported: "says to run
+//! Not ported: "says to run
 //! npm run build when there is no viewer build" tests `findViewerHtml` and `viewerHtmlCandidates`, which have no
 //! port (PORTING.md, Decision 12; `viewer_html.rs` tests the Rust message).
 
@@ -11,8 +11,8 @@ use std::sync::{Arc, LazyLock};
 
 use common::{
     bundle_of, clone_dir, edit_file, indexed_copy, invoke, is_match, make_temp_dir,
-    make_temp_dir_named, patch_path, read_file, read_json, write_viewer_stub, xpl_json, xpl_ts,
-    xpl_ts_json, xpl_ts_with, Invocation, InvokeOptions, STUB_VIEWER_HTML,
+    make_temp_dir_named, patch_path, read_file, read_json, write_viewer_stub, xpl, xpl_json,
+    xpl_with, Invocation, InvokeOptions, STUB_VIEWER_HTML,
 };
 use serde_json::{json, Value};
 use xpl_core::{
@@ -33,10 +33,10 @@ fn viewer_env() -> Vec<(String, Option<String>)> {
 /// The example explainer, completed through apply so that it is ready (the file's `beforeAll`).
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = clone_dir(&indexed_copy("ts-jobrunner"));
-    xpl_ts(&demo, &["new", "demo"]);
-    assert_eq!(xpl_ts(&demo, &["apply", "demo", &patch_path()]).code, 0);
+    xpl(&demo, &["new", "demo"]);
+    assert_eq!(xpl(&demo, &["apply", "demo", &patch_path()]).code, 0);
     // Complete the old structural example through apply: ready export requires the text status counts.
-    let completed = xpl_ts_with(
+    let completed = xpl_with(
         &demo,
         &["apply", "demo", "-"],
         Some(
@@ -99,7 +99,7 @@ fn bundle(dir: &str, argv: &[&str]) -> Invocation {
 
 /// Indexes the edited tree; returns the new index file (the explainer stays bound to its old one).
 fn reindex(dir: &str) -> String {
-    let result = xpl_ts_json(dir, &["index", "--precise", "off"]);
+    let result = xpl_json(dir, &["index", "--precise", "off"]);
     assert_eq!(result.code, 0);
     result.json["path"].as_str().expect("a path").to_string()
 }
@@ -146,7 +146,7 @@ fn exists(dir: &str, file: &str) -> bool {
 fn exports_explicitly_included_guides_as_separate_bounded_snapshots_and_checks_their_readiness() {
     let dir = clone_dir(&DEMO);
     assert_eq!(
-        xpl_ts(
+        xpl(
             &dir,
             &["new", "retry.json", "--title", "When do jobs retry?"]
         )
@@ -266,7 +266,7 @@ fn retains_observed_failures_and_abilities_through_a_saved_index_and_a_pruned_pa
     options.providers = Some(vec![Arc::new(CallsOnly)]);
     let index = build_index(options).expect("an index").index;
     write_index(&dir, &index, None).expect("the index is written");
-    assert_eq!(xpl_ts(&dir, &["new", "coverage"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "coverage"]).code, 0);
     let result = run_in(
         &dir,
         &["bundle", "coverage", "-o", "coverage.html", "--draft"],
@@ -443,7 +443,7 @@ fn files_referenced_is_the_default_the_same_files_as_saying_it() {
 
 /// `xpl apply <name> -` in `dir`.
 fn apply(dir: &str, name: &str, patch: &Value) -> Invocation {
-    xpl_ts_with(dir, &["apply", name, "-"], Some(&patch.to_string()))
+    xpl_with(dir, &["apply", name, "-"], Some(&patch.to_string()))
 }
 
 /// The files of the page `xpl bundle <name> --draft` writes.
@@ -461,7 +461,7 @@ fn files_of(dir: &str, name: &str, out: &str) -> Vec<String> {
 fn referenced_covers_the_nodes_of_graph_views_the_participants_of_sequence_views_and_the_ghosts_one_hop_out(
 ) {
     let dir = clone_dir(&DEMO);
-    assert_eq!(xpl_ts(&dir, &["new", "other"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "other"]).code, 0);
 
     // a graph view of one file and nothing else, no anchors: the file, and what its dashed stubs lead to
     // (the files that call it: main, runner and the test; worker only mentions its types, which a view does
@@ -524,7 +524,7 @@ fn referenced_covers_the_nodes_of_graph_views_the_participants_of_sequence_views
 #[test]
 fn embeds_what_a_dashed_stub_shows_when_clicked_and_honours_exclude_files_and_the_stub_policy() {
     let dir = clone_dir(&DEMO);
-    assert_eq!(xpl_ts(&dir, &["new", "solo"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "solo"]).code, 0);
     let apply_view = |view: Value| {
         let mut entry = json!({ "id": "view:solo", "type": "graph", "title": "Solo" });
         for (key, value) in view.as_object().expect("an object") {
@@ -828,7 +828,7 @@ fn refuses_unfinished_text_before_writing_ready_html_with_an_explicit_draft_path
         .to_string(),
     )
     .expect("the patch");
-    assert_eq!(xpl_ts(&dir, &["apply", "demo", &patch]).code, 0);
+    assert_eq!(xpl(&dir, &["apply", "demo", &patch]).code, 0);
     let out = format!("{scratch}/page.html");
     let r = bundle(&dir, &["-o", &out]);
     assert_eq!(r.code, 1);

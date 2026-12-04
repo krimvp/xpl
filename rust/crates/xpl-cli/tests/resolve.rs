@@ -1,7 +1,5 @@
 //! Port of the `xpl resolve` tests of `packages/cli/test/status-resolve.test.ts`, and of the ones that mix
 //! `status`, `apply` and `resolve`. The tests there that check `xpl status` alone are in `status_resolve.rs`.
-//!
-//! `xpl index` is not ported yet: the starting state is indexed by the TypeScript CLI.
 
 mod common;
 

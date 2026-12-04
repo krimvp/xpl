@@ -1,7 +1,8 @@
 //! Port of `packages/cli/test/pr.test.ts`. The fake `gh` is a shell script on PATH that answers with a file and
 //! writes its arguments one per line (TypeScript's writes a JSON array); git reads `root/` for
 //! `https://github.com/team/project.git` through `insteadOf` in its own global configuration. The `gh` of the
-//! link tests and the CI script are TypeScript's, run by Node.
+//! link tests and the CI script are TypeScript's, run by Node: those tests run with `XPL_DIFF=1` only
+//! (`common::node_allowed`).
 
 mod common;
 
@@ -715,8 +716,7 @@ fn removes_failed_base_fetch_and_required_index_staging_with_no_input_manifest_p
 // ─── Creation, finish, stage and link ───────────────────────────────────────────────────────────
 //
 // TypeScript's installed skill runs the source CLI through tsx. Here `bin/xpl` is the launcher of a Rust build
-// (`setup::launcher`), bound to `xpl-cli`: a Node script that runs `xpl new`, `xpl apply` and `xpl lint` with the
-// TypeScript CLI (not ported yet) and every other command with the Rust binary. Node runs it as the CI script does.
+// (`setup::launcher`), bound to `xpl-cli`, an sh script that runs the Rust binary of this build.
 
 const RUST_XPL: &str = env!("CARGO_BIN_EXE_xpl");
 
@@ -734,17 +734,10 @@ fn installed_skill() -> Installed {
         &format!("{}/skill/code-explainer", common::repo_root()),
         &skill,
     );
-    let typescript =
-        common::typescript_cli().expect("the TypeScript CLI runs xpl new, apply and lint");
+    // a small script, as TypeScript's: the installation binds the hash of `cli`, and hashing the debug binary
+    // takes seconds
     let cli = format!("{dir}/xpl-cli");
-    executable(
-        &cli,
-        &format!(
-            "#!/usr/bin/env node\nconst {{ spawnSync }} = require('node:child_process');\nconst args = process.argv.slice(2);\nlet at = 0;\nwhile (args[at] === '--root' || args[at] === '--index') at += 2;\nconst ts = ['new', 'apply', 'lint'].includes(args[at]);\nconst child = spawnSync(ts ? process.execPath : {}, ts ? [{}, ...args] : args, {{ stdio: 'inherit' }});\nprocess.exit(child.status ?? 1);\n",
-            serde_json::to_string(RUST_XPL).unwrap(),
-            serde_json::to_string(&typescript).unwrap()
-        ),
-    );
+    executable(&cli, &format!("#!/bin/sh\nexec '{RUST_XPL}' \"$@\"\n"));
     executable(&format!("{skill}/bin/xpl"), &xpl_cli::setup::launcher(&cli));
     let mut files = serde_json::Map::new();
     for file in ["SKILL.md", "bin/xpl", "reference/create.md"] {
@@ -1604,6 +1597,9 @@ fn staged() -> Linked {
 
 #[test]
 fn keeps_one_pr_comment_on_the_current_preview_and_marks_it_outdated_when_the_head_moves() {
+    if !common::node_allowed() {
+        return;
+    }
     let mut f = staged();
     let first = f.stage();
     let link = |f: &Linked| {
@@ -1714,6 +1710,9 @@ fn keeps_one_pr_comment_on_the_current_preview_and_marks_it_outdated_when_the_he
 
 #[test]
 fn refuses_untrusted_exposed_or_stale_links_and_keeps_the_previous_link_when_a_write_fails() {
+    if !common::node_allowed() {
+        return;
+    }
     let f = staged();
     let first = f.stage();
     let dest = f.destination.clone();
@@ -1827,6 +1826,9 @@ fn preview_script() -> String {
 
 #[test]
 fn refuses_invalid_settings_before_authoring_or_publishing() {
+    if !common::node_allowed() {
+        return;
+    }
     for (key, value, message) in [
         (
             "XPL_PR",
@@ -1897,6 +1899,9 @@ fn refuses_invalid_settings_before_authoring_or_publishing() {
 
 #[test]
 fn authors_publishes_and_updates_one_comment_a_moving_head_preserves_the_previous_current() {
+    if !common::node_allowed() {
+        return;
+    }
     let f = creation();
     let state = github_comments(&f.f, true);
     let destination = make_temp_dir();
@@ -1929,6 +1934,15 @@ if (fs.existsSync({})) {{
             quoted(&data),
         ),
     );
+    // The CI script runs `node $XPL_CLI`: a JavaScript file that runs the Rust binary.
+    let node_cli = write_file(
+        tools,
+        "xpl-cli.cjs",
+        &format!(
+            "const {{ spawnSync }} = require('node:child_process');\nconst child = spawnSync({}, process.argv.slice(2), {{ stdio: 'inherit' }});\nprocess.exit(child.status ?? 1);\n",
+            quoted(RUST_XPL)
+        ),
+    );
     // Test GitHub executable reads its state from fixed paths, like the real gh credential helper.
     let gh = std::fs::read_to_string(format!("{tools}/gh"))
         .unwrap()
@@ -1952,7 +1966,7 @@ if (fs.existsSync({})) {{
         }
         command.envs([
             ("GH_STATE", state.as_str()),
-            ("XPL_CLI", f.installed.cli.as_str()),
+            ("XPL_CLI", node_cli.as_str()),
             ("XPL_SKILL_DIR", f.installed.skill.as_str()),
             ("XPL_AUTHOR", agent.as_str()),
             ("XPL_AUTHOR_TOKEN", "author-secret"),

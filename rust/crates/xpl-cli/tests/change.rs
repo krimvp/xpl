@@ -2,17 +2,12 @@
 //! line lists", "xpl change", "xpl change --worktree", and the first test of "changed files the index leaves
 //! out"). The git parsing tests are in `git.rs`, the `show --at base` ones in `show_at_base.rs`; the tests of
 //! `apply`, `anchors`, `validate`, `bundle`, `draft` and the server come with those commands.
-//!
-//! `xpl new`, `resolve`, `validate` and `draft` are not ported yet: they run in the TypeScript CLI
-//! (`common::xpl_ts`) where a test needs them.
 
 mod common;
 
 use std::sync::LazyLock;
 
-use common::{
-    clone_dir, git, invoke, make_temp_dir_named, read_json, write_file, xpl, xpl_json, xpl_ts,
-};
+use common::{clone_dir, git, invoke, make_temp_dir_named, read_json, write_file, xpl, xpl_json};
 use serde_json::{json, Value};
 use xpl_cli::commands::change::{lines_list, parse_range, ParsedRange};
 
@@ -114,7 +109,7 @@ fn make_repo() -> String {
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "head"]);
     ok(xpl(&dir, &["index", "--precise", "off"]));
-    ok(xpl_ts(&dir, &["new", "demo"]));
+    ok(xpl(&dir, &["new", "demo"]));
     dir
 }
 
@@ -208,7 +203,7 @@ fn counts_a_test_that_calls_a_caller_of_the_changed_code_and_labels_a_changed_te
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "head"]);
     assert_eq!(xpl(&dir, &["index", "--precise", "off"]).code, 0);
-    assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "demo"]).code, 0);
 
     let change = xpl(&dir, &["change", "demo", "HEAD~1..HEAD"]);
     assert_eq!(change.code, 0);
@@ -244,7 +239,7 @@ fn counts_a_test_that_calls_a_caller_of_the_changed_code_and_labels_a_changed_te
         .out
         .contains("A missing test reference does not mean the behavior has no test"));
 
-    let drafted = xpl_ts(&dir, &["draft", "change", "demo", "--json"]);
+    let drafted = xpl(&dir, &["draft", "change", "demo", "--json"]);
     assert_eq!(drafted.code, 0);
     let patch = &serde_json::from_str::<Value>(&drafted.out).unwrap()["patch"];
     let tour = &patch["tours"][0];
@@ -443,7 +438,7 @@ fn with_one_guide_takes_the_range_as_the_only_argument_and_records_the_change_in
     assert!(xpl(&dir, &["change", "demo"])
         .out
         .contains("recorded in .explainer/demo.explainer.json"));
-    assert_eq!(xpl_ts(&dir, &["new", "other"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "other"]).code, 0);
     let several = xpl(&dir, &["change", "HEAD~1..HEAD"]);
     assert_eq!(several.code, 2);
     assert!(several.err.contains("demo, other"));
@@ -502,7 +497,7 @@ fn works_for_a_root_below_the_git_top_level_its_index_is_named_wt_head_is_head_w
     git(&top, &["commit", "-qam", "head"]);
     let pkg = format!("{top}/pkg");
     assert_eq!(xpl(&pkg, &["index", "--precise", "off"]).code, 0);
-    assert_eq!(xpl_ts(&pkg, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&pkg, &["new", "demo"]).code, 0);
     let r = xpl_json(&pkg, &["change", "demo", "HEAD~1..HEAD"]);
     assert_eq!(r.code, 0);
     let paths: Vec<&str> = r.json["change"]["files"]
@@ -514,7 +509,7 @@ fn works_for_a_root_below_the_git_top_level_its_index_is_named_wt_head_is_head_w
     assert_eq!(paths, vec!["app.py"]); // relative to the root
     let shown = xpl(&pkg, &["show", "--at", "base", "app.py", "--lines", "9-9"]);
     assert!(shown.out.contains("9 8│-        return \"old\""));
-    assert!(xpl_ts(&pkg, &["validate", "demo"])
+    assert!(xpl(&pkg, &["validate", "demo"])
         .out
         .contains("no errors, no warnings"));
 }
@@ -578,7 +573,7 @@ fn records_the_change_from_a_commit_to_the_working_tree_edits_deletions_and_untr
             },
         ])
     );
-    assert_eq!(xpl_ts(&dir, &["resolve", "demo", "--write"]).code, 0);
+    assert_eq!(xpl(&dir, &["resolve", "demo", "--write"]).code, 0);
     let shown = xpl(&dir, &["change", "demo"]);
     assert_eq!(
         shown.out.split('\n').next().unwrap(),
@@ -642,7 +637,7 @@ fn xpl_change_records_why_and_says_it_per_reason_with_the_files() {
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "head"]);
     ok(xpl(&dir, &["index", "--precise", "off"]));
-    ok(xpl_ts(&dir, &["new", "demo"]));
+    ok(xpl(&dir, &["new", "demo"]));
     ok(xpl(&dir, &["change", "demo", "HEAD~1..HEAD"]));
 
     let ex = read_json(&dir, GUIDE);

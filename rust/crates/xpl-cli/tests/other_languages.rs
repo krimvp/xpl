@@ -4,18 +4,12 @@
 //! The commands are language-agnostic: the same workflow works on the Python and Go fixtures. Nothing
 //! here asserts on their symbols (the language packs are the indexer's business), only that files,
 //! config keys and file-level anchors flow through index, outline, show, search, apply, validate, bundle.
-//!
-//! `xpl index` runs in the TypeScript CLI until it is ported (`common::build_index`), so what a test says
-//! about its output holds for the starting state only. Three TypeScript tests go on from the commands that
-//! are ported (outline, show, search, refs) to `new`, `apply`, `validate`, `anchors` and `bundle`: each is
-//! two tests here, the second one ignored until those commands exist. What a test reads out of the bundle
-//! needs `parseBundle` of core as well, which is not ported: those lines are comments at the end of it.
 
 mod common;
 
 use common::{
-    build_index, copy_fixture, invoke, is_match, lines, read_file, read_json, write_viewer_stub,
-    xpl, xpl_json, Invocation, InvokeOptions,
+    build_index, bundle_of, copy_fixture, invoke, is_match, lines, read_file, read_json,
+    write_viewer_stub, xpl, xpl_json, Invocation, InvokeOptions,
 };
 use serde_json::{json, Value};
 
@@ -161,12 +155,12 @@ fn file_level_anchors_validate_bundle_embeds_every_file(fixture: &str, language:
 
     let bundled = bundle(&dir, &["--draft", "demo", "-o", "out.html", "--root", &dir]);
     assert_eq!(bundled.code, 0);
-    assert!(
-        read_file(&dir, "out.html").contains("<script id=\"xpl-data\" type=\"application/json\">")
+    let data = bundle_of(&read_file(&dir, "out.html"));
+    assert!(data["files"].get(source).is_some(), "{source}");
+    assert_eq!(
+        data["files"]["config/default.yaml"],
+        read_file(&dir, "config/default.yaml")
     );
-    // With `parseBundle` of core (`data` is what it reads out of that script):
-    //   expect(Object.keys(data.files)).toContain(source);
-    //   expect(data.files["config/default.yaml"]).toBe(readFile(dir, "config/default.yaml"));
     assert_eq!(
         read_json(&dir, ".explainer/demo.explainer.json")["concepts"]
             .as_array()
@@ -181,7 +175,6 @@ fn py_jobrunner_index_outline_show_and_search_work() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn py_jobrunner_file_level_anchors_validate_bundle_embeds_every_file() {
     file_level_anchors_validate_bundle_embeds_every_file("py-jobrunner", "python");
 }
@@ -192,7 +185,6 @@ fn go_jobrunner_index_outline_show_and_search_work() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn go_jobrunner_file_level_anchors_validate_bundle_embeds_every_file() {
     file_level_anchors_validate_bundle_embeds_every_file("go-jobrunner", "go");
 }
@@ -203,7 +195,6 @@ fn rs_jobrunner_index_outline_show_and_search_work() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle"]
 fn rs_jobrunner_file_level_anchors_validate_bundle_embeds_every_file() {
     file_level_anchors_validate_bundle_embeds_every_file("rs-jobrunner", "rust");
 }
@@ -259,14 +250,6 @@ fn ruby_declarations_can_be_outlined_anchored_and_bundled_with_their_support_lim
     assert!(searched
         .out
         .contains("sym:lib/jobrunner/runner.rb#Jobrunner.Runner.drain"));
-}
-
-/// The second half of the Ruby test: from `xpl new` on.
-#[test]
-#[ignore = "needs xpl bundle"]
-fn ruby_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limits_from_new_on() {
-    let dir = copy_fixture("rb-jobrunner");
-    build_index(&dir, &[]);
     assert_eq!(xpl(&dir, &["new", "ruby-demo"]).code, 0);
     let patch = json!({
         "concepts": [
@@ -300,8 +283,11 @@ fn ruby_declarations_can_be_outlined_anchored_and_bundled_with_their_support_lim
         &["--draft", "ruby-demo", "-o", "out.html", "--root", &dir],
     );
     assert_eq!(bundled.code, 0);
-    // With `parseBundle` of core:
-    //   expect(data.files["lib/jobrunner/runner.rb"]).toBe(readFile(dir, "lib/jobrunner/runner.rb"));
+    let data = bundle_of(&read_file(&dir, "out.html"));
+    assert_eq!(
+        data["files"]["lib/jobrunner/runner.rb"],
+        read_file(&dir, "lib/jobrunner/runner.rb")
+    );
 }
 
 // ─── PHP ────────────────────────────────────────────────────────────────────────────────────────
@@ -339,14 +325,6 @@ fn php_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limi
     assert!(searched
         .out
         .contains("sym:src/Jobrunner/Runner.php#Jobrunner.Runner.drain"));
-}
-
-/// The second half of the PHP test: from `xpl new` on.
-#[test]
-#[ignore = "needs xpl bundle"]
-fn php_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limits_from_new_on() {
-    let dir = copy_fixture("php-jobrunner");
-    build_index(&dir, &[]);
     assert_eq!(xpl(&dir, &["new", "php-demo"]).code, 0);
     let patch = json!({
         "concepts": [
@@ -380,8 +358,11 @@ fn php_declarations_can_be_outlined_anchored_and_bundled_with_their_support_limi
         &["--draft", "php-demo", "-o", "out.html", "--root", &dir],
     );
     assert_eq!(bundled.code, 0);
-    // With `parseBundle` of core:
-    //   expect(data.files["src/Jobrunner/Runner.php"]).toBe(readFile(dir, "src/Jobrunner/Runner.php"));
+    let data = bundle_of(&read_file(&dir, "out.html"));
+    assert_eq!(
+        data["files"]["src/Jobrunner/Runner.php"],
+        read_file(&dir, "src/Jobrunner/Runner.php")
+    );
 }
 
 // ─── Rust ───────────────────────────────────────────────────────────────────────────────────────
@@ -426,14 +407,6 @@ fn rust_symbols_and_heuristic_calls_can_be_shown_followed_and_exported() {
     assert!(refs
         .out
         .contains("JobQueue.requeue  (src/runner.rs:87, heuristic)"));
-}
-
-/// The second half of the Rust test: from `xpl new` on.
-#[test]
-#[ignore = "needs xpl bundle"]
-fn rust_symbols_and_heuristic_calls_can_be_shown_followed_and_exported_from_new_on() {
-    let dir = copy_fixture("rs-jobrunner");
-    build_index(&dir, &[]);
     assert_eq!(xpl(&dir, &["new", "rust"]).code, 0);
     let applied = apply(
         &dir,
@@ -466,30 +439,61 @@ fn rust_symbols_and_heuristic_calls_can_be_shown_followed_and_exported_from_new_
     assert!(anchors.out.contains("src/runner.rs"));
     let bundled = bundle(&dir, &["--draft", "rust", "-o", "rust.html"]);
     assert_eq!(bundled.code, 0, "{}{}", bundled.out, bundled.err);
-    // With `parseBundle` of core:
-    //   expect(data.files["src/runner.rs"]).toBe(readFile(dir, "src/runner.rs"));
-    //   expect(
-    //     data.index.symbols.find((s) => s.id === "src/runner.rs#impl Runner<Q>.dispatch"),
-    //   ).toMatchObject({
-    //     range: { startLine: 65, endLine: 101 },
-    //     parent: "src/runner.rs#impl Runner<Q>",
-    //   });
-    //   expect(data.index.languages.rust).toEqual({
-    //     files: 9,
-    //     symbols: 140,
-    //     refs: "heuristic",
-    //     tool: "tree-sitter-rust@0.24.0/query-v6",
-    //   });
-    //   expect(data.index.refs.filter((ref) => ref.from.endsWith(".dispatch"))).toHaveLength(10);
-    //   expect(
-    //     data.index.analysis?.find(
-    //       (r) => r.provider === "rust-tags" && r.files.includes("src/runner.rs"),
-    //     )?.results,
-    //   ).toMatchObject([
-    //     { status: "partial", analyzedFiles: expect.arrayContaining(["src/runner.rs"]) },
-    //     { status: "partial", analyzedFiles: expect.arrayContaining(["src/runner.rs"]) },
-    //     { status: "unsupported", analyzedFiles: [] },
-    //   ]);
+    let data = bundle_of(&read_file(&dir, "rust.html"));
+    assert_eq!(
+        data["files"]["src/runner.rs"],
+        read_file(&dir, "src/runner.rs")
+    );
+    let index = &data["index"];
+    let dispatch = index["symbols"]
+        .as_array()
+        .expect("the symbols")
+        .iter()
+        .find(|s| s["id"] == "src/runner.rs#impl Runner<Q>.dispatch")
+        .expect("dispatch");
+    assert_eq!(dispatch["range"]["startLine"], 65);
+    assert_eq!(dispatch["range"]["endLine"], 101);
+    assert_eq!(dispatch["parent"], "src/runner.rs#impl Runner<Q>");
+    assert_eq!(
+        index["languages"]["rust"],
+        json!({
+            "files": 9,
+            "symbols": 140,
+            "refs": "heuristic",
+            "tool": "tree-sitter-rust@0.24.0/query-v6",
+        })
+    );
+    let from_dispatch = index["refs"]
+        .as_array()
+        .expect("the references")
+        .iter()
+        .filter(|r| text(&r["from"]).ends_with(".dispatch"))
+        .count();
+    assert_eq!(from_dispatch, 10);
+    let results = index["analysis"]
+        .as_array()
+        .expect("the analysis")
+        .iter()
+        .find(|r| {
+            r["provider"] == "rust-tags"
+                && r["files"]
+                    .as_array()
+                    .is_some_and(|files| files.iter().any(|f| f == "src/runner.rs"))
+        })
+        .expect("the rust-tags report of src/runner.rs")["results"]
+        .as_array()
+        .expect("the results");
+    let statuses: Vec<&str> = results.iter().map(|r| text(&r["status"])).collect();
+    assert_eq!(statuses, ["partial", "partial", "unsupported"]);
+    for result in &results[..2] {
+        assert!(
+            result["analyzedFiles"]
+                .as_array()
+                .is_some_and(|files| files.iter().any(|f| f == "src/runner.rs")),
+            "{result}"
+        );
+    }
+    assert_eq!(results[2]["analyzedFiles"], json!([]));
 }
 
 #[test]

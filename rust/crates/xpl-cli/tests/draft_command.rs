@@ -1,10 +1,6 @@
 //! The cases of `packages/cli/test/draft.test.ts`, `draft-path.test.ts` and `draft-architecture.test.ts` that run
 //! `xpl draft` (and `xpl apply`, `xpl lint` on its patch). The direct calls are in `tests/draft.rs` and
 //! `tests/outside.rs`.
-//!
-//! `xpl draft` and `xpl refs` run in Rust. The commands that are not ported yet run in the TypeScript CLI
-//! ([`xpl_ts`]): `index`, `new` and `change` build the starting state, and `apply`, `validate`, `anchors`, `lint`
-//! and `ready` check the patch the Rust draft wrote. Replace `xpl_ts(` by `xpl(` as they are ported.
 
 mod common;
 mod draft_common;
@@ -14,7 +10,7 @@ use std::sync::{LazyLock, Mutex};
 
 use common::{
     clone_dir, copy_fixture, git, index_dir, is_match, make_temp_dir_named, read_json, write_file,
-    xpl, xpl_json, xpl_ts,
+    xpl, xpl_json,
 };
 use draft_common::*;
 use serde_json::{json, Value};
@@ -39,10 +35,10 @@ fn draft_apply_check(dir: &str, name: &str, args: &[&str]) -> Checked {
         serde_json::from_str(&std::fs::read_to_string(&out).expect("the patch")).expect("JSON");
     assert_eq!(json.json["patch"], patch);
 
-    let before = xpl_ts_json(dir, &["lint", name, "--patch", &out]);
+    let before = xpl_json(dir, &["lint", name, "--patch", &out]);
     // a draft is full of TODOs: errors, so lint exits 1 (also with --warn-only)
     assert_eq!(before.code, 1);
-    let applied = xpl_ts(dir, &["apply", name, &out]);
+    let applied = xpl(dir, &["apply", name, &out]);
     assert_eq!(applied.code, 0, "{}", applied.out);
     assert!(applied.out.starts_with("applied to "), "{}", applied.out);
     assert!(
@@ -50,20 +46,20 @@ fn draft_apply_check(dir: &str, name: &str, args: &[&str]) -> Checked {
         "no warnings from apply: {}",
         applied.out
     );
-    let validated = xpl_ts(dir, &["validate", name]);
+    let validated = xpl(dir, &["validate", name]);
     assert_eq!(validated.code, 0, "{}", validated.out);
     assert!(
         validated.out.ends_with("no errors, no warnings"),
         "{}",
         validated.out
     );
-    let anchors = xpl_ts(dir, &["anchors", name]);
+    let anchors = xpl(dir, &["anchors", name]);
     assert!(
         anchors.out.ends_with("drifted 0, missing 0"),
         "{}",
         anchors.out
     );
-    let lint = xpl_ts_json(dir, &["lint", name]);
+    let lint = xpl_json(dir, &["lint", name]);
     assert_eq!(lint.code, 1);
     let rules: Vec<&String> = lint.json["counts"]
         .as_object()
@@ -147,7 +143,7 @@ mod draft {
             .or_insert_with(|| {
                 let dir = copy_fixture(fixture);
                 index_dir(&dir);
-                ts_ok(&dir, &["new", "d"]);
+                xpl_ok(&dir, &["new", "d"]);
                 dir
             })
             .clone()
@@ -158,7 +154,7 @@ mod draft {
     fn records_the_reader_and_question_in_the_patch_without_writing_the_explainer() {
         let dir = copy_fixture("ts-jobrunner");
         index_dir(&dir);
-        ts_ok(&dir, &["new", "focused"]);
+        xpl_ok(&dir, &["new", "focused"]);
         let before = read_json(&dir, ".explainer/focused.explainer.json");
         let result = xpl_json(
             &dir,
@@ -318,7 +314,7 @@ mod draft {
         static DIR: LazyLock<String> = LazyLock::new(|| {
             let dir = copy_fixture("ts-jobrunner");
             index_dir(&dir);
-            ts_ok(&dir, &["new", "d"]);
+            xpl_ok(&dir, &["new", "d"]);
             dir
         });
         DIR.clone()
@@ -540,8 +536,8 @@ def test_jitter():
             git(&dir, &["add", "-A"]);
             git(&dir, &["commit", "-q", "-m", "head"]);
             index_dir(&dir);
-            ts_ok(&dir, &["new", "pr"]);
-            ts_ok(&dir, &["change", "pr", "HEAD~1..HEAD"]);
+            xpl_ok(&dir, &["new", "pr"]);
+            xpl_ok(&dir, &["change", "pr", "HEAD~1..HEAD"]);
             dir
         });
         DIR.clone()
@@ -587,7 +583,7 @@ def test_jitter():
         );
         assert!(notes.iter().all(|n| !n.starts_with("no anchor")));
         // `xpl anchors --json` agrees: every changed file has an anchor in the stored explainer
-        let listed = xpl_ts_json(&dir, &["anchors", "pr"]);
+        let listed = xpl_json(&dir, &["anchors", "pr"]);
         let stored: BTreeSet<String> = list(&listed.json["elements"])
             .iter()
             .flat_map(|e| {
@@ -760,8 +756,8 @@ def test_jitter():
         write_file(&dir, "sender.py", &v2);
         git(&dir, &["commit", "-q", "-am", "head"]);
         index_dir(&dir);
-        ts_ok(&dir, &["new", "pr"]);
-        ts_ok(&dir, &["change", "pr", "HEAD~1..HEAD"]);
+        xpl_ok(&dir, &["new", "pr"]);
+        xpl_ok(&dir, &["change", "pr", "HEAD~1..HEAD"]);
         let Checked { patch, .. } = draft_apply_check(&dir, "pr", &["change", "pr"]);
         let group = node(&patch, "grp:sender-changes");
         assert_eq!(
@@ -830,8 +826,8 @@ def test_jitter():
         write_file(&dir, "transport.py", &v2);
         git(&dir, &["commit", "-q", "-am", "head"]);
         index_dir(&dir);
-        ts_ok(&dir, &["new", "pr"]);
-        ts_ok(&dir, &["change", "pr", "HEAD~1..HEAD"]);
+        xpl_ok(&dir, &["new", "pr"]);
+        xpl_ok(&dir, &["change", "pr", "HEAD~1..HEAD"]);
         let Checked { patch, .. } = draft_apply_check(&dir, "pr", &["change", "pr"]);
         check_shape(&patch);
         let steps = tour_steps(&patch);
@@ -913,8 +909,8 @@ def test_jitter():
         git(&dir, &["add", "-A"]);
         git(&dir, &["commit", "-q", "-m", "head"]);
         index_dir(&dir);
-        ts_ok(&dir, &["new", "pr"]);
-        let recorded = xpl_ts(&dir, &["change", "pr", "HEAD~1..HEAD"]);
+        xpl_ok(&dir, &["new", "pr"]);
+        let recorded = xpl(&dir, &["change", "pr", "HEAD~1..HEAD"]);
         assert!(is_match(&recorded.out, r"A {2}test-d/send\.ts .*\(test\)"));
         let Checked { patch, notes, .. } = draft_apply_check(&dir, "pr", &["change", "pr"]);
         check_shape(&patch);
@@ -951,9 +947,73 @@ mod lint_todo_left {
 
     /// an error-level finding per field with a TODO, code spans and names left out
     #[test]
-    #[ignore = "needs lint.rs (lintExplainer)"]
     fn an_error_level_finding_per_field_with_a_todo_code_spans_and_names_left_out() {
-        todo!("port from packages/cli/test/draft.test.ts once lint.rs is ported")
+        use xpl_core::lint::{lint_explainer, LintRule, LintSeverity};
+        let explainer = xpl_core::Explainer::from_value(json!({
+            "schema": "code-explainer@0",
+            "title": "Job runner",
+            "repo": { "name": "demo", "commit": "c" },
+            "index": { "path": ".explainer/index-c.json", "commit": "c" },
+            "edges": [],
+            "concepts": [],
+            "nodes": [
+                { "id": "sym:a#x", "summary": "TODO: one line: what this does." },
+                { "id": "sym:a#y", "summary": "Reads `TODO` markers from the file and the `TODO_LIST` key." },
+                { "id": "sym:a#z", "summary": "Collects TODOs and todo items." },
+            ],
+            "views": [{
+                "id": "view:m",
+                "type": "graph",
+                "title": "TODO: what the map shows",
+                "scope": { "root": "repo", "depth": 1, "question": "TODO: the question" },
+                "include": [],
+            }],
+            "tours": [{
+                "id": "tour:t",
+                "title": "How a job runs",
+                "summary": "A job goes from the queue to a worker. TODO: the risk.",
+                "steps": [{
+                    "id": "t1",
+                    "view": "view:m",
+                    "focus": [],
+                    "note": "### TODO: a title\n\nTODO: the body. TODO: more.",
+                }],
+            }],
+        }))
+        .expect("an explainer");
+        let findings = lint_explainer(&explainer, None).expect("lint").findings;
+        let todo: Vec<_> = findings
+            .iter()
+            .filter(|f| f.rule == LintRule::TodoLeft)
+            .collect();
+        assert_eq!(
+            todo.iter()
+                .map(|f| (f.element_id.as_str(), f.field.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("sym:a#x", "summary"),
+                ("view:m", "title"),
+                ("view:m", "scope.question"),
+                ("tour:t", "summary"),
+                ("tour:t/t1", "note"),
+            ]
+        );
+        for finding in &todo {
+            assert_eq!(finding.severity, Some(LintSeverity::Error));
+        }
+        assert_eq!(
+            todo[4].message,
+            "3 TODO placeholders left: text nobody has written yet"
+        );
+        assert!(
+            todo[3].quote.contains("TODO: the risk."),
+            "{}",
+            todo[3].quote
+        );
+        // the other rules stay warnings (no severity)
+        for finding in findings.iter().filter(|f| f.rule != LintRule::TodoLeft) {
+            assert_eq!(finding.severity, None, "{finding:?}");
+        }
     }
 
     /// xpl lint: todo-left is an error in the output, exit 1 even with --warn-only
@@ -961,11 +1021,10 @@ mod lint_todo_left {
     fn xpl_lint_todo_left_is_an_error_in_the_output_exit_1_even_with_warn_only() {
         let dir = copy_fixture("ts-jobrunner");
         index_dir(&dir);
-        ts_ok(&dir, &["new", "d"]);
+        xpl_ok(&dir, &["new", "d"]);
         let out = out_file("xpl-draft-out-");
         assert_eq!(xpl(&dir, &["draft", "repo", "d", "-o", &out]).code, 0);
-        // `xpl lint` is not ported: the TypeScript CLI lints the patch the Rust draft wrote
-        let r = xpl_ts(&dir, &["lint", "d", "--patch", &out]);
+        let r = xpl(&dir, &["lint", "d", "--patch", &out]);
         assert_eq!(r.code, 1);
         assert!(r
             .out
@@ -974,7 +1033,7 @@ mod lint_todo_left {
             r.out.split('\n').next_back().unwrap_or_default(),
             r"^\d+ findings in \d+ elements \(todo-left \d+\); \d+ errors \(todo-left\)$"
         ));
-        let warn_only = xpl_ts(&dir, &["lint", "d", "--patch", &out, "--warn-only"]);
+        let warn_only = xpl(&dir, &["lint", "d", "--patch", &out, "--warn-only"]);
         assert_eq!(warn_only.code, 1);
         assert!(is_match(
             warn_only.out.split('\n').next_back().unwrap_or_default(),
@@ -1003,9 +1062,9 @@ mod draft_path {
         let written: Value =
             serde_json::from_str(&std::fs::read_to_string(&out).expect("the patch")).expect("JSON");
         assert_eq!(written, json.json["patch"]);
-        let applied = xpl_ts(dir, &["apply", "d", &out]);
+        let applied = xpl(dir, &["apply", "d", &out]);
         assert_eq!(applied.code, 0, "{}", applied.out);
-        let validated = xpl_ts(dir, &["validate", "d"]);
+        let validated = xpl(dir, &["validate", "d"]);
         assert!(
             validated.out.ends_with("no errors, no warnings"),
             "{}",
@@ -1575,7 +1634,7 @@ class SafeSerializer(SafeMixin, Serializer):
     ) {
         let dir = copy_fixture("ts-jobrunner");
         index_dir(&dir);
-        ts_ok(&dir, &["new", "d"]);
+        xpl_ok(&dir, &["new", "d"]);
         let (patch, notes) = drafted(&dir, &["sym:src/runner.ts#Runner.dispatch"]);
         let view = sequence(&patch, 0);
         // the while loop holds every call. `if (result.ok) { ack; continue }` leaves early: the retry code after it is
@@ -1680,7 +1739,7 @@ class SafeSerializer(SafeMixin, Serializer):
     fn go_fixture() -> String {
         let dir = copy_fixture("go-jobrunner");
         index_dir(&dir);
-        ts_ok(&dir, &["new", "d"]);
+        xpl_ok(&dir, &["new", "d"]);
         dir
     }
 
@@ -2142,27 +2201,27 @@ mod draft_architecture {
     /// Indexes, makes the guide `shop`, drafts the repo, applies, validates, lints and checks `ready`.
     fn drafted(dir: &str) -> (Value, Vec<String>) {
         index_dir(dir);
-        ts_ok(dir, &["new", "shop"]);
+        xpl_ok(dir, &["new", "shop"]);
         let out = out_file("xpl-arch-out-");
         let r = xpl(dir, &["draft", "repo", "shop", "-o", &out]);
         assert_eq!(r.code, 0, "{}{}", r.err, r.out);
         let json = xpl_json(dir, &["draft", "repo", "shop"]);
         let patch: Value =
             serde_json::from_str(&std::fs::read_to_string(&out).expect("the patch")).expect("JSON");
-        let applied = xpl_ts(dir, &["apply", "shop", &out]);
+        let applied = xpl(dir, &["apply", "shop", &out]);
         assert_eq!(applied.code, 0, "{}", applied.out);
         assert!(
             !applied.out.contains("warning"),
             "no warnings from apply: {}",
             applied.out
         );
-        let validated = xpl_ts(dir, &["validate", "shop"]);
+        let validated = xpl(dir, &["validate", "shop"]);
         assert!(
             validated.out.ends_with("no errors, no warnings"),
             "{}",
             validated.out
         );
-        let lint = xpl_ts_json(dir, &["lint", "shop"]);
+        let lint = xpl_json(dir, &["lint", "shop"]);
         let rules: Vec<&String> = lint.json["counts"]
             .as_object()
             .expect("counts")
@@ -2170,7 +2229,7 @@ mod draft_architecture {
             .collect();
         assert_eq!(rules, ["todo-left"]);
         // every text `ready` requires has a TODO to write: none is left empty once the TODOs are written
-        let ready = xpl_ts_json(dir, &["ready", "shop"]);
+        let ready = xpl_json(dir, &["ready", "shop"]);
         let required: Vec<&Value> = list(&ready.json["findings"])
             .iter()
             .filter(|f| f["code"] == "required-content")

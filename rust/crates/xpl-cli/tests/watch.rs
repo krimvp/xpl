@@ -3,8 +3,7 @@
 //! The first tests drive `settle_builds`, `watch_repository` and `watch_control` in the process, and check what
 //! does not depend on timing: which hooks run in which order, what the record says once a build is published,
 //! paused or stopped, and what is printed. The tests after them port `packages/cli/test/watch.test.ts`, which
-//! reaches the watcher through `xpl service start --watch` and `xpl service pause|resume|stop`. `xpl bundle`
-//! is not ported yet: the TypeScript CLI runs it on the same files.
+//! reaches the watcher through `xpl service start --watch` and `xpl service pause|resume|stop`.
 
 mod common;
 mod service_common;
@@ -747,7 +746,8 @@ fn coalesces_edits_and_inventories_every_guide_without_changing_prose_or_feedbac
         true
     );
     assert_eq!(first["index"]["commit"], head.as_str());
-    let generated = common::xpl_ts(&root, &["bundle", "ready", "--draft", "-o", "export.html"]);
+    let generated =
+        common::xpl_with_viewer_stub(&root, &["bundle", "ready", "--draft", "-o", "export.html"]);
     assert_eq!(generated.code, 0, "{}", generated.err);
     write_file(&root, "maintenance.patch.json", r#"{"nodes":[]}"#);
     write_file(&root, "package-lock.json", "{}");
@@ -828,7 +828,7 @@ fn coalesces_edits_and_inventories_every_guide_without_changing_prose_or_feedbac
         common::xpl_json(&root, &["ready", "ready"]).json["ready"],
         false
     );
-    let exported = common::xpl_ts(
+    let exported = common::xpl_with_viewer_stub(
         &root,
         &["bundle", "ready", "--out", "export.html", "--json"],
     );

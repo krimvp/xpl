@@ -1,7 +1,4 @@
 //! Port of `packages/cli/test/outline.test.ts`.
-//!
-//! The indexes are built by the TypeScript CLI until `xpl index` is ported (`common::build_index`), and so is
-//! the one `xpl new` (`common::xpl_ts`).
 
 mod common;
 
@@ -9,7 +6,7 @@ use std::sync::LazyLock;
 
 use common::{
     clone_dir, index_dir, indexed_copy, is_match, lines, make_temp_dir_named, write_file, xpl,
-    xpl_json, xpl_ts,
+    xpl_json,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -317,7 +314,7 @@ fn labels_the_repo_with_the_name_xpl_new_records_not_the_directorys() {
     ));
     let json = xpl_json(&dir, &["outline", "--depth", "0"]);
     assert_eq!(json.json["tree"]["label"], "ts-jobrunner");
-    let named = xpl_ts(&dir, &["new", "labelled"]);
+    let named = xpl(&dir, &["new", "labelled"]);
     assert!(named.out.contains("repo: ts-jobrunner (package.json)"));
     // an explainer's `--repo` does not change what outline says: it is the same detection `new` runs
     let show = xpl_json(&dir, &["show", "repo"]);

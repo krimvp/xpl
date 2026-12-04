@@ -1,8 +1,4 @@
 //! Port of `packages/cli/test/anchors.test.ts`.
-//!
-//! `xpl new`, `xpl apply` and `xpl index` are not ported yet: the starting state of each test (the guide and
-//! the patches it gets, the index) is made by the TypeScript CLI (`xpl_ts`, `build_index`). What each test
-//! checks runs in Rust: `xpl anchors`, and `xpl resolve --write` where the TypeScript runs it.
 
 mod common;
 
@@ -10,7 +6,7 @@ use std::sync::LazyLock;
 
 use common::{
     build_index, clone_dir, edit_file, indexed_copy, is_match, lines, patch_path, xpl, xpl_json,
-    xpl_ts, xpl_ts_with, Invocation,
+    xpl_with, Invocation,
 };
 use serde_json::{json, Value};
 
@@ -21,18 +17,18 @@ static INDEXED: LazyLock<String> = LazyLock::new(|| indexed_copy("ts-jobrunner")
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = clone_dir(&INDEXED);
     assert_eq!(
-        xpl_ts(&demo, &["new", "demo", "--title", "Job runner"]).code,
+        xpl(&demo, &["new", "demo", "--title", "Job runner"]).code,
         0
     );
-    assert_eq!(xpl_ts(&demo, &["apply", "demo", &patch_path()]).code, 0);
+    assert_eq!(xpl(&demo, &["apply", "demo", &patch_path()]).code, 0);
     demo
 });
 
-/// `applyStdin(dir, patch, ...flags)`, by the TypeScript CLI until `xpl apply` is ported.
+/// `applyStdin(dir, patch, ...flags)`.
 fn apply_stdin(dir: &str, patch: &Value, flags: &[&str]) -> Invocation {
     let mut argv = vec!["apply", "demo", "-"];
     argv.extend_from_slice(flags);
-    xpl_ts_with(dir, &argv, Some(&patch.to_string()))
+    xpl_with(dir, &argv, Some(&patch.to_string()))
 }
 
 /// `xpl index --precise off`, which must succeed.
@@ -421,7 +417,7 @@ fn says_so_for_elements_that_exist_but_have_no_stored_anchors_and_fails_for_unkn
 #[test]
 fn an_explainer_without_anchors_says_so() {
     let dir = clone_dir(&INDEXED);
-    xpl_ts(&dir, &["new", "empty"]);
+    xpl(&dir, &["new", "empty"]);
     let result = xpl(&dir, &["anchors", "empty"]);
     assert_eq!(result.code, 0);
     assert_eq!(

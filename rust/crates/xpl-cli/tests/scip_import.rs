@@ -1,15 +1,11 @@
 //! Port of `packages/cli/test/scip-import.test.ts`: `xpl index --scip` with an artifact made by hand.
 //!
-//! `encode_index` is a port of the part of `packages/indexer/test/scip-encode.ts` these tests use. `xpl new`,
-//! `apply`, `validate` and `bundle` are not ported: they run in the TypeScript CLI.
+//! `encode_index` is a port of the part of `packages/indexer/test/scip-encode.ts` these tests use.
 
 mod common;
 
-use std::process::Command;
-
 use common::{
-    make_temp_dir, read_file, read_json, typescript_cli, write_file, write_viewer_stub, xpl,
-    xpl_json, xpl_ts,
+    make_temp_dir, read_file, read_json, write_file, xpl, xpl_json, xpl_with_viewer_stub,
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -128,7 +124,7 @@ fn imports_a_manifest_queries_symbols_checks_an_anchor_and_exports_its_source_an
     let index = read_json(&root, imported.json["path"].as_str().expect("a path"));
     assert!(xpl(&root, &["outline"]).out.contains('A'));
     assert!(xpl(&root, &["show", "a.demo#A"]).out.contains("class A {"));
-    assert_eq!(xpl_ts(&root, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&root, &["new", "demo"]).code, 0);
     let patch = write_file(
         &scratch,
         "patch.json",
@@ -142,13 +138,11 @@ fn imports_a_manifest_queries_symbols_checks_an_anchor_and_exports_its_source_an
         })
         .to_string(),
     );
-    assert_eq!(xpl_ts(&root, &["apply", "demo", &patch]).code, 0);
-    assert_eq!(xpl_ts(&root, &["validate", "demo"]).code, 0);
-    // `xpl bundle` with a stub viewer page, which `xpl_ts` cannot pass
-    let script = typescript_cli().expect("the TypeScript CLI");
-    let exported = Command::new("node")
-        .arg(script)
-        .args([
+    assert_eq!(xpl(&root, &["apply", "demo", &patch]).code, 0);
+    assert_eq!(xpl(&root, &["validate", "demo"]).code, 0);
+    let exported = xpl_with_viewer_stub(
+        &root,
+        &[
             "bundle",
             "--draft",
             "demo",
@@ -156,16 +150,9 @@ fn imports_a_manifest_queries_symbols_checks_an_anchor_and_exports_its_source_an
             "demo.html",
             "--files",
             "all",
-        ])
-        .current_dir(&root)
-        .env("XPL_VIEWER_HTML", write_viewer_stub())
-        .output()
-        .expect("node runs");
-    assert!(
-        exported.status.success(),
-        "{}",
-        String::from_utf8_lossy(&exported.stderr)
+        ],
     );
+    assert_eq!(exported.code, 0, "{}", exported.err);
     let page = read_file(&root, "demo.html");
     let bundle = bundle_of(&page);
     assert_eq!(bundle["files"]["a.demo"], text);

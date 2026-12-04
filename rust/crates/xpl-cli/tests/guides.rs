@@ -1,9 +1,8 @@
-//! Port of `packages/cli/test/guides.test.ts`. `xpl new` and `xpl apply` are not ported yet: they run in the
-//! TypeScript CLI (`xpl_ts`).
+//! Port of `packages/cli/test/guides.test.ts`.
 
 mod common;
 
-use common::{indexed_copy, make_temp_dir, read_file, write_file, xpl, xpl_json, xpl_ts};
+use common::{indexed_copy, make_temp_dir, read_file, write_file, xpl, xpl_json};
 use serde_json::json;
 
 #[test]
@@ -11,7 +10,7 @@ fn lists_local_guides_by_recorded_title_audience_question_and_snapshot_without_r
 ) {
     let dir = indexed_copy("ts-jobrunner");
     assert_eq!(
-        xpl_ts(
+        xpl(
             &dir,
             &[
                 "new",
@@ -38,7 +37,7 @@ fn lists_local_guides_by_recorded_title_audience_question_and_snapshot_without_r
         })
         .to_string(),
     );
-    let applied = xpl_ts(&dir, &["apply", "unhelpful-name", &patch]);
+    let applied = xpl(&dir, &["apply", "unhelpful-name", &patch]);
     assert_eq!(applied.code, 0, "{}{}", applied.err, applied.out);
     let stored: serde_json::Value =
         serde_json::from_str(&read_file(&dir, ".explainer/unhelpful-name.explainer.json"))
@@ -116,11 +115,11 @@ fn reports_unreadable_malformed_and_escaping_guides_separately_from_an_empty_lib
 fn loads_the_discovered_guide_when_its_legal_name_collides_with_a_repository_json_path() {
     let dir = indexed_copy("ts-jobrunner");
     assert_eq!(
-        xpl_ts(&dir, &["new", "retry.json", "--title", "Retry guide"]).code,
+        xpl(&dir, &["new", "retry.json", "--title", "Retry guide"]).code,
         0
     );
     assert_eq!(
-        xpl_ts(&dir, &["new", "decoy", "--title", "Root JSON decoy"]).code,
+        xpl(&dir, &["new", "decoy", "--title", "Root JSON decoy"]).code,
         0
     );
     std::fs::copy(

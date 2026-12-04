@@ -561,19 +561,4 @@ pub fn bundle_script(html: &str) -> Option<&str> {
     Some(&html[start..end])
 }
 
-/// `xplJson` of the TypeScript CLI ([`xpl_ts`] with `--json`): for a command that is not ported yet.
-pub fn xpl_ts_json(root: &str, argv: &[&str]) -> JsonInvocation {
-    let mut all = argv.to_vec();
-    all.push("--json");
-    let Invocation { code, out, err } = xpl_ts(root, &all);
-    let json = serde_json::from_str(&out)
-        .unwrap_or_else(|error| panic!("stdout is not JSON ({error}): {out}\n{err}"));
-    JsonInvocation {
-        code,
-        out,
-        err,
-        json,
-    }
-}
-
 // ─── End of what was added with ready, guides and bundle-data ───────────────────────────────────

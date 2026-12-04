@@ -1,8 +1,6 @@
 //! Port of `packages/cli/test/refs-interfaces.test.ts`.
 //!
 //! `xpl refs` sees through interfaces: `impl` lines under calls of interface methods.
-//!
-//! The indexes are built by the TypeScript CLI until `xpl index` is ported (`common::build_index`).
 
 mod common;
 

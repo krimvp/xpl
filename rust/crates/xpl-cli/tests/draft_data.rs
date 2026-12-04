@@ -2,8 +2,6 @@
 //! how its types relate, from the index. One data map (`boxText: "members"`): a table per type, a row per field,
 //! arrows from a field to the type it holds. It starts at the most used type that links to another (or at a type
 //! entry) and grows along the links.
-//!
-//! `index`, `new`, `apply` and `lint` are not ported yet: they run in the TypeScript CLI.
 
 mod common;
 mod draft_common;
@@ -28,7 +26,7 @@ impl Drafted {
 fn draft(fixture: &str, args: &[&str]) -> Drafted {
     let dir = copy_fixture(fixture);
     index_dir(&dir);
-    ts_ok(&dir, &["new", "jobrunner"]);
+    xpl_ok(&dir, &["new", "jobrunner"]);
     let out = out_file("xpl-data-out-");
     let r = xpl(
         &dir,
@@ -155,9 +153,9 @@ fn maps_the_types_of_a_typescript_repo_from_the_one_that_holds_the_most_a_row_pe
     ));
     assert!(!d.r.out.contains("Python"));
 
-    let applied = common::xpl_ts(&d.dir, &["apply", "jobrunner", &d.out]);
+    let applied = common::xpl(&d.dir, &["apply", "jobrunner", &d.out]);
     assert_eq!(applied.code, 0, "{}", applied.out);
-    let lint = xpl_ts_json(&d.dir, &["lint", "jobrunner"]);
+    let lint = common::xpl_json(&d.dir, &["lint", "jobrunner"]);
     let counts = lint.json["counts"].as_object().expect("counts");
     assert_eq!(counts.len(), 1);
     assert!(counts["todo-left"].is_number());
@@ -439,7 +437,7 @@ fn a_field_of_a_type_s_own_type_draws_no_arrow_so_the_type_s_summary_todo_names_
 fn refuses_an_entry_that_is_not_a_type_and_a_scope_with_no_linked_types() {
     let dir = copy_fixture("ts-jobrunner");
     index_dir(&dir);
-    ts_ok(&dir, &["new", "jobrunner"]);
+    xpl_ok(&dir, &["new", "jobrunner"]);
     let f = xpl(
         &dir,
         &[

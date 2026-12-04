@@ -1,36 +1,16 @@
 //! Helpers of the tests of `xpl draft` (`draft_command.rs`, `draft_class.rs`, `draft_data.rs`, `draft_map.rs`,
-//! `draft_states.rs`): JSON lookups as the TypeScript tests write them, and the TypeScript CLI for the commands that
-//! are not ported yet. Use it with `mod common; mod draft_common;`.
+//! `draft_states.rs`): JSON lookups as the TypeScript tests write them, and setups. Use it with `mod common; mod draft_common;`.
 
 // each test file uses a part of this
 #![allow(dead_code)]
 
 use serde_json::Value;
 
-use crate::common::{index_dir, make_temp_dir_named, write_file, xpl_ts, JsonInvocation};
+use crate::common::{index_dir, make_temp_dir_named, write_file, xpl};
 
-/// `xplJson` run by the TypeScript CLI.
-pub fn xpl_ts_json(dir: &str, argv: &[&str]) -> JsonInvocation {
-    let mut all = argv.to_vec();
-    all.push("--json");
-    let result = xpl_ts(dir, &all);
-    let json = serde_json::from_str(&result.out).unwrap_or_else(|error| {
-        panic!(
-            "stdout is not JSON ({error}): {}\n{}",
-            result.out, result.err
-        )
-    });
-    JsonInvocation {
-        code: result.code,
-        out: result.out,
-        err: result.err,
-        json,
-    }
-}
-
-/// `xpl <argv>` in the TypeScript CLI, which must succeed.
-pub fn ts_ok(dir: &str, argv: &[&str]) {
-    let result = xpl_ts(dir, argv);
+/// `xpl <argv>`, which must succeed.
+pub fn xpl_ok(dir: &str, argv: &[&str]) {
+    let result = xpl(dir, argv);
     assert_eq!(
         result.code, 0,
         "xpl {argv:?}: {}\n{}",
@@ -45,7 +25,7 @@ pub fn repo_with(prefix: &str, files: &[(&str, &str)], guide: &str) -> String {
         write_file(&dir, path, text);
     }
     index_dir(&dir);
-    ts_ok(&dir, &["new", guide]);
+    xpl_ok(&dir, &["new", guide]);
     dir
 }
 

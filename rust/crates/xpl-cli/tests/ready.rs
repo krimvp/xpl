@@ -1,7 +1,5 @@
 //! Port of the `xpl ready` tests of `packages/cli/test/bundle.test.ts` (its `describe("xpl ready")`). The other
 //! tests of that file are the bundle command's.
-//!
-//! `xpl new`, `apply`, `draft` and `validate` are not ported yet: they run in the TypeScript CLI (`xpl_ts`).
 
 mod common;
 
@@ -9,7 +7,7 @@ use std::sync::LazyLock;
 
 use common::{
     bundle_of, clone_dir, indexed_copy, invoke, make_temp_dir_named, patch_path, read_file,
-    read_json, write_viewer_stub, xpl_json, xpl_ts, xpl_ts_with, Invocation, InvokeOptions,
+    read_json, write_viewer_stub, xpl, xpl_json, xpl_with, Invocation, InvokeOptions,
 };
 use serde_json::{json, Value};
 use xpl_core::{review_fingerprint, Explainer, IndexModel, SymbolIndex, TextCache};
@@ -17,10 +15,10 @@ use xpl_core::{review_fingerprint, Explainer, IndexModel, SymbolIndex, TextCache
 /// The `demo` explainer of the fixture, completed so that it is ready (bundle.test.ts's `beforeAll`).
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = indexed_copy("ts-jobrunner");
-    xpl_ts(&demo, &["new", "demo"]);
-    assert_eq!(xpl_ts(&demo, &["apply", "demo", &patch_path()]).code, 0);
+    xpl(&demo, &["new", "demo"]);
+    assert_eq!(xpl(&demo, &["apply", "demo", &patch_path()]).code, 0);
     // Complete the old structural example through apply: ready export requires the text status counts.
-    let completed = xpl_ts_with(
+    let completed = xpl_with(
         &demo,
         &["apply", "demo", "-"],
         Some(
@@ -132,7 +130,7 @@ fn opts_into_review_policy_through_ready_and_bundle_without_changing_the_default
         "omissions": [],
         "fingerprint": fingerprint,
     });
-    let applied = xpl_ts_with(
+    let applied = xpl_with(
         &dir,
         &["apply", "demo", "-", "--actor", "user"],
         Some(&json!({ "review": review }).to_string()),
@@ -161,8 +159,8 @@ fn checks_a_real_untouched_path_draft_without_lint_refuses_html_and_records_mach
     let dir = clone_dir(&indexed_copy("ts-jobrunner"));
     let scratch = make_temp_dir_named("xpl-ready-path-");
     let patch = format!("{scratch}/path.json");
-    assert_eq!(xpl_ts(&dir, &["new", "path"]).code, 0);
-    let drafted = xpl_ts(
+    assert_eq!(xpl(&dir, &["new", "path"]).code, 0);
+    let drafted = xpl(
         &dir,
         &[
             "draft",
@@ -174,8 +172,8 @@ fn checks_a_real_untouched_path_draft_without_lint_refuses_html_and_records_mach
         ],
     );
     assert_eq!(drafted.code, 0, "{}", drafted.err);
-    assert_eq!(xpl_ts(&dir, &["apply", "path", &patch]).code, 0);
-    assert_eq!(xpl_ts(&dir, &["validate", "path"]).code, 0);
+    assert_eq!(xpl(&dir, &["apply", "path", &patch]).code, 0);
+    assert_eq!(xpl(&dir, &["validate", "path"]).code, 0);
     let checked = xpl_json(
         &dir,
         &["ready", "path", "--note", "This is an unfinished draft."],

@@ -2,13 +2,11 @@
 //! type (a TypeScript enum or union of string literals, a Python `Enum`, a Go type with a `const` block), the places
 //! that set and test each state, and a transition wherever one function tests a state and then sets another. One
 //! flow view, a tour, TODOs to write.
-//!
-//! `index`, `new`, `apply`, `validate` and `lint` are not ported yet: they run in the TypeScript CLI.
 
 mod common;
 mod draft_common;
 
-use common::{index_dir, make_temp_dir_named, write_file, xpl, xpl_json, xpl_ts};
+use common::{index_dir, make_temp_dir_named, write_file, xpl, xpl_json};
 use draft_common::*;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -16,16 +14,16 @@ use serde_json::{json, Value};
 /// Draft, apply, validate and lint: a draft applies as it is and only its TODOs are left to write.
 fn draft_states(dir: &str, entry: &str) -> (Value, Vec<String>) {
     index_dir(dir);
-    ts_ok(dir, &["new", "s"]);
+    xpl_ok(dir, &["new", "s"]);
     let out = out_file("xpl-states-out-");
     let r = xpl_json(dir, &["draft", "states", "s", entry, "-o", &out]);
     assert_eq!(r.code, 0, "{}{}", r.err, r.out);
     let patch = read_patch(&out);
-    let applied = xpl_ts(dir, &["apply", "s", &out]);
+    let applied = xpl(dir, &["apply", "s", &out]);
     assert_eq!(applied.code, 0, "{}{}", applied.out, applied.err);
-    let valid = xpl_ts(dir, &["validate", "s"]);
+    let valid = xpl(dir, &["validate", "s"]);
     assert_eq!(valid.code, 0, "{}{}", valid.out, valid.err);
-    let lint = xpl_ts_json(dir, &["lint", "s"]);
+    let lint = xpl_json(dir, &["lint", "s"]);
     let rules: Vec<&String> = lint.json["counts"]
         .as_object()
         .expect("counts")

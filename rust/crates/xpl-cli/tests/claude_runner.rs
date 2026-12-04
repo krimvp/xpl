@@ -1,5 +1,6 @@
 //! Port of `packages/cli/test/claude-runner.test.ts`: the configured Claude adapter, with a stub `claude` (a Node
-//! script, as in TypeScript) and no provider.
+//! script, as in TypeScript) and no provider. The tests that run the stub run with `XPL_DIFF=1` only
+//! (`common::node_allowed`).
 //!
 //! The TypeScript launcher is `node -e`; the Rust one is the `xpl` binary (`--xpl-claude-launcher`). These tests
 //! link the crate, so they name the binary with `set_launcher_program`. "bounds attempt cleanup" runs the Rust
@@ -190,6 +191,9 @@ fn kill(signal: &str, target: &str) {
 }
 
 fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
+    if !common::node_allowed() {
+        return;
+    }
     let mut body = vec![
         "const {spawn}=await import('node:child_process');".to_string(),
         "const active=(pid)=>{try{return !/\\) Z /.test(fs.readFileSync('/proc/'+pid+'/stat','utf8'));}catch{return false;}};".to_string(),
@@ -542,6 +546,9 @@ fn bounds_attempt_cleanup_after_shutdown_cleanup_deadline_and_fences_any_unsafe_
 
 #[test]
 fn writes_a_validated_reviewable_revision_without_changing_the_guide_or_outcomes() {
+    if !common::node_allowed() {
+        return;
+    }
     let Setup {
         root,
         ctx,
@@ -635,6 +642,9 @@ fn writes_a_validated_reviewable_revision_without_changing_the_guide_or_outcomes
 
 #[test]
 fn creates_a_guide_proposal_from_an_initialized_empty_guide_through_the_same_revision_journal() {
+    if !common::node_allowed() {
+        return;
+    }
     let body = "fs.writeFileSync(output,JSON.stringify([{id:'request-original',patch:{nodes:[{id:'file:src/queue.ts',summary:'Stores jobs until a worker claims them.'}],views:[{id:'view:creation',type:'graph',title:'Queue',scope:{root:'repo',depth:1},edgeKinds:[],stubs:{mode:'none'},include:['file:src/queue.ts']}]}}]));console.log(JSON.stringify({is_error:false,result:'Creation proposal written'}));";
     let Setup {
         root,
@@ -683,6 +693,9 @@ fn creates_a_guide_proposal_from_an_initialized_empty_guide_through_the_same_rev
 }
 
 fn reports_as_a_failed_job_without_modifying_guide_or_outcomes(body: &str, message: &str) {
+    if !common::node_allowed() {
+        return;
+    }
     let Setup {
         root,
         ctx,
@@ -747,6 +760,9 @@ failures! {
 
 #[test]
 fn fails_when_claude_is_absent_from_path_instead_of_guessing_authentication_from_version() {
+    if !common::node_allowed() {
+        return;
+    }
     let Setup {
         root,
         ctx,
@@ -779,6 +795,9 @@ fn fails_when_claude_is_absent_from_path_instead_of_guessing_authentication_from
 }
 
 fn kills_child_and_never_journals_its_already_written_output(action: &str) {
+    if !common::node_allowed() {
+        return;
+    }
     let Setup {
         root,
         ctx,
@@ -857,6 +876,9 @@ fn kills_timeout_child_and_never_journals_its_already_written_output() {
 #[test]
 fn uses_the_installed_claude_process_adapter_for_frozen_source_linked_answers_without_a_revision_journal(
 ) {
+    if !common::node_allowed() {
+        return;
+    }
     let body = "const input=JSON.parse(fs.readFileSync('input.json','utf8')); const source=input.sources.find(s=>s.file==='src/queue.ts' && s.side==='head'); fs.writeFileSync(output, JSON.stringify({text:'Queue holds pending jobs.',references:[{file:source.file,side:source.side,fromLine:1,toLine:1,quote:source.text.split(/\\r?\\n/)[0]}]})); console.log(JSON.stringify({is_error:false,result:'Answer written'}));";
     let Setup {
         root,

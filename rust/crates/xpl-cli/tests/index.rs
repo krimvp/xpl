@@ -1,9 +1,8 @@
 //! Port of `packages/cli/test/index.test.ts`.
 //!
-//! `xpl new` and `xpl validate` are not ported yet: the one test that needs them runs them with the
-//! TypeScript CLI (`common::xpl_ts`). The test that cancels a running semantic tool runs the binary as a child
-//! process with its own `PATH`, and stops it with SIGINT: TypeScript aborts the `signal` of `run`, and the
-//! indexer reads `PATH` and `XPL_SCIP_TIMEOUT_MS` from the environment of the process.
+//! The test that cancels a running semantic tool runs the binary as a child process with its own `PATH`, and
+//! stops it with SIGINT: TypeScript aborts the `signal` of `run`, and the indexer reads `PATH` and
+//! `XPL_SCIP_TIMEOUT_MS` from the environment of the process.
 
 mod common;
 
@@ -13,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::{
-    copy_fixture, git, invoke, is_match, read_file, read_json, write_file, xpl, xpl_json, xpl_ts,
+    copy_fixture, git, invoke, is_match, read_file, read_json, write_file, xpl, xpl_json,
 };
 use indexmap::IndexMap;
 use serde_json::{json, Value};
@@ -328,7 +327,7 @@ fn prints_the_indexers_warnings_stderr_or_in_json_and_still_succeeds() {
 fn hints_which_explainers_must_move_to_the_new_index() {
     let dir = copy_fixture("ts-jobrunner");
     index_off(&dir, &[]);
-    assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "demo"]).code, 0);
     write_file(&dir, "src/extra.ts", "export const extra = 1;\n");
     let out = index_off(&dir, &[]).out;
     assert!(out.contains("hint: 1 guide (demo) is bound to another index"));
@@ -337,7 +336,7 @@ fn hints_which_explainers_must_move_to_the_new_index() {
     assert_eq!(json["explainersToResolve"], json!(["demo"]));
     // and validate names the same command, with the guide's name, so it runs as printed
     let path = json["path"].as_str().unwrap();
-    let validated = xpl_ts(&dir, &["validate", "demo", "--lenient", "--index", path]);
+    let validated = xpl(&dir, &["validate", "demo", "--lenient", "--index", path]);
     assert!(validated
         .out
         .contains("run `xpl resolve demo --write` to check its code links again"));
@@ -405,22 +404,11 @@ fn cancels_a_running_semantic_tool_without_publishing_an_index() {
     use std::process::{Command, Stdio};
     let dir = copy_fixture("ts-jobrunner");
     let marker = format!("{dir}/provider-started");
-    let node = String::from_utf8(
-        Command::new("sh")
-            .args(["-c", "command -v node"])
-            .output()
-            .expect("sh runs")
-            .stdout,
-    )
-    .expect("a path");
+    // TypeScript's stub is a Node script; this one is sh, so the test needs no Node. PATH holds only `dir`.
     let script = write_file(
         &dir,
         "npx",
-        &format!(
-            "#!{}\nimport('node:fs').then(fs => fs.writeFileSync({}, 'started'));\nsetInterval(() => {{}}, 1000);\n",
-            node.trim(),
-            serde_json::to_string(&marker).unwrap()
-        ),
+        &format!("#!/bin/sh\nprintf started > '{marker}'\nexec /bin/sleep 1000\n"),
     );
     fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
     let child = Command::new(env!("CARGO_BIN_EXE_xpl"))

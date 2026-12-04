@@ -3,15 +3,12 @@
 //! knows about the file; every folder is a box that opens the map of its own files. Run again after the code
 //! changed, it drafts only what is new and drops what is gone, keeping the text already written. With a change
 //! recorded, it adds a tour of the changed files.
-//!
-//! `index`, `new`, `change`, `resolve`, `apply`, `validate`, `lint` and `status` are not ported yet: they run in the
-//! TypeScript CLI.
 
 mod common;
 mod draft_common;
 
 use common::{
-    copy_fixture, git, index_dir, make_temp_dir_named, read_file, write_file, xpl, xpl_json, xpl_ts,
+    copy_fixture, git, index_dir, make_temp_dir_named, read_file, write_file, xpl, xpl_json,
 };
 use draft_common::*;
 use serde_json::{json, Value};
@@ -57,14 +54,14 @@ fn draft(dir: &str, guide: &str) -> (Value, Vec<String>) {
     let r = xpl(dir, &["draft", "map", guide, "-o", &out]);
     assert_eq!(r.code, 0, "{}{}", r.err, r.out);
     let json = xpl_json(dir, &["draft", "map", guide]);
-    let applied = xpl_ts(dir, &["apply", guide, &out]);
+    let applied = xpl(dir, &["apply", guide, &out]);
     assert_eq!(applied.code, 0, "{}", applied.out);
     assert!(
         !applied.out.contains("warning"),
         "no warnings from apply: {}",
         applied.out
     );
-    let validated = xpl_ts(dir, &["validate", guide]);
+    let validated = xpl(dir, &["validate", guide]);
     assert!(
         validated.out.ends_with("no errors, no warnings"),
         "{}",
@@ -85,7 +82,7 @@ fn find_node<'a>(patch: &'a Value, id: &str) -> Option<&'a Value> {
 fn maps_every_code_file_outside_tests_one_map_per_folder_with_what_the_index_knows_in_each_todo() {
     let dir = shop();
     index_dir(&dir);
-    ts_ok(&dir, &["new", "shop"]);
+    xpl_ok(&dir, &["new", "shop"]);
     let (patch, notes) = draft(&dir, "shop");
 
     // the top level is below src (it holds all the code); a folder of one file is that file
@@ -169,7 +166,7 @@ fn maps_every_code_file_outside_tests_one_map_per_folder_with_what_the_index_kno
         notes,
         ["4 code files on 2 maps; 1 file left off (tests, examples, fixtures, docs, benchmarks, playgrounds, templates, demos and sandboxes); 2 files that are not code have no box: `README.md` and `package.json`"]
     );
-    let lint = xpl_ts_json(&dir, &["lint", "shop"]);
+    let lint = xpl_json(&dir, &["lint", "shop"]);
     let rules: Vec<&String> = lint.json["counts"]
         .as_object()
         .expect("counts")
@@ -220,7 +217,7 @@ fn starts_a_newcomer_at_the_shallowest_file_with_a_main_function_else_at_the_sha
 fn starts_a_java_newcomer_at_the_class_with_static_void_main() {
     let dir = copy_fixture("java-jobrunner");
     index_dir(&dir);
-    ts_ok(&dir, &["new", "m"]);
+    xpl_ok(&dir, &["new", "m"]);
     let json = xpl_json(&dir, &["draft", "map", "m"]);
     assert_eq!(json.code, 0, "{}", json.out);
     assert_eq!(
@@ -261,7 +258,7 @@ fn shows_the_requests_of_the_screen_code_to_the_server_routes_as_an_arrow_betwee
         view(&patch, "view:map")["include"],
         json!(["dir:server", "dir:web"])
     );
-    let status = xpl_ts_json(&dir, &["status", "shop"]);
+    let status = xpl_json(&dir, &["status", "shop"]);
     let map = by(&status.json["views"], "id", "view:map");
     let unexplained: Vec<&Value> = list(&map["edges"]["unexplained"])
         .iter()
@@ -314,7 +311,7 @@ fn leaves_off_files_that_define_and_use_nothing_such_as_a_package_s_docstring_on
 fn run_again_drafts_only_new_files_and_drops_the_boxes_of_files_that_are_gone() {
     let dir = shop();
     index_dir(&dir);
-    ts_ok(&dir, &["new", "shop"]);
+    xpl_ok(&dir, &["new", "shop"]);
     draft(&dir, "shop");
 
     std::fs::remove_file(format!("{dir}/src/orders/cancel.ts")).expect("removed");
@@ -324,7 +321,7 @@ fn run_again_drafts_only_new_files_and_drops_the_boxes_of_files_that_are_gone() 
         "export function refund(): void {}\n",
     );
     index_dir(&dir);
-    ts_ok(&dir, &["resolve", "shop", "--write"]);
+    xpl_ok(&dir, &["resolve", "shop", "--write"]);
     let (patch, _) = draft(&dir, "shop");
 
     assert_eq!(
@@ -355,7 +352,7 @@ fn run_again_carries_the_written_name_and_sentence_of_a_moved_file_to_its_new_pa
     git(&dir, &["add", "-A"]);
     git(&dir, &["commit", "-q", "-m", "base"]);
     index_dir(&dir);
-    ts_ok(&dir, &["new", "shop"]);
+    xpl_ok(&dir, &["new", "shop"]);
     draft(&dir, "shop");
     let written = out_file("xpl-map-text-");
     std::fs::write(
@@ -370,7 +367,7 @@ fn run_again_carries_the_written_name_and_sentence_of_a_moved_file_to_its_new_pa
         .to_string(),
     )
     .expect("written");
-    ts_ok(&dir, &["apply", "shop", &written]);
+    xpl_ok(&dir, &["apply", "shop", &written]);
 
     git(
         &dir,
@@ -380,7 +377,7 @@ fn run_again_carries_the_written_name_and_sentence_of_a_moved_file_to_its_new_pa
     write_file(&dir, "src/main.ts", &main);
     git(&dir, &["commit", "-q", "-am", "rename"]);
     index_dir(&dir);
-    ts_ok(&dir, &["resolve", "shop", "--write"]);
+    xpl_ok(&dir, &["resolve", "shop", "--write"]);
     let (patch, notes) = draft(&dir, "shop");
 
     assert_eq!(
@@ -445,8 +442,8 @@ fn with_a_change_recorded_adds_a_tour_of_the_changed_files_on_their_folder_s_map
     git(&dir, &["commit", "-q", "-m", "head"]);
     let head = git(&dir, &["rev-parse", "--short=7", "HEAD"]);
     index_dir(&dir);
-    ts_ok(&dir, &["new", "shop"]);
-    ts_ok(&dir, &["change", "shop", "HEAD~1..HEAD"]);
+    xpl_ok(&dir, &["new", "shop"]);
+    xpl_ok(&dir, &["change", "shop", "HEAD~1..HEAD"]);
     let (patch, _) = draft(&dir, "shop");
 
     let tour = by(&patch["tours"], "id", &format!("tour:changes-{head}"));
@@ -588,7 +585,7 @@ fn crowded() -> String {
 fn groups_files_that_use_each_other_each_group_is_a_box_that_opens_the_map_of_its_files() {
     let dir = crowded();
     index_dir(&dir);
-    ts_ok(&dir, &["new", "big"]);
+    xpl_ok(&dir, &["new", "big"]);
     let (patch, notes) = draft(&dir, "big");
     let groups: Vec<&Value> = list(&patch["nodes"])
         .iter()
@@ -627,7 +624,7 @@ fn groups_files_that_use_each_other_each_group_is_a_box_that_opens_the_map_of_it
 fn run_again_keeps_the_group_maps_and_drops_the_files_that_are_gone_from_them() {
     let dir = crowded();
     index_dir(&dir);
-    ts_ok(&dir, &["new", "big"]);
+    xpl_ok(&dir, &["new", "big"]);
     let (first, _) = draft(&dir, "big");
     let group = list(&first["nodes"])
         .iter()
@@ -647,7 +644,7 @@ fn run_again_keeps_the_group_maps_and_drops_the_files_that_are_gone_from_them() 
         "export function c1(): number {\n  return 1;\n}\n",
     );
     index_dir(&dir);
-    ts_ok(&dir, &["resolve", "big", "--write"]);
+    xpl_ok(&dir, &["resolve", "big", "--write"]);
     let (patch, _) = draft(&dir, "big");
 
     assert_eq!(
@@ -687,7 +684,7 @@ fn opens_a_map_of_more_than_12_boxes_as_a_dependency_matrix_and_says_so_12_stay_
         );
     }
     index_dir(&dir);
-    ts_ok(&dir, &["new", "dense"]);
+    xpl_ok(&dir, &["new", "dense"]);
     let (patch, notes) = draft(&dir, "dense");
     let render = |folder: &str| -> Option<Value> {
         list(&patch["views"])

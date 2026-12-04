@@ -1,6 +1,4 @@
 //! Port of `packages/cli/test/show.test.ts`.
-//!
-//! The indexes are built by the TypeScript CLI until `xpl index` is ported (`common::build_index`).
 
 mod common;
 

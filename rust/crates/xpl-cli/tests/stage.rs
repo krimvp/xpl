@@ -1,5 +1,4 @@
-//! Port of `packages/cli/test/stage.test.ts`. `xpl new` and `xpl apply` are not ported yet: the guide is made
-//! and edited with the TypeScript CLI (`xpl_ts`). `run` with an `out` hook is `run_on_big_stack` with an `Io` whose
+//! Port of `packages/cli/test/stage.test.ts`. `run` with an `out` hook is `run_on_big_stack` with an `Io` whose
 //! `out` does the same.
 
 mod common;
@@ -9,8 +8,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex};
 
 use common::{
-    bundle_of, invoke, make_temp_dir, read_json, write_file, write_viewer_stub, xpl, xpl_ts,
-    xpl_ts_with, Invocation, InvokeOptions,
+    bundle_of, invoke, make_temp_dir, read_json, write_file, write_viewer_stub, xpl, xpl_with,
+    Invocation, InvokeOptions,
 };
 use serde_json::{json, Value};
 use xpl_cli::cli::run_on_big_stack;
@@ -36,7 +35,7 @@ impl Drop for Guide {
 }
 
 fn apply_ts(root: &str, patch: &Value) -> Invocation {
-    xpl_ts_with(root, &["apply", "demo", "-"], Some(&patch.to_string()))
+    xpl_with(root, &["apply", "demo", "-"], Some(&patch.to_string()))
 }
 
 fn guide() -> Guide {
@@ -45,7 +44,7 @@ fn guide() -> Guide {
     write_file(&root, "other.ts", "export const other = 2;\n");
     assert_eq!(xpl(&root, &["index", "--precise", "off"]).code, 0);
     assert_eq!(
-        xpl_ts(&root, &["new", "demo", "--title", "Application"]).code,
+        xpl(&root, &["new", "demo", "--title", "Application"]).code,
         0
     );
     let applied = apply_ts(

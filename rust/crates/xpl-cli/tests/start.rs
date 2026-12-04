@@ -6,7 +6,7 @@ use std::path::Path;
 
 use common::{
     bundle_of, copy_fixture, is_match, make_temp_dir_named, read_json, write_file, xpl, xpl_json,
-    xpl_ts,
+    xpl_with_viewer_stub,
 };
 use regex::Regex;
 use serde_json::{json, Value};
@@ -47,12 +47,11 @@ fn drafts_from_nested_declarations(fixture: &str, constant: &str, source: &str, 
     assert_eq!(xpl(&dir, &["validate", "audit"]).code, 0);
 
     let out = join(&[&make_temp_dir_named("xpl-namespaced-draft-"), "draft.html"]);
-    // `xpl bundle` is not ported yet: the TypeScript CLI makes the page.
-    let ready = xpl_ts(&dir, &["bundle", "audit", "-o", &out]);
+    let ready = xpl_with_viewer_stub(&dir, &["bundle", "audit", "-o", &out]);
     assert_eq!(ready.code, 1);
     assert!(ready.err.contains("todo-left"), "{}", ready.err);
     assert!(!Path::new(&out).exists());
-    let preview = xpl_ts(&dir, &["bundle", "audit", "-o", &out, "--draft"]);
+    let preview = xpl_with_viewer_stub(&dir, &["bundle", "audit", "-o", &out, "--draft"]);
     assert_eq!(preview.code, 0, "{}", preview.err);
     let bundle = bundle_of(&std::fs::read_to_string(&out).expect("the page"));
     assert_eq!(bundle["exportInfo"]["status"], "draft");

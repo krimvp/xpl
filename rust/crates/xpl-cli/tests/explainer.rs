@@ -1,7 +1,5 @@
 //! Port of `packages/cli/test/explainer.test.ts`: `xpl new`, `apply`, `validate`, `resolve` and `status` on the
 //! TS fixture.
-//!
-//! `xpl index` and `xpl bundle` are not ported yet: they run in the TypeScript CLI.
 
 mod common;
 
@@ -9,7 +7,7 @@ use std::sync::LazyLock;
 
 use common::{
     build_index, clone_dir, edit_file, indexed_copy, invoke, is_match, make_temp_dir, patch_path,
-    read_file, read_json, write_file, xpl, xpl_json, xpl_ts, InvokeOptions,
+    read_file, read_json, write_file, xpl, xpl_json, InvokeOptions,
 };
 use serde_json::{json, Value};
 
@@ -431,8 +429,7 @@ fn are_reported_with_what_is_wrong_for_every_explainer_command() {
     write_file(&dir, ".explainer/list.explainer.json", "[1, 2]");
     for command in ["validate", "status", "resolve", "bundle"] {
         let junk = if command == "bundle" {
-            // `xpl bundle` is not ported yet
-            xpl_ts(&dir, &[command, "junk", "-o", "x.html"])
+            xpl(&dir, &[command, "junk", "-o", "x.html"])
         } else {
             xpl(&dir, &[command, "junk"])
         };

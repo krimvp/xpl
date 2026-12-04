@@ -1,6 +1,4 @@
 //! Port of `packages/cli/test/feedback.test.ts`.
-//!
-//! `xpl index` is not ported yet: [`build_index`] indexes with the TypeScript CLI.
 
 mod common;
 

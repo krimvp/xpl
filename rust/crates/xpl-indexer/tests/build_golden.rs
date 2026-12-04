@@ -275,7 +275,7 @@ fn every_fixture_has_a_golden() {
 /// Every corpus `regenerate.sh --build-corpus` wrote. They are large, so the test runs only when asked:
 /// `cargo test --release -p xpl-indexer --test build_golden -- --ignored`.
 #[test]
-#[ignore = "large: cargo test --release -p xpl-indexer --test build_golden -- --ignored"]
+#[ignore = "compares with the index TypeScript builds of large corpora (git-ignored, from regenerate.sh --build-corpus): cargo test --release -p xpl-indexer --test build_golden -- --ignored"]
 fn corpora_build_the_index_typescript_builds() {
     let dir = golden_dir().join("build-corpus");
     let mut names: Vec<String> = fs::read_dir(&dir)

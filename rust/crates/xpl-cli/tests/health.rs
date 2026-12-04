@@ -1,5 +1,4 @@
-//! Port of `packages/cli/test/health.test.ts`. The index is built by the TypeScript CLI until `xpl index`
-//! is ported ([`common::index_dir`]); `xpl health` runs in Rust.
+//! Port of `packages/cli/test/health.test.ts`.
 
 mod common;
 

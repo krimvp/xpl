@@ -2,13 +2,11 @@
 //! class or interface, from the index. The types it extends or implements (all the way up), the types that extend
 //! or implement it (two levels down), on one map of `extends` and `implements` arrows, each box with a summary to
 //! write, and a short tour.
-//!
-//! `index`, `new`, `apply` and `lint` are not ported yet: they run in the TypeScript CLI.
 
 mod common;
 mod draft_common;
 
-use common::{index_dir, make_temp_dir_named, write_file, xpl, xpl_json, xpl_ts};
+use common::{index_dir, make_temp_dir_named, write_file, xpl, xpl_json};
 use draft_common::*;
 use serde_json::{json, Value};
 
@@ -47,7 +45,7 @@ fn shapes() -> String {
 fn maps_what_a_type_extends_and_implements_and_what_extends_it_and_applies_as_it_is() {
     let dir = shapes();
     index_dir(&dir);
-    ts_ok(&dir, &["new", "shapes"]);
+    xpl_ok(&dir, &["new", "shapes"]);
     let out = out_file("xpl-class-out-");
     let r = xpl(
         &dir,
@@ -105,9 +103,9 @@ fn maps_what_a_type_extends_and_implements_and_what_extends_it_and_applies_as_it
     );
     assert!(r.out.contains("a tour of 5 steps"));
 
-    let applied = xpl_ts(&dir, &["apply", "shapes", &out]);
+    let applied = xpl(&dir, &["apply", "shapes", &out]);
     assert_eq!(applied.code, 0, "{}", applied.out);
-    let lint = xpl_ts_json(&dir, &["lint", "shapes"]);
+    let lint = xpl_json(&dir, &["lint", "shapes"]);
     let rules: Vec<&String> = lint.json["counts"]
         .as_object()
         .expect("counts")
@@ -193,7 +191,7 @@ fn on_go_says_embeds_for_an_embedded_type_and_leaves_test_types_off_the_map_with
 fn refuses_an_entry_that_is_not_a_class_or_an_interface() {
     let dir = shapes();
     index_dir(&dir);
-    ts_ok(&dir, &["new", "shapes"]);
+    xpl_ok(&dir, &["new", "shapes"]);
     let r = xpl(
         &dir,
         &["draft", "class", "shapes", "sym:src/base.ts#Base.area"],

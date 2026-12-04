@@ -1,7 +1,6 @@
 //! Port of `packages/cli/test/index-selection.test.ts`.
 //!
 //! Which index file a command reads, and what it says when that index does not match the working tree.
-//! The indexes are built by the TypeScript CLI until `xpl index` is ported (`common::build_index`).
 
 mod common;
 
@@ -10,7 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use common::{
     build_index, clone_dir, copy_fixture, edit_file, git, index_files, indexed_copy, invoke,
-    patch_path, read_file, read_json, strings, write_file, xpl, xpl_json, xpl_ts, InvokeOptions,
+    patch_path, read_file, read_json, strings, write_file, xpl, xpl_json, InvokeOptions,
 };
 use serde_json::{json, Value};
 
@@ -175,12 +174,11 @@ fn index_errors_missing_file_not_an_index() {
     assert!(broken.err.contains("is not valid JSON"));
 }
 
-// (port/clib) `validate` and `resolve` are ported; `new` and `apply` run in the TypeScript CLI until they are
 #[test]
 fn explainer_commands_use_the_explainers_own_index_resolve_moves_to_the_newest() {
     let dir = clone_dir(base());
-    assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
-    assert_eq!(xpl_ts(&dir, &["apply", "demo", &patch_path()]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&dir, &["apply", "demo", &patch_path()]).code, 0);
     let b = reindex_with(&dir, "state B");
 
     // validate / status / apply keep using the explainer's index (A), and say what to do about it
@@ -223,11 +221,10 @@ fn explainer_commands_use_the_explainers_own_index_resolve_moves_to_the_newest()
     assert_eq!(forced.json["index"], format!(".explainer/index-{b}.json"));
 }
 
-// (port/clib) `validate` is ported; `new` runs in the TypeScript CLI until it is
 #[test]
 fn falls_back_to_selection_when_the_explainers_index_file_is_gone() {
     let dir = clone_dir(base());
-    assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "demo"]).code, 0);
     let b = reindex_with(&dir, "state B");
     std::fs::remove_file(format!("{dir}/.explainer/index-{}.json", base_commit()))
         .expect("the file goes");

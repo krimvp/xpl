@@ -1,11 +1,9 @@
-//! Port of `packages/cli/test/single-guide-default.test.ts`. The first three tests run `bundle` and `draft`
-//! besides the commands ported so far, so each is ignored until those are ported.
-//! `xpl index` runs in the TypeScript CLI until it is ported.
+//! Port of `packages/cli/test/single-guide-default.test.ts`.
 
 mod common;
 
 use common::{
-    indexed_copy, invoke, make_temp_dir, write_file, xpl, xpl_ts, InvokeOptions, STUB_VIEWER_HTML,
+    indexed_copy, invoke, make_temp_dir, write_file, xpl, InvokeOptions, STUB_VIEWER_HTML,
 };
 use serde_json::Value;
 
@@ -23,10 +21,9 @@ const READS: [&[&str]; 8] = [
 // ─── commands with no explainer argument ────────────────────────────────────────────────────────
 
 #[test]
-#[ignore = "needs xpl bundle, draft"]
 fn uses_the_only_explainer_and_reports_which_one_was_selected() {
     let dir = indexed_copy("ts-jobrunner");
-    assert_eq!(xpl_ts(&dir, &["new", "demo"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "demo"]).code, 0);
     let viewer = write_file(&make_temp_dir(), "viewer.html", STUB_VIEWER_HTML);
     for argv in READS {
         let run = |args: &[&str]| {
@@ -51,11 +48,10 @@ fn uses_the_only_explainer_and_reports_which_one_was_selected() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle, draft"]
 fn lists_choices_when_several_explainers_exist() {
     let dir = indexed_copy("ts-jobrunner");
-    assert_eq!(xpl_ts(&dir, &["new", "alpha"]).code, 0);
-    assert_eq!(xpl_ts(&dir, &["new", "beta"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "alpha"]).code, 0);
+    assert_eq!(xpl(&dir, &["new", "beta"]).code, 0);
     for argv in READS {
         let result = xpl(&dir, argv);
         assert_eq!(result.code, 2, "{}", argv[0]);
@@ -65,7 +61,6 @@ fn lists_choices_when_several_explainers_exist() {
 }
 
 #[test]
-#[ignore = "needs xpl bundle, draft"]
 fn points_to_creation_when_there_is_no_explainer() {
     let dir = indexed_copy("ts-jobrunner");
     for argv in READS {

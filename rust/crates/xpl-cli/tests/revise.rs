@@ -1,7 +1,6 @@
 //! Port of `packages/cli/test/revise.test.ts`.
 //!
-//! `xpl index` and `xpl change` are not ported yet: they run in the TypeScript CLI. The three tests that make
-//! `fs.promises.rename` fail with a spy are ignored: Rust has no such spy.
+//! The three tests that make `fs.promises.rename` fail with a spy are ignored: Rust has no such spy.
 
 mod common;
 
@@ -11,8 +10,7 @@ use std::sync::LazyLock;
 
 use common::{
     apply_stdin, build_index, clone_dir, edit_file, git, indexed_copy, invoke, is_match,
-    make_temp_dir, read_json, repo_root, write_file, xpl, xpl_json, xpl_ts, InvokeOptions,
-    JsonInvocation,
+    make_temp_dir, read_json, repo_root, write_file, xpl, xpl_json, InvokeOptions, JsonInvocation,
 };
 use serde_json::{json, Value};
 use xpl_cli::requests::{append_request, import_requests, read_requests, Appended};
@@ -995,8 +993,7 @@ fn shows_the_original_base_source_for_a_renamed_file_in_a_change_revision_review
         xpl(&root, &["new", "historical", "--title", "Queue move"]).code,
         0
     );
-    // `xpl change` is not ported yet
-    let changed = xpl_ts(
+    let changed = xpl(
         &root,
         &["change", "historical", &format!("{}..HEAD", base.trim())],
     );
