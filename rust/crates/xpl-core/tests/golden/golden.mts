@@ -4265,6 +4265,8 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
 //                              change of the working tree, and what live.ts answers about each
 //   live.cases.json            the functions of live.ts that need no guide, and explainers with malformed
 //                              entries over the small world of live.test.ts
+//   jobs.cases.json            the revision packets `xpl revise --json` prints, and the ledger entry of a job
+//                              in each state
 
 const testHelpers = await import(join(repo, "packages/core/test/helpers.ts"));
 
@@ -5335,3 +5337,141 @@ function liveCases(): Record<string, unknown[]> {
 }
 
 write("live.cases.json", liveCases());
+
+// jobs.ts. `jobs.cases.json` holds the revision packets `xpl revise --json` prints for two requests of a
+// guide of ts-jobrunner (select, proposal, decisions), and the ledger entry of a job over that selection as
+// it goes through the states, set field by field as packages/cli/src/jobs.ts sets them. Run ids and times
+// are replaced by fixed ones, so the file is the same on every run.
+{
+  const { execFileSync } = await import("node:child_process");
+  const { cpSync, mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const requests = await import(join(repo, "packages/cli/src/requests.ts"));
+  const cli = join(repo, "packages/cli/dist/xpl.mjs");
+  const root = mkdtempSync(join(tmpdir(), "xpl-golden-jobs-"));
+  const at = "2000-01-01T00:00:00.000Z";
+  try {
+    cpSync(join(repo, "fixtures/ts-jobrunner"), root, {
+      recursive: true,
+      filter: (source) => !/[\\/](\.explainer|node_modules)([\\/]|$)/.test(source),
+    });
+    const xpl = (args: string[], input?: unknown): string =>
+      execFileSync(process.execPath, [cli, ...args], {
+        cwd: root,
+        encoding: "utf8",
+        input: input === undefined ? undefined : JSON.stringify(input),
+      });
+    const json = (args: string[]): any => {
+      const { warnings: _, ...printed } = JSON.parse(xpl([...args, "--json"]));
+      return printed;
+    };
+    const file = (name: string, value: unknown): string => {
+      const path = join(root, "..", `${root.split("/").pop()}-${name}`);
+      writeFileSync(path, JSON.stringify(value));
+      return path;
+    };
+    // the guide and the two requests of packages/cli/test/revise.test.ts
+    xpl(["index", "--precise", "off"]);
+    xpl(["new", "demo", "--title", "Dispatch guide"]);
+    xpl(["apply", "demo", "-"], {
+      nodes: [
+        {
+          id: "sym:src/runner.ts#Runner.dispatch",
+          summary: "Dispatch runs a queued job.",
+          anchors: [{ file: "src/runner.ts", symbol: "Runner.dispatch", role: "definition" }],
+        },
+        { id: "file:src/queue.ts", summary: "Queue holds pending jobs." },
+      ],
+      views: [
+        {
+          id: "view:dispatch",
+          type: "graph",
+          title: "Dispatch",
+          scope: { root: "repo", depth: 1 },
+          edgeKinds: [],
+          stubs: { mode: "none" },
+          include: ["sym:src/runner.ts#Runner.dispatch", "file:src/queue.ts"],
+        },
+      ],
+    });
+    xpl(["apply", "demo", "-", "--actor", "user"], { nodes: [{ id: "sym:src/runner.ts#Runner.dispatch", label: "My dispatch label" }] });
+    xpl(["ready", "demo"]);
+    const explainer = JSON.parse(readFileSync(join(root, ".explainer/demo.explainer.json"), "utf8"));
+    const indexName = readdirSync(join(root, ".explainer")).find((name) => /^index-.+\.json$/.test(name))!;
+    const context = core.artifactIdentity(explainer, JSON.parse(readFileSync(join(root, ".explainer", indexName), "utf8")));
+    for (const [id, elementId, kind] of [["correct-runner", "sym:src/runner.ts#Runner.dispatch", "correct"], ["expand-queue", "file:src/queue.ts", "expand"]])
+      await requests.appendRequest(root, {
+        id,
+        elementId,
+        kind,
+        explainer: "demo",
+        note: "Explain this code.",
+        context,
+        range: { file: "src/runner.ts", fromLine: 20, toLine: 25, side: "head" },
+        at,
+      });
+    const selected = json(["revise", "demo", "--select", "correct-runner,expand-queue"]);
+    const proposal = readFileSync(join(repo, "packages/cli/test/fixtures/revision-proposal.json"), "utf8");
+    const proposed = json(["revise", "demo", "--run", selected.runId, "--proposal", file("proposal.json", JSON.parse(proposal))]);
+    const decided = json([
+      "revise", "demo", "--run", selected.runId, "--decisions",
+      file("decisions.json", [
+        { id: "correct-runner", status: "addressed", reason: "Checked source." },
+        { id: "expand-queue", status: "unresolved", reason: "Needs the queue's owner." },
+      ]),
+    ]);
+    // a job over that selection, as `submit` makes it, then as the worker moves it on
+    const job: any = {
+      id: "00000000-0000-4000-8000-000000000001",
+      scope: { kind: "revision", guide: ".explainer/demo.explainer.json", include: [] },
+      selectedRequestIds: ["correct-runner", "expand-queue"],
+      input: {
+        revisionRunId: selected.runId,
+        expected: selected.expected,
+        index: selected.index,
+        requests: selected.requests.map(({ contextReason: _, ...request }: any) => core.parseFeedbackRequest(request)),
+      },
+      state: "queued",
+      createdAt: at,
+      updatedAt: at,
+      attempt: 0,
+      owner: null,
+      progress: [],
+      error: null,
+      result: null,
+    };
+    const jobs: unknown[] = [structuredClone(job)];
+    job.state = "running";
+    job.attempt++;
+    job.owner = { instanceId: "instance-1", attemptId: "00000000-0000-4000-8000-000000000002" };
+    job.progress.push({ at, message: "proposing" });
+    job.owner.process = { groupId: 4321, startTime: "00000000-0000-4000-8000-000000000003:17" };
+    jobs.push(structuredClone(job));
+    job.state = "completed";
+    job.result = { revisionRunId: job.input.revisionRunId };
+    job.result.accepted = true;
+    jobs.push(structuredClone(job));
+    job.cleanup = { groupId: 4321 };
+    job.state = "failed";
+    job.result = null;
+    job.error = "the job process did not stop";
+    jobs.push(structuredClone(job));
+    const fixed = (value: unknown) =>
+      JSON.parse(
+        JSON.stringify(value)
+          .replaceAll(selected.runId, "golden-run")
+          .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, at),
+      );
+    write("jobs.cases.json", {
+      reviews: [selected, proposed, decided].map(fixed),
+      jobs: jobs.map(fixed),
+      actions: [
+        { attemptId: "00000000-0000-4000-8000-000000000002" },
+        { attemptId: "00000000-0000-4000-8000-000000000002", decisions: decided.decisions, accept: false, reviewToken: "t" },
+      ],
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    for (const name of ["proposal.json", "decisions.json"]) rmSync(`${root}-${name}`, { force: true });
+  }
+}
