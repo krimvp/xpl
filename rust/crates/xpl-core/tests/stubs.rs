@@ -2,7 +2,7 @@
 //! compared with TypeScript on the graph views of the committed explainers.
 //!
 //! The other 34 tests of `stubs.test.ts` derive a graph (`deriveGraph`, `expandStub`, `drillIn`): they
-//! belong to the port of `graph.ts`.
+//! are in `stubs_derive.rs`.
 
 mod common;
 

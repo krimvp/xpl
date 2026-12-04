@@ -871,3 +871,243 @@ pub fn golden_sources() -> Vec<GoldenSource> {
     );
     found
 }
+
+// ─── Added with graph.rs, focus.rs, prune.rs, related_files.rs and source_files.rs ──────────────
+//
+// One block, so that it merges with what other porters add: values a golden file carries as a hash,
+// `tests/golden/graph.cases.json` and `<name>.graph.json`.
+
+/// The hash a golden file carries in place of a long value (`carry()` in golden.mts writes
+/// `{ "digest": [...sizes, hash] }`), or `None` for a value it carries whole.
+pub fn carried_digest(expected: &Value) -> Option<&str> {
+    match expected.as_object() {
+        Some(object) if object.len() == 1 => object.get("digest")?.as_array()?.last()?.as_str(),
+        _ => None,
+    }
+}
+
+impl Differences {
+    /// The same text as the value a golden file carries: whole, or as the hash of its JSON text.
+    ///
+    /// To read a value whose hash differs, set `XPL_GOLDEN_DUMP` to a directory: the Rust value is written
+    /// there, under the hash it has.
+    pub fn carried(&mut self, what: impl FnOnce() -> String, actual: &Value, expected: &Value) {
+        let Some(hash) = carried_digest(expected) else {
+            return self.same_text(what, actual, expected);
+        };
+        self.seen += 1;
+        let text = actual.to_string();
+        let own = hash_text(&text);
+        if own != hash {
+            if let Some(dir) = std::env::var_os("XPL_GOLDEN_DUMP") {
+                let name = own.replace(':', "-");
+                let _ = fs::write(PathBuf::from(dir).join(format!("{name}.json")), &text);
+            }
+            self.wrong.push(format!(
+                "{}\n   rust: {own} for {} bytes\n   ts:   {expected}",
+                what(),
+                text.len()
+            ));
+        }
+    }
+
+    /// How many answers were compared so far.
+    pub fn seen(&self) -> usize {
+        self.seen
+    }
+}
+
+/// A committed explainer over its golden index, with what graph.ts answers about it
+/// (`tests/golden/<name>.graph.json`) and the texts of the files that are still the ones the index saw.
+pub struct GoldenGraphs {
+    pub name: String,
+    pub explainer: xpl_core::Explainer,
+    pub index: IndexModel,
+    pub answers: Value,
+    pub texts: std::collections::HashMap<String, String>,
+}
+
+/// The explainers of the ts, py and go fixtures, and xpl's own when its index and `xpl.graph.json` were
+/// built on this machine (git ignores both) and the explainer is still the one they were written from.
+///
+/// The files are read from this checkout, or from the one `XPL_REPO` names.
+pub fn golden_graphs() -> Vec<GoldenGraphs> {
+    let dir = golden_dir();
+    let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
+    let mut found = Vec::new();
+    for (name, index_text) in golden_indexes() {
+        if !dir.join(format!("{name}.graph.json")).exists() {
+            continue;
+        }
+        let answers = golden_json(&format!("{name}.graph.json"));
+        let path = answers["explainer"][0].as_str().expect("a path");
+        let text =
+            fs::read_to_string(checkout.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        if Some(hash_text(&text).as_str()) != answers["explainer"][1].as_str() {
+            assert_eq!(
+                name, "xpl",
+                "{path} changed after {name}.graph.json was written: run tests/golden/regenerate.sh --cases"
+            );
+            eprintln!("xpl.graph.json is left out: {path} is not the file it was written from");
+            continue;
+        }
+        let index = read_index(&index_text);
+        let root = checkout.join(answers["root"][0].as_str().expect("a directory"));
+        let texts = index
+            .files
+            .iter()
+            .filter_map(|file| {
+                let text =
+                    String::from_utf8_lossy(&fs::read(root.join(&file.path)).ok()?).into_owned();
+                (hash_text(&text) == file.hash).then(|| (file.path.clone(), text))
+            })
+            .collect();
+        let value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
+        found.push(GoldenGraphs {
+            explainer: xpl_core::Explainer::from_value(value).expect("an explainer is an object"),
+            index: IndexModel::new(index),
+            answers,
+            texts,
+            name,
+        });
+    }
+    assert!(
+        found.len() >= 3,
+        "the graph answers of the fixtures are committed"
+    );
+    found
+}
+
+// Explainer parts as the JSON a file stores, for the tests that pass TypeScript's `over` argument with keys
+// the typed builders do not have, and `derive()`, the helper most tests of graph.ts start from.
+
+/// `{ ...base, ...over }`: the keys of `over` put over `base`. `Value::Null` in `over` removes the key
+/// (TypeScript's `key: undefined`).
+pub fn with_over(base: Value, over: Value) -> Value {
+    let mut out = match base {
+        Value::Object(map) => map,
+        other => panic!("{other} is no object"),
+    };
+    if let Value::Object(over) = over {
+        for (key, value) in over {
+            if value.is_null() {
+                xpl_core::util::delete_field(&mut out, &key);
+            } else {
+                xpl_core::util::set_field(&mut out, &key, value);
+            }
+        }
+    }
+    Value::Object(out)
+}
+
+/// TypeScript's `graphView(id, include, over)` as stored JSON.
+pub fn view_json(id: &str, include: &[&str], over: Value) -> Value {
+    with_over(stored(&graph_view(id, include)), over)
+}
+
+/// TypeScript's `group(id, members, over)` as stored JSON.
+pub fn group_json(id: &str, members: &[&str], over: Value) -> Value {
+    with_over(stored(&group(id, members)), over)
+}
+
+/// TypeScript's `edge(id, from, to, anchors, over)` as stored JSON.
+pub fn edge_json(id: &str, from: &str, to: &str, anchors: Vec<Anchor>, over: Value) -> Value {
+    with_over(stored(&edge(id, from, to, anchors)), over)
+}
+
+/// The `id` of every entry of a JSON list: TypeScript's `ids(xs)`.
+pub fn ids_of(list: &Value) -> Vec<&str> {
+    list.as_array()
+        .expect("a list")
+        .iter()
+        .map(|entry| entry["id"].as_str().expect("an id"))
+        .collect()
+}
+
+/// The entry of a JSON list with this id: `xs.find((x) => x.id === id)`.
+pub fn by_id<'v>(list: &'v Value, id: &str) -> Option<&'v Value> {
+    list.as_array()
+        .expect("a list")
+        .iter()
+        .find(|entry| entry["id"] == id)
+}
+
+/// `expect(actual).toMatchObject(expected)`: every key of `expected` is in `actual` with a matching value;
+/// lists match entry by entry.
+#[track_caller]
+pub fn assert_match(actual: &Value, expected: &Value) {
+    fn matches(actual: &Value, expected: &Value) -> bool {
+        match (actual, expected) {
+            (Value::Object(actual), Value::Object(expected)) => expected
+                .iter()
+                .all(|(key, value)| actual.get(key).is_some_and(|own| matches(own, value))),
+            (Value::Array(actual), Value::Array(expected)) => {
+                actual.len() == expected.len()
+                    && actual.iter().zip(expected).all(|(a, e)| matches(a, e))
+            }
+            _ => actual == expected,
+        }
+    }
+    assert!(
+        matches(actual, expected),
+        "{actual}\n   does not match\n{expected}"
+    );
+}
+
+/// What TypeScript's `derive(include, over, ex, world)` returns: the view, the explainer that holds it, and
+/// the graph `derive_graph` made of it, as JSON.
+pub struct Derived {
+    pub view: Value,
+    pub explainer: xpl_core::Explainer,
+    pub world: World,
+    pub graph: Value,
+}
+
+impl Derived {
+    pub fn model(&self) -> xpl_core::ExplainerModel<'_> {
+        xpl_core::ExplainerModel::new(&self.explainer, &self.world.model)
+    }
+
+    /// The node, edge, stub or ghost of the graph with this id.
+    #[track_caller]
+    pub fn get(&self, part: &str, id: &str) -> &Value {
+        by_id(&self.graph[part], id).unwrap_or_else(|| panic!("no {id} in {}", self.graph[part]))
+    }
+}
+
+/// A graph as JSON: what `JSON.stringify` makes of TypeScript's. Panics with what TypeScript throws.
+#[track_caller]
+pub fn graph_of(
+    view: &Value,
+    model: &xpl_core::ExplainerModel<'_>,
+    opts: &xpl_core::DeriveOptions<'_>,
+) -> Value {
+    match xpl_core::derive_graph(view, model, opts) {
+        Ok(graph) => serde_json::to_value(&graph).expect("a graph is JSON"),
+        Err(error) => panic!("deriveGraph: {error}"),
+    }
+}
+
+/// TypeScript's `derive(include, over, ex, world)`: the view `view:v` in an explainer with the parts `ex`.
+#[track_caller]
+pub fn derive_in(world: World, include: &[&str], over: Value, ex: Value) -> Derived {
+    let view = view_json("view:v", include, over);
+    let parts = with_over(serde_json::json!({ "views": [view.clone()] }), ex);
+    let explainer = explainer_with(parts);
+    let graph = {
+        let model = xpl_core::ExplainerModel::new(&explainer, &world.model);
+        graph_of(&view, &model, &Default::default())
+    };
+    Derived {
+        view,
+        explainer,
+        world,
+        graph,
+    }
+}
+
+/// [`derive_in`] the job runner.
+#[track_caller]
+pub fn derive(include: &[&str], over: Value, ex: Value) -> Derived {
+    derive_in(jobrunner(), include, over, ex)
+}

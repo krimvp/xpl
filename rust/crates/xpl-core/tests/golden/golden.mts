@@ -4251,3 +4251,831 @@ for (const [name, root, explainerPath] of SOURCE_ROOTS) {
   }
   write(`${name}.source.json`, realSource(name, root, explainerPath, JSON.parse(indexText)));
 }
+
+// ─── Added with graph.rs, focus.rs, prune.rs, related_files.rs and source_files.rs ──────────────
+//
+// graph.cases.json   deriveGraph, the view edits and the other exports of graph.ts on small worlds, with what a
+//                    file edited by hand can hold
+// <name>.graph.json  the same on the real indexes: every graph view of the committed explainer, and views made
+//                    here (levels, files, code, types, groups), each with the options the callers pass
+
+const ALL_KINDS: string[] = [...core.EDGE_KINDS];
+/** Longer JSON than this is carried as the hash of its text, so the committed files stay small. */
+const CARRY_WHOLE = 1200;
+const digest = (value: unknown): string => core.hashText(JSON.stringify(value));
+
+/**
+ * A value as a golden file carries it: whole when it is short, else `{ digest: [...sizes, hash] }` with the hash
+ * of its JSON text. The sizes are the length of a list, or the numbers of nodes, edges, stubs and ghosts of a graph.
+ */
+function carry(value: any, limit = CARRY_WHOLE): unknown {
+  if (value === undefined) return null;
+  if (value?.throws !== undefined || JSON.stringify(value).length <= limit) return value;
+  if (Array.isArray(value)) return { digest: [value.length, digest(value)] };
+  if (Array.isArray(value.nodes) && Array.isArray(value.ghosts))
+    return { digest: [value.nodes.length, value.edges.length, value.stubs.length, value.ghosts.length, digest(value)] };
+  return { digest: [1, digest(value)] };
+}
+
+type Reader = (file: string) => string | undefined;
+interface GraphSpec {
+  /** Keys put over the view: `{ ...view, ...over }`. */
+  over?: Record<string, unknown>;
+  /** A view edit applied after `over`: its name and its argument. */
+  edit?: [string, unknown];
+  edgeKinds?: string[];
+  text?: boolean;
+}
+
+/** One call of `deriveGraph`: what was passed, the files it read, and the graph. */
+function graphRun(base: any, m: any, getText: Reader | undefined, spec: GraphSpec): Record<string, unknown> {
+  let view = spec.over === undefined ? base : { ...base, ...spec.over };
+  let edited: unknown = null;
+  if (spec.edit) {
+    const before = view;
+    const [op, arg] = spec.edit;
+    view = safe(() =>
+      op === "expandInPlace"
+        ? core.expandInPlace(before, m, new Set(arg as string[]))
+        : op === "drillIn"
+          ? core.drillIn(before, arg, m)
+          : op === "collapse"
+            ? core.collapse(before, arg, m)
+            : core.expandStub(before, { ghost: arg }),
+    );
+    edited = view === before ? "same" : carry(view);
+  }
+  const read = new Set<string>();
+  const opts: Record<string, unknown> = {};
+  if (spec.edgeKinds) opts.edgeKinds = spec.edgeKinds;
+  if (spec.text && getText)
+    opts.text = (file: string) => {
+      const text = getText(file);
+      if (text !== undefined) read.add(file);
+      return text;
+    };
+  const graph = view?.throws !== undefined && spec.edit ? null : carry(safe(() => core.deriveGraph(view, m, opts)));
+  // only what was passed: most runs pass little
+  return {
+    ...(spec.over ? { over: spec.over } : {}),
+    ...(spec.edit ? { edit: spec.edit, edited } : {}),
+    ...(spec.edgeKinds ? { edgeKinds: spec.edgeKinds } : {}),
+    ...(opts.text ? { text: true, read: [...read].sort() } : {}),
+    graph,
+  };
+}
+
+const STUB_POLICIES = [
+  { mode: "all" },
+  { mode: "top" },
+  { mode: "top", max: 0 },
+  { mode: "top", max: 1 },
+  { mode: "top", max: 3 },
+  { mode: "all", max: 2 },
+  { mode: "none" },
+];
+const KIND_SETS = [["calls"], ["imports", "references"], ["references", "reads", "writes", "extends"], []];
+const EXCLUDES = [
+  ["**/*_test.go", "**/test/**", "**/tests/**", "**/*.test.*", "**/test_*.py", "test/**", "tests/**"],
+  ["**"],
+  ["src/**"],
+  [],
+];
+
+/**
+ * The calls of `deriveGraph` for one view. The first six are the shapes its callers use: lint, readiness and
+ * the CLI pass the view; the viewer adds the text; `xpl status` and the user edits show what is hidden; a
+ * snapshot has no stubs. `full` adds every stub policy, edge kinds, excluded files, box texts, hidden ids,
+ * boxes opened in place, and the view edits.
+ */
+function graphRuns(base: any, m: any, getText: Reader | undefined, index: any, full: boolean): unknown[] {
+  const runs: unknown[] = [];
+  const run = (spec: GraphSpec = {}) => runs.push(graphRun(base, m, getText, spec));
+  const everything = { edgeKinds: ALL_KINDS, stubs: { mode: "all" }, hidden: [] };
+  run();
+  run({ text: true });
+  run({ over: { hidden: [] } });
+  run({ over: { stubs: { mode: "none" } }, text: true });
+  run({ edgeKinds: ALL_KINDS });
+  run({ over: everything, text: true });
+  const all = safe(() => core.deriveGraph({ ...base, ...everything }, m));
+  if (!full || all.throws !== undefined) return runs;
+
+  for (const stubs of STUB_POLICIES) {
+    run({ over: { stubs, hidden: [] } });
+    run({ over: { stubs, hidden: [], edgeKinds: ALL_KINDS } });
+  }
+  for (const edgeKinds of KIND_SETS) {
+    run({ edgeKinds });
+    run({ over: { edgeKinds, stubs: { mode: "all" } } });
+  }
+  const firstFile: string | undefined = index.files[0]?.path;
+  const excludes = [...EXCLUDES, ...(firstFile === undefined ? [] : [[firstFile], [`${firstFile.split("/")[0]}/**`]])];
+  for (const excludeFiles of excludes) {
+    run({ over: { excludeFiles } });
+    run({ over: { ...everything, excludeFiles } });
+  }
+  run({ over: { boxText: "members" } });
+  run({ over: { boxText: "members" }, text: true });
+  run({ over: { ...everything, boxText: "members" }, text: true });
+  run({ over: { boxText: "members", edgeKinds: ["references", "calls"], stubs: { mode: "top", max: 2 } }, text: true });
+  run({ over: { boxText: "summary" } });
+
+  const nodeIds: string[] = all.nodes.map((n: any) => n.id);
+  const hiddenSets: string[][] = [
+    nodeIds.slice(0, 1),
+    nodeIds.filter((_, i) => i % 2 === 1),
+    all.nodes.filter((n: any) => n.container).map((n: any) => n.id),
+    [all.edges[0]?.id, all.stubs[0]?.id, all.ghosts[0]?.id, "ghost:more:out", "nope"].filter((id) => id !== undefined),
+    [all.edges.at(-1)?.id, all.stubs.at(-1)?.ghost, nodeIds.at(-1)].filter((id) => id !== undefined),
+  ];
+  for (const hidden of hiddenSets) {
+    run({ over: { hidden } });
+    run({ over: { edgeKinds: ALL_KINDS, stubs: { mode: "top", max: 2 }, hidden, boxText: "members" }, text: true });
+  }
+
+  const expandable: string[] = all.nodes.filter((n: any) => n.expandable).map((n: any) => n.id);
+  for (const ids of [...sample(expandable, 4).map((id) => [id]), expandable, ["nope"], []]) {
+    run({ edit: ["expandInPlace", ids], text: true });
+    run({ over: everything, edit: ["expandInPlace", ids] });
+  }
+  const top = core.deriveGraph({ ...base, edgeKinds: ALL_KINDS, stubs: { mode: "top", max: 2 }, hidden: [] }, m);
+  const ghosts: string[] = [...new Set<string>([...all.stubs, ...top.stubs].map((s: any) => s.ghost))];
+  for (const id of [...sample(nodeIds, 5), ...sample(ghosts, 4), "repo", "nope"]) {
+    run({ edit: ["drillIn", id] });
+    run({ over: everything, edit: ["drillIn", id], text: true });
+  }
+  const containers: string[] = all.nodes.filter((n: any) => n.container).map((n: any) => n.id);
+  for (const id of [...sample(containers, 4), ...nodeIds.slice(0, 1), "repo", "nope"]) {
+    run({ edit: ["collapse", id] });
+    run({ over: everything, edit: ["collapse", id] });
+  }
+  const folded = top.stubs.map((s: any) => s.ghost).filter((ghost: string) => core.isFoldedGhostKey(ghost));
+  for (const ghost of [...sample(ghosts, 4), ...sample(folded, 2), ...nodeIds.slice(0, 1), "more:in"]) {
+    run({ edit: ["expandStub", ghost] });
+    run({ over: everything, edit: ["expandStub", ghost] });
+  }
+  return runs;
+}
+
+const UNKNOWN_ELEMENTS = ["nope", "", "file:nope.ts", "sym:nope.ts#x", "dir:nope", "grp:nope", "ghost:x", "edge:x"];
+
+/** The other exports of graph.ts, asked about a sample of the elements of a model. */
+function graphAnswers(explainer: any, index: any, m: any, views: any[], max: number): Record<string, unknown> {
+  const dirs = new Set<string>();
+  for (const file of index.files) {
+    const parts = file.path.split("/");
+    for (let i = 1; i < parts.length; i++) dirs.add(`dir:${parts.slice(0, i).join("/")}`);
+  }
+  const groups: string[] = (Array.isArray(explainer.nodes) ? explainer.nodes : [])
+    .map((n: any) => n?.id)
+    .filter((id: unknown) => typeof id === "string");
+  const elements: string[] = [
+    "repo",
+    ...sample([...dirs].sort(), max),
+    ...sample(index.files.map((f: any) => `file:${f.path}`), max),
+    ...sample(index.symbols.map((s: any) => `sym:${s.id}`), max),
+    ...groups,
+    ...UNKNOWN_ELEMENTS,
+  ];
+  const refAt = new Map<unknown, number>(index.refs.map((ref: unknown, i: number) => [ref, i]));
+  const ends = [
+    ...sample(elements.filter((id) => id.startsWith("file:")), 5),
+    ...sample(elements.filter((id) => id.startsWith("sym:")), 5),
+    ...sample(elements.filter((id) => id.startsWith("dir:")), 2),
+    ...sample(groups, 3),
+    "repo",
+    "nope",
+  ];
+  const stored: any[] = (Array.isArray(explainer.edges) ? explainer.edges : []).filter(
+    (e: any) => typeof e?.from === "string" && typeof e?.to === "string",
+  );
+  const vias: [string, string, string[]][] = [
+    ...stored.map((e): [string, string, string[]] => [
+      e.from,
+      e.to,
+      (Array.isArray(e.via) ? e.via : []).filter((id: unknown) => typeof id === "string"),
+    ]),
+    ...(ends.length >= 3 ? ([[ends[0]!, ends[1]!, [ends[2]!]], [ends[0]!, ends[0]!, []], [ends[1]!, ends[2]!, ["nope", ends[0]!]]] as [string, string, string[]][]) : []),
+  ];
+  const refSets: number[][] = [
+    [],
+    index.refs.map((_: unknown, i: number) => i),
+    sample(index.refs.map((_: unknown, i: number) => i), 7),
+    index.refs.map((_: unknown, i: number) => i).reverse().slice(0, 120),
+    ...["call", "import", "type-ref", "read", "write", "extends", "implements"].map((kind) =>
+      index.refs.flatMap((ref: any, i: number) => (ref.kind === kind ? [i] : [])).slice(0, 300),
+    ),
+  ];
+  const scopes: Record<string, unknown>[] = [];
+  for (const root of [undefined, "repo", ...sample([...dirs].sort(), 4), ...ends.slice(0, 3), ...sample(groups, 2), "nope"])
+    for (const depth of [undefined, 0, 1, 2, 3, 2.7, -1, 40]) scopes.push({ ...(root === undefined ? {} : { root }), ...(depth === undefined ? {} : { depth }) });
+  return {
+    repr: views.flatMap((view, n) =>
+      Array.isArray(view?.include)
+        ? [[n, sample(elements, max * 2).map((id) => [id, safe(() => orNull(core.repr(id, view.include.filter((x: unknown) => typeof x === "string"), m)))])]]
+        : [],
+    ),
+    hopRefs: ends.flatMap((a) =>
+      ends.map((b) => [a, b, safe(() => carry(core.hopRefs(m, a, b).map((ref: unknown) => refAt.get(ref))))]),
+    ),
+    via: vias.map(([from, to, via]) => [
+      from,
+      to,
+      via,
+      core.viaHops({ from, to, via }),
+      safe(() => carry(core.viaAnchors({ from, to, via }, m))),
+    ]),
+    anchors: refSets.map((set) => [
+      set.length > 400 ? "all" : set,
+      carry(core.derivedEdgeAnchors(set.map((i) => index.refs[i]), m.index)),
+    ]),
+    drillChildren: elements.map((id) => [id, safe(() => carry(core.drillChildren(m, id)))]),
+    singleChildChain: elements.map((id) => [id, safe(() => core.singleChildChain(m, id))]),
+    defaultInclude: scopes.map((scope) => [scope, safe(() => carry(core.defaultInclude(scope, m)))]),
+  };
+}
+
+const madeView = (name: string, include: string[], over: Record<string, unknown> = {}) => ({
+  id: `view:made-${name}`,
+  type: "graph",
+  title: name,
+  scope: { root: "repo", depth: 1 },
+  include,
+  provenance: { origin: "llm" },
+  ...over,
+});
+
+/** Views over a real index that show more than the committed ones: each level, files, code, types, groups. */
+function madeViews(explainer: any, index: any, m: any): any[] {
+  const files: string[] = index.files.map((f: any) => `file:${f.path}`);
+  const dirs = new Set<string>();
+  for (const file of index.files) {
+    const parts = file.path.split("/");
+    for (let i = 1; i < parts.length; i++) dirs.add(`dir:${parts.slice(0, i).join("/")}`);
+  }
+  const symbolsIn = new Map<string, string[]>();
+  const childrenOf = new Map<string, string[]>();
+  for (const s of index.symbols) {
+    symbolsIn.set(s.file, [...(symbolsIn.get(s.file) ?? []), `sym:${s.id}`]);
+    if (s.parent) childrenOf.set(s.parent, [...(childrenOf.get(s.parent) ?? []), `sym:${s.id}`]);
+  }
+  const busiest = [...symbolsIn].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)).slice(0, 4);
+  const types = index.symbols.filter((s: any) => ["class", "interface", "type", "enum"].includes(s.kind));
+  const groups: string[] = (Array.isArray(explainer.nodes) ? explainer.nodes : [])
+    .filter((n: any) => n?.kind === "group" && typeof n.id === "string")
+    .map((n: any) => n.id);
+  return [
+    ...[0, 1, 2, 3].map((depth) => madeView(`depth-${depth}`, core.defaultInclude({ root: "repo", depth }, m))),
+    madeView("files", files),
+    madeView("dirs-and-files", [...sample([...dirs].sort(), 30), ...sample(files, 40)]),
+    madeView("code", busiest.flatMap(([file, symbols]) => [`file:${file}`, ...symbols])),
+    madeView(
+      "types",
+      sample(types, 40).flatMap((t: any) => [`sym:${t.id}`, ...(childrenOf.get(t.id) ?? [])]),
+      { boxText: "members", edgeKinds: ["references", "extends", "implements"] },
+    ),
+    madeView("groups", [...groups, ...sample(files, 12)]),
+    madeView("groups-open", [...groups, ...groups.flatMap((g) => m.members(g)), ...sample(files, 6)]),
+  ];
+}
+
+/**
+ * Puts the keys of every reference site in the order the indexer writes them. The test helpers write
+ * `startLine, endLine, startCol, endCol`, and TypeScript hands the site on as the range of a derived anchor,
+ * so the order would show in the text of a graph.
+ */
+function indexerSites(index: any): void {
+  for (const ref of index.refs) {
+    const { startLine, startCol, endLine, endCol, ...rest } = ref.site;
+    for (const key of Object.keys(ref.site)) delete ref.site[key];
+    Object.assign(ref.site, { startLine }, startCol === undefined ? {} : { startCol }, { endLine }, endCol === undefined ? {} : { endCol }, rest);
+  }
+}
+
+/** A world of the test helpers with an explainer over it, as a golden file carries it. */
+function graphWorld(name: string, world: any, explainer: any, views: any[], full = true): Record<string, unknown> {
+  indexerSites(world.index);
+  const m = new core.ExplainerModel(explainer, world.model);
+  const getText: Reader = (file) => world.texts[file];
+  return {
+    name,
+    index: world.index,
+    explainer,
+    texts: world.texts,
+    views,
+    runs: views.map((view) => graphRuns(view, m, getText, world.index, full)),
+    ...graphAnswers(explainer, world.index, m, views, 30),
+  };
+}
+
+/** The job runner of the test helpers with groups in groups, boxes that open views and every kind of stored edge. */
+function richWorld(): Record<string, unknown> {
+  const { jobrunner, JOBRUNNER, emptyExplainer, graphView, group, edge } = helpers;
+  const world = jobrunner({
+    refs: [
+      ...JOBRUNNER.refs,
+      { from: "src/runner.ts#Runner.dispatch", to: "src/runner.ts#Runner.dispatch", line: 50 },
+      { from: "src/queue.ts#Queue.requeue", to: "src/queue.ts#Queue.pop", line: 20 },
+      { from: "src/runner.ts#Runner.dispatch", to: "config/default.yaml#retry.maxRetries", line: 74, kind: "read" },
+      { from: "src/runner.ts#Runner.log", to: "src/metrics.ts#onJobCompleted", line: 91, resolution: "heuristic" },
+      { from: "src/runner.ts#Runner.log", to: "src/metrics.ts#onJobCompleted", line: 92 },
+      { from: "test/retry.test.ts#", to: "src/runner.ts#backoffDelay", line: 4 },
+      { from: "test/retry.test.ts#", to: "src/runner.ts#Runner", line: 2, kind: "import" },
+      { from: "src/worker.ts#Worker", to: "src/runner.ts#Runner", line: 1, kind: "extends" },
+      { from: "src/queue.ts#Queue", to: "src/worker.ts#Worker", line: 1, kind: "implements" },
+      { from: "src/metrics.ts#onJobCompleted", to: "src/nowhere.ts#gone", line: 6 },
+    ],
+  });
+  const DISPATCH = "sym:src/runner.ts#Runner.dispatch";
+  const F = (name: string) => `file:src/${name}.ts`;
+  const a = (file: string, line: number) => helpers.anchor(world, { file, span: { from: line - 1, to: line - 1 }, role: "usage" });
+  const nodes = [
+    group("grp:core", [F("runner"), F("queue")], { role: "service", tech: "TypeScript", opens: "view:inside-core", summary: "Runs the jobs." }),
+    group("grp:infra", [F("metrics"), "dir:src/util"], { role: "database", opens: "view:nope" }),
+    group("grp:outer", ["grp:core", F("worker")], { opens: "view:system", summary: "" }),
+    group("grp:m1", ["grp:m2", "file:config/default.yaml"]),
+    group("grp:m2", ["grp:m1", "file:test/retry.test.ts"]),
+    group("grp:empty", []),
+    group("grp:idea", [], { sketch: true, summary: "Not built yet." }),
+    group("grp:methods", [DISPATCH, "sym:src/queue.ts#Queue.pop"], { opens: "view:flow" }),
+  ];
+  const edges = [
+    edge("edge:calls:file:src/runner.ts->file:src/queue.ts", F("runner"), F("queue"), [a("src/runner.ts", 46)], {
+      kind: "calls",
+      label: "takes jobs from",
+      summary: "The runner pops, requeues and acks.",
+    }),
+    edge("edge:calls:grp:core->file:src/worker.ts", "grp:core", F("worker"), [], { kind: "calls", label: "", summary: "" }),
+    edge("edge:a", DISPATCH, "sym:src/queue.ts#Queue.pop", [a("src/runner.ts", 46)], { kind: "calls", label: "pops" }),
+    edge("edge:b", "sym:src/runner.ts#Runner.start", "sym:src/queue.ts#Queue.requeue", [a("src/runner.ts", 22)], { kind: "calls", label: "pops" }),
+    edge("edge:c", "sym:src/runner.ts#Runner.stop", "sym:src/queue.ts#Queue.ack", [], { kind: "calls", label: "other", summary: "Stops." }),
+    edge("edge:d", F("runner"), F("metrics"), [], { kind: "emits", via: [F("worker"), "grp:nope", "sym:src/util/sleep.ts#sleep"] }),
+    edge("edge:e", DISPATCH, DISPATCH, [], { kind: "calls", label: "retries" }),
+    edge("edge:f", "grp:core", "file:test/retry.test.ts", [], { kind: "reads", provenance: { origin: "user" } }),
+    edge("edge:g", F("worker"), F("runner"), [], { kind: "reads", summary: "Only a summary.", provenance: undefined }),
+    edge("edge:h", F("metrics"), F("metrics"), [], { kind: "writes" }),
+    edge("edge:i", "sym:src/metrics.ts#onJobCompleted", "file:config/default.yaml", [], { kind: "reads", via: ["grp:m1"] }),
+    edge("edge:j", "grp:m1", "grp:core", [a("src/queue.ts", 3)], { kind: "configures" }),
+    edge("edge:k", "sym:src/worker.ts#Worker.run", "sym:src/metrics.ts#onJobCompleted", [], { kind: "emits", via: [] }),
+    edge("edge:a", F("runner"), F("worker"), [], { label: "a second edge:a" }),
+    edge("edge:lost", "file:nope.ts", F("worker")),
+  ];
+  const view = (id: string, include: string[], over: Record<string, unknown> = {}) => graphView(`view:${id}`, include, over);
+  const views = [
+    view("system", ["grp:core", "grp:infra", F("worker"), "grp:idea", "grp:empty"]),
+    view("inside-core", [F("runner"), F("queue"), "sym:src/runner.ts#Runner", DISPATCH], { boxText: "summary" }),
+    view("outer", ["grp:outer", "grp:core", F("runner"), "grp:m1", "grp:m2", "grp:methods"], { hidden: ["grp:core"] }),
+    view("code", [DISPATCH, "sym:src/runner.ts#Runner.start", "sym:src/queue.ts#Queue", "sym:src/queue.ts#Queue.pop", "sym:src/worker.ts#Worker.run", F("metrics")], {
+      edgeKinds: ["calls", "imports", "references"],
+      excludeFiles: ["src/util/**", "src/metrics.ts"],
+      stubs: { mode: "top", max: 3 },
+    }),
+    view("levels", ["repo", "dir:src", F("runner"), "sym:src/runner.ts#Runner", DISPATCH, "dir:config", "file:config/default.yaml", "sym:config/default.yaml#retry"], {
+      boxText: "members",
+      hidden: ["dir:src", "ghost:file:src/queue.ts"],
+    }),
+    view("methods", ["grp:methods", "sym:src/queue.ts#Queue.requeue", "file:test/retry.test.ts"], { stubs: { mode: "all" } }),
+    view("everything", [
+      "repo",
+      ...[...new Set(world.index.files.flatMap((f: any) => f.path.split("/").slice(0, -1).map((_: string, i: number, parts: string[]) => `dir:${parts.slice(0, i + 1).join("/")}`)))],
+      ...world.index.files.map((f: any) => `file:${f.path}`),
+      ...world.index.symbols.map((s: any) => `sym:${s.id}`),
+      ...nodes.map((n: any) => n.id),
+    ]),
+    { id: "view:flow", type: "sequence", title: "flow", scope: { root: "repo", depth: 1 }, participants: [], steps: [], provenance: { origin: "llm" } },
+  ];
+  return graphWorld("rich", world, emptyExplainer({ nodes, edges, views }), views.slice(0, -1));
+}
+
+/** Declaration lines of every shape, each the line of one field of a type: what a row of a data model shows. */
+const MEMBER_LINES = [
+  "  NAME: number;",
+  "  NAME?: string",
+  "  NAME!: Worker;",
+  "  readonly NAME: Worker[] = [];",
+  "  private NAME: Map<string, Worker> = new Map();",
+  "  NAME: (w: Worker) => void;",
+  "  NAME: Array<(worker: Worker) => void>;",
+  "  NAME: Options['baseUrl'];",
+  "  NAME: Options[\"retry\"] | Worker;",
+  "  NAME: Worker | undefined; // the worker",
+  "  NAME = 0;",
+  "  NAME = new Worker();",
+  "  NAME: int = 0",
+  "  NAME: Optional[Worker] = None  # a comment",
+  "  NAME: Callable[[Worker], None]",
+  "  NAME: Callable[[Worker, Callable[[int], Worker]], Worker]",
+  "  NAME: dict[str, Worker]",
+  "\tNAME int // note",
+  "\tNAME *Worker `json:\"worker\"`",
+  "\tNAME []Worker",
+  "\tNAME map[string]*Worker",
+  "\tNAME func(w *Worker) error",
+  "\tNAME func(w *Worker) (int, error)",
+  "\tNAME chan<- Worker",
+  "  NAME",
+  "  NAME;",
+  "  NAME,",
+  "  NAME: { a: Worker };",
+  "  NAME: =>;",
+  "  NAME: Worker = makeWorker(() => 1);",
+  "  NAME: (a: number) => Worker;",
+  "  NAME: () => (w: Worker) => Options;",
+  "  static NAME: typeof Worker;",
+  "  xNAME: number; NAME_2: string; NAME: Worker;",
+  "  $NAME: number; NAME : Worker ;",
+  "  NAME: Worker ;",
+  "  NAME﻿: Worker;",
+  "  NAME: Worker;\r",
+  "  NAME: Record<string, Options['hooks'][number]>;",
+  "  NAME: Worker[0];",
+  "  NAME: Worker[];",
+  "  NAME: Worker [ 'x' ];",
+  "  NAME: Promise<Worker>, other",
+  "  NAME: Worker =>x",
+  "  NAME:Worker=1",
+  "  NAME: string // é😀 Worker",
+  "",
+  "  other: number;",
+  "  NAME: a.b.Worker<T>[] => c",
+  "  NAME: func (a) (b)",
+  "export const NAME = { run() {} };",
+  "  const NAME = 1;",
+  "declare const NAME: Worker;",
+  "export declare const NAME: Worker;",
+  "export  const\tNAME = 1;",
+  "constNAME = 1; const",
+  "let NAME = 1; // const NAME",
+  "export default const NAME",
+];
+
+/** One type whose fields are declared by `MEMBER_LINES`, each with a reference to two other types. */
+function memberWorld(): Record<string, unknown> {
+  const names = MEMBER_LINES.map((_, i) => `f${i}`);
+  const lines = ["class Model {", ...MEMBER_LINES.map((line, i) => line.replaceAll("NAME", names[i]!)), "}", "class Worker {}", "interface Options {}", "const top = 1;", "let low = 2;"];
+  const end = MEMBER_LINES.length + 2;
+  const world = helpers.makeWorld({
+    files: [{ path: "m.ts", text: lines.join("\n") }, { path: "none.ts", lines: 4 }],
+    symbols: [
+      { id: "m.ts#Model", kind: "class", start: 1, end },
+      ...names.map((name, i) => ({ id: `m.ts#Model.${name}`, kind: "variable", start: i + 2, end: i + 2 })),
+      { id: "m.ts#Worker", kind: "class", start: end + 1, end: end + 1 },
+      { id: "m.ts#Options", kind: "interface", start: end + 2, end: end + 2 },
+      { id: "m.ts#top", kind: "variable", start: end + 3, end: end + 3 },
+      { id: "m.ts#low", kind: "variable", start: end + 4, end: end + 4 },
+      { id: "m.ts#far", kind: "variable", start: 900, end: 900 },
+      { id: "none.ts#Bare", kind: "type", start: 1, end: 3 },
+      { id: "none.ts#Bare.x", kind: "variable", start: 2, end: 2 },
+    ],
+    refs: names.flatMap((name, i) => [
+      { from: `m.ts#Model.${name}`, to: "m.ts#Worker", line: i + 2, kind: "type-ref" },
+      { from: `m.ts#Model.${name}`, to: "m.ts#Options", line: i + 2, kind: "type-ref" },
+    ]),
+  });
+  // the text of none.ts is not there: its rows show no type
+  delete world.texts["none.ts"];
+  const view = (id: string, include: string[], over: Record<string, unknown> = {}) =>
+    helpers.graphView(`view:${id}`, include, { boxText: "members", edgeKinds: ["references"], ...over });
+  const fields = names.map((name) => `sym:m.ts#Model.${name}`);
+  const others = ["sym:m.ts#Worker", "sym:m.ts#Options", "sym:m.ts#top", "sym:m.ts#low", "sym:m.ts#far", "sym:none.ts#Bare", "sym:none.ts#Bare.x"];
+  const views = [
+    view("table", ["sym:m.ts#Model", ...fields, ...others]),
+    view("folded", ["sym:m.ts#Model", ...others]),
+    view("in-file", ["file:m.ts", "sym:m.ts#Model", ...fields.slice(0, 9), ...others]),
+    view("plain", ["sym:m.ts#Model", ...fields, ...others], { boxText: undefined }),
+    view("some-hidden", ["sym:m.ts#Model", ...fields, ...others], { hidden: fields.slice(0, 20) }),
+  ];
+  return graphWorld("members", world, helpers.emptyExplainer({ views }), views, false);
+}
+
+/** Calls through an interface: one implementation, two, one of them in a test file, a heuristic one. */
+function dispatchWorld(): Record<string, unknown> {
+  const world = helpers.makeWorld({
+    files: [
+      { path: "app/run.go", lines: 40, language: "go" },
+      { path: "queue/queue.go", lines: 40, language: "go" },
+      { path: "queue/memory.go", lines: 40, language: "go" },
+      { path: "queue/memory_test.go", lines: 40, language: "go" },
+      { path: "store/store.go", lines: 40, language: "go" },
+      { path: "store/disk.go", lines: 40, language: "go" },
+      { path: "store/cloud.go", lines: 40, language: "go" },
+    ],
+    symbols: [
+      { id: "app/run.go#Run", kind: "function", start: 1, end: 30 },
+      { id: "app/run.go#Queue", kind: "interface", start: 31, end: 36 },
+      { id: "app/run.go#Queue.Pop", kind: "method", start: 32, end: 32 },
+      { id: "app/run.go#Queue.Push", kind: "method", start: 33, end: 33 },
+      { id: "queue/queue.go#Store", kind: "interface", start: 1, end: 9 },
+      { id: "queue/queue.go#Store.Save", kind: "method", start: 2, end: 2 },
+      { id: "queue/memory.go#Memory", kind: "class", start: 1, end: 30 },
+      { id: "queue/memory.go#Memory.Pop", kind: "method", start: 5, end: 9 },
+      { id: "queue/memory.go#Memory.Push", kind: "method", start: 10, end: 14 },
+      { id: "queue/memory_test.go#Fake", kind: "class", start: 1, end: 30 },
+      { id: "queue/memory_test.go#Fake.Pop", kind: "method", start: 5, end: 9 },
+      { id: "queue/memory_test.go#Fake.Push", kind: "method", start: 10, end: 14 },
+      { id: "store/disk.go#Disk", kind: "class", start: 1, end: 30 },
+      { id: "store/disk.go#Disk.Save", kind: "method", start: 5, end: 9 },
+      { id: "store/cloud.go#Cloud", kind: "class", start: 1, end: 30 },
+      { id: "store/cloud.go#Cloud.Save", kind: "method", start: 5, end: 9 },
+      { id: "store/store.go#Base", kind: "class", start: 1, end: 9 },
+    ],
+    refs: [
+      { from: "app/run.go#Run", to: "app/run.go#Queue.Pop", line: 4 },
+      { from: "app/run.go#Run", to: "app/run.go#Queue.Pop", line: 5, resolution: "heuristic" },
+      { from: "app/run.go#Run", to: "app/run.go#Queue.Push", line: 6 },
+      { from: "app/run.go#Run", to: "queue/queue.go#Store.Save", line: 7 },
+      { from: "queue/memory.go#Memory.Push", to: "queue/queue.go#Store.Save", line: 11 },
+      { from: "queue/memory.go#Memory", to: "app/run.go#Queue", line: 1, kind: "implements" },
+      { from: "queue/memory_test.go#Fake", to: "app/run.go#Queue", line: 1, kind: "implements", resolution: "heuristic" },
+      { from: "store/disk.go#Disk", to: "queue/queue.go#Store", line: 1, kind: "implements" },
+      { from: "store/cloud.go#Cloud", to: "queue/queue.go#Store", line: 1, kind: "implements" },
+      { from: "store/disk.go#Disk", to: "store/store.go#Base", line: 2, kind: "extends" },
+      { from: "queue/queue.go#Store", to: "app/run.go#Queue", line: 3, kind: "extends" },
+    ],
+  });
+  const view = (id: string, include: string[], over: Record<string, unknown> = {}) => helpers.graphView(`view:${id}`, include, over);
+  const files = world.index.files.map((f: any) => `file:${f.path}`);
+  const views = [
+    view("files", files),
+    view("dirs", ["dir:app", "dir:queue", "dir:store"]),
+    view("no-tests", files, { excludeFiles: ["**/*_test.go"] }),
+    view("no-memory", files, { excludeFiles: ["queue/memory.go"] }),
+    view("symbols", world.index.symbols.map((s: any) => `sym:${s.id}`)),
+    view("caller-only", ["sym:app/run.go#Run", "file:queue/memory.go", "sym:queue/memory.go#Memory.Pop"]),
+    view("types", ["sym:app/run.go#Queue", "sym:queue/queue.go#Store", "sym:store/disk.go#Disk", "file:store/store.go", "file:queue/memory.go"], { edgeKinds: ALL_KINDS }),
+  ];
+  return graphWorld("dispatch", world, helpers.emptyExplainer({ views }), views);
+}
+
+const LOOSE_REFS = [
+  ["src/a.ts#A.run", "src/a.ts#helper", "call", 4],
+  ["src/a.ts#A.run", "src/lib/b.go#B.Do", "call", 5],
+  ["src/a.ts#helper", "src/a.ts#A.count", "read", 33],
+  ["top.rb#Top.self.run", "src/a.ts#A", "type-ref", 3],
+  ["src/lib/b.go#", "src/a.ts#A", "import", 1],
+  ["top.rb#Far", "top.rb#Lost", "call", 5],
+  ["src/a.ts#A.run", "src/a.ts#A.run", "call", 6],
+  ["src/lib/b.go#B", "src/a.ts#A", "extends", 2],
+].map(([from, to, kind, line]) => ({ from, to, kind, site: { startLine: line, endLine: line }, resolution: "heuristic" }));
+const LOOSE_INDEX = { ...SMALL_INDEX, refs: LOOSE_REFS };
+const A_TS = "file:src/a.ts";
+const looseView = (over: Record<string, unknown> = {}) => ({
+  id: "view:v",
+  type: "graph",
+  title: "v",
+  scope: { root: "repo", depth: 1 },
+  include: [A_TS, "sym:src/lib/b.go#B", "grp:g"],
+  provenance: { origin: "llm" },
+  ...over,
+});
+const looseEdge = (id: unknown, over: Record<string, unknown> = {}) => ({
+  id,
+  from: A_TS,
+  to: "sym:src/lib/b.go#B",
+  kind: "emits",
+  label: "e",
+  anchors: [],
+  provenance: { origin: "llm" },
+  ...over,
+});
+
+/** Views and explainers that validation rejects: `xpl lint` derives them all the same. Each is `[what, view, parts]`. */
+function looseGraphs(): [string, unknown, Record<string, unknown>][] {
+  const base = { nodes: [grp("grp:g", { members: ["file:top.rb"] })] };
+  const cases: [string, unknown, Record<string, unknown>][] = [["a valid view", looseView(), base]];
+  for (const view of [null, 5, [], "x", {}, true, { include: [A_TS] }])
+    cases.push([`the view is ${JSON.stringify(view)}`, view, base]);
+  for (const edgeKinds of [5, true, false, {}, 0, 1.5, -2, "calls", "", null, ["calls", 5, "nope", "imports", null], []])
+    cases.push([`edgeKinds ${JSON.stringify(edgeKinds)}`, looseView({ edgeKinds }), base]);
+  for (const include of [null, 5, A_TS, {}, [5, null, A_TS, A_TS, "nope", ["x"], { id: A_TS }, "sym:top.rb#Far"]])
+    cases.push([`include ${JSON.stringify(include)}`, looseView({ include }), base]);
+  for (const hidden of [5, A_TS, [5, A_TS, null], {}, null])
+    cases.push([`hidden ${JSON.stringify(hidden)}`, looseView({ hidden }), base]);
+  for (const stubs of [5, "all", { mode: 5 }, { max: -1 }, { mode: "all", max: "2" }, null, []])
+    cases.push([`stubs ${JSON.stringify(stubs)}`, looseView({ stubs }), base]);
+  for (const boxText of [5, "members", "summary", "nope", null, ["members"]])
+    cases.push([`boxText ${JSON.stringify(boxText)}`, looseView({ boxText, include: [A_TS, "sym:src/a.ts#A", "sym:src/a.ts#A.count", "grp:g"], edgeKinds: ALL_KINDS }), base]);
+  for (const excludeFiles of [5, "**", ["**"], [5, "src/**"], {}, null, [null], ["src/lib/**", "top.rb"]])
+    cases.push([`excludeFiles ${JSON.stringify(excludeFiles)}`, looseView({ excludeFiles }), base]);
+
+  const ends: unknown[] = [5, true, {}, null, undefined, [A_TS], [], "nope", "", "grp:nope", "edge:x", 0];
+  for (const end of ends) {
+    cases.push([`an edge from ${JSON.stringify(end)}`, looseView(), { ...base, edges: [looseEdge("edge:x", { from: end })] }]);
+    cases.push([`an edge to ${JSON.stringify(end)}`, looseView(), { ...base, edges: [looseEdge("edge:x", { to: end })] }]);
+    cases.push([`an edge with via from ${JSON.stringify(end)}`, looseView(), { ...base, edges: [looseEdge("edge:x", { from: end, via: ["file:top.rb"] })] }]);
+    cases.push([`an edge with via to ${JSON.stringify(end)}`, looseView(), { ...base, edges: [looseEdge("edge:x", { to: end, via: ["file:top.rb"] })] }]);
+  }
+  cases.push(["both ends are wrong: the first one decides", looseView(), { ...base, edges: [looseEdge("edge:x", { from: "nope", to: 5 })] }]);
+  cases.push(["both ends are wrong: the first one throws", looseView(), { ...base, edges: [looseEdge("edge:x", { from: 5, to: null })] }]);
+  for (const id of [5, null, undefined, {}, "", "edge:x"])
+    cases.push([`an edge with the id ${JSON.stringify(id)}`, looseView(), { ...base, edges: [looseEdge(id), looseEdge("edge:x", { label: "second" }), looseEdge(id, { label: "third" })] }]);
+  const fields: [string, unknown[]][] = [
+    ["kind", [5, "nope", undefined, null, "calls", "", {}]],
+    ["label", [5, true, {}, [], 0, "", null, undefined, ["a", "b"], 1.5, false]],
+    ["summary", [5, true, {}, [], 0, "", null, undefined]],
+    ["anchors", [5, "x", {}, null, undefined, [5, null, "x", { file: "src/a.ts" }, { file: 5, role: "nope" }]]],
+    ["via", [5, "x", {}, null, [], [5, "file:top.rb", "nope", null, "file:top.rb"], ["grp:g"]]],
+    ["provenance", [5, { origin: 5 }, null, undefined, { origin: "user" }, { origin: "static" }, "llm"]],
+  ];
+  for (const [field, values] of fields)
+    for (const value of values) {
+      const what = `an edge with ${field} ${JSON.stringify(value)}`;
+      cases.push([what, looseView(), { ...base, edges: [looseEdge("edge:x", { [field]: value })] }]);
+      // lifted to the group and the file, next to a second one
+      cases.push([
+        `${what}, lifted`,
+        looseView(),
+        {
+          ...base,
+          edges: [
+            looseEdge("edge:x", { from: "sym:src/a.ts#A.run", to: "file:top.rb", [field]: value }),
+            looseEdge("edge:y", { from: "sym:src/a.ts#helper", to: "sym:top.rb#Far", [field]: value }),
+            looseEdge("edge:z", { from: "sym:src/a.ts#A", to: "sym:top.rb#Lost" }),
+          ],
+        },
+      ]);
+      // over a derived edge, and leaving the view
+      cases.push([
+        `${what}, over a derived edge and as a stub`,
+        looseView({ edgeKinds: ALL_KINDS, stubs: { mode: "all" } }),
+        {
+          ...base,
+          edges: [
+            looseEdge("edge:calls:file:src/a.ts->sym:src/lib/b.go#B", { [field]: value }),
+            looseEdge("edge:out", { to: "sym:src/lib/b.go#B.Do", from: "sym:src/a.ts#helper", [field]: value }),
+            looseEdge("edge:in", { from: "sym:src/lib/b.go#B.Do", to: "sym:src/a.ts#helper", [field]: value }),
+          ],
+        },
+      ]);
+    }
+  const nodeFields: [string, unknown[]][] = [
+    ["role", [5, "nope", "service", null, ""]],
+    ["tech", [5, "", "Go", null, {}]],
+    ["opens", [5, "", "view:v", "view:s", "view:nope", null]],
+    ["summary", [5, "", "A summary.", null, true]],
+    ["sketch", [true, false, "yes", 1, null]],
+    ["members", [5, "file:top.rb", null, [5, "file:top.rb", "grp:g", "nope"]]],
+    ["label", [5, "", null]],
+    ["parent", ["grp:g", "nope", 5]],
+  ];
+  for (const [field, values] of nodeFields)
+    for (const value of values)
+      cases.push([
+        `a group with ${field} ${JSON.stringify(value)}`,
+        looseView({ boxText: "summary" }),
+        { nodes: [grp("grp:g", { members: ["file:top.rb"], [field]: value })], views: [looseView(), seq("view:s", {})] },
+      ]);
+
+  // groups whose parents loop: TypeScript overflows its stack where a view reaches one
+  const looping = [grp("grp:a", { parent: "grp:b" }), grp("grp:b", { parent: "grp:a" }), grp("grp:g", { members: ["grp:a", "file:top.rb"] }), grp("grp:h", { members: ["grp:g"] }), grp("grp:free", { members: ["sym:top.rb#Far"] })];
+  const loops: [string, Record<string, unknown>, unknown[]][] = [
+    ["includes a looping group", { include: [A_TS, "grp:a"] }, []],
+    ["includes a group that holds one", { include: [A_TS, "grp:g"] }, []],
+    ["includes a group that holds one, without stubs", { include: [A_TS, "grp:g"], stubs: { mode: "none" } }, []],
+    ["includes a group that holds one, with nothing leaving it", { include: ["grp:g"], edgeKinds: [] }, []],
+    ["includes a group that holds one two levels down", { include: ["sym:src/lib/b.go#B", "grp:h"] }, []],
+    ["reaches none", { include: [A_TS, "grp:free"] }, []],
+    ["has an edge from one", { include: [A_TS, "grp:free"] }, [looseEdge("edge:x", { from: "grp:a" })]],
+    ["has an edge to one", { include: [A_TS, "grp:free"] }, [looseEdge("edge:x", { to: "grp:b" })]],
+    ["has an edge to one, behind an end that is no node", { include: [A_TS, "grp:free"] }, [looseEdge("edge:x", { from: "nope", to: "grp:b" })]],
+    ["has an edge through one", { include: [A_TS, "sym:src/lib/b.go#B"] }, [looseEdge("edge:x", { via: ["grp:b"] })]],
+    ["has an edge through one, with an end outside", { include: [A_TS] }, [looseEdge("edge:x", { via: ["grp:b"] })]],
+    ["has an edge over a derived one, from one", { include: [A_TS, "sym:src/lib/b.go#B"] }, [looseEdge("edge:calls:file:src/a.ts->sym:src/lib/b.go#B", { from: "grp:a" })]],
+    ["hides one", { include: [A_TS, "grp:free"], hidden: ["grp:a"] }, []],
+    ["has an edge that leaves the view to one", { include: [A_TS] }, [looseEdge("edge:x", { to: "grp:free" }), looseEdge("edge:y", { to: "grp:g" })]],
+  ];
+  for (const [what, over, edges] of loops) cases.push([`a view that ${what}`, looseView(over), { nodes: looping, edges }]);
+  return cases;
+}
+
+/** A graph that carries a value of the file that no typed field can hold: the Rust tests read those whole. */
+function passesJunk(graph: any): boolean {
+  if (graph.throws !== undefined) return false;
+  const text = (value: unknown) => value === undefined || typeof value === "string";
+  return (
+    graph.edges.some((e: any) => !ALL_KINDS.includes(e.kind) || !text(e.label) || !text(e.summary)) ||
+    graph.nodes.some(
+      (n: any) =>
+        !text(n.label) || !text(n.tech) || !text(n.opens) || !text(n.summary) || !(n.role === undefined || core.NODE_ROLES.includes(n.role)),
+    )
+  );
+}
+
+function looseGraphCases(): unknown[] {
+  const im = new core.IndexModel(LOOSE_INDEX);
+  return looseGraphs().map(([what, view, parts]) => {
+    const m = new core.ExplainerModel(shell(parts), im);
+    const derive = (opts: Record<string, unknown>) => {
+      const graph = safe(() => core.deriveGraph(view, m, opts));
+      return carry(graph, passesJunk(graph) ? 1e9 : CARRY_WHOLE);
+    };
+    return [what, orNull(view), parts, derive({}), derive({ edgeKinds: ALL_KINDS })];
+  });
+}
+
+async function graphWorlds(): Promise<unknown[]> {
+  const worlds: unknown[] = [richWorld(), memberWorld(), dispatchWorld()];
+  for (const made of (await stubWorlds()) as any[]) {
+    indexerSites(made.index);
+    const im = new core.IndexModel(made.index);
+    const m = new core.ExplainerModel(made.explainer, im);
+    const views = made.explainer.views.filter((v: any) => v.type === "graph");
+    worlds.push({
+      name: `stubs: ${made.name}`,
+      index: made.index,
+      explainer: made.explainer,
+      texts: {},
+      views,
+      runs: views.map((view: any) => graphRuns(view, m, undefined, made.index, true)),
+      ...graphAnswers(made.explainer, made.index, m, views, 20),
+    });
+  }
+  return worlds;
+}
+
+/**
+ * The explainers of `box-text.test.ts` and `sketch.test.ts` as `applyPatch` stores them over the job runner of
+ * the test helpers: the Rust tests of graph.rs read them until apply.rs is ported.
+ */
+function appliedMaps(): unknown[] {
+  const w = helpers.jobrunner();
+  const apply = (patch: unknown) => core.applyPatch(helpers.emptyExplainer(), patch, w.index, w.getText, { actor: "llm" }).explainer;
+  return [
+    {
+      name: "box-text",
+      explainer: apply({
+        nodes: [
+          { id: "file:src/queue.ts", label: "Job queue", summary: "Holds the jobs waiting to run." },
+          { id: "file:src/worker.ts", label: "Worker" },
+        ],
+        views: [
+          { id: "view:cards", type: "graph", title: "The files", include: ["file:src/queue.ts", "file:src/worker.ts"], boxText: "summary" },
+          { id: "view:plain", type: "graph", title: "The files", include: ["file:src/queue.ts", "file:src/worker.ts"] },
+        ],
+      }),
+    },
+    {
+      name: "sketch",
+      explainer: apply({
+        nodes: [
+          { id: "grp:client", label: "Client", role: "person", sketch: true, summary: "Sends jobs." },
+          { id: "grp:runner", label: "Job runner", role: "service", sketch: true },
+        ],
+        edges: [{ id: "edge:submits", from: "grp:client", to: "grp:runner", kind: "custom", label: "submits jobs" }],
+        views: [{ id: "view:idea", type: "graph", title: "The idea", include: ["grp:client", "grp:runner"], stubs: { mode: "none" } }],
+      }),
+    },
+  ];
+}
+
+write("graph.cases.json", {
+  applied: appliedMaps(),
+  index: [LOOSE_INDEX],
+  // every loose case is `[what, view, parts, graph, graph with every edge kind]`, its explainer `{ ...shell, ...parts }`
+  shell: [shell({})],
+  loose: looseGraphCases(),
+  worlds: await graphWorlds(),
+  memberLines: MEMBER_LINES,
+});
+
+for (const [name, root, explainerPath] of SOURCE_ROOTS) {
+  if (explainerPath === undefined) continue;
+  let indexText: string;
+  try {
+    indexText = readFileSync(join(out, `${name}.index.json`), "utf8");
+  } catch {
+    continue; // xpl's own index is only there after a full `regenerate.sh`
+  }
+  const index = JSON.parse(indexText);
+  const text = readFileSync(join(repo, explainerPath), "utf8");
+  const explainer = JSON.parse(text);
+  const m = new core.ExplainerModel(explainer, new core.IndexModel(index));
+  const hashes = new Map<string, string>(index.files.map((f: any) => [f.path, f.hash]));
+  const texts = new Map<string, string | undefined>();
+  // the text of a file as the index saw it: a file that changed since has none
+  const getText: Reader = (file) => {
+    if (!texts.has(file)) {
+      let found: string | undefined;
+      try {
+        found = readFileSync(join(repo, root, file), "utf8");
+      } catch {
+        found = undefined;
+      }
+      texts.set(file, found !== undefined && core.hashText(found) === hashes.get(file) ? found : undefined);
+    }
+    return texts.get(file);
+  };
+  const own = explainer.views.filter((v: any) => v.type === "graph");
+  const made = madeViews(explainer, index, m);
+  // xpl's own index is large: its made views get the callers' shapes, and two of them everything
+  const full = (view: any) => name !== "xpl" || ["view:made-depth-1", "view:made-types"].includes(view.id);
+  const views = [...own, ...made];
+  write(`${name}.graph.json`, {
+    explainer: [explainerPath, core.hashText(text)],
+    root: [root],
+    views,
+    runs: views.map((view, n) => graphRuns(view, m, getText, index, n < own.length || full(view))),
+    ...graphAnswers(explainer, index, m, views, name === "xpl" ? 60 : 40),
+  });
+}
