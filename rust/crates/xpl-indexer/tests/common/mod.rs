@@ -646,3 +646,83 @@ pub fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
         .join()
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
+
+// ─── The TypeScript pack (tests/typescript_*.rs, tests/ts_modules.rs) ───────────────────────────
+
+/// A repository view over files in memory: TypeScript's `repoOf(files)` of `ts-modules.test.ts`. Nothing is
+/// read from disk, and `files_in_dir` is empty, as there.
+pub struct MemoryRepo {
+    root: String,
+    files: indexmap::IndexSet<FilePath>,
+    texts: std::collections::HashMap<String, std::rc::Rc<str>>,
+    cache: xpl_indexer::languages::types::PackCache,
+}
+
+impl MemoryRepo {
+    /// The files `(path, text)` below `root`.
+    pub fn new(root: &str, files: &[(&str, &str)]) -> MemoryRepo {
+        MemoryRepo {
+            root: root.to_string(),
+            files: files.iter().map(|(path, _)| path.to_string()).collect(),
+            texts: files
+                .iter()
+                .map(|(path, text)| (path.to_string(), std::rc::Rc::from(*text)))
+                .collect(),
+            cache: Default::default(),
+        }
+    }
+
+    /// Files that have a path and no text to read (`readText: () => undefined`).
+    pub fn of_paths(root: &str, paths: &[&str]) -> MemoryRepo {
+        MemoryRepo {
+            root: root.to_string(),
+            files: paths.iter().map(|path| path.to_string()).collect(),
+            texts: Default::default(),
+            cache: Default::default(),
+        }
+    }
+}
+
+impl RepoView for MemoryRepo {
+    fn root(&self) -> &str {
+        &self.root
+    }
+
+    fn files(&self) -> &indexmap::IndexSet<FilePath> {
+        &self.files
+    }
+
+    fn files_in_dir(&self, _dir: &str) -> &[FilePath] {
+        &[]
+    }
+
+    fn read_text(&self, path: &str) -> Option<std::rc::Rc<str>> {
+        self.texts.get(path).cloned()
+    }
+
+    fn cache(&self) -> &xpl_indexer::languages::types::PackCache {
+        &self.cache
+    }
+}
+
+/// The source text a span covers (1-based inclusive lines and columns, in UTF-16 code units); newlines are
+/// shown as ⏎. TypeScript's `covered` of `typescript-sites.test.ts`.
+pub fn covered(source: &str, span: &xpl_indexer::languages::types::Span) -> String {
+    let lines: Vec<&str> = source.split('\n').collect();
+    let mut out: Vec<String> = Vec::new();
+    for line in span.start_line..=span.end_line {
+        let text = usize::try_from(line - 1)
+            .ok()
+            .and_then(|i| lines.get(i))
+            .copied()
+            .unwrap_or("");
+        let from = if line == span.start_line {
+            span.start_col - 1
+        } else {
+            0
+        };
+        let to = (line == span.end_line).then_some(span.end_col);
+        out.push(xpl_core::util::js_slice(text, from, to).to_string());
+    }
+    out.join("⏎")
+}
