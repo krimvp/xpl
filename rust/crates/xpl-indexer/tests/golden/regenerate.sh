@@ -23,8 +23,6 @@
 #   rust/crates/xpl-indexer/tests/golden/regenerate.sh --seam
 #       seam-sample.json  what TypeScript's resolver, HTTP pass and resource pass were given and answered
 #                         for the seven fixtures and for seam-edge/ (seam-dump.mts)
-#       seam-cases.json   the same for every `indexFiles` call of the unit tests of those passes
-#                         (seam-cases.mts)
 #       seam-experiment.json  what `TypeScriptResolutionExperiment.resolve` was given and answered, build
 #                         after build, through the mutation sequences of its own test (seam-experiment.mts)
 #       seam-corpus/xpl.json   the same for the whole repository at XPL_SEAM_COMMIT: git ignores it
@@ -122,7 +120,6 @@ if [ "${1:-}" = "--seam" ] || [ "${1:-}" = "--seam-corpus" ]; then
   done
   tsx "$here/seam-dump.mts" "$here/seam-sample.json" "${sample[@]}" "seam-edge=$work/seam-edge"
   tsx "$here/seam-dump.mts" "$here/seam-corpus/xpl.json" "xpl=$work/xpl"
-  tsx "$here/seam-cases.mts" "$here/seam-cases.json"
   tsx "$here/seam-experiment.mts" "$here/seam-experiment.json"
   exit 0
 fi

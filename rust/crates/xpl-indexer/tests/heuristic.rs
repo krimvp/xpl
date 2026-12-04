@@ -1,20 +1,15 @@
 //! Port of `packages/indexer/test/heuristic.test.ts`.
-//!
-//! `seam_case` stands in for `indexFiles`: it runs the port on what TypeScript's resolver, HTTP pass and
-//! resource pass were given for the files of the test, fails where an answer differs from TypeScript's, and
-//! returns the references of TypeScript's index for the assertions below (`tests/common/mod.rs`). When
-//! `build_index` is ported, `seam_case` gives way to it and nothing else here changes.
 
 mod common;
 
-use common::{seam_case, src};
+use common::{index_files, src};
 use serde_json::json;
 
 const NONE: [&str; 0] = [];
 
 /// Index `files` (no git, heuristic only) and return every reference as `from -> to (kind)`.
 fn refs(files: &[(&str, String)], kind: Option<&str>) -> Vec<String> {
-    seam_case(files).ref_triples(kind)
+    index_files(files).ref_triples(kind)
 }
 
 fn contains(refs: &[String], wanted: &str) {
@@ -1272,7 +1267,7 @@ fn interface_typed_fields_resolve_to_interface_members() {
 
 #[test]
 fn callbacks_and_blocks_that_declare_the_same_name_do_not_mix_their_types() {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("queue.ts", queue_ts()),
         (
             "worker.ts",
@@ -1683,7 +1678,7 @@ fn component_is_a_call_of_the_component_function_or_class() {
 #[test]
 fn every_reference_is_heuristic_has_a_site_with_columns_and_from_to_are_symbol_ids_or_module_scopes(
 ) {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("queue.ts", queue_ts()),
         (
             "a.ts",
@@ -1737,7 +1732,7 @@ fn every_reference_is_heuristic_has_a_site_with_columns_and_from_to_are_symbol_i
 
 #[test]
 fn refs_are_sorted_by_file_and_position_two_calls_on_one_line_are_two_references() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "z.ts",
             "import { a } from './a';\nexport const z = a();\n".to_string(),

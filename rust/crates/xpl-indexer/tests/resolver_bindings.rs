@@ -7,20 +7,15 @@
 //!   every binding: RangeError, and the whole build aborted);
 //! - only packs that declare `submoduleSpec` retry a missing imported name as a submodule;
 //! - a module-level variable used as a receiver in another file has the type its own file's facts give it.
-//!
-//! `seam_case` stands in for `indexFiles`: it runs the port on what TypeScript's resolver, HTTP pass and
-//! resource pass were given for the files of the test, fails where an answer differs from TypeScript's, and
-//! returns the references of TypeScript's index for the assertions below (`tests/common/mod.rs`). When
-//! `build_index` is ported, `seam_case` gives way to it.
 
 mod common;
 
-use common::{seam_case, src, SeamCase};
+use common::{index_files, src, Indexed};
 
 const GO_MOD: &str = "module example.com/app\n\ngo 1.22\n";
 
 /// The start lines of the call references `from -> to`, in site order.
-fn call_lines(index: &SeamCase, from: &str, to: &str) -> Vec<i64> {
+fn call_lines(index: &Indexed, from: &str, to: &str) -> Vec<i64> {
     index
         .refs
         .iter()
@@ -32,7 +27,7 @@ fn call_lines(index: &SeamCase, from: &str, to: &str) -> Vec<i64> {
 // ─── import cycles end (regression: RangeError in Resolver.exported / bindingEntity) ───
 #[test]
 fn typescript_barrel_export_of_a_module_that_imports_from_the_barrel_again() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "src/index.ts",
             src(&["export * from './b';", "export * from './c';"]),
@@ -53,7 +48,7 @@ fn typescript_barrel_export_of_a_module_that_imports_from_the_barrel_again() {
 
 #[test]
 fn typescript_a_barrel_whose_only_source_is_the_module_that_imports_from_it() {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("src/index.ts", "export * from './b';\n".to_string()),
         (
             "src/b.ts",
@@ -74,7 +69,7 @@ fn typescript_a_barrel_whose_only_source_is_the_module_that_imports_from_it() {
 
 #[test]
 fn typescript_two_modules_that_re_export_each_other_s_name() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "src/a.ts",
             src(&["import { X } from './b';", "export { X };"]),
@@ -101,7 +96,7 @@ fn typescript_two_modules_that_re_export_each_other_s_name() {
 
 #[test]
 fn typescript_the_same_cycle_with_the_definition_reachable_through_a_star_export() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "src/a.ts",
             src(&["import { X } from './b';", "export { X };"]),
@@ -126,7 +121,7 @@ fn typescript_the_same_cycle_with_the_definition_reachable_through_a_star_export
 
 #[test]
 fn typescript_star_exports_of_each_other() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "src/a.ts",
             src(&["export * from './b';", "export function fa() {}"]),
@@ -150,7 +145,7 @@ fn typescript_star_exports_of_each_other() {
 // ─── `submoduleSpec`: a missing imported name is a submodule only where the pack says so ───
 #[test]
 fn python_from_pkg_import_sub_is_the_module_pkg_sub() {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("pkg/__init__.py", "".to_string()),
         ("pkg/sub.py", "def go(): ...\n".to_string()),
         (
@@ -164,7 +159,7 @@ fn python_from_pkg_import_sub_is_the_module_pkg_sub() {
 
 #[test]
 fn typescript_does_not_import_model_from_user_is_not_user_model() {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("src/user.ts", "export const other = 1;\n".to_string()),
         (
             "src/user.model.ts",
@@ -188,7 +183,7 @@ fn typescript_does_not_import_model_from_user_is_not_user_model() {
 
 #[test]
 fn go_does_not_import_x_names_the_package_whatever_files_a_directory_holds() {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("go.mod", GO_MOD.to_string()),
         ("internal/q/q.go", src(&["package q", "func Push() {}"])),
         (
@@ -214,7 +209,7 @@ fn go_does_not_import_x_names_the_package_whatever_files_a_directory_holds() {
 // ─── a module-level variable used in another file has the type its own file's facts give it ───
 #[test]
 fn typescript_export_const_bus_new_eventbus_then_bus_emit() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "src/bus.ts",
             src(&[
@@ -252,7 +247,7 @@ fn typescript_export_const_bus_new_eventbus_then_bus_emit() {
 
 #[test]
 fn python_a_module_level_shared_registry_then_shared_add() {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("pkg/__init__.py", "".to_string()),
         (
             "pkg/reg.py",
@@ -290,7 +285,7 @@ fn python_a_module_level_shared_registry_then_shared_add() {
 #[test]
 fn go_a_package_level_var_commandline_newflagset_used_by_its_package_s_other_files_and_by_importers(
 ) {
-    let index = seam_case(&[
+    let index = index_files(&[
         ("go.mod", GO_MOD.to_string()),
         (
             "flags/flags.go",
@@ -338,7 +333,7 @@ fn go_a_package_level_var_commandline_newflagset_used_by_its_package_s_other_fil
 
 #[test]
 fn a_variable_typed_by_an_external_class_is_opaque_not_guessed_from_its_name() {
-    let index = seam_case(&[
+    let index = index_files(&[
         (
             "src/bus.ts",
             src(&[

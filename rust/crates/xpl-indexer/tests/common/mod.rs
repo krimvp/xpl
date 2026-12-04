@@ -17,9 +17,8 @@
 //! - **The syntax layer.** [`syntax_dump`] writes every node of a file as text, the same text
 //!   `tests/golden/syntax-dump.mts` writes with web-tree-sitter.
 //! - **Deep input.** [`on_big_stack`] runs a test body on a thread as big as the one the CLI works on.
-//!
-//! Not here yet: `indexFiles`, `refTriples`, `hasRef`, `symbolLines`, `symbol`, `describeFixtureInvariants`
-//! and `providerFacts`. They need `build_index`; whoever ports `build.rs` adds them below.
+//! - **A whole index.** [`index_files`] runs `build_index` (`precise: "off"`) on files in a fresh directory;
+//!   the [`Indexed`] it returns reads as the index and has `refTriples`, `hasRef`, `symbolLines` and `symbol`.
 //!
 //! Add helpers freely. Do not change what an existing one builds: other test files assert on it.
 
@@ -884,12 +883,10 @@ pub mod go_java {
 }
 
 // ─── The seam of the resolver, the HTTP pass and the resource pass ──────────────────────────────
-// Added with the port of `resolve/heuristic.rs`, `http.rs` and `resources.rs`. Until the language packs and
-// `build.rs` are ported, the tests of those three run them on what TypeScript handed its own
-// (`tests/golden/seam-wrap.mts` says what a recording holds).
+// Added with the port of `resolve/heuristic.rs`, `http.rs` and `resources.rs`: `tests/seam.rs` runs those three
+// on what TypeScript handed its own (`tests/golden/seam-wrap.mts` says what a recording holds).
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
 
 use xpl_core::{split_lines, Reference, ResourceReference};
 use xpl_indexer::http::{collect_http_sites, resolve_requests, HttpSites};
@@ -1252,68 +1249,125 @@ pub fn check_seam_recording(name: &str, recording: &Value) -> SeamCounts {
     counts
 }
 
-/// What TypeScript's index held for the files of one `indexFiles` call of its unit tests.
-pub struct SeamCase {
-    /// `index.refs`.
-    pub refs: Vec<Reference>,
-    /// `index.resources ?? []`.
-    pub resources: Vec<ResourceReference>,
-    pub counts: SeamCounts,
+/// What [`index_files`] gives: `{ index, warnings, dir }` of `indexFiles`. It reads as the index
+/// (`indexed.refs`, `indexed.symbols`), and has the small queries of `helpers.ts`.
+pub struct Indexed {
+    pub index: xpl_core::SymbolIndex,
+    pub warnings: Vec<String>,
+    pub dir: TempDir,
 }
 
-impl SeamCase {
+impl std::ops::Deref for Indexed {
+    type Target = xpl_core::SymbolIndex;
+    fn deref(&self) -> &xpl_core::SymbolIndex {
+        &self.index
+    }
+}
+
+impl Indexed {
     /// `refTriples(index, kind)`: `from -> to (kind)` of the references, of one kind when given.
     pub fn ref_triples(&self, kind: Option<&str>) -> Vec<String> {
-        self.refs
-            .iter()
-            .filter(|r| kind.is_none_or(|kind| r.kind.as_str() == kind))
-            .map(|r| format!("{} -> {} ({})", r.from, r.to, r.kind.as_str()))
-            .collect()
+        ref_triples(&self.index, kind)
     }
 
     /// `hasRef(index, from, to, kind)`.
     pub fn has_ref(&self, from: &str, to: &str, kind: Option<&str>) -> bool {
-        self.refs.iter().any(|r| {
-            r.from == from && r.to == to && kind.is_none_or(|kind| r.kind.as_str() == kind)
-        })
+        has_ref(&self.index, from, to, kind)
+    }
+
+    /// `symbolLines(index, file)`.
+    pub fn symbol_lines(&self, file: &str) -> Vec<String> {
+        index_symbol_lines(&self.index, file)
+    }
+
+    /// `symbol(index, file, path)`.
+    pub fn symbol(&self, file: &str, path: &str) -> Option<&IndexedSymbol> {
+        self.index
+            .symbols
+            .iter()
+            .find(|s| s.file == file && s.path == path)
+    }
+
+    /// `index.resources ?? []`.
+    pub fn resources(&self) -> &[ResourceReference] {
+        self.index.resources.as_deref().unwrap_or_default()
     }
 }
 
-/// Stands in for `indexFiles(files)` of a ported unit test until `build_index` is ported.
-///
-/// `tests/golden/seam-cases.mts` ran the TypeScript test and kept, for these very files (the key is a hash of
-/// their paths and texts, so a literal that was copied wrongly finds no case), what the resolver, the HTTP
-/// pass and the resource pass were given. This runs the port on that input and fails where an answer differs
-/// from TypeScript's (`check_seam_recording`). It returns the references and resources of TypeScript's index:
-/// what the port gave was just found equal at the seam, and the steps between the seam and the index (the
-/// language packs before it, merging and sorting after it) are not ported yet.
-pub fn seam_case<S: AsRef<str>>(files: &[(&str, S)]) -> SeamCase {
-    static CASES: OnceLock<Value> = OnceLock::new();
-    let cases = CASES.get_or_init(|| expected("seam-cases.json"));
-    let mut hash = Sha256::new();
-    for (path, text) in files {
-        hash.update(format!("{path}\0{}\0", text.as_ref()));
-    }
-    let key: String = hash
-        .finalize()
+/// `refTriples(index, kind)`.
+pub fn ref_triples(index: &xpl_core::SymbolIndex, kind: Option<&str>) -> Vec<String> {
+    index
+        .refs
         .iter()
-        .take(8)
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    let case = &cases[&key];
-    assert!(
-        !case.is_null(),
-        "tests/golden/seam-cases.json holds no case {key}: the files differ from those of the TypeScript \
-         test, or run tests/golden/regenerate.sh --seam"
-    );
-    let counts = check_seam_recording(&key, case);
-    SeamCase {
-        refs: Vec::deserialize(&case["indexRefs"]).expect("the references of the index"),
-        resources: Option::deserialize(&case["indexResources"])
-            .expect("the resources of the index")
-            .unwrap_or_default(),
-        counts,
+        .filter(|r| kind.is_none_or(|kind| r.kind.as_str() == kind))
+        .map(|r| format!("{} -> {} ({})", r.from, r.to, r.kind.as_str()))
+        .collect()
+}
+
+/// `hasRef(index, from, to, kind)`.
+pub fn has_ref(index: &xpl_core::SymbolIndex, from: &str, to: &str, kind: Option<&str>) -> bool {
+    index
+        .refs
+        .iter()
+        .any(|r| r.from == from && r.to == to && kind.is_none_or(|kind| r.kind.as_str() == kind))
+}
+
+/// `symbolLines(index, file)`: the symbols of a file as `kind path startLine-endLine`, in index order.
+pub fn index_symbol_lines(index: &xpl_core::SymbolIndex, file: &str) -> Vec<String> {
+    index
+        .symbols
+        .iter()
+        .filter(|s| s.file == file)
+        .map(|s| {
+            format!(
+                "{} {} {}-{}",
+                s.kind.as_str(),
+                s.path,
+                s.range.start_line,
+                s.range.end_line
+            )
+        })
+        .collect()
+}
+
+/// `indexFiles(files)`: index `files` in a fresh non-git temp directory with `precise: "off"`. Panics when the
+/// build fails (the TypeScript promise rejects).
+pub fn index_files<S: AsRef<[u8]>>(files: &[(&str, S)]) -> Indexed {
+    index_files_with(files, |options| options)
+}
+
+/// `indexFiles(files, options)`: `options` changes the build options of [`index_files`]. They may borrow
+/// anything that outlives the call (the root is leaked to make that possible; these are tests).
+pub fn index_files_with<'a, S: AsRef<[u8]>>(
+    files: &[(&str, S)],
+    options: impl FnOnce(
+        xpl_indexer::build::BuildIndexOptions<'a>,
+    ) -> xpl_indexer::build::BuildIndexOptions<'a>,
+) -> Indexed {
+    let dir = make_dir(files);
+    let root: &'static str = Box::leak(dir.path().to_string().into_boxed_str());
+    match try_index_dir(root, options) {
+        Ok((index, warnings)) => Indexed {
+            index,
+            warnings,
+            dir,
+        },
+        Err(error) => panic!("buildIndex failed: {}", error.message),
     }
+}
+
+/// `buildIndex({ root, precise: "off", ...options })`: the index and the warnings, or the error.
+pub fn try_index_dir<'a>(
+    root: &'a str,
+    options: impl FnOnce(
+        xpl_indexer::build::BuildIndexOptions<'a>,
+    ) -> xpl_indexer::build::BuildIndexOptions<'a>,
+) -> Result<(xpl_core::SymbolIndex, Vec<String>), Error> {
+    let built = xpl_indexer::build::build_index(options(xpl_indexer::build::BuildIndexOptions {
+        precise: Some("off"),
+        ..xpl_indexer::build::BuildIndexOptions::new(root)
+    }))?;
+    Ok((built.index, built.warnings))
 }
 
 /// `lines.join("\n") + "\n"`: the `src(...)` of the TypeScript tests.
@@ -2533,4 +2587,321 @@ pub fn covered(source: &str, span: &xpl_indexer::languages::types::Span) -> Stri
         out.push(xpl_core::util::js_slice(text, from, to).to_string());
     }
     out.join("⏎")
+}
+
+// ─── The fixtures as whole indexes ────────────────────────────────────────────────────────────────────
+
+/// What `buildIndex({ root: fixture, precise: "off" })` gave for one fixture (the `beforeAll` of a fixture's
+/// test file).
+pub struct Fixture {
+    /// The fixture's directory.
+    pub root: String,
+    pub index: xpl_core::SymbolIndex,
+    pub warnings: Vec<String>,
+}
+
+impl std::ops::Deref for Fixture {
+    type Target = xpl_core::SymbolIndex;
+    fn deref(&self) -> &xpl_core::SymbolIndex {
+        &self.index
+    }
+}
+
+impl Fixture {
+    /// `index.symbols.find((s) => s.id === id)`.
+    pub fn sym(&self, id: &str) -> Option<&IndexedSymbol> {
+        self.index.symbols.iter().find(|s| s.id == id)
+    }
+
+    /// The references `from -> to` of one kind.
+    pub fn refs_from(&self, from: &str, to: &str, kind: &str) -> Vec<&xpl_core::Reference> {
+        self.index
+            .refs
+            .iter()
+            .filter(|r| r.from == from && r.to == to && r.kind.as_str() == kind)
+            .collect()
+    }
+}
+
+/// The index of `fixtures/<name>`, built once per test binary. Built in place as TypeScript does, but without
+/// the extraction cache, so the tests write nothing into `fixtures/`.
+pub fn fixture(name: &str) -> &'static Fixture {
+    static BUILT: std::sync::Mutex<Vec<(String, &'static Fixture)>> =
+        std::sync::Mutex::new(Vec::new());
+    let mut built = BUILT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, fixture)) = built.iter().find(|(n, _)| n == name) {
+        return fixture;
+    }
+    let root = repo_root()
+        .join("fixtures")
+        .join(name)
+        .to_string_lossy()
+        .into_owned();
+    assert!(Path::new(&root).is_dir(), "fixture missing: {root}");
+    let (index, warnings) = try_index_dir(&root, |options| xpl_indexer::build::BuildIndexOptions {
+        cache: false,
+        ..options
+    })
+    .unwrap_or_else(|error| panic!("{name}: {}", error.message));
+    let fixture: &'static Fixture = Box::leak(Box::new(Fixture {
+        root,
+        index,
+        warnings,
+    }));
+    built.push((name.to_string(), fixture));
+    fixture
+}
+
+/// Copy the directory `from` into `to`, leaving out every path for which `skip` is true.
+pub fn copy_dir(from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {
+    fs::create_dir_all(to).expect("create the copy");
+    for entry in fs::read_dir(from).expect("read the directory") {
+        let entry = entry.expect("an entry");
+        let path = entry.path();
+        if skip(&path) {
+            continue;
+        }
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("a file type").is_dir() {
+            copy_dir(&path, &target, skip);
+        } else {
+            fs::copy(&path, &target).expect("copy a file");
+        }
+    }
+}
+
+/// `describeFixtureInvariants` of `helpers.ts`: what every fixture index keeps.
+pub mod invariants {
+    use super::*;
+
+    /// "every symbol's range lies inside its file, ids follow the path, parents exist"
+    pub fn ranges(fixture: &Fixture) {
+        let ids: BTreeSet<&str> = fixture.symbols.iter().map(|s| s.id.as_str()).collect();
+        for symbol in &fixture.symbols {
+            let file = fixture
+                .files
+                .iter()
+                .find(|f| f.path == symbol.file)
+                .expect("the symbol's file");
+            assert!(symbol.range.start_line >= 1, "{}", symbol.id);
+            assert!(symbol.range.end_line <= file.lines, "{}", symbol.id);
+            assert!(
+                symbol.range.end_line >= symbol.range.start_line,
+                "{}",
+                symbol.id
+            );
+            assert_eq!(symbol.id, format!("{}#{}", symbol.file, symbol.path));
+            if let Some(parent) = &symbol.parent {
+                assert!(ids.contains(parent.as_str()), "{parent}");
+            }
+        }
+    }
+
+    /// "all refs join real files and symbols (module scopes only as `<file>#`), inside the symbol that makes
+    /// them"
+    pub fn refs(fixture: &Fixture) {
+        let by_id: HashMap<&str, &IndexedSymbol> =
+            fixture.symbols.iter().map(|s| (s.id.as_str(), s)).collect();
+        let lines: HashMap<&str, i64> = fixture
+            .files
+            .iter()
+            .map(|f| (f.path.as_str(), f.lines))
+            .collect();
+        for r in &fixture.refs {
+            for id in [&r.from, &r.to] {
+                let (file, path) = id.split_once('#').expect("a #");
+                assert!(lines.contains_key(file), "{id}");
+                if !path.is_empty() {
+                    assert!(by_id.contains_key(id.as_str()), "{id}");
+                }
+            }
+            assert_eq!(r.resolution.as_str(), "heuristic");
+            assert!(r.site.start_line >= 1);
+            assert!(r.site.end_line <= lines[r.from.split_once('#').unwrap().0]);
+            if let Some(from) = by_id.get(r.from.as_str()) {
+                if r.kind.as_str() != "implements" {
+                    assert!(r.site.start_line >= from.range.start_line, "{r:?}");
+                    assert!(r.site.end_line <= from.range.end_line, "{r:?}");
+                }
+            }
+        }
+    }
+
+    /// "has a deterministic working-tree commit id and a byte-identical index when built twice"
+    pub fn deterministic(fixture: &Fixture) {
+        let commit = &fixture.commit;
+        assert!(
+            commit.len() == 13
+                && commit.starts_with("wt-")
+                && commit[3..]
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+            "{commit}"
+        );
+        let (again, _) = try_index_dir(&fixture.root, |options| {
+            xpl_indexer::build::BuildIndexOptions {
+                cache: false,
+                ..options
+            }
+        })
+        .expect("build again");
+        assert_eq!(
+            serde_json::to_string(&again).unwrap(),
+            serde_json::to_string(&fixture.index).unwrap()
+        );
+    }
+
+    /// "a copy of the fixture elsewhere gives the same commit id, symbols and references"
+    pub fn copied(fixture: &Fixture) {
+        let copy = empty_dir();
+        let explainer = Path::new(&fixture.root).join(".explainer");
+        copy_dir(Path::new(&fixture.root), Path::new(copy.path()), &|path| {
+            path.starts_with(&explainer)
+        });
+        let (built, _) = try_index_dir(copy.path(), |options| options).expect("build the copy");
+        assert_eq!(built.commit, fixture.commit);
+        assert_eq!(to_json(&built.symbols), to_json(&fixture.symbols));
+        assert_eq!(to_json(&built.refs), to_json(&fixture.refs));
+    }
+}
+
+/// The four tests of `describeFixtureInvariants(fixture, ...)` for `fixtures/<name>`.
+#[macro_export]
+macro_rules! fixture_invariants {
+    ($name:literal) => {
+        mod index_invariants {
+            #[test]
+            fn every_symbols_range_lies_inside_its_file_ids_follow_the_path_parents_exist() {
+                $crate::common::invariants::ranges($crate::common::fixture($name));
+            }
+
+            #[test]
+            fn all_refs_join_real_files_and_symbols_inside_the_symbol_that_makes_them() {
+                $crate::common::invariants::refs($crate::common::fixture($name));
+            }
+
+            #[test]
+            fn has_a_deterministic_working_tree_commit_id_and_a_byte_identical_index_when_built_twice() {
+                $crate::common::invariants::deterministic($crate::common::fixture($name));
+            }
+
+            #[test]
+            fn a_copy_of_the_fixture_elsewhere_gives_the_same_commit_id_symbols_and_references() {
+                $crate::common::invariants::copied($crate::common::fixture($name));
+            }
+        }
+    };
+}
+
+// ─── Providers made in a test ─────────────────────────────────────────────────────────────────────
+
+/// What `analyze` of a [`TestProvider`] runs.
+pub type Analyze = dyn Fn(&ProviderInput<'_>) -> Result<xpl_indexer::providers::ProviderOutput, Error>
+    + Send
+    + Sync;
+
+/// An `IndexProvider` object literal of a TypeScript test: an id, its languages and capabilities, and
+/// `analyze`.
+pub struct TestProvider {
+    pub id: String,
+    pub languages: Vec<FileLanguage>,
+    pub capabilities: AnalysisCapabilities,
+    pub mode: xpl_indexer::providers::ProviderMode,
+    pub analyze: Box<Analyze>,
+}
+
+impl TestProvider {
+    /// A semantic provider with `PRECISE_SUPPORT`.
+    pub fn new(
+        id: &str,
+        languages: &[FileLanguage],
+        analyze: impl Fn(&ProviderInput<'_>) -> Result<xpl_indexer::providers::ProviderOutput, Error>
+            + Send
+            + Sync
+            + 'static,
+    ) -> TestProvider {
+        TestProvider {
+            id: id.to_string(),
+            languages: languages.to_vec(),
+            capabilities: xpl_indexer::analysis::PRECISE_SUPPORT.clone(),
+            mode: xpl_indexer::providers::ProviderMode::Semantic,
+            analyze: Box::new(analyze),
+        }
+    }
+
+    /// As a list of providers for `BuildIndexOptions::providers`.
+    pub fn into_list(
+        self,
+    ) -> Option<Vec<std::sync::Arc<dyn xpl_indexer::providers::IndexProvider>>> {
+        Some(vec![std::sync::Arc::new(self)])
+    }
+}
+
+impl ConfigurationReader for TestProvider {}
+
+impl xpl_indexer::providers::IndexProvider for TestProvider {
+    fn mode(&self) -> xpl_indexer::providers::ProviderMode {
+        self.mode
+    }
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn languages(&self) -> &[FileLanguage] {
+        &self.languages
+    }
+    fn capabilities(&self) -> AnalysisCapabilities {
+        self.capabilities.clone()
+    }
+    fn analyze(
+        &self,
+        input: &ProviderInput<'_>,
+    ) -> Result<xpl_indexer::providers::ProviderOutput, Error> {
+        (self.analyze)(input)
+    }
+}
+
+/// `providerFacts(input, result, { id, capabilities })` of `helpers.ts`: fake tool results, as JSON without
+/// `resolution`, through the real conversion of a precise provider's output.
+pub fn provider_facts(
+    input: &ProviderInput<'_>,
+    result: Value,
+    id: &str,
+    capabilities: Option<&AnalysisCapabilities>,
+) -> Result<xpl_indexer::providers::ProviderOutput, Error> {
+    let mut result = result;
+    result["resolution"] = Value::from("precise");
+    let result: xpl_indexer::providers::RelationshipResult =
+        serde_json::from_value(result).expect("a relationship result");
+    xpl_indexer::analysis::relationship_output(
+        input,
+        id,
+        capabilities.unwrap_or(&xpl_indexer::analysis::PRECISE_SUPPORT),
+        &result,
+        Vec::new(),
+    )
+}
+
+/// `expect(have).toMatchObject(want)`: every field of an object in `want` is in `have` and matches, an array
+/// matches element by element with the same length, anything else is equal.
+pub fn match_object(have: &Value, want: &Value) -> bool {
+    match (have, want) {
+        (Value::Object(have), Value::Object(want)) => want
+            .iter()
+            .all(|(key, want)| have.get(key).is_some_and(|have| match_object(have, want))),
+        (Value::Array(have), Value::Array(want)) => {
+            have.len() == want.len() && have.iter().zip(want).all(|(h, w)| match_object(h, w))
+        }
+        _ => have == want,
+    }
+}
+
+/// `assert!(match_object(..))` that shows both sides when it fails.
+#[track_caller]
+pub fn assert_match(have: &Value, want: Value) {
+    assert!(
+        match_object(have, &want),
+        "{have:#}\ndoes not match\n{want:#}"
+    );
 }

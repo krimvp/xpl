@@ -3,20 +3,15 @@
 //! Web requests linked to the server routes that answer them (`Reference.kind: "request"`): a call site with a
 //! literal or template path, matched by method and normalised path against the routes the same repository
 //! defines.
-//!
-//! `seam_case` stands in for `indexFiles`: it runs the port on what TypeScript's HTTP pass (and its resolver
-//! and resource pass) was given for the files of the test, fails where an answer differs from TypeScript's,
-//! and returns the references of TypeScript's index for the assertions below (`tests/common/mod.rs`). When
-//! `build_index` is ported, `seam_case` gives way to it.
 
 mod common;
 
 use std::collections::BTreeSet;
 
-use common::seam_case;
+use common::index_files;
 
 fn requests(files: &[(&str, String)]) -> Vec<String> {
-    let index = seam_case(files);
+    let index = index_files(files);
     let refs: Vec<_> = index
         .refs
         .iter()
