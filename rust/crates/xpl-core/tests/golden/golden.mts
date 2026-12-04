@@ -6303,3 +6303,675 @@ write("live.cases.json", liveCases());
     for (const name of ["proposal.json", "decisions.json"]) rmSync(`${root}-${name}`, { force: true });
   }
 }
+
+// ─── Added with lint.rs ─────────────────────────────────────────────────────────────────────────
+//
+// `lint.cases.json` holds what lint.ts answers: `lintExplainer` on the committed explainers and the live
+// guides (with and without their index), on explainers made from them by seeded edits (`variants`: the base,
+// the edits, the answers), on hand-edited explainers (`odd`), and on every call `packages/cli/test/lint.test.ts`
+// makes (`captured`, recorded by running that file under vitest); the text functions on the strings of all
+// of them (`texts`); and the exported constants. `xpl.lint.json` (git-ignored, like xpl's index) holds the
+// answers about xpl's own explainer. A quote JavaScript cut inside a surrogate pair is made well-formed and
+// its answer marked `lossy` (PORTING.md, Decision 4: Rust cuts before the pair).
+
+const { mkdtempSync: lintMkdtemp, rmSync: lintRm, symlinkSync: lintSymlink } = await import("node:fs");
+const { spawnSync: lintSpawn } = await import("node:child_process");
+const { tmpdir: lintTmpdir } = await import("node:os");
+
+/** What `lintExplainer` answers, as JSON can carry it. */
+function lintAnswer(explainer: unknown, index?: unknown): Record<string, unknown> {
+  return lintJson(() =>
+    core.lintExplainer(explainer, index === undefined ? undefined : new core.ExplainerModel(explainer, index)),
+  );
+}
+function lintJson(make: () => unknown): Record<string, unknown> {
+  let result: unknown;
+  try {
+    result = make();
+  } catch (error) {
+    return { throws: String((error as Error).message) };
+  }
+  let lossy = false;
+  const text = JSON.stringify(result, (_key, value) => {
+    if (typeof value === "string" && !value.isWellFormed()) {
+      lossy = true;
+      return value.toWellFormed();
+    }
+    return value;
+  });
+  return lossy ? { result: JSON.parse(text), lossy } : { result: JSON.parse(text) };
+}
+
+/**
+ * An answer in short, for the many variants: the hash of the result's JSON and its findings per rule (the whole
+ * answer when it is lossy or a throw). A difference names the seed; `regenerate.sh` makes the same variant again.
+ */
+function lintDigest(answer: Record<string, unknown>): Record<string, unknown> {
+  if (!("result" in answer) || answer.lossy) return answer;
+  const result = answer.result as { findings: { rule: string }[] };
+  const rules: Record<string, number> = {};
+  for (const finding of result.findings) rules[finding.rule] = (rules[finding.rule] ?? 0) + 1;
+  return { hash: core.hashText(JSON.stringify(result)), rules };
+}
+
+/** `[set, path, value]` or `[delete, path]` applied to a copy of `base`; the Rust test applies the same. */
+type LintEdit = ["set", (string | number)[], unknown] | ["delete", (string | number)[]];
+function applyEdits(base: unknown, edits: LintEdit[]): any {
+  const out = structuredClone(base);
+  for (const edit of edits) {
+    const path = edit[1];
+    let at: any = out;
+    for (const key of path.slice(0, -1)) {
+      at = at === null || typeof at !== "object" ? undefined : at[key];
+    }
+    if (at === null || typeof at !== "object") continue;
+    const last = path[path.length - 1]!;
+    if (edit[0] === "set") at[last] = structuredClone(edit[2]);
+    else if (Array.isArray(at) && typeof last === "number") at.splice(last, 1);
+    else delete at[last];
+  }
+  // a set past the end leaves a hole, which JSON (and so an explainer file) cannot hold: read back as null
+  return JSON.parse(JSON.stringify(out));
+}
+
+/** Pieces of reader text that trip (or narrowly miss) every text check, in plain and odd characters. */
+const LINT_PIECES = [
+  "The queue keeps jobs in order.",
+  "It calls the worker.",
+  "It also returned the job.",
+  "This is where jobs wait.",
+  "This series of calls ends here.",
+  "There are three workers.",
+  "There's one queue per worker.",
+  "They check the port.",
+  "These are the retries.",
+  "Those files hold the jobs.",
+  "It's the main loop.",
+  "Graph derivation combines the edges.",
+  "Discovery uses git to list files.",
+  "Rate limiting applies per user.",
+  "Job scheduling picks the next job.",
+  "Configuration holds the defaults.",
+  "Jobs are retried by the runner and were not shown before.",
+  "The file is being written, then it is quickly loaded and gets re-sent.",
+  "The window keeps from being resized.",
+  "Jobs that are retried get started.",
+  "The job is based on a timer, and the value is undefined.",
+  "We retry the job; our queue keeps it, and let's see what happens to us.",
+  "The US region and 1000 us of delay.",
+  "We’ve seen it, we’d say.",
+  "This robust, seamless, cutting-edge solution leverages a powerful framework in order to delve into it.",
+  "In order to a fresh copy, note that it works.",
+  "Note that the queue is a first-class citizen of the harness.",
+  "Harness the queue and terminate the processes.",
+  "Keep in mind that this is basically simply a very easy utilize.",
+  "The stub box and the ghost arrows sit on the map.",
+  "The node and its edges hold the anchor, and the edge case passes the leading edge.",
+  "The tests use a stub, and the stubs show code outside this map.",
+  "The authored overlay and the source evidence of an LLM upsert with provenance at a call-site.",
+  "All jobs always run, and every worker never stops.",
+  "Only the router calls it, and the only caller is called only by tests.",
+  "Only when the port is valid does it run; compares only the host part.",
+  "All 22 new cases pass, and only 4 of the 22 fail; every one of them.",
+  "Not all jobs run, if every worker is busy; almost always.",
+  "It does not match at all. After all. All along. Above all.",
+  "URL, `TrustedHostMiddleware` and `Host.matches` all call `parse_host_header`.",
+  "each route and each endpoint all have one.",
+  "It wraps outside everything and guarantees consistent results everywhere for everyone, anything.",
+  "A job that fails every attempt goes to the dead letters.",
+  "The change only touches download progress, which changes nothing else.",
+  "The pool \"manages\" its connections, and it prints \"done\" when the mode \"robust\" or \"eu\" ends.",
+  "The list holds \"a\", \"b\" and “we always”.",
+  "One — two — three — four.",
+  "A step -- then another -- and more.",
+  "The function `assembleSymbols` assigns ids with `retryPolicy`, `run_job`, `Queue.push` and `503`.",
+  "Values `-1`, `0x1f`, `10_000`, `30s`, `5%`, `null`, `\"utf-8\"`, `/admin/*`, `users/{id}`, `lots/of/:fun`.",
+  "Two helper files, `is.ts` and `types.ts`, are left off the map.",
+  "Look at `a`, `b`, `c`, `d`, `e` and `f`.",
+  "**Bold** text and __bold words__ here, `**kwargs` and 2**8 and __init__.",
+  "# A heading in a summary",
+  "See [the docs](https://example.com/docs) and [x](./a.ts), not xs[0](y).",
+  "TODO: write this part (now: worker)",
+  "Where to go next: TODO: where a newcomer starts",
+  "TODO_LIST stays, and `TODO` in code.",
+  "Read next: the store map, and where to go next.",
+  "Read the store code next.",
+  "So the map needs an index first.",
+  "And then it stops.",
+  "e.g. the queue, i.e. the list, etc. vs. the rest.",
+  "Ünïcödé façade naïve café — 日本語 text.",
+  "Emoji 😀 and 👨‍👩 and 𝐀 in the text 😀😀😀.",
+  "The ſtatus and the Kelvin of it is ſhown.",
+  "A non-breaking space and a﻿zero width and \u0085next.",
+  "Line separator and paragraph separator.",
+  "- one item\n- two items\n- [x] done item",
+  "1. first\n2) second",
+  "> a quote line",
+  "| a | b |\n| --- | :-: |\n| one cell | two cells |",
+  "```\ncode block\n```",
+  "~~~\nother code\n~~~",
+  "Step 3",
+  "Fix 1: the parser",
+  "Note: nothing",
+  "parseAccept",
+  "ServerErrorMiddleware",
+  "WebSocket",
+  "f(x) returns",
+  "a.b is dotted",
+  "Node.js and e.g. this",
+  "return x",
+  "x == y && z",
+  "PR #3472 and a#b",
+  "true",
+  "",
+  "   ",
+];
+
+/** Words that tie a sentence to the guide or make it long. */
+const LINT_WORDS = [
+  ...Object.keys(core.FILLER_WORDS),
+  ...Object.keys(core.TOOL_WORDS),
+  ...core.ABSOLUTE_WORDS,
+  ...core.ABSOLUTE_IDIOMS.map((idiom: { phrase: string }) => idiom.phrase),
+  "the",
+  "queue",
+  "worker",
+  "job",
+  "runs",
+  "is",
+  "written",
+  "by",
+  "It",
+  "We",
+  "`code`",
+  "😀",
+  "—",
+  ".",
+  "\n\n",
+];
+
+function lintText(random: () => number): string {
+  const pick = <T,>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+  const parts: string[] = [];
+  const count = 1 + Math.floor(random() * 4);
+  for (let i = 0; i < count; i++) {
+    const kind = random();
+    if (kind < 0.55) parts.push(pick(LINT_PIECES));
+    else if (kind < 0.8) {
+      const words = Array.from({ length: 3 + Math.floor(random() * 30) }, () => pick(LINT_WORDS));
+      parts.push(`${words.join(" ")}.`);
+    } else if (kind < 0.9) parts.push(`### ${pick(LINT_PIECES).slice(0, 40)}`);
+    else parts.push(pick(LINT_PIECES).repeat(1 + Math.floor(random() * 3)));
+  }
+  return parts.join(pick([" ", "\n\n", "\n", " ", ". "]));
+}
+
+/** Paths of the strings of a value, but not of ids and other structure. */
+function textPaths(value: unknown, path: (string | number)[] = [], out: (string | number)[][] = []) {
+  if (typeof value === "string") {
+    const key = path[path.length - 1];
+    if (!["id", "kind", "type", "file", "hash", "schema", "commit", "path", "from", "to", "view", "opens"].includes(String(key)))
+      out.push(path);
+  } else if (Array.isArray(value)) value.forEach((item, i) => textPaths(item, [...path, i], out));
+  else if (value && typeof value === "object")
+    for (const [key, item] of Object.entries(value)) textPaths(item, [...path, key], out);
+  return out;
+}
+function allPaths(value: unknown, path: (string | number)[] = [], out: (string | number)[][] = []) {
+  if (path.length > 0) out.push(path);
+  if (Array.isArray(value)) value.forEach((item, i) => allPaths(item, [...path, i], out));
+  else if (value && typeof value === "object")
+    for (const [key, item] of Object.entries(value)) allPaths(item, [...path, key], out);
+  return out;
+}
+
+/** Seeded edits of `base`: text, odd values, and the shapes the structure checks look at. */
+function lintEdits(base: any, index: any, random: () => number): LintEdit[] {
+  const pick = <T,>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
+  const edits: LintEdit[] = [];
+  const texts = textPaths(base);
+  const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
+  const tours = list(base.tours);
+  const views = list(base.views);
+  const nodes = list(base.nodes);
+  const ids = [
+    ...nodes.map((n) => n?.id),
+    ...list(base.edges).map((e) => e?.id),
+    ...list(base.concepts).map((c) => c?.id),
+    ...views.flatMap((v) => list(v?.steps).map((s) => s?.id)),
+    ...list(index?.files).slice(0, 30).map((f: any) => `file:${f.path}`),
+    ...list(index?.symbols).slice(0, 30).map((s: any) => `sym:${s.id}`),
+    "dir:src",
+    "repo",
+    "file:test/queue.test.ts",
+    "edge:calls:file:src/a.ts->file:src/b.ts",
+    "concept:nothing",
+  ].filter((id) => typeof id === "string");
+  const files = list(index?.files).map((f: any) => f.path);
+  const count = 1 + Math.floor(random() * 6);
+  for (let n = 0; n < count; n++) {
+    const kind = Math.floor(random() * 28);
+    const tourAt = tours.length > 0 ? Math.floor(random() * tours.length) : 0;
+    const steps = list(tours[tourAt]?.steps);
+    const stepAt = steps.length > 0 ? Math.floor(random() * steps.length) : 0;
+    switch (kind) {
+      case 0:
+      case 1:
+      case 2:
+      case 3:
+        if (texts.length > 0) edits.push(["set", pick(texts), lintText(random)]);
+        break;
+      case 4:
+        if (texts.length > 0) {
+          const path = pick(texts);
+          edits.push(["set", path, `${String(path.reduce((a: any, k) => a?.[k], base))} ${lintText(random)}`]);
+        }
+        break;
+      case 5: {
+        const paths = allPaths(base);
+        if (paths.length > 0) edits.push(["set", pick(paths), pick([null, 5, true, [], {}, "x", "", -1.5])]);
+        break;
+      }
+      case 6: {
+        const paths = allPaths(base);
+        if (paths.length > 0) edits.push(["delete", pick(paths)]);
+        break;
+      }
+      case 7: // a copy of a tour: duplicate-step
+        if (tours[tourAt]) edits.push(["set", ["tours", tours.length], { ...tours[tourAt], id: `tour:copy${n}` }]);
+        break;
+      case 8: // many steps
+        if (steps.length > 0)
+          edits.push(["set", ["tours", tourAt, "steps"], Array.from({ length: 14 }, (_, i) => ({ ...steps[i % steps.length], id: `s${i}` }))]);
+        break;
+      case 9: // many concepts
+        edits.push([
+          "set",
+          ["concepts"],
+          Array.from({ length: 7 }, (_, i) => ({ id: `concept:c${i}`, label: `Idea ${i}`, summary: lintText(random), related: [pick(ids)] })),
+        ]);
+        break;
+      case 10: // a view nobody shows, a long sequence and a long flow on a tour
+        edits.push(["set", ["views", views.length], { id: `view:unused${n}`, type: "graph", title: "Unused", include: ids.slice(0, 3) }]);
+        edits.push([
+          "set",
+          ["views", views.length + 1],
+          {
+            id: `view:seq${n}`,
+            type: "sequence",
+            title: "Calls",
+            participants: ids.slice(0, 8),
+            steps: Array.from({ length: 3 }, (_, i) => ({ id: `view:seq${n}:${i + 1}`, from: ids[0], to: ids[1], label: pick(LINT_PIECES), summary: lintText(random) })),
+          },
+        ]);
+        edits.push([
+          "set",
+          ["views", views.length + 2],
+          {
+            id: `view:flow${n}`,
+            type: "flow",
+            title: "Decision",
+            scope: { entryPoints: [pick(ids)] },
+            steps: Array.from({ length: 10 }, (_, i) => ({ id: `view:flow${n}:${i + 1}`, label: pick(LINT_PIECES), summary: lintText(random), anchors: [] })),
+          },
+        ]);
+        if (steps.length > 0) {
+          edits.push(["set", ["tours", tourAt, "steps", stepAt, "view"], `view:seq${n}`]);
+          edits.push(["set", ["tours", tourAt, "steps", (stepAt + 1) % steps.length, "view"], `view:flow${n}`]);
+        }
+        break;
+      case 11: // a map that draws summaries
+        if (views.length > 0) {
+          const v = Math.floor(random() * views.length);
+          edits.push(["set", ["views", v, "boxText"], "summary"]);
+          edits.push(["set", ["views", v, "type"], "graph"]);
+          nodes.forEach((node, i) => {
+            if (random() < 0.5) edits.push(["set", ["nodes", i, "summary"], pick(["Keeps jobs.", "Contains the jobs.", "Running the jobs.", "The queue.", "queue keeps.", "`x` runs.", "Class holds.", lintText(random)])]);
+            if (random() < 0.3) edits.push(["set", ["nodes", i, "label"], pick(["queue.ts", "`queue`", "Job queue", "One two three four five six words", "worker"])]);
+          });
+          edits.push(["set", ["views", v, "include"], nodes.map((node) => node?.id)]);
+        }
+        break;
+      case 12: // a change
+        edits.push([
+          "set",
+          ["change"],
+          {
+            base: "b".repeat(40),
+            head: "c",
+            files: [
+              ...files.slice(0, 3).map((path: string) => ({ path, status: "modified", hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2 }] })),
+              { path: "README.md", status: "modified", hunks: [] },
+              { path: "docs/guide.txt", status: "added", hunks: [] },
+              { path: "test/x.test.ts", status: "modified", hunks: [] },
+              { path: "package-lock.json", status: "modified", hunks: [] },
+              { path: "src/moved.ts", status: "renamed", hunks: [] },
+              { path: "a/same.ts", status: "added", hunks: [] },
+              { path: "b/same.ts", status: "added", hunks: [] },
+              { path: pick(["src/new.ts", "readme", "CHANGELOG"]), status: pick(["added", "deleted"]) },
+            ],
+          },
+        ]);
+        break;
+      case 13: // far ranges
+        if (steps.length > 0) {
+          const file = files.length > 0 ? pick(files) : "src/a.ts";
+          edits.push([
+            "set",
+            ["tours", tourAt, "steps", stepAt, "code"],
+            [1, 60, 130, 200, 290, 2.5].map((line, i) => ({
+              file: i === 5 ? "other.ts" : file,
+              hash: "h",
+              ...(i === 4 ? { at: "base" } : {}),
+              resolved: { status: i === 3 ? pick(["ok", "missing"]) : "ok", range: { startLine: line, endLine: line + 3 } },
+            })),
+          ]);
+        }
+        break;
+      case 14: // focus of every kind
+        if (steps.length > 0)
+          edits.push(["set", ["tours", tourAt, "steps", stepAt, "focus"], Array.from({ length: 1 + Math.floor(random() * 4) }, () => pick(ids))]);
+        break;
+      case 15: // an architecture map
+        if (views.length > 0) {
+          const v = Math.floor(random() * views.length);
+          edits.push(["set", ["views", v, "scope"], { root: "repo", depth: 1 }]);
+          nodes.forEach((node, i) => {
+            if (random() < 0.5) edits.push(["set", ["nodes", i, "role"], pick(["service", "component", "database", null, 5])]);
+          });
+        }
+        break;
+      case 16: // a talk
+        if (tours[tourAt]) edits.push(["set", ["tours", tourAt, "title"], pick(["Demo talk", "The slides", "presentation: jobs"])]);
+        if (steps.length > 0) edits.push(["set", ["tours", tourAt, "steps", stepAt, "note"], `### A step\n\n${LINT_PIECES[24]!.repeat(4)}`]);
+        break;
+      case 17: // the first and the last step
+        if (steps.length > 0) {
+          edits.push(["set", ["tours", tourAt, "steps", 0, "note"], pick(["### Edge cases\n\nThe queue.", "### Gotchas first\n\nText.", "### Open questions\n\nWhy."])]);
+          edits.push(["set", ["tours", tourAt, "steps", steps.length - 1, "note"], pick(["### Where to go next\n\nRead the store.", "### The end\n\nRead the store map next.", "### Done\n\nThe next job waits.", "Read next: the bus."])]);
+        }
+        break;
+      case 18: // the design level of a live guide
+        edits.push(["set", ["tours", tours.length], { id: "tour:live", title: pick(["Jobs in disk.ts", "Jobs survive"]), summary: lintText(random), steps: [
+          { id: "design", view: pick(["view:design", "view:x"]), focus: [], note: pick(["### Design\n\nBefore: a. Now: b.\n\nRisk: low.", "### Design\n\nNo risk named.", "**Risk:** none"]) },
+        ] }]);
+        edits.push(["set", ["views", views.length], { id: "view:design", type: "graph", title: "Design", include: ["grp:design-a", "grp:design-b", pick(ids), "grp:outside"] }]);
+        edits.push(["set", ["nodes", nodes.length], { id: "grp:design-a", kind: "group", label: "Store `box`", summary: pick(["Moves `MemoryStore` to disk.", "Starts in src/fresh/ now.", "Calls runJob first.", "Keeps it true, or null."]), members: [pick(ids), 5, "dir:src"] }]);
+        edits.push(["set", ["nodes", nodes.length + 1], { id: "grp:design-b", kind: "group", label: "B", members: files.slice(0, 2).map((p: string) => `file:${p}`) }]);
+        edits.push(["set", ["nodes", nodes.length + 2], { id: "grp:outside", kind: "group", label: "Out", role: "external", members: [] }]);
+        break;
+      case 19: // notes without a heading
+        if (steps.length > 0)
+          edits.push(["set", ["tours", tourAt, "steps", stepAt, "note"], pick(["Fix 1: the parser reads it.", "The parser reads the header.", "A very long first sentence that goes on and on past the limit of eighty characters for a title, really.", "- a list first", "", "### \n\nNo title.", "Note: e.g. this. And more."])]);
+        break;
+      case 20: // a step summary that repeats its focus
+        if (steps.length > 0 && nodes.length > 0) {
+          const node = pick(nodes);
+          if (typeof node?.summary === "string") {
+            edits.push(["set", ["tours", tourAt, "steps", stepAt, "focus"], [node.id]]);
+            edits.push(["set", ["tours", tourAt, "steps", stepAt, "note"], `### Why it matters\n\n${node.summary}`]);
+          }
+        }
+        break;
+      case 21: // a system map with no arrows: two services that hold nothing
+        edits.push(["set", ["views", views.length], { id: `view:sys${n}`, type: "graph", title: "The system", scope: { root: "repo", depth: 1 }, include: ["grp:sys-a", "grp:sys-b"] }]);
+        edits.push(["set", ["nodes", nodes.length], { id: "grp:sys-a", kind: "group", label: "Web app", role: pick(["service", "database", null]), members: [] }]);
+        edits.push(["set", ["nodes", nodes.length + 1], { id: "grp:sys-b", kind: "group", label: "Worker", role: pick(["service", "component"]), members: [] }]);
+        if (steps.length > 0) edits.push(["set", ["tours", tourAt, "steps", stepAt, "view"], `view:sys${n}`]);
+        break;
+      case 22: // a tour that follows a path over two flows and two maps
+        edits.push(["set", ["tours", tours.length], {
+          id: `tour:path${n}`,
+          title: "How a job runs",
+          summary: "A job runs. It ends.",
+          steps: [
+            { id: "a", view: `view:pa${n}`, focus: [], note: "### The map\n\nThe queue keeps jobs." },
+            { id: "b", view: `view:pb${n}`, focus: [], note: "### A flow\n\nThe worker takes one." },
+            { id: "c", view: `view:pc${n}`, focus: [], note: "### Another flow\n\nThe worker ends." },
+            { id: "d", view: `view:pd${n}`, focus: [], note: "### Another map\n\nThe end." },
+          ],
+        }]);
+        edits.push(["set", ["views", views.length], { id: `view:pa${n}`, type: "graph", title: "Map", include: ["dir:src"] }]);
+        edits.push(["set", ["views", views.length + 1], { id: `view:pb${n}`, type: "flow", title: "Flow", steps: [] }]);
+        edits.push(["set", ["views", views.length + 2], { id: `view:pc${n}`, type: pick(["flow", "sequence"]), title: "Flow 2", steps: [], participants: [] }]);
+        edits.push(["set", ["views", views.length + 3], { id: `view:pd${n}`, type: "graph", title: "Map 2", include: [] }]);
+        break;
+      case 23: // code names in a note and a summary
+        if (steps.length > 0)
+          edits.push(["set", ["tours", tourAt, "steps", stepAt, "note"], `### The code\n\n${pick([LINT_PIECES[47], LINT_PIECES[48], LINT_PIECES[49], LINT_PIECES[50]])} ${pick(LINT_PIECES)}`]);
+        if (tours[tourAt]) edits.push(["set", ["tours", tourAt, "summary"], `${LINT_PIECES[47]} ${pick(LINT_PIECES)}`]);
+        break;
+      case 24: // a note that leans on its heading
+        if (steps.length > 0)
+          edits.push(["set", ["tours", tourAt, "steps", stepAt, "note"], `### The queue\n\n${pick(["So", "But", "And", "Also", "Then", "\"So", "Thence"])}${pick([" ", ", "])}${pick(LINT_PIECES)}`]);
+        break;
+      case 25: // a long detail
+        if (nodes.length > 0)
+          edits.push(["set", ["nodes", Math.floor(random() * nodes.length), "detail"], Array.from({ length: 2 + Math.floor(random() * 3) }, () => Array.from({ length: 6 + Math.floor(random() * 14) }, () => pick(LINT_PIECES)).join(" ")).join(pick(["\n\n", "\n- ", " "]))]);
+        break;
+      case 26: { // a map of a few boxes and many arrows between them
+        const boxes = nodes.map((node) => node?.id).filter((id) => typeof id === "string").slice(0, 2 + Math.floor(random() * 3));
+        if (boxes.length < 2) break;
+        edits.push(["set", ["views", views.length], { id: `view:crowd${n}`, type: "graph", title: "Crowded", include: boxes }]);
+        const edges = list(base.edges);
+        for (let e = 0; e < 3 * boxes.length; e++)
+          edits.push(["set", ["edges", edges.length + e], { id: `edge:crowd${n}-${e}`, from: boxes[e % boxes.length], to: boxes[(e + 1 + Math.floor(e / boxes.length)) % boxes.length], label: `Step ${e}`, anchors: [] }]);
+        break;
+      }
+      default: // a title
+        if (tours[tourAt]) edits.push(["set", ["tours", tourAt, "title"], pick(["parseAccept", "Step 2", "How a failed job is retried", "The patch is parsed", "**Bold** title", "A title of many many words that goes on far beyond the limit of twelve words", lintText(random)])]);
+    }
+  }
+  return edits;
+}
+
+/** The capture of `packages/cli/test/lint.test.ts`: that file, run with its lint functions recorded. */
+function captureCliLintTest(): unknown {
+  const work = lintMkdtemp(join(lintTmpdir(), "xpl-lint-capture-"));
+  try {
+    const recorder = join(work, "recorder.ts");
+    writeFileSync(
+      recorder,
+      `import { writeFileSync } from "node:fs";
+import * as real from ${JSON.stringify(join(repo, "packages/cli/src/lint.ts"))};
+import { ExplainerModel } from ${JSON.stringify(join(repo, "packages/core/src/index.ts"))};
+export * from ${JSON.stringify(join(repo, "packages/cli/src/lint.ts"))};
+const calls: unknown[] = [];
+const indexes: unknown[] = [];
+const indexKeys = new Map<string, number>();
+let current = "";
+export const setTest = (name: string) => (current = name);
+const json = (v: unknown) => JSON.parse(JSON.stringify(v));
+export function lintExplainer(explainer: any, model?: any) {
+  const ex = json(explainer);
+  let modelPart: unknown = null;
+  let rebuilt: any;
+  if (model) {
+    const raw = JSON.stringify(model.index.index);
+    let at = indexKeys.get(raw);
+    if (at === undefined) {
+      at = indexes.length;
+      indexes.push(JSON.parse(raw));
+      indexKeys.set(raw, at);
+    }
+    const same = model.explainer === explainer;
+    modelPart = { index: at, explainer: same ? null : json(model.explainer) };
+    rebuilt = new ExplainerModel(same ? ex : json(model.explainer), JSON.parse(raw));
+  }
+  let answer: unknown;
+  try {
+    answer = { result: json(real.lintExplainer(ex, rebuilt)) };
+  } catch (error) {
+    answer = { throws: String((error as Error).message) };
+  }
+  calls.push({ fn: "lintExplainer", test: current, explainer: ex, model: modelPart, ...(answer as object) });
+  return real.lintExplainer(explainer, model);
+}
+export function codeLike(text: any) {
+  const result = real.codeLike(text);
+  calls.push({ fn: "codeLike", test: current, text, result: result ?? null });
+  return result;
+}
+export function isLiteral(text: any) {
+  const result = real.isLiteral(text);
+  calls.push({ fn: "isLiteral", test: current, text, result });
+  return result;
+}
+export function flush(path: string) {
+  writeFileSync(path, JSON.stringify({ indexes, calls }));
+}
+`,
+    );
+    const calls = join(work, "calls.json");
+    const test = readFileSync(join(repo, "packages/cli/test/lint.test.ts"), "utf8")
+      .replace('from "../src/lint.js";', `from ${JSON.stringify(recorder)};`)
+      .replace('"./helpers.js"', JSON.stringify(join(repo, "packages/cli/test/helpers.ts")))
+      .replace(
+        'new URL("../../../skill/code-explainer/reference/cli.md", import.meta.url)',
+        JSON.stringify(join(repo, "skill/code-explainer/reference/cli.md")),
+      )
+      .replace(
+        'import { beforeAll, describe, expect, it } from "vitest";',
+        `import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { flush, setTest } from ${JSON.stringify(recorder)};
+beforeEach((context) => { setTest(context.task.name); });
+afterAll(() => flush(${JSON.stringify(calls)}));`,
+      );
+    writeFileSync(join(work, "lint.capture.test.ts"), test);
+    writeFileSync(
+      join(work, "vitest.config.mts"),
+      `export default { test: { include: ["lint.capture.test.ts"], environment: "node", testTimeout: 180000, hookTimeout: 180000 } };\n`,
+    );
+    lintSymlink(join(repo, "node_modules"), join(work, "node_modules"));
+    const run = lintSpawn(join(repo, "node_modules/.bin/vitest"), ["run", "--config", "vitest.config.mts"], {
+      cwd: work,
+      encoding: "utf8",
+    });
+    if (run.status !== 0) throw new Error(`the capture of lint.test.ts failed:\n${run.stdout}\n${run.stderr}`);
+    return JSON.parse(readFileSync(calls, "utf8"));
+  } finally {
+    lintRm(work, { recursive: true, force: true });
+  }
+}
+
+{
+  type Base = { name: string; explainer: any; index: any; ref: Record<string, unknown> };
+  const bases: Base[] = [];
+  for (const [name, path] of EXPLAINERS) {
+    if (name === "xpl") continue;
+    const text = readFileSync(join(repo, path), "utf8");
+    const index = JSON.parse(readFileSync(join(out, `${name}.index.json`), "utf8"));
+    bases.push({ name, explainer: JSON.parse(text), index, ref: { file: path, hash: core.hashText(text), index: `${name}.index.json` } });
+  }
+  for (const file of readdirSync(join(out, "live")).filter((f) => /^[\w-]+\.json$/.test(f) && !f.endsWith(".patch.json")).sort()) {
+    const live = JSON.parse(readFileSync(join(out, "live", file), "utf8"));
+    live.guides.forEach((guide: any, i: number) =>
+      bases.push({ name: `live/${file}#${guide.name}`, explainer: guide.explainer, index: live.index[0], ref: { live: file, guide: i } }),
+    );
+  }
+
+  const strings = new Set<string>([...LINT_PIECES, ...STRINGS.filter(whole)]);
+  const collect = (value: unknown) => {
+    for (const path of textPaths(value)) strings.add(path.reduce((a: any, k) => a?.[k], value) as string);
+  };
+
+  const explainers = bases.flatMap((base) => {
+    collect(base.explainer);
+    return [{ base: base.ref, model: false, ...lintAnswer(base.explainer) }, { base: base.ref, model: true, ...lintAnswer(base.explainer, base.index) }];
+  });
+
+  const variants: unknown[] = [];
+  bases.forEach((base, b) => {
+    const runs = base.ref.live ? 8 : 120;
+    for (let run = 0; run < runs; run++) {
+      const seed = 1000 * b + run;
+      const random = mulberry(seed);
+      const edits = lintEdits(base.explainer, base.index, random);
+      const edited = applyEdits(base.explainer, edits);
+      for (const path of textPaths(edited)) {
+        const value = path.reduce((a: any, k) => a?.[k], edited);
+        if (typeof value === "string" && random() < 0.2) strings.add(value);
+      }
+      const plain = lintAnswer(edited);
+      const withModel = lintAnswer(edited, base.index);
+      variants.push({
+        base: base.ref,
+        seed,
+        edits,
+        answer: lintDigest(plain),
+        // the answer with the index, when it is another
+        model: JSON.stringify(withModel) === JSON.stringify(plain) ? "same" : lintDigest(withModel),
+      });
+    }
+  });
+
+  // the explainers golden.mts made for other modules: inline, and the malformed live guides of
+  // `live.cases.json` by their place there
+  const odd = [
+    ...ODD_EXPLAINERS.map(([name, explainer]) => ({ name, explainer })),
+    ...JSON.parse(readFileSync(join(out, "live.cases.json"), "utf8")).guides.map((guide: any, i: number) => ({ name: guide.name, liveCase: i, explainer: guide.explainer })),
+  ].map(({ explainer, ...rest }) => {
+    const answer = lintAnswer(explainer);
+    const withSmall = lintAnswer(explainer, SMALL_INDEX);
+    return { ...rest, ...("liveCase" in rest ? {} : { explainer }), answer, model: JSON.stringify(withSmall) === JSON.stringify(answer) ? "same" : withSmall };
+  });
+
+  const texts = [...strings].filter(whole).map((text) => ({
+    text,
+    codeLike: orNull(core.codeLike(text)),
+    codeLikeTitle: orNull(core.codeLikeTitle(text)),
+    isLiteral: core.isLiteral(text),
+    shortText: core.shortText(text),
+    quietText: core.quietText(text),
+  }));
+
+  write("lint.cases.json", {
+    constants: [
+      {
+        rules: core.LINT_RULES,
+        limits: core.LINT_LIMITS,
+        filler: core.FILLER_WORDS,
+        tool: core.TOOL_WORDS,
+        absolute: core.ABSOLUTE_WORDS,
+        idioms: core.ABSOLUTE_IDIOMS,
+      },
+    ],
+    explainers,
+    variants,
+    odd,
+    texts,
+    captured: [captureCliLintTest()],
+  });
+
+  // xpl's own explainer, over its own index when `regenerate.sh` built it
+  try {
+    const index = JSON.parse(readFileSync(join(out, "xpl.index.json"), "utf8"));
+    const path = ".explainer/xpl.explainer.json";
+    const text = readFileSync(join(repo, path), "utf8");
+    const explainer = JSON.parse(text);
+    // the best of five runs, as the Rust test times it
+    const timed = (make: () => unknown) => {
+      let answer: unknown;
+      let ms = Infinity;
+      for (let run = 0; run < 5; run++) {
+        const start = performance.now();
+        answer = make();
+        ms = Math.min(ms, performance.now() - start);
+      }
+      return { answer, ms };
+    };
+    const plain = timed(() => lintAnswer(explainer));
+    // the model is built first: the time is lint's own
+    const model = new core.ExplainerModel(explainer, index);
+    const withModel = timed(() => lintJson(() => core.lintExplainer(explainer, model)));
+    write("xpl.lint.json", {
+      explainer: [path, core.hashText(text)],
+      answers: [plain.answer, withModel.answer],
+      // how long TypeScript took, for the Rust test to print next to its own time
+      ms: [plain.ms, withModel.ms],
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+

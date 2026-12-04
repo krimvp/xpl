@@ -2,13 +2,10 @@
 //! on live guides the TypeScript CLI drafted (`tests/golden/live/`) and on explainers with malformed entries
 //! (`tests/golden/live.cases.json`).
 //!
-//! Four tests of the file stay for later porters. "takes a box of only code the change deleted as pointing at
-//! code, not as a box without members" needs `validateExplainer`. The three of "lint of the design level"
-//! need `lintExplainer`: "checks what is on the design map, the members, and the steps that walk it", "asks
-//! for a design level once a change spans two parts, and none on other guides" and "keeps code out of the top
-//! text, and lists added files in no design box". What those three ask of live.rs is compared below, in
-//! `says_about_real_live_guides_what_typescript_says`: the findings TypeScript's lint builds from
-//! `liveSummary`, `designFiles`, `liftChange` and `unassignedFiles` alone.
+//! One test of the file stays for a later porter: "takes a box of only code the change deleted as pointing at
+//! code, not as a box without members" needs `validateExplainer`. The three of "lint of the design level" came
+//! with lint.rs (at the end). `says_about_real_live_guides_what_typescript_says` also compares what TypeScript's
+//! lint builds from `liveSummary`, `designFiles`, `liftChange` and `unassignedFiles` alone.
 
 mod common;
 
@@ -1079,4 +1076,196 @@ fn live_totals(guide: &Value) -> LiveTotals {
     let summary: LiveSummary =
         serde_json::from_value(guide["answers"]["summaries"][1].clone()).expect("a summary");
     summary.totals
+}
+
+// ─── lint of the design level (added with lint.rs) ──────────────────────────────────────────────
+
+/// The design guide with `edit` applied to its parts; its design findings as `[rule, element, message]`.
+fn design_findings(
+    edit: impl FnOnce(&mut Vec<Value>, &mut Vec<Value>, &mut Vec<Value>),
+) -> Vec<[String; 3]> {
+    let w = world();
+    let (mut nodes, mut views, mut tours) = design_parts();
+    edit(&mut nodes, &mut views, &mut tours);
+    let ex = guide_of(nodes, views, tours);
+    xpl_core::lint_explainer(&ex, Some(&ExplainerModel::new(&ex, &w.model)))
+        .unwrap()
+        .findings
+        .into_iter()
+        .filter(|f| f.rule.as_str().starts_with("design-"))
+        .map(|f| [f.rule.as_str().to_string(), f.element_id, f.message])
+        .collect()
+}
+
+/// TypeScript's `withNodes`: the keys of `over` put over the node with that id.
+fn with_node(nodes: &mut [Value], id: &str, over: Value) {
+    for node in nodes.iter_mut() {
+        if node["id"] == id {
+            *node = with(node.take(), over.clone());
+        }
+    }
+}
+
+/// TypeScript's `designStep(note)`.
+fn design_step(note: &str) -> Value {
+    json!({ "id": "design", "view": "view:design", "focus": ["grp:design-store"], "note": note })
+}
+
+fn add_steps(tours: &mut [Value], steps: Vec<Value>) {
+    for tour in tours {
+        tour["steps"]
+            .as_array_mut()
+            .expect("the steps")
+            .extend(steps.iter().cloned());
+    }
+}
+
+fn found(rows: &[[&str; 3]]) -> Vec<[String; 3]> {
+    rows.iter().map(|row| row.map(str::to_string)).collect()
+}
+
+#[test]
+fn checks_what_is_on_the_design_map_the_members_and_the_steps_that_walk_it() {
+    let result = design_findings(|nodes, views, tours| {
+        with_node(
+            nodes,
+            "grp:design-fresh",
+            json!({ "members": ["dir:src/fresh", "file:src/store/disk.ts", "sym:src/store/memory.ts#evict"] }),
+        );
+        for view in views.iter_mut() {
+            if view["id"] == "view:design" && view["type"] == "graph" {
+                view["include"]
+                    .as_array_mut()
+                    .expect("the include")
+                    .push(json!("dir:src/store"));
+            }
+        }
+        add_steps(
+            tours,
+            vec![design_step(
+                "### Jobs move to disk\n\nBefore: memory. Now: disk.",
+            )],
+        );
+    });
+    assert_eq!(
+        result,
+        found(&[
+            [
+                "design-level",
+                "view:design",
+                "dir:src/store is on view:design but is not a design box (grp:design-<slug>), a sketch or an outside box",
+            ],
+            [
+                "design-level",
+                "grp:design-fresh",
+                "member sym:src/store/memory.ts#evict of grp:design-fresh is not a file: or dir: id",
+            ],
+            [
+                "design-level",
+                "grp:design-fresh",
+                "src/store/disk.ts is in two design boxes (grp:design-store, grp:design-fresh): give it to the one whose job it serves",
+            ],
+            ["design-level", "tour:live/design", "the design step names no risk: end it with \"Risk: …\""],
+            [
+                "design-level",
+                "tour:live",
+                "design box grp:design-fresh changed but tour:live has no step design-fresh",
+            ],
+            [
+                "design-level",
+                "tour:live",
+                "design box grp:design-old changed but tour:live has no step design-old",
+            ],
+        ])
+    );
+}
+
+#[test]
+fn asks_for_a_design_level_once_a_change_spans_two_parts_and_none_on_other_guides() {
+    let w = world();
+    let findings = |ex: &Explainer| -> Vec<[String; 2]> {
+        xpl_core::lint_explainer(ex, Some(&ExplainerModel::new(ex, &w.model)))
+            .unwrap()
+            .findings
+            .into_iter()
+            .filter(|f| f.rule.as_str().starts_with("design-"))
+            .map(|f| [f.element_id, f.message])
+            .collect()
+    };
+    assert_eq!(
+        findings(&guide(true)),
+        [[
+            "tour:live".to_string(),
+            "the change touches 3 parts but the guide has no design level".to_string()
+        ]]
+    );
+    assert_eq!(findings(&guide(false)), Vec::<[String; 2]>::new());
+}
+
+#[test]
+fn keeps_code_out_of_the_top_text_and_lists_added_files_in_no_design_box() {
+    let result = design_findings(|nodes, _views, tours| {
+        with_node(
+            nodes,
+            "grp:design-store",
+            json!({ "label": "Store box", "summary": "Moves `MemoryStore` to disk." }),
+        );
+        with_node(
+            nodes,
+            "grp:design-fresh",
+            json!({ "members": [], "summary": "Starts over in src/fresh/ with a clean slate." }),
+        );
+        with_node(
+            nodes,
+            "grp:design-main",
+            json!({ "summary": "Calls runJob first." }),
+        );
+        // plain words that are also code literals in some language pass
+        with_node(
+            nodes,
+            "grp:design-old",
+            json!({ "summary": "Keeps the old path true to the code, or null." }),
+        );
+        for tour in tours.iter_mut() {
+            tour["title"] = json!("Jobs in disk.ts");
+        }
+        let mut steps = vec![design_step(
+            "### Storage moves to disk\n\nBefore: memory. Now: disk.\n\nRisk: jobs written twice.",
+        )];
+        steps.extend(["design-fresh", "design-old"].map(|id| {
+            json!({
+                "id": id,
+                "view": "view:design",
+                "focus": [format!("grp:{id}")],
+                "note": "### A box\n\nBefore: none. Now: one.",
+            })
+        }));
+        add_steps(tours, steps);
+    });
+    assert_eq!(
+        result,
+        found(&[
+            [
+                "design-words",
+                "tour:live",
+                "\"disk.ts\" names code (a path, a code span or an identifier) in the top text of the design level",
+            ],
+            [
+                "design-words",
+                "grp:design-store",
+                "\"MemoryStore\" names code (a path, a code span or an identifier) in the top text of the design level",
+            ],
+            [
+                "design-words",
+                "grp:design-fresh",
+                "\"src/fresh/\" names code (a path, a code span or an identifier) in the top text of the design level",
+            ],
+            [
+                "design-words",
+                "grp:design-main",
+                "\"runJob\" names code (a path, a code span or an identifier) in the top text of the design level",
+            ],
+            ["design-unassigned", "view:design", "1 added file is in no design box: src/fresh/a.ts"],
+        ])
+    );
 }
