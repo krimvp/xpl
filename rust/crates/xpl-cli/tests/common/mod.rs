@@ -415,8 +415,7 @@ pub fn xpl_ts_with(root: &str, argv: &[&str], stdin: Option<&str>) -> Invocation
 pub fn build_index(dir: &str, more: &[&str]) -> Invocation {
     let mut argv = vec!["index", "--precise", "off"];
     argv.extend_from_slice(more);
-    // The one line to change when `xpl index` is ported: `xpl(dir, &argv)`.
-    xpl_ts(dir, &argv)
+    xpl(dir, &argv)
 }
 
 /// [`build_index`], which must succeed.
