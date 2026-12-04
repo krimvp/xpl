@@ -454,3 +454,22 @@ pub fn js_strict_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
         _ => false,
     }
 }
+
+// ─── Whole numbers of loose JSON (Rust only; added with anchors.rs) ─────────────────────────────
+
+/// The whole number a value is, when `Number.isInteger(value)`: `2` and `2.0`, not `2.5` or `"2"`.
+/// A number outside `i64` (`1e300`) gives the nearest end of it.
+pub fn js_integer(value: &Value) -> Option<i64> {
+    let number = value.as_number()?;
+    if let Some(n) = number.as_i64() {
+        return Some(n);
+    }
+    if number.is_u64() {
+        return Some(i64::MAX);
+    }
+    // `as` saturates
+    number
+        .as_f64()
+        .filter(|n| n.is_finite() && n.fract() == 0.0)
+        .map(|n| n as i64)
+}

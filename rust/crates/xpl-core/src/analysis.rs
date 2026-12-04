@@ -5,11 +5,10 @@
 
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
 
 use indexmap::{IndexMap, IndexSet};
-use regex::Regex;
 
+use crate::change::change_matches_index;
 use crate::constants::EXCLUSION_REASONS;
 use crate::languages::code_language_name;
 use crate::schema::{
@@ -107,18 +106,6 @@ fn were(n: usize) -> &'static str {
     } else {
         "were"
     }
-}
-
-static COMMIT_ID_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-9a-fA-F]{7,}$").expect("a valid pattern"));
-
-/// `changeMatchesIndex` of `change.ts`, which is not ported yet. The port of `change.ts` should export its own and
-/// this copy should go.
-fn change_matches_index(change: &ChangeRecord, index_commit: &str) -> bool {
-    if change.worktree.is_some() {
-        return change.head == index_commit;
-    }
-    !COMMIT_ID_RE.is_match(index_commit) || change.head.starts_with(index_commit)
 }
 
 /// What a change guide did not check, from the change record and the loaded index's recorded coverage, for a
