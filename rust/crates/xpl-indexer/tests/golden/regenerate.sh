@@ -57,7 +57,8 @@ trap 'rm -rf "${work:?}"' EXIT
 
 # ─── build_index goldens (tests/build_golden.rs) ─────────────────────────────────────────────────
 #   regenerate.sh --build
-#       build/<fixture>.index.json and .meta.json: TypeScript's buildIndex of each fixture of HEAD, copied out
+#       build/<fixture>.index.json and .meta.json: TypeScript's buildIndex of each fixture of HEAD, copied out;
+#       build/<fixture>-scip.*.json: the ts, py and go fixtures with the SCIP runs of scip/real.json played back
 #   regenerate.sh --build-corpus <name>=<git checkout>[@<rev>]...
 #       build-corpus/<name>.*.json (git ignores them) for the files of <rev> (default HEAD), extracted to
 #       $XPL_CORPUS_DIR/<name> (default /tmp/xpl-build-corpora) and committed to a fresh git repository there,
@@ -68,6 +69,10 @@ if [ "${1:-}" = "--build" ]; then
   fixtures=()
   for fixture in "$work"/fixtures/*/; do
     fixtures+=("$(basename "$fixture")=${fixture%/}")
+  done
+  for fixture in ts-jobrunner py-jobrunner go-jobrunner; do
+    cp -r "$work/fixtures/$fixture" "$work/fixtures/$fixture-scip"
+    fixtures+=("--scip" "$here/scip/real.json" "$fixture-scip=$work/fixtures/$fixture-scip")
   done
   tsx "$here/build-index.mts" "$here/build" "${fixtures[@]}"
   exit 0
