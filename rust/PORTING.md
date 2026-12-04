@@ -627,3 +627,40 @@ rules.
   worlds, with loose input) and `<name>.source.json` (every fixture index, and the committed explainers of
   the ts, py and go fixtures). `common::golden_sources()` reads the last kind with the texts of the files;
   set `XPL_REPO` to the checkout `regenerate.sh` read to compare xpl's own index as well.
+
+### 22. A graph view is JSON in, a typed graph out; `derive_graph` returns `Result`
+
+`graph.rs` and the modules that read a derived graph (`focus.rs`, `source_files.rs`, `related_files.rs`,
+`prune.rs`) share these rules. The header of `graph.rs` has the detail.
+
+- **The view is `&Value`**, as `model.view(id)` returns it and as `levels.rs` takes and returns it. Lint and
+  the viewer derive views nothing has checked, so `include`, `hidden`, `edgeKinds`, `excludeFiles`, `stubs`
+  and `boxText` are read with JavaScript's rules. To derive a changed view, change the JSON (`set_field`)
+  and pass it: there is no typed `GraphView` builder.
+- **Options are a struct**: `derive_graph(view, &model, &DeriveOptions { edge_kinds, text })`, and
+  `&DeriveOptions::default()` for TypeScript's `deriveGraph(view, model)`. `text` is a `&TextCache`
+  (Decision 21); only a `boxText: "members"` view and the word "constant" read it.
+- **`derive_graph` returns `Result<DerivedGraph, Error>`.** `Err` carries what TypeScript throws: the
+  `RangeError` (`STACK_OVERFLOW_MESSAGE`) for a view that reaches a group whose `parent` chain loops, and
+  the `TypeError` for an `edgeKinds` that cannot be iterated, a view that is `null`, or a stored edge whose
+  `from` or `to` is no text. Validation reports each of these before it derives, so after a clean
+  `validate` a caller can `expect`; a command that derives an unchecked view prints the message.
+- **The graph is typed and serialises to TypeScript's object.** `serde_json::to_value(&graph)` has the keys
+  TypeScript writes, in its order, for every explainer validation accepts. Write a graph into a bundle or
+  into `--json` output that way; do not rebuild it by hand. `DerivedGraph<'a>` borrows from the explainer:
+  an edge's `anchors` are `EdgeAnchor::Derived(Anchor)` (computed from the index) or
+  `EdgeAnchor::Stored(&Value)` (the stored edge's own, as the file holds them). Use `anchor.file()`,
+  `anchor.role()` or `anchor.to_value()` instead of matching.
+- **Typed fields do not echo junk** (as in Decision 21). The port decides as TypeScript does which boxes
+  and edges there are, their ids, counts and order. A stored edge's `kind` that is no edge kind reads as
+  `None`; a `label` or `summary` that is truthy but no text reads as JavaScript prints it; a node's `role`,
+  `tech`, `opens` or `summary` of the wrong type is left out.
+- **`Representation` answers "which box of this view draws this element".** `Representation::new(&model,
+  &include)` keeps one memo; ask it for every element of one view. `repr(x, &include, &model)` is
+  TypeScript's function and builds a new one per call: do not call it in a loop over references.
+- **View edits return `Cow<Value>`**: `expand_stub`, `drill_in`, `collapse`. `Cow::Borrowed` is "TypeScript
+  returned the view it was given" (the viewer compares by identity). `default_include(root, depth, &model)`
+  takes the depth as `Option<f64>`, the number as stored.
+- **Ids are the test.** Edge ids (`edge:<kind>:<from>-><to>`), ghost ids and stub ids are compared with
+  TypeScript character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
+  prints one can rely on that.
