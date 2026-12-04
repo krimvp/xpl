@@ -37,6 +37,7 @@
 //! as the drafts do: `file`, `symbol`, `at`, `span`, `role`). A thrown `Error` is an `Err`; a `TypeError` that
 //! TypeScript throws on a malformed explainer (a `null` view or tour) is an `Err` with V8's message.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::LazyLock;
@@ -2607,7 +2608,17 @@ pub fn draft_repo(input: &DraftInput) -> Result<Draft, Error> {
         "the draft guesses the kind of project, its users and its entry points from the code and its import lines: check each in the README and the code".to_string(),
     ];
 
-    let outside = not_product;
+    // asked about the same few hundred files once per reference, and one answer tries every pattern of
+    // `not_product`: remember it per path (TypeScript's compiled RegExps are fast enough without)
+    let not_product_of: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
+    let outside = |path: &str| -> bool {
+        if let Some(&known) = not_product_of.borrow().get(path) {
+            return known;
+        }
+        let found = not_product(path);
+        not_product_of.borrow_mut().insert(path.to_string(), found);
+        found
+    };
     let is_code_file = |path: &str| {
         model
             .file(path)
