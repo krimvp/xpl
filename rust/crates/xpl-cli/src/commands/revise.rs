@@ -1,9 +1,17 @@
-//! Port of `packages/cli/src/commands/revise.ts`. Only the spec is ported: `run` is still to do.
+//! Port of `packages/cli/src/commands/revise.ts`.
+
+use serde_json::Value;
+use xpl_core::util::str_field;
 
 use crate::args::{Args, OptionDef, PositionalSpec};
-use crate::command::{not_ported, CommandSpec};
+use crate::command::CommandSpec;
 use crate::context::Ctx;
-use crate::errors::CliResult;
+use crate::errors::{CliError, CliResult};
+use crate::format::render_issues;
+use crate::fsutil::{atomic_write, json_file};
+use crate::node_path::resolve;
+use crate::readiness::describe_readiness;
+use crate::revision::{continue_revision, select_revision, RevisionAction};
 
 pub fn revise_command() -> CommandSpec {
     CommandSpec::new(
@@ -30,6 +38,106 @@ pub fn revise_command() -> CommandSpec {
     .positional(PositionalSpec::new("explainer"))
 }
 
-pub fn run(_ctx: &Ctx, _args: &Args) -> CliResult {
-    not_ported("revise")
+pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
+    let truthy = |name: &str| args.str(name).filter(|value| !value.is_empty());
+    let select = truthy("select");
+    let run = truthy("run");
+    let proposal = truthy("proposal");
+    let decisions = truthy("decisions");
+    let accept = args.flag("accept");
+    if select.is_some() == run.is_some() {
+        return Err(CliError::new("choose --select or --run"));
+    }
+    let chosen = [proposal.is_some(), decisions.is_some(), accept]
+        .iter()
+        .filter(|chosen| **chosen)
+        .count();
+    if chosen > 1
+        || (select.is_some() && (proposal.is_some() || decisions.is_some() || accept))
+        || (run.is_some() && truthy("include").is_some())
+    {
+        return Err(CliError::new(
+            "select first, then use one of --proposal, --decisions or --accept with --run",
+        ));
+    }
+    let name = args.positional(0).unwrap_or_default();
+    let packet = match select {
+        Some(select) => select_revision(
+            ctx,
+            name,
+            &select.split(',').map(str::to_string).collect::<Vec<_>>(),
+            &args
+                .str("include")
+                .map(|include| include.split(',').map(str::to_string).collect::<Vec<_>>())
+                .unwrap_or_default(),
+            None,
+        )?,
+        None => continue_revision(
+            ctx,
+            name,
+            run.unwrap_or_default(),
+            RevisionAction {
+                proposal: proposal.map(str::to_string),
+                decisions: decisions.map(str::to_string),
+                accept,
+                ..RevisionAction::default()
+            },
+        )?,
+    };
+    let data = Value::Object(packet.data.clone());
+    if let Some(out) = truthy("out") {
+        atomic_write(&resolve(&ctx.cwd, out), &json_file(&data))?;
+    }
+    if ctx.json {
+        ctx.emit(data);
+        return Ok(0);
+    }
+    let text = |key: &str| xpl_core::util::js_string(data.get(key));
+    let mut lines = vec![format!(
+        "Revision {}: {}. Previous artifact: {}",
+        text("runId"),
+        text("state"),
+        text("previousArtifact")
+    )];
+    for r in xpl_core::util::arr(data.get("requests")) {
+        lines.push(format!(
+            "{}: {}",
+            xpl_core::util::js_string(r.get("id")),
+            match r.get("contextReason") {
+                None | Some(Value::Null) => "current context".to_string(),
+                reason => xpl_core::util::js_string(reason),
+            }
+        ));
+        if let Some(note) = str_field(r, "note").filter(|note| !note.is_empty()) {
+            lines.push(format!("  {}", xpl_core::util::json_quote(note)));
+        }
+    }
+    for c in xpl_core::util::arr(data.get("changes")) {
+        lines.push(format!(
+            "{}\nBEFORE\n{}AFTER\n{}",
+            xpl_core::util::js_string(c.get("id")),
+            json_file(c.get("before").unwrap_or(&Value::Null)),
+            json_file(c.get("after").unwrap_or(&Value::Null))
+        ));
+    }
+    for s in xpl_core::util::arr(data.get("source")) {
+        lines.push(format!(
+            "SOURCE {}@{}\n{}",
+            xpl_core::util::js_string(s.get("file")),
+            xpl_core::util::js_string(s.get("side")),
+            str_field(s, "text").unwrap_or("missing source")
+        ));
+    }
+    lines.extend(render_issues(&packet.issues, None));
+    if let Some(readiness) = &packet.readiness {
+        lines.push(describe_readiness(readiness));
+    }
+    lines.push(if str_field(&data, "state") == Some("done") {
+        "Committed decisions; selected outcomes recorded.".to_string()
+    } else {
+        "Inspect this review. The artifact and outcomes change only with --run <id> --accept."
+            .to_string()
+    });
+    ctx.out(&lines.join("\n"));
+    Ok(0)
 }
