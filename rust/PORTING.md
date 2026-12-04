@@ -664,3 +664,22 @@ rules.
 - **Ids are the test.** Edge ids (`edge:<kind>:<from>-><to>`), ghost ids and stub ids are compared with
   TypeScript character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
   prints one can rely on that.
+
+### 23. Lint returns `Result`, and a finding serialises to TypeScript's object
+
+`lint.rs` is TypeScript's `lint.ts`. The readiness check and the CLI's `xpl lint` read it this way.
+
+- **`lint_explainer(&explainer, Option<&ExplainerModel>)` returns `Result<LintResult, Error>`.** `Err`
+  carries what TypeScript throws on an explainer that validation would reject: `code_focus` on groups whose
+  members loop, `live.rs` (`unassigned_files`, `removed_boxes` and the rest of the design checks) on a box id
+  that is no text, a `nodes` that is no list or a malformed change record, and the `TypeError` of a text that
+  holds lint's own placeholder characters (U+E000, a number, U+E001) for a code span that is not there. A
+  command that lints an unchecked explainer prints the message, as the TypeScript CLI does.
+- **Write a finding with `serde_json::to_value`.** `LintFinding` has the keys TypeScript writes, in its order.
+  `view_after_field` exists only for that order (a frame inside a view and `tour-covers-map` put `view`
+  after `field`); do not set it by hand.
+- **Rules are a `LintRule` enum**, serialised as their codes (`"todo-left"`). `lint_rule_name(rule)` is
+  `LINT_RULES[rule]`. `LINT_LIMITS`, `FILLER_WORDS`, `TOOL_WORDS`, `ABSOLUTE_WORDS` and `ABSOLUTE_IDIOMS`
+  keep TypeScript's order; `filler_hint(word)` and `tool_word_hint(word)` look a word up.
+- **Quotes cut before a surrogate pair** (Decision 4). Where TypeScript cuts inside one, its quote ends in
+  half a character and Rust's is one character shorter; the golden test marks those answers `lossy`.
