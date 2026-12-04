@@ -664,3 +664,25 @@ rules.
 - **Ids are the test.** Edge ids (`edge:<kind>:<from>-><to>`), ghost ids and stub ids are compared with
   TypeScript character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
   prints one can rely on that.
+
+### 23. `validate_explainer` returns `Result<Vec<Issue>, Error>`; the options are a struct
+
+`validate.rs` follows Decisions 7, 9 and 21. What `applyPatch`, lint, readiness and the CLI need to know:
+
+- **The call.** `validate_explainer(&explainer, &index_model, &texts, &ValidateOptions { mode, assume_ids })`.
+  `mode: None` is strict, as TypeScript's default; `assume_ids` is TypeScript's `assumeIds`, in the order
+  the caller adds them (they become suggestions in that order). `validate_json(&value, ...)` takes a value
+  that may not be an object and answers TypeScript's one issue for it.
+- **`Err` is what TypeScript throws** instead of returning issues: the `RangeError` for a group whose
+  `parent` chain loops (`ExplainerModel::stack_overflow`), and the `TypeError` for an edge with `via` whose
+  `id` is no text, a flow or sequence view with `steps` whose `id` is no text, a flow step that compares a
+  participant that is no text, and a `null` frame. The validate.rs header lists them. TypeScript's
+  `applyPatch` and `xpl validate` let the throw through, so a port passes the `Err` on (`?`) and the CLI
+  prints its message.
+- **Issues are typed and serialise to TypeScript's objects**, keys in its order (`severity`, `path`,
+  `elementId`, `message`, `code`, `userLocked`). Print or write them with `serde_json`.
+- **Comparison with TypeScript.** `tests/golden/validate.cases.json` records every call of
+  `validateExplainer` that the unit tests of core make (golden.mts runs them with the function wrapped), with
+  the index, options and texts it read, so the port of a test that validates through `applyPatch` can check
+  the issues of each call (`tests/validate_waiting.rs`). `<name>.validate.json` holds the committed
+  explainers and thousands of one-field mutations of them.
