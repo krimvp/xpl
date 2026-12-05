@@ -2,7 +2,6 @@
 //! fixture file must come out of `src/syntax.rs` as TypeScript saw it. The TypeScript recorder wrote, per
 //! file, the number of nodes and a hash of the dump; `common::syntax_dump` writes the same dump here.
 
-
 mod common;
 
 use std::path::Path;
