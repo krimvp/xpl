@@ -31,13 +31,23 @@ updates:
           - react-dom
           - vite
           - vite-plugin-singlefile
-    # These versions need a coordinated grammar/wasm or browser update.
+    # These versions need a coordinated browser update.
     ignore:
-      - dependency-name: "@tree-sitter-grammars/*"
-      - dependency-name: "tree-sitter-*"
-      - dependency-name: web-tree-sitter
       - dependency-name: "@playwright/test"
       - dependency-name: "@dagrejs/dagre"
+
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      cargo:
+        patterns:
+          - "*"
+    # The grammars are pinned exactly: their versions are named in every index (see rust/crates/xpl-indexer).
+    ignore:
+      - dependency-name: "tree-sitter*"
 
   - package-ecosystem: github-actions
     directory: /

@@ -7,7 +7,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "..");
 const output = join(root, "_site");
 // The CLI that `npm run build` makes below, unless XPL_BIN names another.
-const cli = process.env.XPL_BIN ?? join(root, "rust/target/release/xpl");
+const cli =
+  process.env.XPL_BIN ??
+  join(process.env.CARGO_TARGET_DIR ?? join(root, "rust/target"), "release/xpl");
 const publicExamples = [
   "vite/vite-overview.html",
   "vite/vite-hmr.html",
