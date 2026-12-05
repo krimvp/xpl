@@ -1,6 +1,6 @@
-//! `context.rs`: what a command prints through its `Ctx`, and how it is told to stop. TypeScript has no test
-//! file for context.ts; the signal half is new in Rust, where a flag stands in for `AbortSignal` and
-//! `process.once("SIGINT", ...)` (PORTING.md, "A command reads the process only through `Io`").
+//! `context.rs`: what a command prints through its `Ctx`, and how it is told to stop: a flag stands in for
+//! `AbortSignal` and `process.once("SIGINT", ...)` (PORTING.md, "A command reads the process only through
+//! `Io`").
 
 mod common;
 

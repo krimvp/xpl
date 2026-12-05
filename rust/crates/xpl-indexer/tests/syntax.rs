@@ -1,6 +1,6 @@
 //! The syntax layer against web-tree-sitter (PORTING.md, Decisions 9): every node of every sample and
-//! fixture file must come out of `src/syntax.rs` as TypeScript saw it. The TypeScript recorder wrote, per
-//! file, the number of nodes and a hash of the dump; `common::syntax_dump` writes the same dump here.
+//! fixture file must come out of `src/syntax.rs` as web-tree-sitter gave it. The recorder wrote, per file,
+//! the number of nodes and a hash of the dump; `common::syntax_dump` writes the same dump here.
 
 mod common;
 
@@ -39,7 +39,7 @@ fn compare(list: &Value, root: &Path, strict: bool) -> (usize, usize) {
         nodes += count;
         if record["nodes"] != count || record["dump"] != dump.as_str() {
             wrong.push(format!(
-                "{path}: {count} nodes, dump {dump}; TypeScript: {record}"
+                "{path}: {count} nodes, dump {dump}; recorded: {record}"
             ));
         }
     }

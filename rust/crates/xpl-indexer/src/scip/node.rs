@@ -1,4 +1,4 @@
-//! Rust only: the parts of Node that `run.ts`, `resolvers.ts` and `artifact.ts` call, with Node's results.
+//! The parts of Node that `run.rs`, `resolvers.rs` and `artifact.rs` need, with Node's results.
 //!
 //!   `node:path`         `path::{is_absolute, normalize, join, resolve, dirname, basename, relative}` (POSIX)
 //!   `node:url`          `file_url_to_path`

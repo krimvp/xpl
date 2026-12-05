@@ -1,13 +1,7 @@
-//! The graph half of one test of `packages/core/test/sketch.test.ts`: the map marks sketch boxes
-//! (`Node.sketch`), and an arrow between two of them is drawn.
+//! The map marks sketch boxes (`Node.sketch`), and an arrow between two of them is drawn.
 //!
-//! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainer comes from `tests/golden/graph.cases.json` ("applied"), where the TypeScript recorder stores what
-//! `applyPatch` made of the same patch.
-//!
-//! Left for the ports of apply.ts and validate.ts: that the patch and the explainer have no issues (the
-//! first lines of the test below), "hold no members or anchors: a box that is code is not a sketch", "are
-//! groups only" and "an arrow from a sketch box to code still needs evidence at the code end".
+//! The applied explainer comes from `tests/golden/graph.cases.json` ("applied"): what `applyPatch` made of
+//! the patch. `validate_waiting.rs` checks the patch and the explainer.
 
 mod common;
 

@@ -1,15 +1,9 @@
-//! The tests of `packages/core/test/architecture.test.ts` that derive a graph: "the system map" (2), and the
-//! graph half of "adds the boxes of the view it opens to this one, without changing the view", whose other
-//! half is in `levels.rs` with the three other tests about levels.
+//! Levels of architecture that derive a graph: "the system map" (2), and the graph half of "adds the boxes
+//! of the view it opens to this one, without changing the view", whose other half is in `levels.rs` with
+//! the three other tests about levels.
 //!
-//! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainer comes from `tests/golden/model.cases.json` ("applied"), as in `levels.rs`.
-//!
-//! Left for the ports of apply.ts and validate.ts, the five tests of "role, tech and opens":
-//! "are stored, and a box with a role needs no members", "go on a box of code too, and null clears them",
-//! "reject an unknown role and an opens that names no view", "still ask a plain group for members, and warn
-//! about a box that points at no code", "let an llm arrow end at an outside system: its anchors are the
-//! evidence at that end".
+//! The applied explainer comes from `tests/golden/model.cases.json` ("applied"), as in `levels.rs`.
+//! `validate_waiting.rs` checks the patch itself.
 
 mod common;
 
@@ -23,7 +17,7 @@ const QUEUE: &str = "file:src/queue.ts";
 const WORKER: &str = "file:src/worker.ts";
 const METRICS: &str = "file:src/metrics.ts";
 
-/// TypeScript's `applied(PATCH)`.
+/// The explainer `PATCH` makes, as recorded.
 fn applied() -> Explainer {
     let cases = common::model_cases("applied");
     let case = cases
@@ -104,7 +98,7 @@ fn shows_each_parts_own_arrow_on_the_map_of_the_inside() {
 
 // ─── opening a box in place ─────────────────────────────────────────────────────────────────────
 
-/// The graph half of the TypeScript test; `levels.rs` has what it says about the view.
+/// The graph half of the test; `levels.rs` has what it says about the view.
 #[test]
 fn adds_the_boxes_of_the_view_it_opens_to_this_one_without_changing_the_view() {
     let w = jobrunner();

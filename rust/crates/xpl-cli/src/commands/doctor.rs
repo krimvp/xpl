@@ -1,7 +1,7 @@
-//! Where a Rust build answers differently (PORTING.md, "What the binary carries"): the `node` check says Node
-//! is not needed, the `artifact` check hashes the files inside the binary and names the binary, the
+//! The checks follow what the binary carries (PORTING.md, "What the binary carries"): the `node` check says
+//! Node is not needed, the `artifact` check hashes the files inside the binary and names the binary, the
 //! `grammars` check counts the grammars linked in, and the skill's launcher is run directly (it is an `sh`
-//! script; TypeScript runs it with Node).
+//! script).
 //!
 //! The update check asks the npm registry with `ureq` (PORTING.md, decision 30): it trusts the system's
 //! certificates and, like Node's `fetch`, ignores `HTTPS_PROXY`.
@@ -393,7 +393,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
                     ))
                 });
             }
-            // the launcher is an `sh` script, and `bin/xpl.cmd` on Windows: it runs as it is, not with Node
+            // the launcher `xpl setup` installs is an `sh` script, or `bin/xpl.cmd` on Windows: it runs as it is
             let launcher = if cfg!(windows) { "bin/xpl.cmd" } else { "bin/xpl" };
             let stdout = execute(ctx, &join(&[&skill, launcher]), &["--version"], &ctx.env, timeout)?;
             if js_trim(&stdout) != data.version {
@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn compares_versions_part_by_part_and_only_x_y_z() {
-        // the registry case of setup.test.ts, then its two skill cases against CLI 0.3.0
+        // the registry case, then two skill cases against CLI 0.3.0
         assert!(compare_versions("0.3.0", "0.3.1").is_some_and(|order| order < 0));
         assert!(compare_versions("0.1.0", "0.3.0").is_some_and(|order| order < 0));
         assert!(compare_versions("0.4.0", "0.3.0").is_some_and(|order| order > 0));

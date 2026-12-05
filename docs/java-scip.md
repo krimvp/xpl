@@ -36,13 +36,12 @@ lines: 84 main files and 119 test files, including a source template and `module
 
 ## Repeat generation and import
 
-From an xpl checkout with Node 22.12+, Python 3, curl, tar and git, build xpl and install the pinned tools
-in scratch. Downloads and Maven's first build need network access. No system installation is needed.
+From an xpl checkout with `xpl` on the PATH (installed, or `rust/target/release/xpl` after `npm run build`),
+jq, curl, tar and git, install the pinned tools in scratch. Downloads and Maven's first build need network
+access. No system installation is needed. First define the two shell functions of
+[the generation step](#the-generation-step) below, then run:
 
 ```sh
-npm ci --ignore-scripts
-npm run build
-xpl_cli="$PWD/packages/cli/dist/xpl.mjs"
 java_work="$(mktemp -d /tmp/xpl-java-scip.XXXXXX)"
 java_tools="$java_work/tools"
 mkdir -p "$java_tools/jdk21" "$java_tools/jdk17" "$java_tools/maven" "$java_tools/bin"
@@ -65,44 +64,78 @@ export JAVA_HOME="$java_tools/jdk21"
 export PATH="$JAVA_HOME/bin:$java_tools/maven/bin:$java_tools/bin:$PATH"
 export MAVEN_OPTS="-Dmaven.repo.local=$java_tools/maven-cache"
 cp -a fixtures/java-jobrunner "$java_work/fixture"
-node_modules/.bin/tsx scripts/java-scip.ts "$java_work/fixture" "$java_work/fixture-run"
-node "$xpl_cli" index --root "$java_work/fixture" --scip "$java_work/fixture-run/manifest.json" --precise require
-node "$xpl_cli" outline --root "$java_work/fixture" --under src/main/java/jobrunner/Queue.java --depth 3
-node "$xpl_cli" show --root "$java_work/fixture" 'src/main/java/jobrunner/Queue.java#Queue.push~2'
-node "$xpl_cli" refs --root "$java_work/fixture" 'src/main/java/jobrunner/EchoHandler.java#EchoHandler' --out
+java_scip "$java_work/fixture" "$java_work/fixture-run"
+xpl index --root "$java_work/fixture" --scip "$java_work/fixture-run/manifest.json" --precise require
+xpl outline --root "$java_work/fixture" --under src/main/java/jobrunner/Queue.java --depth 3
+xpl show --root "$java_work/fixture" 'src/main/java/jobrunner/Queue.java#Queue.push~2'
+xpl refs --root "$java_work/fixture" 'src/main/java/jobrunner/EchoHandler.java#EchoHandler' --out
 (cd "$java_work/fixture" && java -cp target/classes:target/test-classes jobrunner.RetryTest)
 (cd "$java_work/fixture" && java -cp target/classes jobrunner.Main)
 ```
 
-`scripts/java-scip.ts ROOT FRESH_OUTPUT_DIR [-- MAVEN_ARGS...]` is a checkout helper, run with `tsx`.
-It probes the JDK (`JAVA_HOME/bin/java` when available), Maven and scip-java, captures hashes of all
-xpl-discovered sources/configuration before generation, runs the producer with a ten-minute timeout,
-and verifies the same paths and hashes afterward. Its default Maven arguments are `--batch-mode clean
-test-compile`. Arguments after `--` replace those defaults. It refuses an existing output directory or
-one inside the indexed root. The parent output directory must exist.
+### The generation step
+
+`java_scip ROOT FRESH_OUTPUT_DIR [MAVEN_ARGS...]` runs the producer and writes the manifest. It takes the hash
+of every file xpl indexes in the root before generation (from an `xpl index --precise off` of the root, whose
+`files[].hash` is the source hash a manifest needs), runs scip-java with a ten-minute timeout, and checks the
+same paths and hashes afterward. Its default Maven arguments are `--batch-mode clean test-compile`; arguments
+after the output directory replace them. It refuses an existing output directory or one inside the indexed
+root.
+
+```sh
+# The source hashes xpl reads in a root: {path: hash} of every file it indexes.
+xpl_hashes() {
+  jq -S '[.files[] | {(.path): .hash}] | add' \
+    "$(xpl index --root "$1" --precise off --json | jq -r .absolutePath)"
+}
+
+# java_scip ROOT FRESH_OUTPUT_DIR [MAVEN_ARGS...]: runs scip-java, then writes manifest.json only when the
+# build succeeded, left every source unchanged and wrote a nonempty artifact.
+java_scip() {
+  root=$(realpath "$1") out=$(realpath -m "$2"); shift 2
+  [ $# -gt 0 ] || set -- --batch-mode clean test-compile
+  case "$out/" in "$root"/*) echo "keep the output directory outside the indexed root" >&2; return 1 ;; esac
+  mkdir "$out" || { echo "use a fresh output directory" >&2; return 1; }
+  xpl_hashes "$root" > "$out/before.json" || return 1
+  (cd "$root" && timeout 600 scip-java index --output="$out/index.scip" -- "$@") >&2 ||
+    { echo "Java indexing/build failed; no manifest written" >&2; return 1; }
+  xpl_hashes "$root" | cmp -s - "$out/before.json" ||
+    { echo "sources changed during generation; no manifest written" >&2; return 1; }
+  [ -s "$out/index.scip" ] || { echo "scip-java wrote no artifact; no manifest written" >&2; return 1; }
+  jq -n --slurpfile hashes "$out/before.json" \
+    --arg sha "$(sha256sum "$out/index.scip" | cut -d' ' -f1)" \
+    '{artifact: "index.scip", artifactSha256: $sha, sourceHashes: $hashes[0], defaultEncoding: "utf16"}' \
+    > "$out/manifest.json"
+  echo "$out/manifest.json"
+}
+```
 
 Only a successful exit, stable source snapshot and nonempty fresh artifact create `manifest.json`.
 Producer output goes to stderr; stdout prints the successful manifest path. The manifest binds artifact
 bytes and pre-generation source hashes. `defaultEncoding: "utf16"` is verified for the pinned launcher;
-this helper is for that producer pin, not an encoding guess for arbitrary versions. It is an author
+these functions are for that producer pin, not an encoding guess for arbitrary versions. Until 2026-12 this
+step was a TypeScript script (`scripts/java-scip.ts`), removed with the TypeScript CLI; the functions make
+the same checks and write the same manifest. They were run on the fixture with a stand-in producer that
+writes the recorded artifact (below), then imported with `--precise require`; the real producer was not
+rerun after the change. It is an author
 attestation, not proof that every source compiled. Changes to dependencies or tools outside discovered
 files, ignored/hidden configuration, and a file changed and restored during the run are not detected.
 The importer independently checks every document against the current source and the artifact digest.
 
 `scip-java index --output=/tmp/fresh/index.scip -- --batch-mode clean test-compile` is the underlying
 producer command. The producer omits `Document.text` and `position_encoding`, so importing its raw
-protobuf alone cannot establish source identity or columns. Use the helper's manifest with `--scip`.
+protobuf alone cannot establish source identity or columns. Use the manifest `java_scip` writes with `--scip`.
 
-After a first online build, repeat in a new output directory with `-- --batch-mode --offline clean
-test-compile`. Maven plugins/dependencies must already be cached. Keep the same source root for generation
-and import: a supplied SCIP `project_root` must match xpl's `--root`.
+After a first online build, repeat in a new output directory with `--batch-mode --offline clean test-compile`
+after the output directory. Maven plugins/dependencies must already be cached. Keep the same source root for
+generation and import: a supplied SCIP `project_root` must match xpl's `--root`.
 
 ### Checked explainer and bundle
 
 After the fixture import above, write a patch outside its root:
 
 ```sh
-node "$xpl_cli" new java --root "$java_work/fixture"
+xpl new java --root "$java_work/fixture"
 cat > "$java_work/java.patch.json" <<'PATCH'
 {
   "nodes": [
@@ -125,10 +158,10 @@ cat > "$java_work/java.patch.json" <<'PATCH'
   }]
 }
 PATCH
-node "$xpl_cli" apply java "$java_work/java.patch.json" --root "$java_work/fixture"
-node "$xpl_cli" anchors java 'sym:src/main/java/jobrunner/Queue.java#Queue.push~2' --root "$java_work/fixture"
-node "$xpl_cli" validate java --root "$java_work/fixture"
-node "$xpl_cli" bundle java --root "$java_work/fixture" -o "$java_work/java.html"
+xpl apply java "$java_work/java.patch.json" --root "$java_work/fixture"
+xpl anchors java 'sym:src/main/java/jobrunner/Queue.java#Queue.push~2' --root "$java_work/fixture"
+xpl validate java --root "$java_work/fixture"
+xpl bundle java --root "$java_work/fixture" -o "$java_work/java.html"
 ```
 
 Open `java.html`, select each overload and expand Analysis coverage. The first highlights line 37;
@@ -148,16 +181,16 @@ git clone --branch gson-parent-2.11.0 --depth 1 https://github.com/google/gson.g
 git -C "$java_work/gson" checkout --detach 828a97be0f8d58108b140b77df8dc76b657f4a87
 export JAVA_HOME="$java_tools/jdk17"
 export PATH="$JAVA_HOME/bin:$PATH"
-node_modules/.bin/tsx scripts/java-scip.ts "$java_work/gson" "$java_work/gson-run" -- \
+java_scip "$java_work/gson" "$java_work/gson-run" \
   --batch-mode -Pjdk15 -pl gson -am -Dmaven.compiler.release=8 -DskipTests clean test-compile
-node "$xpl_cli" index --root "$java_work/gson" --scip "$java_work/gson-run/manifest.json" --precise require
-node "$xpl_cli" show --root "$java_work/gson" 'gson/src/main/java/com/google/gson/Gson.java#Gson.toJson~2'
+xpl index --root "$java_work/gson" --scip "$java_work/gson-run/manifest.json" --precise require
+xpl show --root "$java_work/gson" 'gson/src/main/java/com/google/gson/Gson.java#Gson.toJson~2'
 # After the first success, a new run can add --offline to the Maven arguments.
 ```
 
 ## Recorded artifact facts and limits
 
-`packages/indexer/test/java-scip.test.ts` imports a recorded fixture artifact on every unit-test run,
+`rust/crates/xpl-indexer/tests/java_scip.rs` imports a recorded fixture artifact on every `cargo test` run,
 without requiring Java tools or network. It checks the artifact against the current syntax index.
 The artifact's provenance and root removal are recorded beside the test data. The facts below describe
 what the 2026-10-04 artifact-only import retained; a current combined index can contain more facts.
@@ -210,10 +243,11 @@ the unbuilt modules remain at file anchors. External JDK/library targets never c
 
 ## Failure and coverage checks
 
-The helper's process tests exercise missing JDK, Maven and scip-java, failed compilation, changed sources,
-changed POM, added source, absent artifact, stale output reuse and output inside the source root.
-Only successful generation creates a manifest. Failure exits 1, prints the tool/build reason, and names
-`xpl index --precise off` as the fallback. That command now retains Java syntax symbols and heuristic
+The TypeScript helper had process tests for missing JDK, Maven and scip-java, failed compilation, changed
+sources, changed POM, added source, absent artifact, stale output reuse and output inside the source root.
+The shell functions above make the same checks and have no tests of their own. Only successful generation
+creates a manifest. A failure returns 1 and prints the producer's reason; the fallback is
+`xpl index --precise off`. That command retains Java syntax symbols and heuristic
 relationships, along with file anchors and YAML config symbols. It does not relabel a failed semantic run
 as precise evidence.
 
@@ -227,12 +261,12 @@ Real failure probes with the pinned tools confirm:
 | Broken Java | `EchoHandler.java:[8] error: class, interface, enum, or record expected` | Fix the build; no manifest |
 | Incomplete build | `clean compile` omits RetryTest, while `clean test-compile` includes it | File anchors remain; structural coverage partial |
 
-The helper preflight makes the missing-tool diagnostics shorter than the producer's shell/Java stack
-traces. A previous artifact can survive a failed command run manually; never attest or import it as a
-successful new run. Fix the build and use a fresh directory. `--precise require` on import rejects an
-artifact with no usable precise relationship analysis; `auto` retains the Java syntax index and heuristic
-references on unusable facts. A successful partial import is still partial, including absent source files
-and omitted full ranges.
+The TypeScript helper probed the tools first, which made the missing-tool diagnostics shorter than the
+producer's shell/Java stack traces; the shell functions do not. A previous artifact can survive a failed
+command run manually; never attest or import it as a successful new run. Fix the build and use a fresh
+directory. `--precise require` on import rejects an artifact with no usable precise relationship analysis;
+`auto` retains the Java syntax index and heuristic references on unusable facts. A successful partial import
+is still partial, including absent source files and omitted full ranges.
 
 ## Historical artifact-only coverage and cost
 

@@ -13,9 +13,11 @@ does not.
 One command, already run once, that is red on this bug, deterministic and fast. Ways that work here, roughly
 in order:
 
-1. **A vitest test** at the owning seam (`tdd` skill has the seams and helpers). Run alone:
-   `npx vitest run <file> -t "<name>"`.
-2. **The CLI on a fixture copy**: copy `fixtures/ts-jobrunner` to a temp dir, then run
+1. **A test** at the owning seam (`tdd` skill has the seams and helpers). Run it alone:
+   `(cd rust && cargo test -p <crate> --test <file> <name>)` for the CLI, indexer or core, or
+   `npx vitest run <file> -t "<name>"` for the viewer's core.
+2. **The CLI on a fixture copy**: build it (`npm run build`, then `alias xpl=$PWD/rust/target/release/xpl`),
+   copy `fixtures/ts-jobrunner` to a temp dir, then run
    `xpl index --precise off` and the failing command there (`xpl refs src/queue.ts#Queue.requeue --in --json`),
    diffed against the expected output.
 3. **The indexer on a snippet**: a temp dir with the 5 lines that trigger it, then `xpl index` and
@@ -25,7 +27,8 @@ in order:
    `matches()`, `state()`), asserting on the DOM and on `watchProblems` (console errors).
 5. **A real repository** for scale or precision issues (the stress test in `docs/review-2026-10-03-stress.md`
    lists the ones used and how).
-6. **A differential loop**: the same input on two commits (`git worktree add`), or heuristic against precise.
+6. **A differential loop**: the same input on two commits (`git worktree add`, or `rust/parity/` for every
+   command), or heuristic against precise.
 7. **Bisection**: `git bisect run <the loop>` when it worked before.
 
 Tighten it: narrower input, `--precise off`, one test file, a fixed seed. A 2-second loop beats a 2-minute one.

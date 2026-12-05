@@ -38,21 +38,20 @@
 //! reassigned locals with different types, dynamic access, CommonJS `module.exports`
 //! shapes (tsconfig path aliases are the TypeScript pack's `resolve_module`, see ts_modules.rs).
 //!
-//! How the Rust differs from the TypeScript:
+//! How it stays deterministic and fast:
 //!
 //! - **Order.** The memoised values with a cycle guard (`fact_value`, `bases`, `qualified_value`) depend on
-//!   which site asks first. The port visits files, bindings, exports and sites in TypeScript's order, on one
-//!   thread, and evaluates every list TypeScript maps over in full (`facts.map(..)` before `first_value`).
-//! - **Cache keys** are the strings TypeScript builds (`file\0scope\0name`), so two keys are one key here
-//!   exactly when they are one key there.
+//!   which site asks first. The resolver visits files, bindings, exports and sites in a fixed order, on one
+//!   thread, and evaluates every list in full (`facts.map(..)` before `first_value`), so the same input gives
+//!   the same references every time, and the references existing indexes hold.
+//! - **Cache keys** are strings (`file\0scope\0name`).
 //! - **Scans replaced by a lookup**, with the same candidates in the same order: the other files of a package
 //!   (`lookup_path`, `lexical_uncached`, `field_value`) are found through `scope_symbols` / `scope_fields`
 //!   in place of a walk over every file of the package, and `name_match` keeps what its first scan of the
 //!   classes of one name found (`NameMatches`). The comments at those places say why the result is the same.
-//! - **Depth.** TypeScript's stack overflows on a chain of some thousand classes that each extend a member of
-//!   the next (`RangeError: Maximum call stack size exceeded`, which ends the build). The port counts the
-//!   nesting of its three recursive knots and returns that error at `MAX_NESTING` (PORTING.md, Decision 7).
-//!   The limit is not TypeScript's: its own depends on the Node version and the stack size.
+//! - **Depth.** A chain of thousands of classes that each extend a member of the next nests the resolver
+//!   that deep. It counts the nesting of its three recursive knots and returns `RangeError: Maximum call
+//!   stack size exceeded`, which ends the build, at `MAX_NESTING` (PORTING.md, Decision 7).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -73,10 +72,6 @@ use crate::languages::types::{
 use crate::parse::STACK_OVERFLOW_MESSAGE;
 use crate::symbols::{SymbolEntry, SymbolLookup};
 
-// ─── Ported with the base of the indexer ────────────────────────────────────────────────────────
-// `languages/types.rs` needs `ResolverFile` (`InferRefsInput.files`). Whoever ports the resolver keeps this
-// type as it is and puts the module comment, `ResolverInput` and the rest of the file around it.
-
 /// One file's facts, as the framework hands them to the resolver.
 #[derive(Clone)]
 pub struct ResolverFile {
@@ -90,8 +85,6 @@ pub struct ResolverFile {
     /// `FileFacts.data`: for `LanguagePack::infer_refs`, ignored by the resolver.
     pub data: Option<JsonValue>,
 }
-
-// ─── End of the part ported with the base ───────────────────────────────────────────────────────
 
 /// What `ResolverInput.on_name_match` is told.
 #[derive(Clone, Copy, Debug)]
@@ -152,8 +145,7 @@ impl<'a> Value<'a> {
     }
 }
 
-/// Which symbols a lookup takes. The TypeScript passes the predicate and its name (`want`, `wantKey`); the
-/// two always go together, so one value stands for both here.
+/// Which symbols a lookup takes: the predicate and its name (`want`, `wantKey`) in one value.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Want {
     Any,
@@ -266,7 +258,7 @@ impl Want {
         }
     }
 
-    /// TypeScript's `wantKey`.
+    /// The name of the predicate, for cache keys.
     fn key(self) -> &'static str {
         match self {
             Want::Any => "any",
@@ -282,16 +274,15 @@ impl Want {
 const MAX_EVAL_DEPTH: usize = 64;
 const MAX_BASE_DEPTH: usize = 6;
 
-/// Rust only. How deep `bases`, `fact_value` and `qualified_value` may nest before the resolver gives up with
-/// the error TypeScript's stack overflow gives. Every recursion of the resolver passes through one of the three.
-/// Measured on a chain of classes that each extend a member of the next: TypeScript resolves at most 1,180
-/// of them (Node 22, default stack; fewer, about 900, before V8 has compiled the resolver), so every input
-/// TypeScript resolves stays below the limit. The limit itself takes under 32 MiB of stack in a debug build,
-/// which is inside the 256 MiB stack the CLI works on and far more than a thread has by default.
+/// How deep `bases`, `fact_value` and `qualified_value` may nest before the resolver gives up with the
+/// stack-overflow error. Every recursion of the resolver passes through one of the three. Measured on a
+/// chain of classes that each extend a member of the next: xpl's Node implementation resolved at most 1,180
+/// of them (Node 22, default stack), so every chain it resolved stays below this limit (PORTING.md,
+/// Decision 7). The limit itself takes under 32 MiB of stack in a debug build, which is inside the 256 MiB
+/// stack the CLI works on and far more than a thread has by default.
 const MAX_NESTING: usize = 10_000;
 
-/// Where a site is: the file, the enclosing symbol and that symbol's pack-space path. (TypeScript's `Ctx` also
-/// holds the language pack, which nothing reads.)
+/// Where a site is: the file, the enclosing symbol and that symbol's pack-space path.
 #[derive(Clone, Copy)]
 struct Ctx<'a> {
     file: &'a str,
@@ -305,7 +296,7 @@ struct Ctx<'a> {
 
 struct FileIndex<'a> {
     file: &'a ResolverFile,
-    /// Rust only: the position of `scope_key` in `Resolver.by_scope`. Two files have one scope key exactly
+    /// The position of `scope_key` in `Resolver.by_scope`. Two files have one scope key exactly
     /// when they have one scope id.
     scope_id: usize,
     /// Symbols by pack-space path, in source order (duplicates share a key).
@@ -369,7 +360,7 @@ struct BaseSite<'a> {
     site: &'a SiteDraft,
 }
 
-/// Rust only: what `name_match` found when it first looked at the classes of one lower-cased name for one
+/// What `name_match` found when it first looked at the classes of one lower-cased name for one
 /// member, one `want` and one pack, with the places a class must be in to rank below 3.
 struct NameMatches<'a> {
     /// `(class, member)` for every class that has the member, in the order of `classes_by_lower_name`.
@@ -383,12 +374,12 @@ struct NameMatches<'a> {
 struct Resolver<'a> {
     input: ResolverInput<'a>,
     /// Every file of the input, in its order. `files` maps a path to the last file with that path, as
-    /// TypeScript's `Map.set` does.
+    /// `Map.set` does: the last one wins.
     file_indexes: Vec<FileIndex<'a>>,
     files: HashMap<&'a str, usize>,
     /// Positions in `file_indexes`, per scope id.
     by_scope: Vec<Vec<usize>>,
-    /// Rust only. Per scope id: for a symbol path, the files of the scope that have a symbol there, in the order
+    /// Per scope id: for a symbol path, the files of the scope that have a symbol there, in the order
     /// of `by_scope`; and the same for a field key, where a file is read through `files` as `field_value` reads it.
     scope_symbols: Vec<HashMap<&'a str, Vec<usize>>>,
     scope_fields: Vec<HashMap<&'a str, Vec<usize>>>,
@@ -399,7 +390,7 @@ struct Resolver<'a> {
     module_cache: RefCell<HashMap<String, Files>>,
     entity_cache: RefCell<HashMap<String, Option<Entity<'a>>>>,
     chain_cache: RefCell<HashMap<String, Rc<[&'a str]>>>,
-    /// Keyed by the address of the fact: a fact is one object of the input, as in TypeScript.
+    /// Keyed by the address of the fact: a fact is one object of the input.
     fact_cache: RefCell<HashMap<*const TypeFact, Value<'a>>>,
     var_chain_cache: RefCell<HashMap<String, Rc<[ScopeFacts<'a>]>>>,
     fact_ids: RefCell<HashMap<*const TypeFact, usize>>,
@@ -407,15 +398,15 @@ struct Resolver<'a> {
     refs: RefCell<Vec<Reference>>,
     seen_refs: RefCell<HashSet<String>>,
     off_cache: RefCell<HashMap<&'a str, bool>>,
-    /// Rust only: see `name_match` and `rank`.
+    /// See `name_match` and `rank`.
     name_match_cache: RefCell<HashMap<String, Rc<NameMatches<'a>>>>,
     imported_cache: RefCell<HashMap<&'a str, Rc<HashSet<FilePath>>>>,
-    /// Rust only: see `MAX_NESTING`.
+    /// See `MAX_NESTING`.
     nesting: Cell<usize>,
     overflowed: Cell<bool>,
 }
 
-/// Rust only: one level of `Resolver.nesting`, given back when dropped.
+/// One level of `Resolver.nesting`, given back when dropped.
 struct Nested<'r>(&'r Cell<usize>);
 
 impl Drop for Nested<'_> {
@@ -593,7 +584,7 @@ impl<'a> Resolver<'a> {
         resolver
     }
 
-    /// Rust only: fill `scope_symbols` and `scope_fields`.
+    /// Fill `scope_symbols` and `scope_fields`.
     fn index_scopes(&mut self) {
         for list in &self.by_scope {
             let mut symbols: HashMap<&'a str, Vec<usize>> = HashMap::new();
@@ -623,7 +614,7 @@ impl<'a> Resolver<'a> {
         self.files.get(path).map(|&at| &self.file_indexes[at])
     }
 
-    /// Rust only: go one level deeper, or note that the stack would overflow (`MAX_NESTING`).
+    /// Go one level deeper, or note that the stack would overflow (`MAX_NESTING`).
     fn nest(&self) -> Option<Nested<'_>> {
         if self.nesting.get() >= MAX_NESTING {
             self.overflowed.set(true);
@@ -732,7 +723,7 @@ impl<'a> Resolver<'a> {
         match entity {
             Entity::Sym(sym) => self.add(ctx, &sym.id, kind, site),
             Entity::Module(files) | Entity::Missing(files) => {
-                // TypeScript reads `files[0]!`: neither kind is made with an empty list
+                // neither kind is made with an empty list
                 if let Some(first) = files.first() {
                     self.add(ctx, &module_scope_id(first), kind, site);
                 }
@@ -774,7 +765,7 @@ impl<'a> Resolver<'a> {
         if let Some(files) = cached {
             return files;
         }
-        // TypeScript reads `this.files.get(file)!`: every caller passes a file of the input
+        // every caller passes a file of the input
         let Some(index) = self.file(file) else {
             return Rc::from(Vec::new());
         };
@@ -908,7 +899,7 @@ impl<'a> Resolver<'a> {
                 }
             }
             for star in &index.stars {
-                // a star always names its module (`star.module!` in TypeScript)
+                // a star always names its module
                 let Some(module) = &star.module else {
                     continue;
                 };
@@ -959,9 +950,9 @@ impl<'a> Resolver<'a> {
 
     /// The first symbol at `path` that `want` takes in another file of the scope of `index`.
     ///
-    /// TypeScript walks every other file of the scope in the order of `byScope`. `scope_symbols` lists the
-    /// files that have a symbol at `path` in that same order, and a file that has none answers nothing, so
-    /// the first hit is the same one.
+    /// The answer is the first hit of a walk over every other file of the scope in the order of `byScope`.
+    /// `scope_symbols` lists the files that have a symbol at `path` in that same order, and a file that has
+    /// none answers nothing, so the first hit is the same one.
     fn in_other_files(&self, index: &FileIndex<'a>, path: &str, want: Want) -> Option<Sym<'a>> {
         let own = self.files.get(index.file.path.as_str()).copied();
         for &other in self.scope_symbols[index.scope_id].get(path)? {
@@ -1200,7 +1191,7 @@ impl<'a> Resolver<'a> {
         None
     }
 
-    /// `find_member` from the class itself: TypeScript's call without `depth` and `seen`.
+    /// `find_member` from the class itself, with no `depth` and nothing `seen`.
     fn member(&self, sym: Sym<'a>, name: &str, want: Want) -> Option<Sym<'a>> {
         self.find_member(sym, name, want, 0, &mut HashSet::new())
     }
@@ -1525,8 +1516,8 @@ impl<'a> Resolver<'a> {
         seen.insert(&sym.id);
         let scope = self.base_path(sym);
         let key = format!("{scope}\0{name}");
-        // TypeScript lists the file of the symbol and then, for a package-wide pack, every other file of the
-        // package, and takes the facts of the first file that has any for this field. `scope_fields` lists the
+        // The rule: the file of the symbol and then, for a package-wide pack, every other file of the
+        // package; the facts of the first file that has any for this field win. `scope_fields` lists the
         // files of the package that have a field fact for this class at all, in the same order, so the first
         // file with facts for the field is the same file.
         let own = self.file(&sym.file);
@@ -1792,8 +1783,8 @@ impl<'a> Resolver<'a> {
 
     /// `queue.pop()` with an untyped `queue`: the class called `Queue` that has a member `pop`.
     ///
-    /// TypeScript looks at every class of that name each time: it asks each for the member and ranks it (the
-    /// time grows with the square of the number of same-named classes). Here the first call for a (name,
+    /// The rule looks at every class of that name: it asks each for the member and ranks it. Done on each
+    /// call, the time grows with the square of the number of same-named classes. Here the first call for a (name,
     /// member, `want`, pack) does that scan and keeps what it found, and every call ranks only the classes that
     /// can rank below 3. The result is the same:
     ///
@@ -1895,8 +1886,8 @@ impl<'a> Resolver<'a> {
         Some(target)
     }
 
-    /// Rust only: every file a binding of `file` names. `rank` asks whether a class is in one of them, once per
-    /// class, and TypeScript resolves the bindings again each time.
+    /// Every file a binding of `file` names, resolved once. `rank` asks whether a class is in one of them,
+    /// once per class.
     fn imported(&self, file: &'a str) -> Rc<HashSet<FilePath>> {
         let cached = self.imported_cache.borrow().get(file).cloned();
         if let Some(imported) = cached {
@@ -1921,7 +1912,7 @@ impl<'a> Resolver<'a> {
         if cls.file == ctx.file {
             return 0;
         }
-        // TypeScript reads `this.files.get(ctx.file)!`: `name_match` found it before it ranks
+        // `name_match` found the file before it ranks
         let Some(index) = self.file(ctx.file) else {
             return 3;
         };
@@ -1944,7 +1935,7 @@ impl<'a> Resolver<'a> {
 
 /// Resolve every site of `input.files` with the heuristics described at the top of this file.
 ///
-/// An `Err` is the `RangeError` TypeScript throws when its stack overflows (`MAX_NESTING`). Call this on a
+/// An `Err` is the stack-overflow `RangeError` (`MAX_NESTING`). Call this on a
 /// thread with the stack of `parse::PACK_STACK_BYTES`, as the CLI does: the deepest input it answers needs
 /// 32 MiB.
 pub fn resolve_heuristic(input: &ResolverInput<'_>) -> Result<Vec<Reference>, Error> {

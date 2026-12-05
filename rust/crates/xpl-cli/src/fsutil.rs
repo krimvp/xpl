@@ -1,8 +1,8 @@
 //! File-system helpers: atomic writes, tolerant JSON reading, the working-tree reader.
 //!
-//! Two things are here that Node gives the TypeScript for free: [`FsError`], a file error with Node's code
-//! and message (`ENOENT: no such file or directory, open '/x'`), and the message of `JSON.parse` for text
-//! that is not JSON ([`json_parse_message`]). Both are printed, so both are reproduced.
+//! Two things are here that users see in Node's words: [`FsError`], a file error with Node's code and
+//! message (`ENOENT: no such file or directory, open '/x'`), and the message of `JSON.parse` for text that is
+//! not JSON ([`json_parse_message`]). Both are printed, so both keep Node's text.
 
 use std::fmt;
 use std::fs;
@@ -37,7 +37,7 @@ impl fmt::Display for FsError {
 
 impl std::error::Error for FsError {}
 
-/// A file error nobody caught is a plain error in TypeScript: `error: ENOENT: no such file or directory, ...`.
+/// A file error nobody caught prints as `error: ENOENT: no such file or directory, ...`.
 impl From<FsError> for CliError {
     fn from(error: FsError) -> CliError {
         CliError::other(error.message)
@@ -329,7 +329,7 @@ pub fn read_text_file(path: &str, what: &str) -> CliResult<String> {
 pub fn parse_json(text: &str, what: &str) -> CliResult<Value> {
     serde_json::from_str::<Value>(text).map_err(|error| {
         let message = json_parse_message(text).unwrap_or_else(|| error.to_string());
-        // Node 22 puts the line and the column into its message, so the TypeScript adds no position.
+        // Node 22's message holds the line and the column already, so no position is added.
         CliError::new(format!("{what} is not valid JSON: {message}"))
     })
 }

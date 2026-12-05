@@ -1,13 +1,12 @@
-//! The validation and patch halves of the tests of other TypeScript test files that were left for the ports
-//! of validate.ts and apply.ts (the headers of `architecture.rs`, `box_text.rs`, `change.rs`, `levels.rs`,
-//! `recursion_via.rs`, `review.rs`, `sketch.rs` and `suggestions.rs` name them), one test per TypeScript test.
+//! The validation and patch halves of tests whose graph or model halves are in `architecture.rs`,
+//! `box_text.rs`, `change.rs`, `levels.rs`, `recursion_via.rs`, `review.rs`, `sketch.rs` and `suggestions.rs`.
 //!
 //! Most of them build their explainer with `applyPatch`, which validates it, and assert on the issues and
-//! on what the patch returned. Each test here gives `validate_explainer` every explainer that the TypeScript
-//! test validated, as `tests/golden/validate.cases.json` recorded it with the index, options and texts, and
+//! on what the patch returned. Each test here gives `validate_explainer` every explainer that the test
+//! validated, as `tests/golden/validate.cases.json` recorded it with the index, options and texts, and
 //! gives `apply_patch` every patch the test applied, as `tests/golden/apply.cases.json` recorded it with the
-//! explainer, the actor and the texts. The issues, `ok`, `changed` and the explainer must be the ones
-//! TypeScript returned: what the test asserts about them holds then too.
+//! explainer, the actor and the texts. The issues, `ok`, `changed` and the explainer must be the recorded
+//! ones: what the test asserts about them holds then too.
 
 mod common;
 
@@ -32,7 +31,7 @@ fn applies() -> &'static RecordedApplies {
     })
 }
 
-/// Every recorded call of one TypeScript test gives the issues it gave there.
+/// Every recorded call of one test gives the recorded issues.
 #[track_caller]
 fn replay(file: &str, test: &str) {
     let golden = golden();

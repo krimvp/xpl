@@ -1,8 +1,10 @@
 # Getting started
 
-xpl needs Node 22.12 or newer. The full install test runs on Linux x64. CI also checks the packed install,
-the local service and offline reading of HTML on macOS and Windows. To write guides with an agent, install
-and sign in to the agent separately.
+xpl is one native binary. npm installs the binary for your platform: Linux and macOS, on x64 and arm64 (Linux
+needs glibc 2.34 or newer). For Windows, see the release notes. xpl runs without Node: npm only installs it,
+and precise indexing of TypeScript and Python runs its tools with `npx`. The full install test runs on Linux
+x64; release tags also check the packed install and offline reading of HTML on macOS. To write guides with an
+agent, install and sign in to the agent separately.
 
 ## Install
 

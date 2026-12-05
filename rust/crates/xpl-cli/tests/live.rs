@@ -80,7 +80,7 @@ fn has(list: &Value, item: &str) -> bool {
         .is_some_and(|items| items.iter().any(|x| x == item))
 }
 
-/// `expect.poll(read).toBe(want)` with a timeout.
+/// Reads until `read` gives `want`; fails after `timeout`.
 fn poll<T: PartialEq + std::fmt::Debug>(timeout: Duration, read: impl Fn() -> T, want: T) {
     let start = Instant::now();
     loop {

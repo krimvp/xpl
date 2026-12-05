@@ -14,8 +14,8 @@ After images, taken by the same script on the base and on the head, so the only 
   diagrams, the editor), and any core or CLI change that alters what the viewer shows (graph derivation,
   stubs, focus, bundle contents, lint-driven text).
 - **Abstraction levels**: changes to what a reader sees at each level of a map: `role`/`opens`/zoom trails
-  (`core/src/levels.ts`), grouping and lifted edges, stub policy, derived edge kinds, `xpl draft repo` levels,
-  or moving responsibilities between packages (xpl's own map shows the packages). Show every level that
+  (`levels.rs` in `xpl-core`, `levels.ts` in `@xpl/core`), grouping and lifted edges, stub policy, derived edge kinds, `xpl draft repo` levels,
+  or moving responsibilities between crates or packages (xpl's own map shows them). Show every level that
   changed, top-down.
 
 If a PR in these areas truly changes nothing visible, say so in the PR's Screenshots section and attach the
@@ -37,8 +37,10 @@ scripts/pr-screenshots.sh origin/main /tmp/xpl-shots --self --publish -- \
   --set ux --shot self-map=self?perspective=map                            # plus xpl's own architecture map
 ```
 
-The script checks the base out in a temporary worktree (`npm ci` there, a few minutes), builds the viewer and
-the fixture bundles in both trees, photographs both, and writes `before/`, `after/`, and `compare/`: one
+The script checks the base out in a temporary worktree (`npm ci` there, a few minutes). Each side builds its
+own viewer and its own CLI (`cargo build --release`, in the head's `rust/target`, so the base reuses the
+built dependencies), and makes the fixture bundles with that CLI. The base must therefore contain `rust/`:
+a commit from before the Rust CLI cannot be the base. The script photographs both sides, and writes `before/`, `after/`, and `compare/`: one
 side-by-side image per changed shot plus `index.md` (changed, added, removed, unchanged). Renders are
 deterministic, so an unchanged shot is byte-identical. `--publish` then pushes the changed shots to
 `pr-assets/<branch>/` (`scripts/publish-pr-shots.sh`; it creates the branch on first use) and prints the PR

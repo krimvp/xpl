@@ -9,7 +9,7 @@ use xpl_core::{
     hash_text, make_anchor, resolve_anchor, slice_lines, AnchorStatus, Span, SymbolKind,
 };
 
-/// Small deterministic PRNG: the same numbers as the TypeScript test draws, in the same order.
+/// Small deterministic PRNG, so a failing case can be drawn again.
 struct Rng(u32);
 
 impl Rng {

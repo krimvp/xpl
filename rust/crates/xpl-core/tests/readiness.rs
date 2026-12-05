@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/readiness.test.ts`. The comparison with TypeScript on recorded calls and on the
-//! committed explainers is `readiness_golden.rs`.
+//! Readiness. `readiness_golden.rs` checks it against the recorded answers on recorded calls and on the
+//! committed explainers.
 
 mod common;
 

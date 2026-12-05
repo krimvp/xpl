@@ -1,7 +1,7 @@
-//! Port of `packages/core/test/graph.test.ts`: one test per `it(...)`, with the same literals.
+//! The unit tests of `derive_graph` and the view edits.
 //!
-//! A graph is compared as the JSON `JSON.stringify` makes of TypeScript's (`common::derive`), so the
-//! expectations read as they do in TypeScript. `tests/graph_golden.rs` compares with TypeScript itself.
+//! A graph is compared as the JSON the viewer reads (`common::derive`). `tests/graph_golden.rs` compares
+//! graphs with the recorded answers.
 
 mod common;
 
@@ -116,7 +116,7 @@ fn repr_is_undefined_for_elements_outside_the_view() {
     assert_eq!(r("dir:src", &[RUNNER]), None); // a container is not in its child
 }
 
-/// TypeScript takes a set or an array; the port takes the set.
+/// The hidden ids are a set.
 #[test]
 fn repr_accepts_an_array_as_the_include_list() {
     assert_eq!(r(QUEUE, &[QUEUE]), some(QUEUE));

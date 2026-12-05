@@ -13,23 +13,27 @@ Understand the problem and trace the real flow first. Then stop at the first run
 
 1. **Does this need to exist?** Speculative need: skip it and say so in one line.
 2. **Is it already in the repo?** xpl has a lot of shared machinery. Look before writing:
-   - text and hashing: `core/src/text.ts` (`splitLines`, `sliceLines`, `hashText`);
-   - ids, slugs, element kinds: `core/src/ids.ts`, `constants.ts`;
-   - anchors and file text: `core/src/anchors.ts` (`TextCache`, `resolveAnchor`, `makeAnchor`);
-   - globs: `core/src/glob.ts`; index lookups: `core/src/index-model.ts` (`IndexModel`);
-   - graph derivation, stubs, levels, focus: `core/src/graph.ts`, `stubs.ts`, `levels.ts`, `focus.ts`;
-   - CLI arguments, errors, output, git: `cli/src/args.ts`, `errors.ts`, `format.ts`, `git.ts`, `fsutil.ts`;
-   - tree-sitter helpers: `indexer/src/ast.ts`, `parse.ts`, `wasm.ts` (`initParser`, `loadLanguage`).
-     `xpl search <name> --code` and `xpl outline --under <dir>` on this repo find them fast.
-3. **Does Node or the browser do it?** `node:util` `parseArgs`, `node:fs`, `structuredClone`, `Intl`,
-   CSS over JS in the viewer.
+   - text and hashing: `xpl-core/src/text.rs` (`split_lines`, `slice_lines`, `hash_text`);
+   - ids, slugs, element kinds: `xpl-core/src/ids.rs`, `constants.rs`;
+   - anchors and file text: `xpl-core/src/anchors.rs` (`TextCache`, `resolve_anchor`, `make_anchor`);
+   - globs: `xpl-core/src/glob.rs`; index lookups: `xpl-core/src/index_model.rs` (`IndexModel`);
+   - graph derivation, stubs, levels, focus: `xpl-core/src/graph.rs`, `stubs.rs`, `levels.rs`, `focus.rs`
+     (and the same names in `packages/core/src` for the viewer);
+   - CLI arguments, errors, output, git: `xpl-cli/src/args.rs`, `errors.rs`, `format.rs`, `git.rs`, `fsutil.rs`;
+   - tree-sitter helpers: `xpl-indexer/src/ast.rs`, `parse.rs` (`ParserPool`, `parse_file`), `syntax.rs`,
+     `wasm.rs` (`load_language`, `create_parser`).
+     The crates are under `rust/crates/`. `xpl search <name> --code` and `xpl outline --under <dir>` on this
+     repo find them fast.
+3. **Does the platform do it?** In Rust, the standard library (`std::fs`, `std::process`, iterators). In the
+   viewer, the browser: `structuredClone`, `Intl`, CSS over JS.
 4. **Does an installed dependency do it?** Never add a dependency for what a few lines do. Every new one
-   needs a reason in the PR: the single-file viewer and the CLI bundle carry its weight, and install scripts
-   are disabled repo-wide (`.npmrc`).
+   needs a reason in the PR: the single-file viewer and the binary carry its weight, install scripts are
+   disabled repo-wide (`.npmrc`), and crate versions are pinned in `rust/Cargo.toml`.
 5. **Can it be one line?** One line.
 6. **Only then** the minimum code that works.
 
-**A bug fix is a root-cause fix.** Before editing, find every caller of the function (`xpl refs <id> --in`).
+**A bug fix is a root-cause fix.** Before editing, find every caller of the function (`xpl refs <id> --in`
+for TypeScript, `xpl search <name> --code` for Rust).
 One guard in the shared function is a smaller diff than one per caller, and fixes the siblings too.
 
 ## Rules

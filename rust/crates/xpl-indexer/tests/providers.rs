@@ -1,7 +1,7 @@
 //! The providers, for what needs only `providers.rs`.
 //!
-//! Two tests there start from what the syntax provider (`TreeSitterProvider`) finds; here they start from the
-//! facts TypeScript's syntax provider found, recorded in `tests/golden/cases.json` (`previous` of a case).
+//! These tests start from facts the syntax provider (`TreeSitterProvider`) found, recorded in
+//! `tests/golden/cases.json` (`previous` of a case).
 
 mod common;
 
@@ -181,7 +181,7 @@ struct Previous {
     providers: Vec<AnalysisProvenance>,
 }
 
-/// What TypeScript's syntax provider found for the input of the golden case `name`, normalized.
+/// What the syntax provider found for the input of the golden case `name`, as recorded, normalized.
 fn syntax_facts(name: &str) -> Previous {
     let cases = expected("cases.json");
     let case = cases["providers"]
@@ -480,7 +480,7 @@ fn a_provider_that_covers_declarations_but_not_nesting_cannot_remove_an_existing
 // ─── sourceLines, the registry ──────────────────────────────────────────────────────────────────
 
 #[test]
-fn source_lines_splits_a_source_on_first_use_and_fails_as_typescript_does_for_an_unknown_path() {
+fn source_lines_splits_a_source_on_first_use_and_fails_with_v8s_type_error_for_an_unknown_path() {
     let sources = [ProviderSource {
         path: "a.ts".to_string(),
         language: FileLanguage::Typescript,

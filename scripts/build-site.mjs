@@ -6,7 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
 const output = join(root, "_site");
-const cli = join(root, "packages/cli/dist/xpl.mjs");
+// The CLI that `npm run build` makes below, unless XPL_BIN names another.
+const cli =
+  process.env.XPL_BIN ??
+  join(process.env.CARGO_TARGET_DIR ?? join(root, "rust/target"), "release/xpl");
 const publicExamples = [
   "vite/vite-overview.html",
   "vite/vite-hmr.html",
@@ -26,28 +29,23 @@ await mkdir(join(output, "demo"), { recursive: true });
 const fixture = await mkdtemp(join(tmpdir(), "xpl-site-"));
 try {
   await cp(join(root, "fixtures/ts-jobrunner"), fixture, { recursive: true });
-  execFileSync(process.execPath, [cli, "index", "--precise", "off"], {
+  execFileSync(cli, ["index", "--precise", "off"], {
     cwd: fixture,
     stdio: "inherit",
   });
   // The committed example predates required summaries. Add only reader text to its temporary copy. Its tour
   // and concept are user-owned, so the site's own text applies as the user's.
   execFileSync(
-    process.execPath,
-    [cli, "apply", "jobrunner", join(root, "scripts/site-demo.patch.json"), "--actor", "user"],
-    {
-      cwd: fixture,
-      stdio: "inherit",
-    },
+    cli,
+    ["apply", "jobrunner", join(root, "scripts/site-demo.patch.json"), "--actor", "user"],
+    { cwd: fixture, stdio: "inherit" },
   );
-  execFileSync(
-    process.execPath,
-    [cli, "bundle", "jobrunner", "-o", join(output, "demo/index.html")],
-    {
-      cwd: fixture,
-      stdio: "inherit",
-    },
-  );
+  // The page of this commit, also when XPL_BIN names a CLI built from another.
+  execFileSync(cli, ["bundle", "jobrunner", "-o", join(output, "demo/index.html")], {
+    cwd: fixture,
+    stdio: "inherit",
+    env: { ...process.env, XPL_VIEWER_HTML: join(root, "packages/viewer/dist/index.html") },
+  });
   // A static viewer never reads the index's disk root. Do not publish the build machine's path.
   const demoPath = join(output, "demo/index.html");
   const html = await readFile(demoPath, "utf8");
@@ -252,8 +250,7 @@ async function rewriteTarget(target, from, page, published, pagesDir) {
 
 /** `xpl --help` and each command's `--help`, as built from this commit. */
 async function commandHelp() {
-  const help = (...args) =>
-    execFileSync(process.execPath, [cli, ...args], { encoding: "utf8" }).trimEnd();
+  const help = (...args) => execFileSync(cli, args, { encoding: "utf8" }).trimEnd();
   const top = help("--help");
   const names = [
     ...top

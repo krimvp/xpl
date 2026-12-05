@@ -1,7 +1,6 @@
-//! `apply_patch` and the user edits against TypeScript's `applyPatch` and user-edits.ts on recorded and generated
-//! inputs.
+//! `apply_patch` and the user edits against the recorded answers, on recorded and generated inputs.
 //!
-//! - `tests/golden/apply.cases.json`: calls of `applyPatch` that the unit tests of core, cli and the viewer make
+//! - `tests/golden/apply.cases.json`: calls of `applyPatch` that the unit tests of core, cli and the viewer made
 //!   (all of core's, a sample of the others), with the explainer, the patch, the index, the actor and the texts
 //!   each read. Recording every call made a 12 MB file that was never committed.
 //! - `tests/golden/<name>.apply.json`: patches of every kind on the committed explainers of the ts, py and go
@@ -11,8 +10,9 @@
 //! - `tests/golden/user-edits.cases.json`: `makeUserEdit`, `makeGraphEdits` and `applyUserEdits` on the committed
 //!   explainers of the fixtures; the `applyUserEdits` calls of the unit tests are in `apply.cases.json`.
 //!
-//! Each answer must be the same text as TypeScript's: `ok`, `changed`, the issues and the whole explainer; for
-//! user edits the edits made, the explainer and the inverse edits, or the message thrown.
+//! Each answer must be the recorded text: `ok`, `changed`, the issues and the whole explainer; for user edits
+//! the edits made, the explainer and the inverse edits, or the error message. A guide on disk, and what
+//! `xpl apply` prints, depend on every one of them.
 
 mod common;
 
@@ -29,8 +29,8 @@ fn replay_calls(name: &str) -> Option<usize> {
         let actor = call.actor.as_str().and_then(Actor::parse);
         let Some(actor) = actor.filter(|_| call.input != serde_json::json!({ "undefined": true }))
         else {
-            // an actor that is neither llm nor user, or a patch that is `undefined`: TypeScript's types rule
-            // them out, and Rust's cannot carry them
+            // an actor that is neither llm nor user, or a patch that is `undefined`: Rust's types cannot
+            // carry them
             skipped += 1;
             continue;
         };
@@ -54,7 +54,7 @@ fn replay_calls(name: &str) -> Option<usize> {
 }
 
 #[test]
-fn every_recorded_call_of_the_unit_tests_answers_as_in_typescript() {
+fn every_recorded_call_of_the_unit_tests_gives_the_recorded_answer() {
     assert!(
         replay_calls("apply.cases.json").is_some(),
         "apply.cases.json is committed"
@@ -66,7 +66,7 @@ fn actor_of(value: &Value) -> Actor {
 }
 
 #[test]
-fn patches_on_the_committed_explainers_answer_as_in_typescript() {
+fn patches_on_the_committed_explainers_give_the_recorded_answers() {
     for golden in golden_applies() {
         let mut found = Differences::default();
         let name = &golden.name;
@@ -116,7 +116,7 @@ fn patches_on_the_committed_explainers_answer_as_in_typescript() {
     }
 }
 
-/// What `applyUserEdits` answers as the TypeScript recorder writes it: `{ ex, inverse }` with the explainer whole, or
+/// What `applyUserEdits` answers as the golden file records it: `{ ex, inverse }` with the explainer whole, or
 /// `{ throws, conflict }` (`conflict` is `null` for what is not a `UserEditError`).
 fn user_edits_answer(
     explainer: &Value,
@@ -171,7 +171,7 @@ fn replay_user_edits(name: &str) -> Option<usize> {
 }
 
 #[test]
-fn every_recorded_call_of_apply_user_edits_answers_as_in_typescript() {
+fn every_recorded_call_of_apply_user_edits_gives_the_recorded_answer() {
     assert!(
         replay_user_edits("apply.cases.json").is_some_and(|n| n > 0),
         "apply.cases.json is committed"
@@ -251,7 +251,7 @@ fn graph_edit_of(action: &Value) -> xpl_core::GraphEdit {
 }
 
 #[test]
-fn user_edits_on_the_committed_explainers_answer_as_in_typescript() {
+fn user_edits_on_the_committed_explainers_give_the_recorded_answers() {
     let cases = golden_list("user-edits.cases.json", "fixtures");
     for golden in golden_applies() {
         let name = &golden.name;

@@ -22,8 +22,8 @@ body:
   - type: input
     id: environment
     attributes:
-      label: Operating system and Node version
-      placeholder: macOS 15, Node 22.12
+      label: Operating system and CPU
+      placeholder: macOS 15, arm64
     validations:
       required: true
   - type: input

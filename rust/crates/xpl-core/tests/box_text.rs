@@ -1,13 +1,8 @@
-//! The graph half of one test of `packages/core/test/box-text.test.ts`: on a view whose boxes carry their
-//! summary (`GraphView.boxText: "summary"`), the derived graph hands each box its summary.
+//! On a view whose boxes carry their summary (`GraphView.boxText: "summary"`), the derived graph hands each
+//! box its summary.
 //!
-//! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainer comes from `tests/golden/graph.cases.json` ("applied"), where the TypeScript recorder stores what
-//! `applyPatch` made of the same patch.
-//!
-//! Left for the port of apply.ts: that the patch has no errors (the first line of the test below),
-//! "is cleared by null and rejects any other value" and "render: is stored as sent, cleared by null, and
-//! rejects any other value".
+//! The applied explainer comes from `tests/golden/graph.cases.json` ("applied"): what `applyPatch` made of
+//! the patch. `validate_waiting.rs` checks the patch itself.
 
 mod common;
 

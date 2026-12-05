@@ -17,7 +17,7 @@ A draft (`xpl draft`) is a patch in this format: start from it, and use these te
 }
 ```
 
-Every key is optional; any other top-level key is rejected. User patches also accept `review` (section 5); an `llm` patch must omit it. The header of `packages/core/src/patch.ts` holds the binding merge rules; this file is the practical version. Every JSON block below marked `patch` is real. A test of the repository applies them in order to a fresh explainer on the TypeScript fixture, and the result passes `xpl validate`. `xpl apply --help` prints a short summary of the format. What to write in the text fields (titles, summaries, notes) is in `writing.md`.
+Every key is optional; any other top-level key is rejected. User patches also accept `review` (section 5); an `llm` patch must omit it. The header of `rust/crates/xpl-core/src/patch.rs` in the xpl source holds the binding merge rules; this file is the practical version. Every JSON block below marked `patch` is real. A test of the repository checks each one against `patch.schema.json`. `xpl apply --help` prints a short summary of the format. What to write in the text fields (titles, summaries, notes) is in `writing.md`.
 
 An anchor may use `span` or `find`, never both. Span offsets start at 0. A copied stored anchor may carry `hash` and `resolved`; `xpl apply` checks the hash and recomputes `resolved`. The schema cannot compare `span.to` with `span.from`, so `xpl apply` checks their order and whether the range exists in the source.
 
@@ -1199,7 +1199,7 @@ Resend a view's `steps` whole only when the list itself changes (a step added, r
 
 ## 9. Editor completion
 
-`reference/patch.schema.json` ships with the skill (and in the npm package at `skill/code-explainer/reference/patch.schema.json`). Associate it with patch files in your editor for field and value completion. For VS Code, add this to workspace settings when using a source checkout:
+`reference/patch.schema.json` ships with the skill: `xpl skill install` copies it into the skill folder. Associate it with patch files in your editor for field and value completion. For VS Code, add this to workspace settings when using a source checkout:
 
 ```text
 {

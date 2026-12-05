@@ -112,7 +112,7 @@ fn make_repo() -> String {
     dir
 }
 
-/// `beforeAll`: the repository, its base and its head.
+/// The repository, its base and its head, made once.
 static REPO: LazyLock<(String, String, String)> = LazyLock::new(|| {
     let repo = make_repo();
     let base = git(&repo, &["rev-parse", "HEAD~1"]);

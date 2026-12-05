@@ -60,7 +60,7 @@ fn build(
     .expect("the build succeeds")
 }
 
-/// The `beforeAll`: a copy of the fixture, and its index with the artifact.
+/// A copy of the fixture, and its index with the artifact, made once.
 fn fixture() -> &'static (TempDir, SymbolIndex) {
     static BUILT: OnceLock<(TempDir, SymbolIndex)> = OnceLock::new();
     BUILT.get_or_init(|| {

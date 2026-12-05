@@ -18,10 +18,10 @@
 //! Code that is not the product (`not_product`: tests, examples, fixtures, docs, benchmarks, playgrounds, templates,
 //! demos, sandboxes) stays off the map.
 //!
-//! Rust only. The explainer is read as JSON with JavaScript's rules where it holds what an earlier draft wrote. Where
-//! TypeScript throws a `TypeError` on a malformed explainer, the port returns V8's message for the cases a hand edit
-//! makes likely: an entry of `nodes`, `views` or `tours` that is `null`, an id that is not text, a stored map whose
-//! `include` is missing. Other junk (a list that is no list deeper down) reads as empty.
+//! The explainer is read as JSON with JavaScript's rules where it holds what an earlier draft wrote. A malformed
+//! explainer is an error with V8's `TypeError` message for the cases a hand edit makes likely: an entry of `nodes`,
+//! `views` or `tours` that is `null`, an id that is not text, a stored map whose `include` is missing. Other junk (a
+//! list that is no list deeper down) reads as empty.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -210,7 +210,7 @@ fn read_error(of: &str, key: &str) -> Error {
 }
 
 /// The entries of a list of the explainer (`Array.isArray(x) ? x : []`); `Err` for a `null` entry, whose `id`
-/// TypeScript reads.
+/// cannot be read.
 fn entries(value: Option<&Value>) -> Result<Vec<&Value>, Error> {
     let list = match value {
         Some(Value::Array(items)) => items,

@@ -1,4 +1,4 @@
-//! What the TypeScript recorder recorded from TypeScript and Node, asked of the Rust code:
+//! Recorded answers of xpl's Node implementation and of Node itself (rust/PORTING.md, "Tests"), asked again:
 //!
 //! - damaged and odd protobuf: the decoder gives the same index or the same error, and never panics;
 //! - the functions of Node that `src/scip/node.rs` has its own code for;
@@ -38,7 +38,7 @@ fn sha(text: &str) -> String {
         .collect()
 }
 
-/// JSON with the keys of every object sorted, as `canonical` of the TypeScript recorder writes it.
+/// JSON with the keys of every object sorted, as the recorder's `canonical` wrote it.
 fn canonical(value: &Value) -> String {
     json_stringify(&sorted_keys(value))
 }
@@ -48,7 +48,7 @@ fn rows<'a>(value: &'a Value, key: &str) -> &'a [Value] {
 }
 
 #[test]
-fn damaged_and_odd_protobuf_decodes_or_fails_as_in_typescript() {
+fn damaged_and_odd_protobuf_decodes_or_fails_as_recorded() {
     let extra = golden("extra.json");
     let cases = rows(&extra, "hostile");
     assert!(cases.len() > 40);
@@ -68,7 +68,7 @@ fn damaged_and_odd_protobuf_decodes_or_fails_as_in_typescript() {
                 "{name}"
             ),
             Ok(index) => {
-                assert_eq!(case.get("error"), None, "{name}: TypeScript fails");
+                assert_eq!(case.get("error"), None, "{name}: the recording fails");
                 let json = canonical(&serde_json::to_value(&index).expect("an index as JSON"));
                 match case["sha"].as_str() {
                     Some(expected) => assert_eq!(sha(&json), expected, "{name}"),
@@ -80,7 +80,7 @@ fn damaged_and_odd_protobuf_decodes_or_fails_as_in_typescript() {
 }
 
 #[test]
-fn the_indexes_of_the_real_tools_decode_to_what_typescript_decodes() {
+fn the_indexes_of_the_real_tools_decode_as_recorded() {
     let extra = golden("extra.json");
     let real = golden("real.json");
     let cases = rows(&extra, "decode");
@@ -128,7 +128,7 @@ fn file_urls_become_the_paths_node_makes_of_them() {
     let extra = golden("extra.json");
     let cases = rows(&extra["node"], "fileURLToPath");
     assert!(cases.len() > 45);
-    // Node checks a host name with the URL standard's IDNA rules; the port only knows ASCII names and IPv6.
+    // Node checks a host name with the URL standard's IDNA rules; node.rs only knows ASCII names and IPv6.
     // Both reject these, with another message.
     let other_message = ["file://1.2.3.999/a"];
     for case in cases {
@@ -245,7 +245,7 @@ fn paths_are_handled_as_node_path_handles_them() {
 }
 
 #[test]
-fn read_configuration_reads_the_files_typescript_reads_in_the_same_order() {
+fn read_configuration_reads_the_recorded_files_in_the_same_order() {
     let extra = golden("extra.json");
     let scenarios = rows(&extra, "configuration");
     assert!(scenarios.len() >= 20);
@@ -285,7 +285,7 @@ fn read_configuration_reads_the_files_typescript_reads_in_the_same_order() {
             provider.read_configuration(file, &view);
             let read = Value::Array(reads.borrow()[before..].to_vec());
             assert_eq!(read, call["reads"], "{name}: reads for {file}");
-            // TypeScript throws; the port leaves the message in the cache of the view
+            // the recording throws; read_configuration leaves the message in the cache of the view
             let error = view.cache().get::<ScipConfigurationError>();
             let new_error = match (&error, failed) {
                 (Some(error), false) => Some(error.0.as_str()),

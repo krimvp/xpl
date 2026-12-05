@@ -52,7 +52,7 @@ fn find<'a>(list: &'a Value, id: &str) -> &'a Value {
         .unwrap()
 }
 
-/// `expect(actual).toMatchObject(expected)`.
+/// Every key of `expected` is in `actual` with a matching value.
 fn assert_matches(actual: &Value, expected: &Value) {
     match (actual, expected) {
         (Value::Object(found), Value::Object(wanted)) => {

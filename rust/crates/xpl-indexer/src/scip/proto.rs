@@ -17,10 +17,9 @@
 //! Ranges stay in the SCIP encoding: 0-based `[line, startChar, endChar]` or
 //! `[startLine, startChar, endLine, endChar]`, end exclusive, characters in the document's position encoding.
 //!
-//! Rust: a varint is read into an `f64` with the additions and multiplications of the TypeScript, because
-//! that is what a JavaScript number is: a length above 2^53 is the same rounded value on both sides, and the
-//! message that prints it prints the same digits. `int32` values are `i64` like every whole number of the
-//! port (PORTING.md), after the same 32-bit wrap.
+//! A varint is read into an `f64` with additions and multiplications, as a JavaScript number: a length above
+//! 2^53 is rounded the way xpl always rounded it, and the message that prints it gives the same digits.
+//! `int32` values are `i64`, like every whole number in xpl (PORTING.md), after a 32-bit wrap.
 
 use std::fmt;
 
@@ -388,7 +387,7 @@ pub struct ScipOccurrence {
     pub enclosing_range: Vec<i64>,
 }
 
-/// Rust: the fields are in the order JavaScript gives the keys (`text` is set last, when the field is there).
+/// The fields are in the order of the JSON the index has always held (`text` last, when the field is there).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScipDocument {

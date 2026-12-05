@@ -1,17 +1,9 @@
-//! Port of `packages/core/test/review.test.ts`, and the comparison with TypeScript on
-//! `tests/golden/source.cases.json` and on the real indexes (`tests/golden/<name>.source.json`).
+//! Reviews, and the review functions against the recorded answers on `tests/golden/source.cases.json` and
+//! on the real indexes (`tests/golden/<name>.source.json`).
 //!
-//! The TypeScript tests record every review through `applyPatch`, which is not ported yet. Here the record is
-//! stored by hand, as `applyPatch` stores it ([`recorded`]), and so are the edits the tests make with a
-//! patch. What is left for the porters of apply.rs, validate.rs and bundle.rs:
-//!
-//! - "rejects LLM review %s atomically" (create, overwrite, remove) and "rejects a stale reviewed
-//!   fingerprint, including edits in the same patch": not ported, they test `applyPatch` alone.
-//! - "rejects malformed user review field %s at the patch boundary": ported through `review_shape_issues`,
-//!   which finds the issue; that `applyPatch` reports it and changes nothing is left.
-//! - In the other tests, the assertions on what `applyPatch` returns (`ok`, `changed`, the stored record,
-//!   removal with `review: null`) and on `validateExplainer`. (The assertions on `artifactIdentity` and on
-//!   the bundle that is written and read back are ported.)
+//! The tests store a review record by hand, as `applyPatch` stores it ([`recorded`]), and so are the edits
+//! they make with a patch. `validate_waiting.rs` checks what `apply_patch` and `validate_explainer` say about
+//! the same patches.
 
 mod common;
 
@@ -420,7 +412,7 @@ fn binds_base_evidence_through_the_supplied_before_source_reader_and_detects_its
     );
 }
 
-// ─── Compared with TypeScript: tests/golden/source.cases.json ───────────────────────────────────
+// ─── Compared with the recorded answers: tests/golden/source.cases.json ─────────────────────────
 
 const CASES: &str = "source.cases.json";
 
@@ -428,7 +420,7 @@ fn one(section: &str) -> Value {
     golden_list(CASES, section).remove(0)
 }
 
-/// What `safe(() => reviewFingerprint(...))` of the TypeScript recorder holds: the fingerprint, or `{ "throws": message }`.
+/// A fingerprint as the golden file records it: the fingerprint, or `{ "throws": message }`.
 fn fingerprint_json(
     explainer: &Explainer,
     index: &xpl_core::IndexModel,
@@ -441,7 +433,7 @@ fn fingerprint_json(
     }
 }
 
-/// `reviewSourceFiles` of TypeScript as Rust types it: the paths, and none where TypeScript throws.
+/// A recorded `reviewSourceFiles` answer as Rust types it: the paths, and none where the answer is an error.
 fn typed_files(answer: &Value) -> Value {
     match answer.as_array() {
         Some(files) => json!(files
@@ -453,7 +445,7 @@ fn typed_files(answer: &Value) -> Value {
 }
 
 #[test]
-fn golden_review_shape_issues_answers_as_typescript_does() {
+fn golden_review_shape_issues_answers_as_recorded() {
     let mut differences = Differences::default();
     for case in golden_list(CASES, "review.shapes") {
         let stored = case[1].as_bool().expect("a flag");
@@ -467,7 +459,7 @@ fn golden_review_shape_issues_answers_as_typescript_does() {
 }
 
 #[test]
-fn golden_review_source_files_and_fingerprints_answer_as_typescript_does() {
+fn golden_review_source_files_and_fingerprints_answer_as_recorded() {
     let index = model_of(&one("review.index"));
     let (texts, base_texts) = (one("review.texts"), one("review.baseTexts"));
     let base = "a".repeat(40);
@@ -517,7 +509,7 @@ fn golden_review_source_files_and_fingerprints_answer_as_typescript_does() {
 }
 
 #[test]
-fn golden_check_review_answers_as_typescript_does() {
+fn golden_check_review_answers_as_recorded() {
     let index = model_of(&one("review.index"));
     let edited_index = model_of(&one("review.editedIndex"));
     let (texts, edited_texts, base_texts) = (
@@ -590,10 +582,10 @@ fn golden_check_review_answers_as_typescript_does() {
     differences.finish();
 }
 
-// ─── Compared with TypeScript on the real indexes: tests/golden/<name>.source.json ──────────────
+// ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
-fn golden_fingerprints_and_checks_of_the_committed_explainers_answer_as_typescript_does() {
+fn golden_fingerprints_and_checks_of_the_committed_explainers_answer_as_recorded() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         let Some(explainer) = &source.explainer else {

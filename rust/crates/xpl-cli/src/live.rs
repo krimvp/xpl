@@ -8,10 +8,9 @@
 //! while, one run writes the TODO texts and `tour:live` (`reference/live.md`); xpl lints and applies its patch as
 //! actor `llm`.
 //!
-//! Rust: TypeScript runs the agent loop and the build loop of `watch()` on one event loop; here the agent loop is a
-//! thread, and the state both loops share sits behind a mutex that is held only for short steps (never while an
-//! agent or a build runs). A `TextCache` cannot cross threads, so the last good state keeps the captured texts and
-//! each step makes its own cache over them.
+//! The agent loop of `watch()` is a thread, and the state it shares with the build loop sits behind a mutex that
+//! is held only for short steps (never while an agent or a build runs). A `TextCache` cannot cross threads, so the
+//! last good state keeps the captured texts and each step makes its own cache over them.
 
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
@@ -280,7 +279,7 @@ fn patch_findings(
         .collect())
 }
 
-/// `tours.find((t) => t.id === LIVE_TOUR_ID)` of a stored guide, with what TypeScript throws on a malformed list.
+/// `tours.find((t) => t.id === LIVE_TOUR_ID)` of a stored guide; a malformed list is V8's `TypeError` message.
 fn live_tour(explainer: &Explainer, name: &str) -> Result<Option<usize>, String> {
     match explainer.0.get("tours") {
         Some(Value::Array(tours)) => {

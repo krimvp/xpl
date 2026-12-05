@@ -1,7 +1,7 @@
 //! Owned PR staging. Only this repository is fetched or checked out; input.json is published last.
 //!
-//! Rust: what TypeScript throws without catching (a Node file error of `realpath`, `lstat`, `mkdir`) is a
-//! [`CliError::other`] with Node's message, so `xpl pr` prints it as TypeScript does. `verifyPrCheckout` hashes
+//! A file error of `realpath`, `lstat` or `mkdir` is a [`CliError::other`] with Node's message, which `xpl pr`
+//! prints. `verifyPrCheckout` hashes
 //! blobs with SHA-1 for a repository of SHA-1 commits; the workspace has no SHA-1 crate, so [`sha1_hex`] is a
 //! plain implementation here.
 

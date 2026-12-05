@@ -1,9 +1,8 @@
 //! Durable revisions and answers share attempt fences; only inspected revisions accept guide changes.
 //!
-//! Rust: the ledger is the JSON TypeScript keeps (`j as unknown as WorkerJob`): a job is a `JsonMap`, checked by
-//! `read` and changed in place, so the file keeps the keys and their order as TypeScript writes them. The worker
-//! (`pump`) runs on a thread of its own; `mutate` is the repository lock, so the HTTP threads and the worker change
-//! the ledger one at a time, as the TypeScript event loop does.
+//! The ledger is JSON: a job is a `JsonMap`, checked by `read` and changed in place, so the file keeps its keys
+//! and their order across versions of xpl. The worker (`pump`) runs on a thread of its own; `mutate` is the
+//! repository lock, so the HTTP threads and the worker change the ledger one at a time.
 
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Weak};
 

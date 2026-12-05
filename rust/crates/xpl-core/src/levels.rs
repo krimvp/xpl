@@ -73,7 +73,7 @@ pub fn zoom_trail<'a>(model: &ExplainerModel<'a>, view_id: &str) -> Vec<ZoomLeve
 /// folders under it) are then drawn inside the service's box, and their arrows cross its border. A box that is
 /// shown only because another was opened can be opened too. The view itself is not changed; nothing is stored.
 ///
-/// `Cow::Borrowed` is TypeScript returning the view it was given: nothing was opened.
+/// `Cow::Borrowed` is the view it was given: nothing was opened.
 pub fn expand_in_place<'v>(
     view: &'v Value,
     model: &ExplainerModel<'_>,

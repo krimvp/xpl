@@ -10,11 +10,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { parseBundle } from "@xpl/core";
-import { run } from "../../cli/src/cli.js";
+import { xpl } from "./cli.js";
 import { byId, openEditMenu, stateOf, watchProblems } from "./helpers.js";
 
 // Stage through the real CLI; browser reads file:// only, including deleted base source.
@@ -29,17 +29,9 @@ test("old staged links and downloaded navigation restore the exact version after
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const command = async (args: string[], patch?: unknown) => {
-    const output: string[] = [];
-    const errors: string[] = [];
-    const code = await run(args, {
-      cwd: root,
-      env: { ...process.env, XPL_VIEWER_HTML: resolve("dist/index.html") },
-      out: (text) => output.push(text),
-      err: (text) => errors.push(text),
-      ...(patch ? { readStdin: async () => JSON.stringify(patch) } : {}),
-    });
-    expect(code, errors.join("\n") + output.join("\n")).toBe(0);
-    return output.join("\n");
+    const { code, out, err } = await xpl(root, args, { stdin: patch });
+    expect(code, err + out).toBe(0);
+    return out;
   };
   const patch = (title: string) => ({
     title,

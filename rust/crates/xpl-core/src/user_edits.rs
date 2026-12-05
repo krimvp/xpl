@@ -1,17 +1,17 @@
 //! Bounded field edits and conditional inverses. Undo is another user patch, never an artifact replacement.
 //!
-//! What differs from TypeScript in shape:
+//! The shapes:
 //!
 //! - **Edits are JSON.** `apply_user_edits` takes the edits as the viewer sends them (any value; it checks
 //!   them at the trust boundary) and returns the inverse edits as JSON, `{ collection, id, before, after }`.
 //!   `make_user_edit` and `make_graph_edits` return [`UserEdit`]s; `UserEdit::to_value` is the JSON to send.
-//! - **What TypeScript throws is an `Err`.** [`UserEditFailure::Edit`] is a `UserEditError` (a refusal: the
-//!   server answers 409 when `conflict`, else 400); [`UserEditFailure::Thrown`] is anything else TypeScript
-//!   throws: what `applyPatch` and `deriveGraph` throw, and V8's `TypeError`s for a stored view whose
+//! - **A failure is an `Err`.** [`UserEditFailure::Edit`] is a `UserEditError` (a refusal: the server
+//!   answers 409 when `conflict`, else 400); [`UserEditFailure::Thrown`] is any other error: what
+//!   `apply_patch` and `derive_graph` return, and V8's `TypeError` messages for a stored view whose
 //!   `include`, `hidden` or `layout` is not what its type says.
-//! - TypeScript checks the collection of an edit with `String(raw.collection)`, so `["nodes"]` passes the
-//!   check; such an edit then looks its id up as a concept and patches `nodes`. That is reproduced: the
-//!   collection is compared as TypeScript compares it everywhere it does.
+//! - The collection of an edit is checked as `String(raw.collection)`, so `["nodes"]` passes the check;
+//!   such an edit then looks its id up as a concept and patches `nodes`. The viewer's `@xpl/core` checks
+//!   it the same way, and the server must answer what the viewer expects.
 
 use serde_json::{json, Value};
 
@@ -63,7 +63,7 @@ impl UserEdit {
     }
 }
 
-/// TypeScript's `UserEditError`: an edit refused at the boundary or by a conflict with a newer artifact.
+/// An edit refused at the boundary or by a conflict with a newer artifact.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UserEditError {
     pub message: String,
@@ -75,7 +75,7 @@ pub struct UserEditError {
 pub enum UserEditFailure {
     /// A `UserEditError`.
     Edit(UserEditError),
-    /// Anything else TypeScript throws (its message).
+    /// Any other error (its message).
     Thrown(Error),
 }
 
@@ -112,7 +112,7 @@ fn type_error<T>(message: impl Into<String>) -> Result<T, UserEditFailure> {
     Err(UserEditFailure::Thrown(Error::new(message)))
 }
 
-/// The collection of an edit as TypeScript holds it: `name` is `String(collection)`, and `exact` says
+/// The collection of an edit, read with JavaScript's rules: `name` is `String(collection)`, and `exact` says
 /// whether the value is that string (`collection === name`), which is what every comparison asks.
 #[derive(Clone, Debug)]
 struct Collection {

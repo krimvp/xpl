@@ -27,7 +27,7 @@ fn viewer_env() -> Vec<(String, Option<String>)> {
     vec![("XPL_VIEWER_HTML".to_string(), Some(VIEWER.clone()))]
 }
 
-/// The example explainer, completed through apply so that it is ready (the file's `beforeAll`).
+/// The example explainer, completed through apply so that it is ready, made once for the file.
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = clone_dir(&indexed_copy("ts-jobrunner"));
     xpl(&demo, &["new", "demo"]);
@@ -791,7 +791,7 @@ fn usage_and_environment_errors() {
         .contains("XPL_VIEWER_HTML points to /no/such/viewer.html"));
 }
 
-/// `it.skipIf(!viewerEnvBuilt())`: a Rust build carries the page when the viewer was built first.
+/// The binary carries the page when the viewer was built first; without it, the test has nothing to check.
 #[test]
 fn uses_the_real_viewer_build_when_it_exists_no_xpl_viewer_html() {
     if xpl_cli::embedded::viewer_html().is_none() {

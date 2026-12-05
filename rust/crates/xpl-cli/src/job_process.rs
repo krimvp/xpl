@@ -1,8 +1,8 @@
 //! Linux group identity: boot plus kernel start ticks, never PID alone.
 //!
-//! `JobProcess` and `JobCleanup` are the types of core's `jobs.rs` (the TypeScript declares the same shapes
-//! twice). The `ChildProcess` TypeScript may pass is a `std::process::Child` here. What TypeScript awaits with
-//! a two-second deadline is a loop that checks the deadline between steps: reading `/proc` does not block.
+//! `JobProcess` and `JobCleanup` are the types of core's `jobs.rs`. A child process is a
+//! `std::process::Child`. The two-second deadline is a loop that checks the deadline between steps: reading
+//! `/proc` does not block.
 
 use std::process::Child;
 use std::sync::LazyLock;
@@ -135,7 +135,7 @@ pub fn terminate_job_process(
     let deadline = Instant::now() + Duration::from_secs(2);
     let expired = || Instant::now() >= deadline;
     const EXPIRED: &str = "two-second cleanup deadline expired";
-    // the launcher's exit is awaited only when it was running here, as TypeScript's `exited` promise
+    // the launcher's exit is awaited only when it was running here
     let was_running = child.as_deref_mut().is_some_and(running);
     let result = (|| -> Result<(), String> {
         let Some(group_id) = group_id.filter(|id| *id != 0) else {

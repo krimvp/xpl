@@ -6,7 +6,7 @@
 //! A match is a hint, not a fact: an import of `requests` says the code makes HTTP calls, not to whom. The draft
 //! leaves a TODO for what the code must tell (which database, which API).
 //!
-//! Rust only: the regular expressions are written with JavaScript's classes (`S` is `\s`, `DOT` is `.`, `\w` is
+//! The regular expressions are written with JavaScript's classes (`S` is `\s`, `DOT` is `.`, `\w` is
 //! ASCII). A pattern with the `m` flag runs through [`js_multiline`], which tries it at every start of a line as
 //! JavaScript sees one (after `\n`, `\r`, U+2028 or U+2029).
 
@@ -788,7 +788,7 @@ fn lines_of(texts: &TextCache, file: &str) -> Option<Vec<String>> {
 /// starts a standard-library web server (`http.ListenAndServe`, `createServer`, `serve_forever`) adds the inbound
 /// Clients, at the line that starts it.
 ///
-/// `Err` is the `TypeError` TypeScript throws for a `package.json` that holds `null` (`declared_entry`).
+/// `Err` is the `TypeError` for a `package.json` that holds `null` (`declared_entry`).
 pub fn find_outside_systems(
     model: &IndexModel,
     texts: &TextCache,
@@ -1650,7 +1650,7 @@ fn start_of<'m>(
 /// first whose function reaches other code, else the first with a function. Only entries of the given `keys` count
 /// (a library's `bin` is a secondary tool). `None` when no manifest declares an indexed entry.
 ///
-/// `Err` is the `TypeError` TypeScript throws when a `package.json` holds `null`.
+/// `Err` is the `TypeError` for a `package.json` that holds `null`.
 pub fn declared_entry<'m>(
     model: &'m IndexModel,
     texts: &TextCache,

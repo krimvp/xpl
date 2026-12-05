@@ -3,8 +3,6 @@
 use crate::schema::FileLanguage;
 
 /// Code display names; `None` classifies config and other text. Every FileLanguage needs a decision.
-///
-/// TypeScript's `CODE_LANGUAGE_NAMES[language]`.
 pub fn code_language_name(language: FileLanguage) -> Option<&'static str> {
     match language {
         FileLanguage::Typescript => Some("TypeScript"),
@@ -23,13 +21,13 @@ pub fn code_language_name(language: FileLanguage) -> Option<&'static str> {
     }
 }
 
-/// TypeScript's `CODE_LANGUAGES.has(language)`: is this the name of a language of code (not config or text)?
+/// Is this the name of a language of code (not config or text)?
 /// Takes the name, because callers hold the keys of `SymbolIndex.languages`.
 pub fn is_code_language(language: &str) -> bool {
     FileLanguage::parse(language).is_some_and(|language| code_language_name(language).is_some())
 }
 
-/// TypeScript's `CODE_LANGUAGES`: the languages of code, in the order of `FileLanguage`.
+/// The languages of code, in the order of `FileLanguage`.
 pub fn code_languages() -> Vec<FileLanguage> {
     FileLanguage::ALL
         .iter()

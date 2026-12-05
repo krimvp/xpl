@@ -2,18 +2,18 @@
 //! structural nodes (repo / dir / file / symbol) overlaid by stored nodes with the same id, stored
 //! groups, edges, concepts, views, tours and sequence steps, plus the structural parent chain.
 //!
-//! # How the Rust model differs in shape (PORTING.md, Decision 9)
+//! # The shapes (PORTING.md, Decision 9)
 //!
 //! - The model borrows the explainer and the index (`ExplainerModel<'a>`); it does not copy either.
 //! - A stored entry (an edge, a concept, a view, a tour, a step) comes back as `&'a Value`: the JSON as the
 //!   file holds it, which may be anything in a file that validation has not accepted (Decision 1).
 //! - A node comes back as a [`ModelNode`] built on the spot: its computed fields are typed, the fields a
-//!   stored node passes through are read from the stored entry by its accessors. TypeScript keeps the built
-//!   nodes in a cache and returns the same object twice; here `has_node`, `parent` and `element_type` answer
-//!   without building one.
-//! - Every lookup returns. Where the TypeScript recursion does not end (two stored groups that name each
-//!   other as `parent`, or index symbols that do), these methods walk the chain once and stop at the first
-//!   repeat; [`ExplainerModel::stack_overflow`] says whether TypeScript would have thrown (Decision 7).
+//!   stored node passes through are read from the stored entry by its accessors. There is no node cache:
+//!   `has_node`, `parent` and `element_type` answer without building one.
+//! - Every lookup returns. Where a parent chain does not end (two stored groups that name each other as
+//!   `parent`, or index symbols that do), these methods walk the chain once and stop at the first repeat;
+//!   [`ExplainerModel::stack_overflow`] gives the error that validation reports for such an explainer
+//!   (Decision 7).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
@@ -31,11 +31,11 @@ use crate::Error;
 
 /// A node as the model sees it: derived from the index and/or stored, overlay applied.
 ///
-/// TypeScript's `ModelNode extends Node`. The fields here are the ones the model computes. What a stored
-/// node adds (`summary`, `detail`, `role`, `tech`, `opens`, `anchors`, `provenance`, a group's `sketch`) is
-/// read from the stored entry by the methods below, each of which gives the value only when it has the
-/// type a valid file gives it. [`ModelNode::to_value`] is the whole object as TypeScript builds it, for a
-/// caller that needs a malformed value as it is, or a field by its name.
+/// A `Node` plus what the model computes; the fields here are the computed ones. What a stored node adds
+/// (`summary`, `detail`, `role`, `tech`, `opens`, `anchors`, `provenance`, a group's `sketch`) is read from
+/// the stored entry by the methods below, each of which gives the value only when it has the type a valid
+/// file gives it. [`ModelNode::to_value`] is the whole object, for a caller that needs a malformed value as
+/// it is, or a field by its name.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ModelNode<'a> {
     pub id: ElementId,
@@ -122,11 +122,11 @@ impl<'a> ModelNode<'a> {
         }
     }
 
-    /// The node as the object TypeScript builds, with its keys in that order: a group is its stored entry
+    /// The node as one JSON object, with its keys in this order: a group is its stored entry
     /// with `kind`, `parent`, `members`, `anchors`, `provenance`, `stored` and `structural` set; a
     /// structural node is `id, kind, label, parent, anchors, provenance, stored, structural`, then the
     /// stored `summary, detail, members, role, tech, opens` that exist (whatever their type), then
-    /// `symbolKind` and `kindWord`. `value.get(name)` is TypeScript's `node[name]`.
+    /// `symbolKind` and `kindWord`. `value.get(name)` reads a field by a name held in a variable.
     pub fn to_value(&self) -> Value {
         let parent = match &self.parent {
             Some(parent) => Value::String(parent.clone()),
@@ -250,7 +250,7 @@ pub struct StepRef<'a> {
     pub index: usize,
 }
 
-/// Where code is, for [`ExplainerModel::contains_code`]: TypeScript's `{ file, symbol?, range? }`.
+/// Where code is, for [`ExplainerModel::contains_code`]: `{ file, symbol?, range? }`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CodeLocation<'w> {
     pub file: &'w str,
@@ -266,7 +266,7 @@ pub const STACK_OVERFLOW_MESSAGE: &str = "Maximum call stack size exceeded";
 /// Label of a symbol: its last path segment; methods keep `Class.method`. A Ruby singleton method
 /// (`Jobrunner.self.run`) reads as it is called, `Jobrunner.run`.
 ///
-/// TypeScript takes `{ path, kind }` of a symbol.
+/// Takes the `path` and `kind` of a symbol.
 pub fn symbol_label(path: &str, kind: SymbolKind) -> String {
     let mut segments: Vec<&str> = path.split('.').collect();
     let method = kind == SymbolKind::Method;
@@ -313,7 +313,7 @@ pub struct ExplainerModel<'a> {
     step_map: HashMap<&'a str, StepRef<'a>>,
     groups_by_member: HashMap<&'a str, Vec<&'a str>>,
 
-    /// The lists TypeScript filters on every read (`records(explainer.edges)`): made once, the explainer
+    /// The stored lists filtered to their records (`records(explainer.edges)`): made once, the explainer
     /// cannot change while the model borrows it.
     stored_edges: Vec<&'a Value>,
     concepts: Vec<&'a Value>,
@@ -330,8 +330,8 @@ pub struct ExplainerModel<'a> {
 }
 
 impl<'a> ExplainerModel<'a> {
-    /// TypeScript also takes a raw `SymbolIndex`; here the caller builds the `IndexModel` once
-    /// (`IndexModel::new(index)`) and passes it to everything that needs it.
+    /// The caller builds the `IndexModel` once (`IndexModel::new(index)`) and passes it to everything that
+    /// needs it.
     pub fn new(explainer: &'a Explainer, index: &'a IndexModel) -> ExplainerModel<'a> {
         // The first element wins when an id is (wrongly) repeated; validation reports the duplicates.
         // Entries that are not objects with a string id (hand-edited files) are skipped.
@@ -505,7 +505,7 @@ impl<'a> ExplainerModel<'a> {
         self.element_type(id).is_some()
     }
 
-    /// `element(id)?.type`, without building the element (Rust only).
+    /// `element(id)?.type`, without building the element.
     pub fn element_type(&self, id: &str) -> Option<ElementType> {
         if self.step_map.contains_key(id) {
             return Some(ElementType::Step);
@@ -701,9 +701,8 @@ impl<'a> ExplainerModel<'a> {
 
     /// Stored group parents can loop: walk the chain, stopping at the first repeat.
     ///
-    /// TypeScript walks like this for groups only, and recurses for folders, files and symbols ("their
-    /// chains cannot loop"). Both give the same list; walking also ends on an index whose symbols name each
-    /// other as parent, where the recursion overflows the stack.
+    /// Walking, not recursing, also ends on an index whose symbols name each other as parent, where a
+    /// recursion would overflow the stack.
     fn walk_above(&self, id: &str) -> IndexSet<ElementId> {
         let mut out: IndexSet<ElementId> = IndexSet::new();
         let mut cur = self.parent(id);
@@ -775,9 +774,8 @@ impl<'a> ExplainerModel<'a> {
     /// file-relative location without a symbol counts when its `range` lies inside the symbol's range);
     /// a group contains what any member contains. Used by the llm-edge evidence rule.
     ///
-    /// TypeScript recurses through the members with a set of the ids it has seen. This walks the same ids
-    /// from a list, so a long chain of nested groups cannot overflow the stack; the answer is the same,
-    /// because it is "any of them", whatever the order.
+    /// This walks the members from a list, so a long chain of nested groups cannot overflow the stack; the
+    /// order does not matter, because the answer is "any of them".
     pub fn contains_code(&self, id: &str, at: &CodeLocation<'_>) -> bool {
         let mut seen: HashSet<&str> = HashSet::new();
         let mut todo: Vec<&str> = vec![id];
@@ -882,12 +880,12 @@ impl<'a> ExplainerModel<'a> {
         }
     }
 
-    // ─── Loops (Rust only) ────────────────────────────────────────────────────────────────────────
+    // ─── Loops ────────────────────────────────────────────────────────────────────────────────────
 
     /// The stored groups whose `parent` chain runs in a loop (`grp:a` in `grp:b` in `grp:a`, and every
-    /// group whose chain leads into such a loop), sorted by id. These are the groups for which the
-    /// TypeScript `node`, `hasNode`, `parent`, `element`, `label` and `ancestors` do not return: they throw
-    /// `RangeError: Maximum call stack size exceeded`. A group that is its own parent is not one of them
+    /// group whose chain leads into such a loop), sorted by id. Validation, `applyPatch` and graph
+    /// derivation report `RangeError: Maximum call stack size exceeded` when they look one of them up, the
+    /// message xpl has always given for such a file. A group that is its own parent is not one of them
     /// (its parent reads as `repo`).
     ///
     /// Here those lookups return: the group is a node, its parent is the group it names, and its
@@ -896,9 +894,9 @@ impl<'a> ExplainerModel<'a> {
         &self.looping_groups
     }
 
-    /// The error TypeScript throws as soon as one of `looping_groups` is looked up; `None` for an explainer
-    /// without such groups. `validateExplainer` and `applyPatch` look every stored node up, so their ports
-    /// return this error where the TypeScript throws (PORTING.md, Decision 7).
+    /// The error for looking up one of `looping_groups`; `None` for an explainer without such groups.
+    /// `validateExplainer` and `applyPatch` look every stored node up, so they return this error
+    /// (PORTING.md, Decisions 7 and 9).
     pub fn stack_overflow(&self) -> Option<Error> {
         (!self.looping_groups.is_empty()).then(|| Error::new(STACK_OVERFLOW_MESSAGE))
     }
@@ -956,8 +954,7 @@ fn records(list: &[Value]) -> impl Iterator<Item = (&str, &Value)> {
 }
 
 /// Does the `parent` chain of this group come back to a group it has passed? The chain goes on while the
-/// parent is another stored group: that is where TypeScript's `parent` asks `hasNode`, which builds the
-/// parent's node, which asks for its parent.
+/// parent is another stored group.
 ///
 /// Every group on the chain gets the same answer, kept in `known`, so a long chain is walked once.
 fn parent_chain_loops<'g>(

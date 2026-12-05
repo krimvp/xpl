@@ -2,7 +2,7 @@
 //! bundle embeds (`bundle_data.rs`).
 //!
 //! `expectSameViewer` and `syntheticRepo` come from xpl-core's tests (`prune_common`, with the world helpers it
-//! builds on), as TypeScript imports them from core's.
+//! builds on).
 
 mod common;
 #[path = "../../xpl-core/tests/prune_common/mod.rs"]
@@ -30,7 +30,7 @@ use xpl_core::{
     ReferencedFilesOptions, SerializeOptions, SymbolIndex,
 };
 
-// ─── bundle-boundary.test.ts ────────────────────────────────────────────────────────────────────
+// ─── The boundary files ─────────────────────────────────────────────────────────────────────────
 
 static VIEWER: LazyLock<String> = LazyLock::new(write_viewer_stub);
 /// Where the pages go: outside the repositories, so that they never count as a change of the working tree.
@@ -310,9 +310,9 @@ fn an_explainer_without_anchored_symbols_adds_nothing_boundary_max_needs_files_b
         .contains("--files must be one of referenced, boundary, all"));
 }
 
-// ─── bundle-prune.test.ts ───────────────────────────────────────────────────────────────────────
+// ─── Pruning ────────────────────────────────────────────────────────────────────────────────────
 
-/// The fixture with the example explainer (`--embed-index`'s `beforeAll`).
+/// The fixture with the example explainer.
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = clone_dir(&indexed_copy("ts-jobrunner"));
     assert_eq!(xpl(&demo, &["new", "demo"]).code, 0);

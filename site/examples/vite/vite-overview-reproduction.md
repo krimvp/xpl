@@ -9,7 +9,8 @@ The authoring patch is
 holds the three system-map arrows too, so the system map is never linted
 without them. To reproduce the public HTML:
 
-1. Build xpl with Node 22 or 24: `npm ci && npm run build`.
+Build xpl with Node 22.12 or newer and Rust 1.85 or newer: `npm ci && npm run build`. The CLI is then
+   `rust/target/release/xpl`.
 2. Check out the pinned Vite commit in a separate directory. Run the remaining
    xpl commands there with the absolute path to the built xpl CLI.
 3. Run `xpl index --precise off` and

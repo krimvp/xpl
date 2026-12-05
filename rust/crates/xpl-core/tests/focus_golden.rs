@@ -1,10 +1,10 @@
-//! focus.rs, related_files.rs, source_files.rs and prune.rs compared with TypeScript: `tests/golden/focus.cases.json`
-//! (the small worlds of graph.cases.json, a world with resources and stored edges of the related kinds, and the
-//! explainers validation rejects) and `<name>.focus.json` (the real indexes with the committed explainers).
-//! The TypeScript recorder chose what is in them; the ids and the points of code TypeScript was asked about are read from there.
+//! focus.rs, related_files.rs, source_files.rs and prune.rs against the recorded answers:
+//! `tests/golden/focus.cases.json` (the small worlds of graph.cases.json, a world with resources and stored
+//! edges of the related kinds, and the explainers validation rejects) and `<name>.focus.json` (the real
+//! indexes with the committed explainers). The ids and the points of code to ask about are read from there.
 //!
-//! The ranges of a `FocusRange` are compared with their keys in the order of the indexer: TypeScript copies the
-//! order of the range it read, the Rust range is a struct (the TypeScript recorder writes them with `canonRange`).
+//! The ranges of a `FocusRange` are compared with their keys in the order of the indexer: a range is a
+//! struct, and the golden files write ranges in that order (`canonRange`).
 
 mod common;
 
@@ -20,7 +20,7 @@ use xpl_core::{
     ReferencedFilesOptions, SymbolIndex,
 };
 
-/// The value, or what was thrown, as `safe()` of the TypeScript recorder writes it.
+/// The value, or the error, as the golden file records it.
 fn answer<T: Serialize>(result: Result<T, Error>) -> Value {
     match result {
         Ok(value) => serde_json::to_value(value).expect("JSON"),
@@ -28,7 +28,7 @@ fn answer<T: Serialize>(result: Result<T, Error>) -> Value {
     }
 }
 
-/// `digest()` of the TypeScript recorder: the hash of the JSON text.
+/// The digest the golden file holds: the hash of the JSON text.
 fn digest<T: Serialize + ?Sized>(value: &T) -> String {
     hash_text(&serde_json::to_string(value).expect("JSON"))
 }
@@ -59,7 +59,7 @@ fn ref_positions(full: &SymbolIndex, kept: &SymbolIndex) -> Vec<usize> {
         .collect()
 }
 
-/// One call of `pruneIndex` as the TypeScript recorder records it; `"nope.ts"` is always one of the files.
+/// One call of `pruneIndex` as the golden file records it; `"nope.ts"` is always one of the files.
 fn prune_answer(
     index: &IndexModel,
     files: &[String],
@@ -92,7 +92,7 @@ fn prune_answer(
     }
 }
 
-/// Runs what `focusAnswers()` of the TypeScript recorder asked about one explainer over one index, and compares each answer.
+/// Asks what the golden file asked about one explainer over one index, and compares each answer.
 fn check_focus(
     d: &mut Differences,
     name: &str,
@@ -380,7 +380,7 @@ fn explainer_of(value: &Value) -> Explainer {
 }
 
 #[test]
-fn focus_related_files_source_files_and_pruning_of_small_worlds_are_typescripts() {
+fn focus_related_files_source_files_and_pruning_of_small_worlds_are_the_recorded_ones() {
     let mut d = Differences::default();
     let related = &common::golden_list("focus.cases.json", "related")[0];
     let graph_worlds = common::golden_list("graph.cases.json", "worlds");
@@ -410,7 +410,8 @@ fn focus_related_files_source_files_and_pruning_of_small_worlds_are_typescripts(
 }
 
 #[test]
-fn focus_related_files_source_files_and_pruning_of_explainers_validation_rejects_are_typescripts() {
+fn focus_related_files_source_files_and_pruning_of_explainers_validation_rejects_are_the_recorded_ones(
+) {
     let mut d = Differences::default();
     let index = common::model_of(&common::golden_list("graph.cases.json", "index")[0]);
     let shell = common::golden_list("graph.cases.json", "shell").remove(0);
@@ -482,11 +483,14 @@ fn focus_related_files_source_files_and_pruning_of_explainers_validation_rejects
         d.carried(|| format!("{what}: pruneIndex"), &answer(pruned), &case[5]);
     }
     assert!(cases.len() > 250, "{} cases", cases.len());
-    assert!(thrown > 30, "{thrown} explainers TypeScript throws for");
+    assert!(
+        thrown > 30,
+        "{thrown} explainers whose recorded answer is an error"
+    );
     d.finish();
 }
 
-/// The related file sets TypeScript made, read as the typed port reads a value no typed field can hold (the
+/// The recorded related file sets, read as related_files.rs reads a value no typed field can hold (the
 /// header of related_files.rs): a stored edge's `id`, `label` and `summary` that are no text, and an anchor's
 /// `file`, are the text JavaScript prints for them; a cached `startLine` that is no whole number is 0.
 fn typed(sets: &Value) -> Value {
@@ -517,7 +521,7 @@ fn typed(sets: &Value) -> Value {
     sets
 }
 
-/// Compares related file sets, the typed way where TypeScript's hold junk. Returns whether they did.
+/// Compares related file sets, the typed way where the recorded ones hold junk. Returns whether they did.
 fn same_related(
     d: &mut Differences,
     what: impl FnOnce() -> String,
@@ -534,7 +538,7 @@ fn same_related(
 }
 
 #[test]
-fn related_files_of_stored_edges_with_junk_in_them_are_typescripts() {
+fn related_files_of_stored_edges_with_junk_in_them_are_the_recorded_ones() {
     let mut d = Differences::default();
     let related = &common::golden_list("focus.cases.json", "related")[0];
     let index = common::model_of(&related["index"]);
@@ -565,7 +569,10 @@ fn related_files_of_stored_edges_with_junk_in_them_are_typescripts() {
         ));
     }
     assert!(cases.len() > 90, "{} cases", cases.len());
-    assert!(thrown > 20, "{thrown} cases TypeScript throws for");
+    assert!(
+        thrown > 20,
+        "{thrown} cases whose recorded answer is an error"
+    );
     assert!(
         junk > 10,
         "{junk} answers with a value no typed field holds"
@@ -574,7 +581,7 @@ fn related_files_of_stored_edges_with_junk_in_them_are_typescripts() {
 }
 
 #[test]
-fn related_files_read_a_concepts_related_as_typescript_iterates_it() {
+fn related_files_read_a_concepts_related_as_javascript_iterates_it() {
     let mut d = Differences::default();
     let related = &common::golden_list("focus.cases.json", "related")[0];
     let index = common::model_of(&related["index"]);
@@ -604,12 +611,16 @@ fn related_files_read_a_concepts_related_as_typescript_iterates_it() {
         );
     }
     assert!(cases.len() > 80, "{} cases", cases.len());
-    assert!(thrown > 40, "{thrown} cases TypeScript throws for");
+    assert!(
+        thrown > 40,
+        "{thrown} cases whose recorded answer is an error"
+    );
     d.finish();
 }
 
 #[test]
-fn focus_related_files_source_files_and_pruning_of_the_committed_explainers_are_typescripts() {
+fn focus_related_files_source_files_and_pruning_of_the_committed_explainers_are_the_recorded_ones()
+{
     let mut d = Differences::default();
     let mut names = Vec::new();
     for golden in common::golden_graphs() {
@@ -637,7 +648,7 @@ fn focus_related_files_source_files_and_pruning_of_the_committed_explainers_are_
         );
         names.push(golden.name.clone());
         eprintln!(
-            "compared with TypeScript on {}: {} answers so far",
+            "compared with the recorded answers on {}: {} answers so far",
             golden.name,
             d.seen()
         );

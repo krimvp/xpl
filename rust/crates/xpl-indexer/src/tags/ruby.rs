@@ -14,9 +14,8 @@ struct Owner {
     rooted: bool,
 }
 
-/// TypeScript recurses once per `::` of the owner. An owner of some 5,000 to 8,000 names overflows its stack
-/// there, and the provider fails. Here the walk is a loop, and an owner nested deeper than `MAX_TREE_DEPTH`
-/// is that same error (PORTING.md, Decisions 19).
+/// The walk is a loop, one step per `::` of the owner. An owner nested deeper than `MAX_TREE_DEPTH` is the
+/// stack-overflow error, and the provider fails (PORTING.md, Decisions 19).
 fn owner_parts(node: Node<'_>) -> Result<Option<Owner>, Error> {
     // innermost name first
     let mut parts: Vec<String> = Vec::new();

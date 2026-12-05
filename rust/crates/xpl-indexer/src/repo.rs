@@ -12,7 +12,7 @@ use xpl_core::FilePath;
 use crate::files::{posix_normalize, read_utf8};
 use crate::languages::types::{PackCache, RepoView};
 
-/// TypeScript's `getText` argument: the text of a path, `None` when there is none.
+/// The text of a path, `None` when there is none.
 pub type GetText<'a> = Box<dyn Fn(&str) -> Option<String> + 'a>;
 
 /// `RepoView` over the indexed files of a build.

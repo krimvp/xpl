@@ -1,8 +1,7 @@
-//! What `packages/core/test/prune-equivalence.ts` and `prune-repo.ts` hold, shared by `tests/prune.rs` and by
-//! xpl-cli's `tests/bundle_data.rs` (as TypeScript's `bundle-prune.test.ts` imports them from core's tests):
-//! [`expect_same_viewer`] (everything the viewer derives is the same with the full and with the pruned index) and
-//! [`synthetic_repo`] (a larger repository with an explainer, made from a seeded generator that draws the same
-//! numbers as TypeScript's).
+//! What `tests/prune.rs` and xpl-cli's `tests/bundle_data.rs` share: [`expect_same_viewer`] (everything the
+//! viewer derives is the same with the full and with the pruned index) and [`synthetic_repo`] (a larger
+//! repository with an explainer, made from a seeded generator whose numbers the recorded synthetic
+//! repository holds).
 //!
 //! It needs core's `tests/common/mod.rs` as `crate::world`: `mod common; use common as world;` in a test file
 //! of xpl-core, `#[path = "../../xpl-core/tests/common/mod.rs"] mod world;` elsewhere.
@@ -239,7 +238,7 @@ pub fn embedded_target(id: &str, model: &ExplainerModel<'_>, embedded: &HashSet<
     }
 }
 
-/// `expect(actual, label).toEqual(expected)` as an `Err` with the label.
+/// `actual` equals `expected`, or an `Err` with the label.
 pub fn check<T: PartialEq + std::fmt::Debug>(
     actual: T,
     expected: T,
@@ -254,7 +253,7 @@ pub fn check<T: PartialEq + std::fmt::Debug>(
     }
 }
 
-/// TypeScript's `expectSameViewer`: `Err` names the first thing that differs.
+/// `Err` names the first thing that differs.
 pub fn same_viewer(
     full: &SymbolIndex,
     pruned: &SymbolIndex,
@@ -481,7 +480,8 @@ pub fn expect_same_viewer(
 
 // ─── prune-repo.ts ──────────────────────────────────────────────────────────────────────────────
 
-/// mulberry32: a small seeded generator, as TypeScript's (`Math.imul`, `>>>`).
+/// mulberry32: a small seeded generator (`Math.imul`, `>>>`). The recorded synthetic repository was drawn
+/// with it.
 pub struct Random(pub u32);
 
 impl Random {
@@ -561,7 +561,7 @@ pub struct SyntheticRepo {
     pub anchor_files: Vec<String>,
 }
 
-/// TypeScript's `syntheticRepo({ seed, packages, filesPerPackage, bigFiles })`.
+/// A synthetic repository from `{ seed, packages, filesPerPackage, bigFiles }`.
 pub fn synthetic_repo(
     seed: u32,
     packages: usize,

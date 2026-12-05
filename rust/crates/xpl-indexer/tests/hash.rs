@@ -1,6 +1,6 @@
-//! Not ported: the `loneSurrogate` text (a Rust `&str` cannot hold a lone surrogate; text read from a file
-//! never has one, in either implementation) and the timing test (a clock in a test fails on a busy machine,
-//! and `FileHasher` has no slow path to fall into).
+//! Not tested: a text with a lone surrogate (a Rust `&str` cannot hold one; text read from a file never has
+//! one) and timing (a clock in a test fails on a busy machine, and `FileHasher` has no slow path to fall
+//! into).
 
 use xpl_core::{hash_text, slice_lines, split_lines, Range};
 use xpl_indexer::hash::{fast_hashing_matches_core, FileHasher};

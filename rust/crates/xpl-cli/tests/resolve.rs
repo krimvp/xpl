@@ -161,7 +161,7 @@ static STALE: LazyLock<String> = LazyLock::new(|| {
     dir
 });
 
-/// A copy of [`STALE`] of its own for each test (the TypeScript runs them one after the other in one).
+/// A copy of [`STALE`] of its own for each test.
 fn stale() -> String {
     clone_dir(&STALE)
 }

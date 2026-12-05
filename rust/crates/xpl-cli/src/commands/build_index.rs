@@ -1,8 +1,8 @@
 //! `xpl index`.
 //!
-//! Rust: the build takes the indexer's own `AbortSignal`. A small thread watches the signal of the command
+//! The build takes the indexer's own `AbortSignal`. A small thread watches the signal of the command
 //! (`Io::watch_signals`: SIGINT, SIGTERM, or the `signal` of a test's `Io`) and aborts the build's; each
-//! progress line checks it too, so an abort from inside a callback stops the build at once, as in TypeScript.
+//! progress line checks it too, so an abort from inside a callback stops the build at once.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
@@ -214,8 +214,8 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
     let signal = AbortSignal::new();
     let done = AtomicBool::new(false);
     let last: Mutex<(String, u128)> = Mutex::new((String::new(), 0));
-    // TypeScript's signal is `AbortSignal.any([ctx.io.signal, abort.signal])`: an abort during a progress
-    // line (a test aborts from `err`) stops the build at the check that follows it
+    // either signal stops the build: an abort during a progress line (a test aborts from `err`) stops it at
+    // the check that follows
     let stop = watch.signal();
     let sync = || {
         if stop.aborted() {

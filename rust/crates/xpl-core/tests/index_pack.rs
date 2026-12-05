@@ -1,6 +1,6 @@
-//! `index_pack.rs`: the packed index of real indexes against the one TypeScript's `packIndex` writes
-//! (`tests/golden/<name>.expected.json`), and back. TypeScript tests packing through the bundle
-//! (`bundle.test.ts`), which is not ported yet.
+//! `index_pack.rs`: the packed index of real indexes against the recorded one
+//! (`tests/golden/<name>.expected.json`), and back. A page written before keeps opening only if the packing
+//! does not change.
 
 mod common;
 
@@ -17,7 +17,7 @@ fn packed_json(index: &SymbolIndex) -> String {
 
 /// The text is compared whole for the small indexes and by length and hash for the others.
 #[test]
-fn a_packed_real_index_is_the_json_typescript_writes() {
+fn a_packed_real_index_is_the_recorded_json() {
     for (name, text) in common::golden_indexes() {
         let index = common::read_index(&text);
         let expected = common::expected(&name);
@@ -136,7 +136,7 @@ fn an_entry_that_does_not_fit_the_packing_stays_an_object() {
     assert_eq!(unpack_index(back).expect("unpacks"), index);
 }
 
-/// TypeScript throws a `TypeError` or builds an entry with `undefined` in it; here a damaged pack is an error.
+/// A damaged pack is an error, not an entry with a missing field.
 #[test]
 fn a_packed_entry_that_names_an_id_or_a_kind_that_is_not_there_is_an_error() {
     let index = common::jobrunner().index;

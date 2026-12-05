@@ -44,13 +44,13 @@
 //! is `this` / `super`, a call or cast, a name of the file, or a local or parameter of known type (a type
 //! fact). The resolver decides the rest.
 //!
-//! How the Rust differs from the TypeScript:
+//! Shapes:
 //!
 //! - `node.parent` is `parents.parent(node)`: `extract` reads every parent of the tree into a table once
 //!   (`ts_scope::Parents`), `classify_site` reads the parents of the nodes above the one it is asked about.
-//!   The answers are the same as the tree's, and a walk up the ancestors no longer costs the depth squared.
-//! - A draft is named by its position in `drafts` where TypeScript holds the object. The drafts that are test
-//!   blocks are the ones with `anchor_only` (TypeScript's `testDrafts` set).
+//!   The answers are the same as the tree's, and a walk up the ancestors does not cost the depth squared.
+//! - A draft is named by its position in `drafts`. The drafts that are test blocks are the ones with
+//!   `anchor_only`.
 //! - A walk that recurses once per level of the tree stays within `LanguagePack::max_tree_depth` (PORTING.md,
 //!   Decisions 19).
 
@@ -78,7 +78,7 @@ use crate::wasm_files::GrammarId;
 /// A call/assignment spanning more lines than this is reported by its callee/target only.
 const SITE_MAX_LINES: i64 = 10;
 
-/// TypeScript's `FUNCTION_VALUE`.
+/// Node kinds that are a function value.
 fn is_function_value_kind(kind: &str) -> bool {
     matches!(
         kind,
@@ -86,12 +86,12 @@ fn is_function_value_kind(kind: &str) -> bool {
     )
 }
 
-/// TypeScript's `PROMISE_LIKE`.
+/// Type names that stand for a promise of their type argument.
 fn is_promise_like(name: &str) -> bool {
     matches!(name, "Promise" | "PromiseLike" | "Awaited")
 }
 
-/// TypeScript's `HERITAGE_CLAUSES`.
+/// Node kinds of a heritage clause (`extends`, `implements`).
 fn is_heritage_clause(kind: &str) -> bool {
     matches!(
         kind,
@@ -99,7 +99,7 @@ fn is_heritage_clause(kind: &str) -> bool {
     )
 }
 
-/// TypeScript's `DECLARATION_PARENTS`.
+/// Parents in which a name declares a class, an interface, a type, a type parameter or an enum.
 fn is_declaration_parent(kind: &str) -> bool {
     matches!(
         kind,
@@ -115,7 +115,7 @@ fn is_declaration_parent(kind: &str) -> bool {
     )
 }
 
-/// TypeScript's `IDENTIFIER_TYPES`.
+/// Node kinds that are a name.
 fn is_identifier_type(kind: &str) -> bool {
     matches!(
         kind,
@@ -286,12 +286,12 @@ fn is_type_specifier(specifier: Node<'_>) -> bool {
 
 // ─── Types and qualifiers ─────────────────────────────────────────────────────────────────────────
 
-/// TypeScript's `OPAQUE_PREDEFINED`.
+/// Predefined types that name no type to follow.
 fn is_opaque_predefined(name: &str) -> bool {
     matches!(name, "any" | "unknown" | "never")
 }
 
-/// Nodes that open a block scope for `const`/`let` (TypeScript's `BLOCK_SCOPES`).
+/// Nodes that open a block scope for `const`/`let`.
 fn is_block_scope(kind: &str) -> bool {
     matches!(
         kind,
@@ -303,7 +303,7 @@ fn is_block_scope(kind: &str) -> bool {
     )
 }
 
-/// Nodes that open a function scope (for `var`) (TypeScript's `FUNCTION_SCOPES`).
+/// Nodes that open a function scope (for `var`).
 fn is_function_scope(kind: &str) -> bool {
     matches!(
         kind,
@@ -317,8 +317,7 @@ fn is_function_scope(kind: &str) -> bool {
     )
 }
 
-/// Owners that are only scopes when they were emitted as symbols (anonymous functions always are)
-/// (TypeScript's `DECLARED_OWNERS`).
+/// Owners that are only scopes when they were emitted as symbols (anonymous functions always are).
 fn is_declared_owner(kind: &str) -> bool {
     matches!(
         kind,
@@ -331,8 +330,7 @@ fn is_declared_owner(kind: &str) -> bool {
     )
 }
 
-/// Node types whose parameters are real function scopes (function *types* and call signatures are not)
-/// (TypeScript's `PARAMETER_OWNERS`).
+/// Node types whose parameters are real function scopes (function *types* and call signatures are not).
 fn is_parameter_owner(kind: &str) -> bool {
     matches!(
         kind,
@@ -656,8 +654,7 @@ fn infer_return<'t>(parents: &Parents<'t>, function: Node<'t>, body: Node<'t>) -
 
 // ─── Reads (shared by extract and classify_site) ─────────────────────────────────────────────────
 
-/// Parents in which an `identifier` child declares or names something rather than refers to a value
-/// (TypeScript's `NON_REFERENCE_PARENTS`).
+/// Parents in which an `identifier` child declares or names something rather than refers to a value.
 fn is_non_reference_parent(kind: &str) -> bool {
     matches!(
         kind,
@@ -719,7 +716,7 @@ fn is_reference_position(id: Node<'_>, parent: Node<'_>) -> bool {
 
 /// The expression `node` is part of when it is a callee or a target: through parentheses and `!`, is it what a
 /// call calls, what an assignment or `++` assigns to (a `write`)? Those are sites of their own kinds.
-/// `parent` is `node.parent` (TypeScript's default for it; a caller that has it already passes it).
+/// `parent` is `node.parent` (a caller that has it already passes it).
 fn is_callee_or_target<'t>(
     parents: &Parents<'t>,
     node: Node<'t>,
@@ -911,8 +908,7 @@ fn heritage_kind<'t>(parents: &Parents<'t>, node: Node<'t>) -> Option<SiteKind> 
     }
 }
 
-/// The nodes that name a type (`Base`, `ns.Base`, `Base<T>`): what an `extends` site can point at
-/// (TypeScript's `TYPE_NAME_NODES`).
+/// The nodes that name a type (`Base`, `ns.Base`, `Base<T>`): what an `extends` site can point at.
 fn is_type_name_node(kind: &str) -> bool {
     matches!(
         kind,
@@ -1211,9 +1207,9 @@ fn iife_body(stmt: Node<'_>) -> Option<Node<'_>> {
 
 /// What a declaration's annotation says (`Extractor::declared_type`).
 enum Declared {
-    /// No annotation, or one `type_name_of` cannot name: TypeScript's `undefined`.
+    /// No annotation, or one `type_name_of` cannot name.
     Undefined,
-    /// The annotation names a type parameter in scope: TypeScript's `null`.
+    /// The annotation names a type parameter in scope.
     TypeParameter,
     Name(String),
 }
@@ -3005,7 +3001,7 @@ fn error_in_type_position(error: Node<'_>) -> bool {
 
 // ─── The pack ─────────────────────────────────────────────────────────────────────────────────────
 
-/// TypeScript's `typescriptPack`.
+/// The pack of TypeScript, TSX and JavaScript files.
 #[derive(Debug)]
 pub struct TypescriptPack;
 
@@ -3093,7 +3089,7 @@ impl LanguagePack for TypescriptPack {
 /// inside it: `const fib = function inner(n) { return inner(n - 1); }` calls `fib`, `const Anon = class Self {
 /// make() { return new Self(); } }` constructs `Anon`. `None` for any other name.
 ///
-/// An empty declared name counts as none: TypeScript tests the result for truth.
+/// An empty declared name counts as none.
 fn own_name_of<'t>(parents: &Parents<'t>, id: Node<'t>) -> Option<&'t str> {
     let text = id.text();
     let mut n = parents.parent(id);

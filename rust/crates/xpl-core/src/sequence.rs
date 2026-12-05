@@ -2,7 +2,7 @@
 //! resolved to step index ranges with their nesting depth, and participant labels.
 //!
 //! A view, a frame and a step are the stored JSON (`&Value`): validation calls these on views it has not
-//! accepted yet, so every field is read as loosely as the TypeScript reads it.
+//! accepted yet, so every field is read loosely, with JavaScript's rules.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -18,7 +18,7 @@ fn steps(view: &Value) -> &[Value] {
     arr(view.get("steps"))
 }
 
-/// Position of a step in `view.steps`, or `None` (TypeScript: -1).
+/// Position of a step in `view.steps`, or `None`.
 pub fn step_index(view: &Value, step_id: &str) -> Option<usize> {
     steps(view)
         .iter()
@@ -59,7 +59,7 @@ pub struct ResolvedArm {
 /// or what is wrong with them (validation reports it; the diagram then draws the frame without lines). Arms
 /// belong to an `alt` frame, two or more, and split its steps top to bottom with no gap and no overlap.
 ///
-/// `Err` is the text TypeScript returns in place of the list.
+/// `Err` is the text the validator reports in place of the list.
 pub fn frame_arms(
     view: &Value,
     frame: &Value,
@@ -141,7 +141,7 @@ pub fn frame_arms(
 /// `fromStep` comes after `toStep`, are dropped. Sorted by start (then longer first, then stored
 /// order). Of two frames with the same range, the one stored first is the outer.
 ///
-/// `Err` for a frame that is `null`: TypeScript reads `frame.fromStep` and throws this `TypeError`
+/// `Err` for a frame that is `null`: V8's `TypeError` message for reading `frame.fromStep`
 /// (`validateExplainer` on `frames: [null]` ends that way).
 pub fn resolve_frames(view: &Value) -> Result<Vec<ResolvedFrame<'_>>, Error> {
     struct Entry<'a> {
@@ -219,8 +219,7 @@ pub struct ParticipantLabel {
 /// Display labels of the lifelines, left to right. Two participants with the same label get a
 /// qualifier (a file: its last two path segments; a symbol: its file's name) so they can be told apart.
 ///
-/// A participant that is not a string is left out. TypeScript throws a `TypeError` on most of them (a
-/// number, `null`, an object); only the viewer calls this, on a view it shows.
+/// A participant that is not a string is left out; only the viewer calls this, on a view it shows.
 pub fn participant_labels(view: &Value, model: &ExplainerModel<'_>) -> Vec<ParticipantLabel> {
     let ids: Vec<&str> = arr(view.get("participants"))
         .iter()

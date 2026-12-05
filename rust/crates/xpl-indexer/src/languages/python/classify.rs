@@ -40,8 +40,7 @@ fn globals_cache(tree: &SyntaxTree<'_>) -> impl Fn(Node<'_>) -> Rc<HashSet<Strin
 }
 
 pub fn classify_python_site(ctx: &FileContext<'_>, line: i64, col: i64) -> Option<ClassifiedSite> {
-    // A position before the first line or column names no node. (TypeScript hands the negative number to
-    // tree-sitter, which finds no identifier there either.)
+    // A position before the first line or column names no node.
     let row = usize::try_from(line - 1).ok()?;
     let column = usize::try_from(col - 1).ok()?;
     let node = ctx

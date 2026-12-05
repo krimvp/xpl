@@ -1,9 +1,8 @@
-//! Port of `packages/core/test/apply.test.ts`: one test per TypeScript test, same names and literals.
+//! The unit tests of `apply_patch`.
 //!
-//! Patches and explainers are JSON (`json!`), as TypeScript writes them. What a test asserts with
-//! `toEqual` is `==` on JSON values (key order aside, as in TypeScript); `toMatchObject` is [`assert_match`].
-//! Where TypeScript passes a value its types rule out (`actor: "bot"`, a patch that is `undefined`), Rust's
-//! types cannot carry it; the test says so where it happens.
+//! Patches and explainers are JSON (`json!`), as a model writes them. What a test asserts with `==` on JSON
+//! values ignores key order; `assert_match` checks the keys it names. A value Rust's types rule out
+//! (`actor: "bot"`, a patch that is `undefined`) cannot be passed; the test says so where it happens.
 
 mod common;
 
@@ -28,7 +27,7 @@ fn user_json() -> Value {
     json!({ "origin": "user" })
 }
 
-/// The anchors the seed and the tests use (TypeScript's `A`).
+/// The anchors the seed and the tests use.
 struct Anchors {
     dispatch_def: Value,
     pop_call: Value,
@@ -209,18 +208,18 @@ fn apply_in(w: &World, ex: &Value, patch: Value, actor: &str) -> Applied {
     }
 }
 
-/// TypeScript's `apply(patch)`: an llm patch on the seed, in the job runner.
+/// An llm patch on the seed, in the job runner.
 fn apply(patch: Value) -> Applied {
     let w = jobrunner();
     apply_in(&w, &seed_in(&w), patch, "llm")
 }
 
-/// TypeScript's `apply(patch, { explainer })`.
+/// An llm patch on `ex`, in the job runner.
 fn apply_to(ex: &Value, patch: Value) -> Applied {
     apply_in(&jobrunner(), ex, patch, "llm")
 }
 
-/// TypeScript's `apply(patch, { actor: "user" })` (on `explainer`, or the seed).
+/// A user patch on `ex`, or the seed.
 fn apply_user(ex: Option<&Value>, patch: Value) -> Applied {
     let w = jobrunner();
     let seeded;
@@ -389,7 +388,7 @@ fn adds_an_element_filling_in_anchors_and_provenance_and_never_mutates_its_input
     let r = apply_in(&w, &ex, patch.clone(), "llm");
     assert!(r.ok);
     assert_eq!(changed(&r), ["concept:queueing"]);
-    // Rust borrows the inputs, so it cannot change them; the texts are still compared, as TypeScript does
+    // apply_patch borrows the inputs, so it cannot change them; the texts are compared all the same
     assert_eq!(ex.to_string(), frozen_ex);
     assert_eq!(patch.to_string(), frozen_patch);
     let mut added = r.el("concepts", "concept:queueing").clone();
@@ -429,8 +428,8 @@ fn returns_the_input_untouched_on_an_error() {
 
 #[test]
 fn accepts_a_raw_symbol_index_and_an_index_model() {
-    // Rust's apply_patch takes an IndexModel only (an index is turned into one with IndexModel::new); both
-    // ways TypeScript accepts reach the same model
+    // apply_patch takes an IndexModel only (an index is turned into one with IndexModel::new); a model
+    // built twice from one index gives the same answer
     let w = jobrunner();
     let patch = json!({ "concepts": [{ "id": "concept:x", "label": "X" }] });
     let a = apply_in(&w, &seed_in(&w), patch.clone(), "llm");
@@ -466,7 +465,7 @@ fn rejects_malformed_patches() {
         apply(json!({ "concepts": [{ "label": "x" }] })).issue(0),
         &json!({ "path": "concepts[0].id" }),
     );
-    // `apply({}, { actor: "bot" })` is not ok in TypeScript; Rust's Actor has only llm and user
+    // there is no actor "bot": Actor has only llm and user
     assert!(Actor::parse("bot").is_none());
     assert_match(
         apply(json!({ "title": "" })).issue(0),

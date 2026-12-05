@@ -1,6 +1,6 @@
-//! Port of `packages/core/test/sequence.test.ts`, then the sequence helpers compared with TypeScript: on
-//! views with frames, arms and steps of every shape (`tests/golden/model.cases.json`) and on the sequence
-//! and flow views of the committed explainers.
+//! The sequence helpers, then the same helpers against the recorded answers: on views with frames, arms and
+//! steps of every shape (`tests/golden/model.cases.json`) and on the sequence and flow views of the
+//! committed explainers.
 
 mod common;
 
@@ -302,14 +302,14 @@ fn honours_stored_labels() {
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `{ throws: message }` when TypeScript threw where this answer would be.
+/// `{ throws: message }` where the recorded answer is an error.
 fn thrown(answer: &Value) -> Option<&str> {
     answer.as_object()?.get("throws")?.as_str()
 }
 
-/// `Math.max(0, (view.steps?.length ?? 1) - 1)`, as the TypeScript recorder asks `frameArms`.
+/// `Math.max(0, (view.steps?.length ?? 1) - 1)`: the last step the recorded `frameArms` calls asked about.
 fn last_step(view: &Value) -> usize {
     let length = match view.get("steps") {
         Some(Value::Array(steps)) => steps.len(),
@@ -326,14 +326,14 @@ fn check_view(view: &Value, model: &ExplainerModel<'_>, answer: &Value, what: &s
             &answer["frames"],
             &format!("{what}: frames"),
         ),
-        // a frame that is `null`: the message of TypeScript's TypeError
+        // a frame that is `null`: V8's `TypeError` message
         Err(error) => assert_eq!(
             Some(error.message.as_str()),
             thrown(&answer["frames"]),
             "{what}"
         ),
     }
-    // TypeScript reads `frame.arms` of a `null` frame and throws; `resolve_frames` has returned by then
+    // the recorded `frameArms` of a `null` frame is an error; `resolve_frames` has returned by then
     if thrown(&answer["arms"]).is_none() {
         for entry in answer["arms"].as_array().expect("arms") {
             let n = entry[0].as_u64().expect("a position") as usize;
@@ -361,7 +361,7 @@ fn check_view(view: &Value, model: &ExplainerModel<'_>, answer: &Value, what: &s
 }
 
 #[test]
-fn views_of_every_shape_resolve_as_typescript_resolves_them() {
+fn views_of_every_shape_resolve_as_recorded() {
     let index = common::small_index();
     let explainer = Explainer::from_value(common::model_cases("viewsExplainer").remove(0)).unwrap();
     let model = ExplainerModel::new(&explainer, &index);
@@ -383,7 +383,7 @@ fn views_of_every_shape_resolve_as_typescript_resolves_them() {
 }
 
 #[test]
-fn a_null_frame_is_the_type_error_of_typescript() {
+fn a_null_frame_is_v8s_type_error() {
     let v = with_frames(json!([frame("ok", "v:1", "v:2"), null]));
     assert_eq!(
         resolve_frames(&v).unwrap_err().message,
@@ -392,7 +392,7 @@ fn a_null_frame_is_the_type_error_of_typescript() {
 }
 
 #[test]
-fn the_sequence_views_of_the_committed_explainers_resolve_as_typescript_resolves_them() {
+fn the_sequence_views_of_the_committed_explainers_resolve_as_recorded() {
     let mut seen = 0;
     for golden in common::golden_models() {
         let model = ExplainerModel::new(&golden.explainer, &golden.index);

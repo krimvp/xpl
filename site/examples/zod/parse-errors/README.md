@@ -12,23 +12,23 @@ safe-only flow with branches for both methods and updates the tour.
 
 From the xpl repository root:
 
-1. Use Node 22 or 24 and run `npm ci && npm run build`.
+1. Use Node 22.12 or newer and Rust 1.85 or newer, and run `npm ci && npm run build`.
 2. Check out the pinned Zod commit in a separate directory. Keep its tracked
    source files unchanged; xpl writes authoring files under `.explainer/`.
    Run the commands below there, with `XPL` set to the
-   absolute path of `packages/cli/dist/xpl.mjs` in this xpl repository and
+   absolute path of `rust/target/release/xpl` in this xpl repository and
    `GUIDE` set to this `parse-errors` directory.
 
 ```sh
-node "$XPL" index --precise off
-node "$XPL" new zod-parse-errors --title "How Zod returns parsed data or errors"
-node "$XPL" apply zod-parse-errors "$GUIDE/baseline.patch.json"
-node "$XPL" lint zod-parse-errors --patch "$GUIDE/outcomes.patch.json"
-node "$XPL" apply zod-parse-errors "$GUIDE/outcomes.patch.json"
-node "$XPL" validate zod-parse-errors
-node "$XPL" status zod-parse-errors
-node "$XPL" lint zod-parse-errors
-node "$XPL" ready zod-parse-errors
+"$XPL" index --precise off
+"$XPL" new zod-parse-errors --title "How Zod returns parsed data or errors"
+"$XPL" apply zod-parse-errors "$GUIDE/baseline.patch.json"
+"$XPL" lint zod-parse-errors --patch "$GUIDE/outcomes.patch.json"
+"$XPL" apply zod-parse-errors "$GUIDE/outcomes.patch.json"
+"$XPL" validate zod-parse-errors
+"$XPL" status zod-parse-errors
+"$XPL" lint zod-parse-errors
+"$XPL" ready zod-parse-errors
 ```
 
 3. Copy `.explainer/index-0b216ef.json` to a scratch file outside either
@@ -44,7 +44,7 @@ index = json.loads(source.read_text())
 index['root'] = '.'
 Path('/tmp/zod-parse-public-index.json').write_text(json.dumps(index, separators=(',', ':')))
 PY
-node "$XPL" --index /tmp/zod-parse-public-index.json bundle zod-parse-errors -o /tmp/zod-parse-errors.html
+"$XPL" --index /tmp/zod-parse-public-index.json bundle zod-parse-errors -o /tmp/zod-parse-errors.html
 ```
 
 4. From the xpl repository root, run

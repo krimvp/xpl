@@ -1,5 +1,5 @@
-//! Rust only: the Go and Java packs end in an answer or an error on input that nests thousands deep, where
-//! TypeScript overflows its stack (PORTING.md, Decisions 7 and 19). Nothing here has a TypeScript original.
+//! The Go and Java packs end in an answer or an error on input that nests thousands deep (PORTING.md,
+//! Decisions 7 and 19).
 
 mod common;
 
@@ -111,8 +111,8 @@ fn java_code_nested_thousands_deep_is_extracted_or_refused() {
     );
 }
 
-/// TypeScript walks the embedded types of a type by recursion; a chain of embeddings longer than its stack
-/// ends the build. Here the walk keeps its own stack, on a thread as small as the test runner's.
+/// The walk over the embedded types of a type keeps its own stack, so a long chain of embeddings does not
+/// end the build, even on a thread as small as the test runner's.
 #[test]
 fn a_chain_of_embedded_types_as_long_as_the_file_is_followed_to_its_end() {
     let n = 30_000;

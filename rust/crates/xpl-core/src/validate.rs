@@ -2,12 +2,12 @@
 //! JSON-pointer-ish `path` (`views[1].steps[2].anchors[0]`) and, where there is one, the id of the
 //! element it belongs to. Messages are written for Claude to read and fix its patch from.
 //!
-//! # How the port differs in shape
+//! # The shapes
 //!
 //! - **The explainer is JSON** (PORTING.md, Decisions 1): every field is read from the stored `Value` with
-//!   JavaScript's rules, so a file with any shape reaches every check and gets the issues TypeScript gives.
-//! - **What TypeScript throws is an `Err`** (Decisions 7 and 9). `validateExplainer` does not catch, and
-//!   these inputs make it throw instead of returning issues; the port returns the same message:
+//!   JavaScript's rules, so a file with any shape reaches every check and gets the issues it has always got.
+//! - **Some inputs are an `Err`** (Decisions 7 and 9) instead of a list of issues, with the message the CLI
+//!   has always printed for them:
 //!   - a stored group whose `parent` chain loops, as soon as a check looks it up
 //!     (`Maximum call stack size exceeded`, [`ExplainerModel::stack_overflow`]);
 //!   - an edge with a `via` list and an `id` that is no text (`parseId` calls `id.indexOf`);
@@ -17,7 +17,7 @@
 //!     text before the one that holds the code (`hasNode` parses it);
 //!   - a sequence view with a frame that is `null` (`resolveFrames` reads `frame.fromStep`).
 //! - **Recursion.** `checkGroupCycles` walks the members of nested groups with a loop, so a chain of groups
-//!   thousands deep is checked where TypeScript overflows its stack.
+//!   thousands deep is checked.
 //! - **A cached range of a missing anchor** that is not two whole line numbers (a hand edit) is read as the
 //!   comparisons of the evidence rule read it: a fraction counts as the whole lines it covers, and a value
 //!   that is no number fails every comparison.
@@ -54,9 +54,8 @@ use crate::util::{
 use crate::Error;
 
 // ─── Types only ─────────────────────────────────────────────────────────────────────────────────
-// `IssueSeverity`, `IssueCode` and `Issue`, exactly as validate.ts declares them, for the code that prints
-// issues before the validator is ported (the CLI's format.rs). Whoever ports validate.ts keeps them and
-// writes the rest below.
+// `IssueSeverity`, `IssueCode` and `Issue`, as the viewer's validate.ts declares them; the CLI's format.rs
+// prints them.
 
 string_enum! {
     /// `IssueSeverity`.
@@ -131,7 +130,7 @@ string_enum! {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ValidateOptions {
-    /// `None` is strict, as TypeScript's default.
+    /// `None` is strict.
     pub mode: Option<ValidateMode>,
     /// Ids to treat as existing wherever they are referenced. `applyPatch` passes the elements, views and steps
     /// that the patch tried to create and failed to, so that one error does not become one more error for
@@ -159,7 +158,7 @@ pub const AUDIENCE_MAX: usize = 120;
 
 /// Validates an explainer against the index and the current file text. See the file header.
 ///
-/// `Err` is what TypeScript throws instead of returning issues (the file header lists the cases); the CLI
+/// `Err` is an input that gets one error instead of issues (the file header lists the cases); the CLI
 /// prints its message as it prints any error.
 pub fn validate_explainer(
     explainer: &Explainer,
@@ -175,9 +174,8 @@ pub fn validate_explainer(
     }
 }
 
-/// [`validate_explainer`] for a value that may not be an object at all: TypeScript's
-/// `validateExplainer(null, ...)` answers with one issue. Copies the object; a caller that has an
-/// [`Explainer`] calls `validate_explainer`.
+/// [`validate_explainer`] for a value that may not be an object at all: `null` gets one issue. Copies the
+/// object; a caller that has an [`Explainer`] calls `validate_explainer`.
 pub fn validate_json(
     value: &Value,
     index: &IndexModel,
@@ -218,7 +216,7 @@ static EMPTY_LIST: Value = Value::Array(Vec::new());
 
 struct Validator<'a, 't> {
     issues: Vec<Issue>,
-    /// The first error TypeScript would have thrown; the issues are dropped when there is one.
+    /// The first error (see `validate_explainer`); the issues are dropped when there is one.
     thrown: Option<Error>,
     ex: &'a Explainer,
     index: &'a IndexModel,
@@ -226,7 +224,7 @@ struct Validator<'a, 't> {
     model: ExplainerModel<'a>,
     strict: bool,
     assumed: IndexSet<&'a str>,
-    /// `model.looping_groups()`: looking one of them up throws in TypeScript.
+    /// `model.looping_groups()`: looking one of them up is the stack-overflow error.
     looping: HashSet<&'a str>,
     hints: OnceCell<HintFn<'a>>,
     pools: Option<IdPools>,
@@ -313,17 +311,17 @@ impl<'a, 't> Validator<'a, 't> {
         self.push(severity, path, message, element_id, code, user_locked);
     }
 
-    /// TypeScript throws here: remember the first such error (Rust only).
+    /// An input that is an error, not an issue: remember the first such error.
     fn throw(&mut self, message: impl Into<String>) {
         if self.thrown.is_none() {
             self.thrown = Some(Error::new(message));
         }
     }
 
-    // ─── Model lookups as TypeScript makes them (Rust only) ─────────────────────────────────────
+    // ─── Model lookups ──────────────────────────────────────────────────────────────────────────
     //
-    // TypeScript's model throws `RangeError` for a group whose `parent` chain loops (PORTING.md, Decisions 9);
-    // these wrappers note the throw at the same lookups.
+    // Looking up a group whose `parent` chain loops is the stack-overflow `RangeError` (PORTING.md,
+    // Decisions 9); these wrappers note it at each lookup that reaches such a group.
 
     fn touch(&mut self, id: &str) {
         if self.looping.contains(id) {
@@ -1383,8 +1381,8 @@ impl<'a, 't> Validator<'a, 't> {
 
     /// Groups must not (transitively) contain themselves.
     ///
-    /// TypeScript recurses through the members (`visit`); this walks the same members in the same order with
-    /// a stack of its own, so a deep chain of groups cannot overflow.
+    /// This walks the members depth first, in order, with a stack of its own, so a deep chain of groups
+    /// cannot overflow.
     fn check_group_cycles(&mut self) {
         let mut groups: IndexMap<&'a str, &'a Value> = IndexMap::new();
         for node in self.ex.nodes() {

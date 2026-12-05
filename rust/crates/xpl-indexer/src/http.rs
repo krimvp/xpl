@@ -31,14 +31,12 @@
 //! as its value (`${API_BASE}/greeting`); any other leading `${base}` before the first `/` is dropped (a
 //! configured origin). A catch-all route that matches no literal segment (a single-page fallback) links nothing.
 //!
-//! How the Rust differs from the TypeScript:
+//! Shapes:
 //!
-//! - The constants of the file are a map handed down (`Constants`), where TypeScript keeps a module variable
-//!   for the duration of one file.
-//! - `visit` keeps its own stack in place of recursion, and so do the walks that TypeScript starts from inside
-//!   a visit (a decorated Python definition, the function of a chi `Route`): the nodes come in the same order.
-//! - `resolve_requests` returns an error where TypeScript's stack overflows on a chain of mounts
-//!   (`MAX_MOUNT_DEPTH`).
+//! - The constants of the file are a map handed down (`Constants`).
+//! - `visit` keeps its own stack in place of recursion, and so do the walks that start from inside a visit
+//!   (a decorated Python definition, the function of a chi `Route`): the nodes come in tree order.
+//! - `resolve_requests` returns the stack-overflow error on a chain of mounts longer than `MAX_MOUNT_DEPTH`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -78,7 +76,7 @@ pub struct HttpRouter {
 /// Field order: as `collect_http_sites` writes it (`handler` before `router`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HttpRoute {
-    /// `NO_METHOD` for the one case TypeScript writes no method (see `go_method`).
+    /// `NO_METHOD` for the one case the index holds no method (see `go_method`).
     #[serde(
         default = "no_method",
         deserialize_with = "method_or_none",
@@ -544,8 +542,8 @@ fn py_client(name: &str) -> bool {
         || name.ends_with("_session")
 }
 
-/// What a route has for a method when TypeScript gives it none. No request has this method: a method read
-/// from the code that holds this character is `*`.
+/// What a route has for a method when the index holds none. No request has this method: a method read from
+/// the code that holds this character is `*`.
 const NO_METHOD: &str = HOLE;
 
 fn no_method() -> String {
@@ -556,7 +554,7 @@ fn is_no_method(method: &str) -> bool {
     method == NO_METHOD
 }
 
-/// A method as TypeScript's JSON holds it: a string, or (`go_method`) nothing or `{}`.
+/// A method as the index's JSON holds it: a string, or (`go_method`) nothing or `{}`.
 fn method_or_none<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     Ok(match serde_json::Value::deserialize(deserializer)? {
         serde_json::Value::String(method) => method,
@@ -566,10 +564,10 @@ fn method_or_none<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<S
 
 /// `GO_METHODS[field]`.
 ///
-/// TypeScript reads a plain object, so the names every object has are found as well: `r.toString("/a", h)` in a Go
-/// file is a route whose method is a function. That method equals no request's method, so the route answers
-/// only a request whose own method is computed (`*`). `NO_METHOD` behaves the same. As JSON the route has no
-/// `method` (for `__proto__`, TypeScript writes `{}`).
+/// The table was a plain JavaScript object, so the names every object has are found as well:
+/// `r.toString("/a", h)` in a Go file is a route whose method is a function. That method equals no request's
+/// method, so the route answers only a request whose own method is computed (`*`). `NO_METHOD` behaves the
+/// same. As JSON the route has no `method` (for `__proto__`, the index holds `{}`).
 fn go_method(field: &str) -> Option<&'static str> {
     Some(match field {
         "Get" => "GET",
@@ -603,7 +601,7 @@ fn is_http_method_name(name: &str) -> bool {
     )
 }
 
-/// TypeScript's `Emit`, with the constants of the file.
+/// Where a visitor sends what it finds, with the constants of the file.
 struct Emit<'c, 't> {
     ctx: &'c FileContext<'t>,
     constants: Constants<'t>,
@@ -701,15 +699,15 @@ pub fn collect_http_sites(ctx: &FileContext<'_>) -> Option<HttpSites> {
 
 /// What a visitor says about the node it was given.
 enum Next<'t, T> {
-    /// TypeScript's `return` without a value: go on with the children.
+    /// Go on with the children.
     Children,
     /// `visit(node, fn)` from inside the visitor, then `return false`: go on with this node (and `T`) in place
     /// of the children.
     Enter(Node<'t>, T),
 }
 
-/// Every named node from `root` down, a parent before its children. `state` is what a nested walk of
-/// TypeScript closes over (the prefix of a chi `Route`).
+/// Every named node from `root` down, a parent before its children. `state` is what a nested walk carries
+/// (the prefix of a chi `Route`).
 fn visit<'t, T: Clone>(
     root: Node<'t>,
     state: T,
@@ -1216,9 +1214,9 @@ fn related(a: &str, b: &str) -> bool {
 /// Most prefixes one router gets through its mounts (a router mounted in many places).
 const MAX_PREFIXES: usize = 16;
 
-/// Rust only. How long a chain of mounts (a router under a router under a router) `prefixes` follows before it
-/// gives the error TypeScript's stack overflow gives. Measured: TypeScript follows at most 1,864 (Node 22,
-/// default stack), and the limit takes under 4 MiB of stack in a debug build.
+/// How long a chain of mounts (a router under a router under a router) `prefixes` follows before it gives
+/// the stack-overflow error. xpl's Node implementation followed at most 1,864 (Node 22, default stack), so
+/// every chain it followed stays below this limit, and the limit takes under 4 MiB of stack in a debug build.
 const MAX_MOUNT_DEPTH: usize = 4_000;
 
 struct Mount {
@@ -1317,7 +1315,7 @@ impl Requests<'_> {
 /// any) and the path matches; of several matches, those with the most literal segments win (`/orders/latest`
 /// over `/orders/:id`), then those whose method is the request's own.
 ///
-/// An `Err` is the `RangeError` TypeScript throws when its stack overflows (`MAX_MOUNT_DEPTH`). Call this on
+/// An `Err` is the stack-overflow `RangeError` (`MAX_MOUNT_DEPTH`, PORTING.md, Decisions 7). Call this on
 /// a thread with the stack of `parse::PACK_STACK_BYTES`, as the CLI does: the longest chain it follows needs
 /// more stack than a spawned thread has by default.
 pub fn resolve_requests(

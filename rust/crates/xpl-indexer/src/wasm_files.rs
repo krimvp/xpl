@@ -1,20 +1,17 @@
 //! The table of grammars.
 //!
-//! The TypeScript indexer loaded each grammar from a `.wasm` file inside an npm package. The Rust build links
-//! the grammars in (one crate per grammar, pinned to the version of that npm package), so nothing is located
-//! at run time. What stays:
+//! The grammars are linked in (one crate per grammar, pinned to the version of the npm package xpl first
+//! loaded it from as a `.wasm` file), so nothing is located at run time. What this module holds:
 //!
-//! - [`GrammarId`], [`GRAMMAR_IDS`] and [`is_grammar_id`], unchanged;
+//! - [`GrammarId`], [`GRAMMAR_IDS`] and [`is_grammar_id`];
 //! - [`grammar_wasm`] and [`RUNTIME_WASM`]: the npm package and file name of each grammar. The index records
 //!   the npm names and versions in its `tool` strings (`web-tree-sitter@0.27.0 tree-sitter-go@0.25.0`), and
-//!   the Rust port writes the same text (PORTING.md, Decisions 15), so the names are still needed;
-//! - [`package_version`]: the npm versions the TypeScript indexer depended on;
-//! - [`all_wasm_sources`], for the same reason.
-//!
-//! No port: `resolvePackageWasm`, `setWasmDir`, `getWasmDir`, `resolveWasmFile`. There is no file to find.
-//!
-//! Rust only: [`grammar_crate`] and [`RUNTIME_CRATE`], the crates that are linked in. The extraction cache
-//! names them in its key (PORTING.md, Decisions 13).
+//!   existing indexes and caches must keep matching them (PORTING.md, Decisions 15), so the names are still
+//!   needed;
+//! - [`package_version`]: those npm versions;
+//! - [`all_wasm_sources`], for the same reason;
+//! - [`grammar_crate`] and [`RUNTIME_CRATE`], the crates that are linked in. The extraction cache names them
+//!   in its key (PORTING.md, Decisions 13).
 
 use xpl_core::string_enum;
 
@@ -22,7 +19,7 @@ string_enum! {
     /// Grammars we ship. Every `FileLanguage` with a grammar of its own is one ("javascript" files are parsed
     /// with the "typescript" or, for JSX, the "tsx" grammar; "text" files are not parsed).
     ///
-    /// The order is the key order of TypeScript's `GRAMMAR_WASM`.
+    /// The order is fixed: error messages and `xpl doctor` list the grammars in it.
     pub enum GrammarId {
         Typescript = "typescript",
         Tsx = "tsx",
@@ -38,7 +35,7 @@ string_enum! {
     }
 }
 
-/// One `.wasm` file of the TypeScript build: the npm package that ships it and its file name.
+/// One `.wasm` file the `tool` string names: the npm package that ships it and its file name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WasmSource {
     /// npm package that ships the file.
@@ -47,7 +44,7 @@ pub struct WasmSource {
     pub file: &'static str,
 }
 
-/// TypeScript's `GRAMMAR_WASM[id]`.
+/// The `.wasm` file of a grammar.
 pub const fn grammar_wasm(id: GrammarId) -> WasmSource {
     let (pkg, file) = match id {
         GrammarId::Typescript => ("tree-sitter-typescript", "tree-sitter-typescript.wasm"),
@@ -83,17 +80,17 @@ pub fn is_grammar_id(id: &str) -> bool {
     GrammarId::parse(id).is_some()
 }
 
-/// Every wasm file a bundled TypeScript CLI ships: the runtime plus one file per grammar.
+/// Every wasm file the `tool` strings name: the runtime plus one file per grammar.
 pub fn all_wasm_sources() -> Vec<WasmSource> {
     let mut sources = vec![RUNTIME_WASM];
     sources.extend(GRAMMAR_IDS.iter().map(|id| grammar_wasm(*id)));
     sources
 }
 
-/// The indexer version the `tool` string names: the TypeScript indexer's `pkg.version`. An index records it.
+/// The indexer version the `tool` string names. An index records it.
 pub const INDEXER_VERSION: &str = "0.0.0";
 
-/// The npm versions the TypeScript indexer depended on, for the packages that reach output. Tests check them
+/// The npm versions of the packages that reach output. Tests check them
 /// in the `tool` string, and the grammar crate versions against `Cargo.lock`.
 pub fn package_version(pkg: &str) -> Option<&'static str> {
     Some(match pkg {
@@ -112,16 +109,16 @@ pub fn package_version(pkg: &str) -> Option<&'static str> {
     })
 }
 
-// ─── Rust only ──────────────────────────────────────────────────────────────────────────────────
+// ─── The linked crates ──────────────────────────────────────────────────────────────────────────
 
-/// A crate that is linked into the Rust build, with the version `Cargo.lock` pins.
+/// A crate that is linked into the build, with the version `Cargo.lock` pins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CrateSource {
     pub name: &'static str,
     pub version: &'static str,
 }
 
-/// The tree-sitter runtime of the Rust build (where TypeScript has `web-tree-sitter`).
+/// The tree-sitter runtime that is linked in (the `tool` string names `web-tree-sitter`).
 pub const RUNTIME_CRATE: CrateSource = CrateSource {
     name: "tree-sitter",
     version: "0.27.0",

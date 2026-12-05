@@ -4,8 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 // pinned @playwright/test version). Never run `playwright install` there. Where the preinstalled
 // browser is another build than the pinned version expects, XPL_CHROMIUM_PATH names its executable
 // (e.g. XPL_CHROMIUM_PATH=/opt/pw-browsers/chromium).
-// `npm run test:e2e` builds the viewer first; the global setup then builds the TS fixture bundle
-// (scripts/make-bundle.ts) and the specs open that self-contained file:// page.
+// `npm run test:e2e` builds the viewer first; the global setup then builds the fixture bundles
+// (scripts/make-bundle.ts) and the specs open those self-contained file:// pages. The bundles and the
+// specs that serve a guide run the xpl CLI of scripts/xpl-bin.ts: $XPL_BIN, else rust/target/release/xpl
+// (`npm run build`), else `xpl` on PATH.
 export default defineConfig({
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",

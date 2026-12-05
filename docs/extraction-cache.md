@@ -3,7 +3,8 @@
 `xpl index` caches tree-sitter language-pack facts and Rust tags before provider normalization and merging.
 It discovers and reads sources, hashes anchors, rebuilds the whole reference graph, resolves resource paths
 and runs semantic providers on every build. `xpl index --no-cache` reads and writes no cached facts.
-The [architecture contract](ARCHITECTURE.md#3-indexer-xplindexer) documents the key and revision rules.
+The [architecture contract](ARCHITECTURE.md#3-indexer-xpl-indexer) documents the key and revision rules. The
+code is `rust/crates/xpl-indexer/src/extraction_cache.rs`.
 
 Cache entries live in `.explainer/cache/extraction-v1/`, excluded from discovery and snapshot identity.
 Before lookup and persistence, device/inode identities of `.explainer`, `cache` and `extraction-v1` are
@@ -28,55 +29,50 @@ The default pipeline retains full resolution. The [off-default #17 experiment](a
 records the decision on dependency-aware semantic reuse; it does not change `xpl index`.
 
 The key binds exact source (including BOM and line endings), path/language, provider/profile version,
-configuration, indexer version, extraction revision and runtime/grammar versions and actual WASM hashes.
-Increase `EXTRACTION_REVISION` in `extraction-cache.ts` when extraction, resource collection, tag labels or
-diagnostics change without a provider version change. Increase the envelope/directory version for an
-incompatible serialization change. A new configuration-consuming extractor must put the consumed content
-in its profile configuration key. Existing project-wide options do not affect file-local extraction.
-A running process retains loaded WASM; replacing its disk files bypasses reuse until they agree or the
-process restarts. This prevents old grammars' facts being persisted under new grammar identities.
+configuration, indexer version, extraction revision, and the names and versions of the `tree-sitter` runtime
+crate and the grammar crate. The grammars are compiled into the binary, so a new grammar is a new crate
+version and a new key. Increase `EXTRACTION_REVISION` in `extraction_cache.rs` when extraction, resource
+collection, tag labels or diagnostics change without a provider version change. Increase `CACHE_FORMAT` and
+the directory version for an incompatible serialization change. A new configuration-consuming extractor must
+put the consumed content in its profile configuration key. Existing project-wide options do not affect
+file-local extraction. The TypeScript indexer, removed after `b1e33af`, wrote entries with the format
+`xpl-extraction@1` into the same directory; their input never matches, so they are never read and never
+removed.
 
 ## Repeat the comparison and benchmark
 
-From an xpl checkout with dependencies installed, choose scratch directories outside all indexed roots:
+The equivalence check is a test of the indexer. It builds this repository, and the root named by
+`XPL_CACHE_EQUIVALENCE_ROOT` when it is set, three ways: clean (no cache), cold and warm. It asserts that the
+whole index and the warnings are equal, including symbols, references, source hashes, capabilities,
+diagnostics, provider provenance, resources and snapshot identity. No index field is left out.
 
 ```sh
 mkdir -p /tmp/xpl-cache-benchmark
 curl -L --fail https://codeload.github.com/vitest-dev/vitest/tar.gz/c666d149a4516761bae92ca56ce1336d2fd352c3 \
   -o /tmp/xpl-cache-benchmark/vitest.tar.gz
 tar -xzf /tmp/xpl-cache-benchmark/vitest.tar.gz -C /tmp/xpl-cache-benchmark
-npx tsx scripts/extraction-cache-benchmark.ts "$PWD" /tmp/xpl-cache-benchmark/xpl
-npx tsx scripts/extraction-cache-benchmark.ts \
-  /tmp/xpl-cache-benchmark/vitest-c666d149a4516761bae92ca56ce1336d2fd352c3 \
-  /tmp/xpl-cache-benchmark/vitest-results
+cd rust
 XPL_CACHE_EQUIVALENCE_ROOT=/tmp/xpl-cache-benchmark/vitest-c666d149a4516761bae92ca56ce1336d2fd352c3 \
-  npx vitest run packages/indexer/test/extraction-cache.test.ts
+  cargo test --release -p xpl-indexer --test extraction_cache the_whole_cached_index_and_warnings_match_a_clean_build
 ```
 
-The script removes only `.explainer/cache/extraction-v1` before each round. Three rounds each run a clean
-build (`cache: false`), a cold build and an unchanged warm build, in separate Node processes. Each round
-asserts equality of the entire index and warnings, including symbols, references, source hashes,
-capabilities, diagnostics, provider provenance, resources and snapshot identity. JSON serialization
-normalizes absent versus undefined optional properties. No index fields are excluded from comparison.
-The unit test always compares this xpl repository; the environment variable adds the larger pinned root.
-No dependencies or semantic toolchains are installed in the pinned repository.
-
-`report.json` and each complete index/warning snapshot go to the supplied output directory. Wall and
-user/system CPU time cover `buildIndex` only, excluding process startup and output serialization. Peak RSS
-includes startup and is sampled before snapshot serialization; it is the OS process high-water mark.
-Disk costs include cache entries (logical bytes and allocated blocks), excluding indexes and benchmark
-output. Extraction wall time includes directory eligibility, cache lookup, parsing/extraction and writes;
-heuristic and semantic work are reported separately. `precise: off` means these numbers measure extraction reuse with fresh
-heuristic resolution, not a speedup of semantic tooling. OS filesystem caches are not flushed.
+For timings, run `xpl index --precise off --verbose` in a copy of the repository: with `--no-cache` (clean),
+after `rm -rf .explainer/cache` (cold), and once more (warm). The `Extraction` line gives hits, misses and the
+extraction wall time; the `Fresh work` line gives heuristic resolution and semantic provider time. For wall
+time and peak memory of the whole command, use `/usr/bin/time -v`, or `rust/parity/bench.mjs` to compare
+two builds.
 
 ## Measurements
 
-These measurements predate the directory-identity census; rerun the commands above for current timings.
+These measurements were taken with the TypeScript indexer, before the Rust CLI replaced it, and predate the
+directory-identity census. They are a record; rerun the commands above for current timings.
 
-Measured on Linux x64 with Node v22.23.1, three separate-process rounds per repository. The larger input is
-[Vitest v3.2.4](https://github.com/vitest-dev/vitest/tree/c666d149a4516761bae92ca56ce1336d2fd352c3),
-a source archive pinned to `c666d149a4516761bae92ca56ce1336d2fd352c3`. xpl is the working implementation
-branch for #16 before these measurement numbers were recorded (snapshot `wt-07ac45fed7`). Each cold and warm build matched its whole clean index and warnings.
+Measured on Linux x64 with Node v22.23.1, with a benchmark script removed with the TypeScript indexer, three
+separate-process rounds per repository. The larger input is [Vitest
+v3.2.4](https://github.com/vitest-dev/vitest/tree/c666d149a4516761bae92ca56ce1336d2fd352c3), a source archive
+pinned to `c666d149a4516761bae92ca56ce1336d2fd352c3`. xpl is the working implementation branch for #16 before
+these measurement numbers were recorded (snapshot `wt-07ac45fed7`). Each cold and warm build matched its whole
+clean index and warnings.
 
 | Repository | Build | Wall s | User/system CPU s | Peak RSS MiB | Extraction s | Cache MiB logical/allocated |
 |---|---|---:|---:|---:|---:|---:|
@@ -100,15 +96,15 @@ run again by the provider-boundary test; real SCIP tool costs are outside this b
 
 ## Watched one-file edit, 2026-10-08
 
-Measured on macOS arm64 with Node v22.22.3. The inputs were local `git archive HEAD` copies of xpl at
-`3db32ace` and Goaly at `9ac6918`, without `.git` or dependencies. Each copy had a fully warm extraction
-cache. One comment was appended to `packages/indexer/src/build.ts` (xpl) or `src/orchestrator/step.ts`
-(Goaly), then
-`captureIndexInputs({root})` and `buildIndex({root, snapshot, precise: "off"})` ran in a new process. Three
-paired trials used separate copies of the same pre-edit cache. Wall time covers those two calls, not startup;
-the table gives medians. The previous capture pass used `cache: false`; the new pass uses the default cache.
+Measured with the TypeScript indexer on macOS arm64 with Node v22.22.3. The inputs were local `git archive
+HEAD` copies of xpl at `3db32ace` and Goaly at `9ac6918`, without `.git` or dependencies. Each copy had a
+fully warm extraction cache. One comment was appended to `packages/indexer/src/build.ts` (xpl) or
+`src/orchestrator/step.ts` (Goaly), then `captureIndexInputs({root})` and `buildIndex({root, snapshot,
+precise: "off"})` ran in a new process. Three paired trials used separate copies of the same pre-edit cache.
+Wall time covers those two calls, not startup; the table gives medians. The previous capture pass used `cache:
+false`; the new pass uses the default cache.
 
-Before the edit trials, the existing `scripts/extraction-cache-benchmark.ts` measured one separate-process
+Before the edit trials, the benchmark script of that time measured one separate-process
 round of ordinary `buildIndex` on each archive. The two repositories ran concurrently, so those wall times
 include possible CPU contention. Cold removes the extraction entries; clean sets `cache: false`; warm reuses
 every eligible entry. Each cold and warm index and warning list matched its clean build byte for byte.

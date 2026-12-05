@@ -1,9 +1,9 @@
-//! The types of `schema.rs` and `patch.rs` against real files. TypeScript has no test file for `schema.ts`
-//! (its test checks TypeScript types only); these tests hold the decisions of PORTING.md in place:
+//! The types of `schema.rs` and `patch.rs` against real files. These tests hold the decisions of PORTING.md
+//! in place:
 //!
 //! - an explainer and an index, read and written back, are the same bytes;
 //! - the typed structs fit every entry of the committed explainers and lose nothing of them;
-//! - what the real CLI does with unknown keys and key order (kept, appended at the end) is what the
+//! - what the CLI does with unknown keys and key order (kept, appended at the end) is what the
 //!   `Explainer` document does.
 
 mod common;

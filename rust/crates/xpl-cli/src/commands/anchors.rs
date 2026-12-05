@@ -1,5 +1,5 @@
-//! The reports are built as JSON objects (`JsonMap`), field by field in the order the TypeScript sets them,
-//! because the order of their keys depends on what is found (a `reason` set late goes last) and because
+//! The reports are built as JSON objects (`JsonMap`), field by field in the order `--json` has always printed
+//! them, because the order of their keys depends on what is found (a `reason` set late goes last) and because
 //! they copy stored values that nothing has checked (`role`, `origin`, a `span` that is junk) as they are.
 
 use std::collections::HashMap;
@@ -96,7 +96,6 @@ fn group_sites(explainer: &Explainer) -> IndexMap<String, Vec<AnchorSite<'_>>> {
 
 /// A tour step to show by what its focus derives to (it has no `code` override).
 #[derive(Clone)]
-/// (TypeScript also keeps its id, `tour:intro/t2`, which nothing reads.)
 struct DerivedStep<'a> {
     step: &'a Value,
     /// Where the step is stored: `tours[0].steps[1]`.
@@ -316,7 +315,7 @@ fn select<'a>(
         known.extend(ids_of(model.tours()));
         for view in model.views() {
             if str_field(view, "type") != Some("graph") {
-                // `v.steps.map(...)`: TypeScript throws for a view without a list of steps
+                // a view without a list of steps is a `TypeError`, with V8's message
                 let steps = match view.get("steps") {
                     Some(Value::Array(steps)) => steps,
                     None => {

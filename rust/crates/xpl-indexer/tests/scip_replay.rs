@@ -1,16 +1,14 @@
-//! The SCIP cases recorded from the TypeScript tests, replayed on the Rust port.
+//! The recorded SCIP cases, replayed.
 //!
-//! The TypeScript tests `scip-map.test.ts`, `scip-artifact.test.ts`, `java-scip.test.ts` and the block
-//! "buildIndex with the SCIP resolvers" of `scip-run.test.ts` built a repository with `buildIndex` and the
-//! real language packs, then asserted on the index. Each `it(...)` is one test here that replays what the
-//! TypeScript test gave `mapScip` or a provider (recorded while the test ran) and compares everything that
-//! came back: the whole result as JSON,
-//! the warnings, the `classify` and `readText` calls, and for a tool run the command, its arguments, working
-//! directory, environment and the files written for it. That covers the literals of the TypeScript
-//! assertions that are about `mapScip` and the providers. What `java-scip.test.ts` and the `buildIndex`
-//! block of `scip-run.test.ts` assert about the built index is tested on `build_index` in tests/java_scip.rs
-//! and tests/scip_run.rs. What `scip-map.test.ts` and `scip-artifact.test.ts` assert about the built index
-//! is not ported yet.
+//! The test suites of xpl's Node implementation (`scip-map`, `scip-artifact`, `java-scip` and the block
+//! "buildIndex with the SCIP resolvers" of `scip-run`) built a repository with `buildIndex` and the real
+//! language packs, then asserted on the index; a recorder wrote down what each test gave `mapScip` or a
+//! provider before that implementation was removed (rust/PORTING.md). Each recorded test is one test here
+//! that replays those calls and compares everything that comes back: the whole result as JSON, the warnings,
+//! the `classify` and `readText` calls, and for a tool run the command, its arguments, working directory,
+//! environment and the files written for it. What `java-scip` and the `buildIndex` block of `scip-run`
+//! asserted about the built index is tested on `build_index` in tests/java_scip.rs and tests/scip_run.rs.
+//! What `scip-map` and `scip-artifact` asserted about the built index is not tested here.
 
 mod common;
 
@@ -47,7 +45,7 @@ fn records(file: &str) -> &'static [Value] {
     })
 }
 
-/// Replay every call the TypeScript test `test` of `file` made. Returns how many there were.
+/// Replay every call the recorded test `test` of `file` made. Returns how many there were.
 fn replay(file: &str, test: &str) -> usize {
     let mut count = 0;
     for record in records(file) {
@@ -64,7 +62,7 @@ fn replay(file: &str, test: &str) -> usize {
 }
 
 /// The same JSON, whatever the order of the keys of an object: the objects compared here live in memory
-/// (a `Range` is `{startLine, endLine, startCol, endCol}` in one place of the TypeScript and in another order
+/// (a recorded `Range` is `{startLine, endLine, startCol, endCol}` in one place and in another order
 /// elsewhere), and what is written to an index gets its key order from the writer.
 fn same_json(actual: &Value, expected: &Value, what: &str) {
     let (actual, expected) = (
@@ -73,7 +71,7 @@ fn same_json(actual: &Value, expected: &Value, what: &str) {
     );
     assert!(
         actual == expected,
-        "{what} differs\n  rust:       {actual}\n  typescript: {expected}"
+        "{what} differs\n  got:      {actual}\n  recorded: {expected}"
     );
 }
 
@@ -82,7 +80,7 @@ fn same_text(actual: &Value, expected: &Value, what: &str) {
     let (actual, expected) = (json_stringify(actual), json_stringify(expected));
     assert!(
         actual == expected,
-        "{what} differs\n  rust:       {actual}\n  typescript: {expected}"
+        "{what} differs\n  got:      {actual}\n  recorded: {expected}"
     );
 }
 
@@ -119,7 +117,11 @@ fn replay_artifact(record: &Value) -> usize {
     });
     let provider = match provider {
         Ok(provider) => {
-            assert_eq!(record.get("error"), None, "TypeScript rejects the artifact");
+            assert_eq!(
+                record.get("error"),
+                None,
+                "the recording rejects the artifact"
+            );
             provider
         }
         Err(error) => {
@@ -147,7 +149,7 @@ fn compare_call(
     assert_eq!(log, Replay::recorded(call));
     match output {
         Ok(output) => {
-            assert_eq!(call.get("error"), None, "TypeScript fails here");
+            assert_eq!(call.get("error"), None, "the recording fails here");
             let text = rename(json_stringify(
                 &serde_json::to_value(&output).expect("an output as JSON"),
             ));
@@ -164,7 +166,7 @@ fn compare_call(
     }
 }
 
-/// What the environment `env` adds to `base`, the way the TypeScript recorder wrote it: changed and new variables with
+/// What the environment `env` adds to `base`, the way the recorder wrote it: changed and new variables with
 /// their value, removed ones with `null`.
 fn env_delta(env: &Env, base: &Env, ignore: &[&str]) -> Value {
     let mut delta = serde_json::Map::new();
@@ -181,7 +183,7 @@ fn env_delta(env: &Env, base: &Env, ignore: &[&str]) -> Value {
     Value::Object(delta)
 }
 
-/// The files below `dir` the way the TypeScript recorder listed them.
+/// The files below `dir` the way the recorder listed them.
 fn tree(dir: &str, prefix: &str, rename: &dyn Fn(String) -> String, rows: &mut Vec<Value>) {
     let mut names: Vec<String> = fs::read_dir(dir)
         .map(|entries| {
@@ -270,7 +272,7 @@ fn replay_resolver(record: &Value) -> usize {
     let base = env.clone().unwrap_or_else(process_env);
     let ignore: &[&str] = if env.is_none() { &INHERITED } else { &[] };
     let runs: Vec<Value> = record["runs"].as_array().cloned().unwrap_or_default();
-    // what the runner saw that TypeScript's did not, and how many runs there were
+    // what the runner saw that the recording does not hold, and how many runs there were
     let seen: Arc<Mutex<(usize, Vec<String>)>> = Arc::default();
     let temp: Arc<Mutex<Option<String>>> = Arc::default();
     let runner: CommandRunner = {
@@ -284,7 +286,7 @@ fn replay_resolver(record: &Value) -> usize {
                 seen.0 += 1;
                 let Some(run) = runs.get(index) else {
                     seen.1
-                        .push(format!("run {index}: TypeScript did not run {command}"));
+                        .push(format!("run {index}: the recording did not run {command}"));
                     return Err(Error::new("not recorded"));
                 };
                 let output = args
@@ -343,7 +345,7 @@ fn replay_resolver(record: &Value) -> usize {
                 });
                 if actual != expected {
                     seen.1.push(format!(
-                        "run {index} differs\n  rust:       {actual}\n  typescript: {expected}"
+                        "run {index} differs\n  got:      {actual}\n  recorded: {expected}"
                     ));
                 }
                 if let (Some(output), Some(bytes)) = (&output, run["output"].as_str()) {
@@ -401,7 +403,7 @@ fn replay_resolver(record: &Value) -> usize {
     1
 }
 
-// ─── scip-map.test.ts ───
+// ─── scip-map ───
 
 #[test]
 fn map_maps_calls_imports_and_type_references_with_innermost_from_to_symbols() {
@@ -728,7 +730,7 @@ fn map_document_path_rejects_paths_that_leave_the_root() {
     assert_eq!(document_path("", "C:\\Users\\x.go"), None);
 }
 
-// ─── scip-artifact.test.ts ───
+// ─── scip-artifact ───
 
 #[test]
 fn artifact_a_partial_duplicate_declaration_updates_only_its_source_matched_canonical_symbol() {
@@ -932,14 +934,14 @@ fn artifact_omits_unchecked_parents_while_keeping_independently_checked_nesting_
     assert!(replay("scip-artifact", "omits unchecked parents while keeping independently checked nesting and honest unknown kinds") > 0);
 }
 
-// ─── java-scip.test.ts ───
+// ─── java-scip ───
 //
-// Its `beforeAll` builds the index of fixtures/java-jobrunner with the recorded scip-java artifact; three of
-// the four tests then assert on that index (tests/java_scip.rs). Here the provider call of `beforeAll` is
+// The recording builds the index of fixtures/java-jobrunner with the recorded scip-java artifact; three of
+// its four tests then assert on that index (tests/java_scip.rs). Here the provider call of that build is
 // replayed once.
 
 #[test]
-fn java_the_recorded_scip_java_artifact_gives_the_provider_output_typescript_gives() {
+fn java_the_recorded_scip_java_artifact_gives_the_recorded_provider_output() {
     assert!(replay("java-scip", "") > 0);
 }
 
@@ -950,7 +952,7 @@ fn java_leaves_an_uncompiled_java_file_at_file_anchors_and_reports_incomplete_ar
     assert!(replay("java-scip", "leaves an uncompiled Java file at file anchors and reports incomplete artifact coverage") > 0);
 }
 
-// ─── scip-run.test.ts, "buildIndex with the SCIP resolvers" ───
+// ─── scip-run, "buildIndex with the SCIP resolvers" ───
 
 #[test]
 fn resolvers_auto_a_failing_tool_becomes_a_warning_and_the_language_keeps_its_heuristic_references()
@@ -997,7 +999,7 @@ fn resolvers_files_the_tool_did_not_describe_keep_their_heuristic_references_and
 
 // "real processes: tools that are not installed degrade to a warning (auto) or fail (require)" runs whatever
 // `npx` and `go` the machine has, through `buildIndex`: tests/scip_run.rs covers a command that cannot be
-// started, the rest belongs to the port of `build.ts`.
+// started; the rest is not tested here.
 
 #[test]
 fn resolvers_passes_the_configured_timeout_to_the_tools() {
@@ -1012,8 +1014,8 @@ fn resolvers_passes_the_configured_timeout_to_the_tools() {
 // ─── The real indexers (tests/golden/scip/real.json) ───
 //
 // scip-typescript 0.4.0, scip-python 0.6.6 and scip-go v0.2.7 ran on copies of the jobrunner fixtures through
-// the TypeScript providers. The record holds the bytes each tool wrote; here the
-// Rust provider gets them from a runner that checks the command line and plays the tool.
+// xpl's providers. The record holds the bytes each tool wrote; here the provider gets them from a runner that
+// checks the command line and plays the tool.
 
 #[test]
 fn real_scip_typescript_on_ts_jobrunner() {

@@ -1,7 +1,7 @@
 //! Pure queries over the supplied snapshot. Missing text and pruned/failed analysis remain in the scope.
 //!
 //! A guide is read as stored JSON, tolerantly: a field that is missing or of another type reads as empty,
-//! where TypeScript trusts the type (and `guideCatalog` throws on a view without a scope).
+//! so a malformed guide gives fewer hits rather than an error.
 //!
 //! A regular expression is JavaScript's: see the `js_regexp` module below for what is and is not covered.
 
@@ -141,8 +141,9 @@ string_enum! {
     }
 }
 
-/// One hit. It serializes as TypeScript builds it: `kind` first for source and symbol hits, `guide` and
-/// `commit` first for the hits in a guide. The two `step` shapes are `TourStep` and `ViewStep`.
+/// One hit. It serializes in the key order `xpl query --json` has always written: `kind` first for source
+/// and symbol hits, `guide` and `commit` first for the hits in a guide. The two `step` shapes are
+/// `TourStep` and `ViewStep`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum QueryHit {
     Source(SourceHit),
@@ -201,7 +202,7 @@ impl QueryHit {
         }
     }
 
-    /// The hit as the JSON object TypeScript builds, keys in its order.
+    /// The hit as a JSON object, keys in the order of `xpl query --json`.
     pub fn to_value(&self) -> Value {
         let mut out = JsonMap::new();
         let mut put = |key: &str, value: Value| {
@@ -321,7 +322,7 @@ impl Serialize for QueryHit {
     }
 }
 
-/// Adapter-resolved source/symbol scope, e.g. CLI `--under` (TypeScript's `QueryOptions.scope`).
+/// Adapter-resolved source/symbol scope, e.g. CLI `--under`.
 pub trait SourceScope {
     fn has_file(&self, path: &str) -> bool;
     fn has_line(&self, path: &str, line: i64) -> bool;
@@ -335,7 +336,7 @@ string_enum! {
     }
 }
 
-/// `Default` gives TypeScript's defaults; set `pattern`.
+/// `Default` gives the defaults of `xpl query`; set `pattern`.
 #[derive(Clone, Copy, Default)]
 pub struct QueryOptions<'a> {
     pub pattern: &'a str,
@@ -463,7 +464,7 @@ impl Matcher {
             original += ch.len_utf16();
             folded = next;
         }
-        // as in TypeScript, an end that falls on no character boundary leaves `end` at 0
+        // an end that falls on no character boundary leaves `end` at 0, as `xpl query` always has
         Some((start, end.saturating_sub(start)))
     }
 }
@@ -522,7 +523,7 @@ pub fn query(
     let mut hits: Vec<QueryHit> = Vec::new();
     let mut matched_files: HashSet<&str> = HashSet::new();
     let mut total: usize = 0;
-    // `offer` of TypeScript, without the file bookkeeping
+    // `offer`, without the file bookkeeping
     let offer = |hits: &mut Vec<QueryHit>, total: &mut usize, hit: QueryHit| {
         *total += 1;
         if *total > offset && (limit == 0 || hits.len() < limit) {

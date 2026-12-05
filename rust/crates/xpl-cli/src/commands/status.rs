@@ -588,7 +588,7 @@ impl DrawnEdge {
 
 /// A link a flow or sequence view draws: a step to the next (flow `next`), or a message (sequence).
 struct DrawnLink {
-    /// The fields as TypeScript writes them: `id`, `from`, `to`, `kind`, `label`.
+    /// The fields in their printed order: `id`, `from`, `to`, `kind`, `label`.
     value: JsonMap,
 }
 

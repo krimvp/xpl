@@ -1,6 +1,6 @@
 //! `xpl view` and the routes of its server.
 //!
-//! `xpl view` runs in-process and stops when its signal aborts, as in TypeScript.
+//! `xpl view` runs in-process and stops when its signal aborts.
 
 mod common;
 mod service_common;
@@ -984,7 +984,7 @@ fn put_api_tours_id_applies_a_tour_as_the_user_persists_it_and_returns_the_tour(
         ids(&read_json(&dir, path)["tours"]),
         [json!("tour:intro"), json!("tour:mine")]
     );
-    // (an llm patch that touches them is refused like any user-owned element: apply-protection.test.ts)
+    // (an llm patch that touches them is refused like any user-owned element: tests/apply_protection.rs)
     view.stop();
 }
 

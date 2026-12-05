@@ -4,6 +4,22 @@ User-facing changes are listed here. Versions link to their changes on GitHub.
 
 ## [Unreleased]
 
+Install and runtime:
+
+- The CLI is now one native binary, written in Rust. Its commands, options, output and files are the same as
+  before. It starts in 3.7 ms instead of 135 ms, and indexes a repository of 326 to 775 files 1.7 to 2.1 times
+  faster ([benchmark](docs/rust-benchmark-2026-12.md)).
+- xpl no longer needs Node to run. `npm install --global @krimvp/xpl` still installs it: npm adds a small
+  launcher and one platform package with the binary, `@krimvp/xpl-linux-x64`, `-linux-arm64`, `-darwin-x64`
+  or `-darwin-arm64`. Linux needs glibc 2.34 or newer. For Windows, see the release notes. Precise indexing
+  of TypeScript and Python still runs its tools with `npx`.
+- Each GitHub release also holds the binaries as archives, `xpl-<version>-<target>.tar.gz`. To build from
+  source, build the viewer page, then run `cargo install` (README, "Building from source").
+- `xpl doctor` no longer checks Node: its `node` row says `not needed (native binary)`, and `--help` no
+  longer names Node.
+- `XPL_WASM_DIR` has no effect: the grammars are built into the binary.
+- In a source checkout, the skill's `bin/xpl` runs `$XPL_CLI`, else `rust/target/release/xpl`.
+
 New commands and drafts:
 
 - `xpl draft map` drafts a quick map of every code file, one map per folder, with a plain name and one

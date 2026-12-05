@@ -1,5 +1,5 @@
-//! `fsutil.rs`, and the answers the TypeScript `fsutil.ts` recorded in the goldens (`parseJson` with Node's
-//! `JSON.parse` messages, `readTextFile`, `displayPath`, `toPosix`, `jsonFile`).
+//! `fsutil.rs`, and the recorded answers in the goldens (`parseJson` with Node's `JSON.parse` messages,
+//! `readTextFile`, `displayPath`, `toPosix`, `jsonFile`).
 
 mod common;
 
@@ -121,7 +121,7 @@ fn writes_through_a_symlink_and_keeps_the_link() {
     assert_eq!(fs::read_to_string(&target).expect("the target"), "new");
 }
 
-// ─── the answers of TypeScript ──────────────────────────────────────────────────────────────────
+// ─── the recorded answers ───────────────────────────────────────────────────────────────────────
 
 /// Every text of `json_parse.json`: the value prints as Node prints it, or the message is word for word that
 /// of `parseJson` under Node 22 (the text V8 quotes, the position, the line and column).
@@ -135,7 +135,7 @@ fn parse_json_answers_like_json_parse_of_node() {
             Err(error) => (error.message.clone(), &case["error"]),
         };
         if want.as_str() != Some(&got) {
-            failures.push(format!("{text:?}\n  rust: {got}\n  node: {case}"));
+            failures.push(format!("{text:?}\n  got:  {got}\n  node: {case}"));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -152,7 +152,7 @@ fn a_json_error_is_a_cli_error_with_exit_code_1() {
 }
 
 #[test]
-fn read_text_file_display_path_to_posix_and_json_file_answer_like_typescript() {
+fn read_text_file_display_path_to_posix_and_json_file_give_the_recorded_answers() {
     let cases = golden("fsutil.json");
     let temp = make_temp_dir();
     for (name, content) in cases["files"].as_object().expect("the files") {
