@@ -15,7 +15,7 @@
     "test": "vitest run",
     "build": "npm run build -w @xpl/viewer && cargo build --release --manifest-path rust/Cargo.toml",
     "site": "node scripts/build-site.mjs",
-    "pack": "npm run build && npm pack ./packages/cli/dist",
+    "pack": "npm run build && node npm/pack.mjs",
     "test:install": "npm run build && node scripts/test-install.mjs",
     "test:e2e": "npm run test:e2e -w @xpl/viewer",
     "format": "prettier --write .",
