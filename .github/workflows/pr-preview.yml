@@ -31,18 +31,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-04
+        with:
+          toolchain: stable
       - run: npm ci
+      # the viewer, then the xpl binary at rust/target/release/xpl
       - run: npm run build
       - name: Install the authoring skill and configure source access
         env:
           GH_TOKEN: ${{ secrets.XPL_READ_TOKEN }}
         run: |
           gh auth setup-git
-          node packages/cli/dist/xpl.mjs skill install --dir "$RUNNER_TEMP/xpl-skill"
+          rust/target/release/xpl skill install --dir "$RUNNER_TEMP/xpl-skill"
       - name: Author and publish the current PR
         env:
           XPL_PR: ${{ github.repository }}#${{ inputs.pr }}
-          XPL_CLI: ${{ github.workspace }}/packages/cli/dist/xpl.mjs
+          XPL_CLI: ${{ github.workspace }}/rust/target/release/xpl
           XPL_SKILL_DIR: ${{ runner.temp }}/xpl-skill
           XPL_CACHE_DIR: ${{ runner.temp }}/xpl-pr-inputs
           XPL_AUTHOR: ${{ vars.XPL_AUTHOR }}
