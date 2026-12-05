@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/user-edits.ts`.
-//!
 //! Bounded field edits and conditional inverses. Undo is another user patch, never an artifact replacement.
 //!
 //! What differs from TypeScript in shape:

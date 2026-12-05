@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/repo.ts`.
+//! `SourceRepoView`: the files of the repository being indexed, as the language packs see them.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

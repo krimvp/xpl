@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/fsutil.ts`.
-//!
 //! File-system helpers: atomic writes, tolerant JSON reading, the working-tree reader.
 //!
 //! Two things are here that Node gives the TypeScript for free: [`FsError`], a file error with Node's code

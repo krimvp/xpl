@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/revision.ts`.
-//!
 //! Explicit revision journals join a reviewed artifact commit to selected, retryable feedback outcomes.
 //!
 //! The journal (`.explainer/revisions/<run>/run.json`) is a [`Revision`]: the JSON object as read, changed with

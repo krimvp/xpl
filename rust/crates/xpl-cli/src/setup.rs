@@ -1,14 +1,12 @@
-//! Port of `packages/cli/src/setup.ts`.
-//!
 //! Local artifact checks and skill installation. No downloads or agent invocation.
 //!
 //! What a Rust build does differently (PORTING.md, "What the binary carries"):
 //!
 //! - The artifact is the binary itself: [`verify_artifact`] hashes the embedded files again
 //!   (`embedded::files()`) instead of the files of `dist/`, and [`artifact_path`] is the path of the binary.
-//! - `bin/xpl` of an installed skill is an `sh` launcher that runs this binary ([`launcher`]), not the Node
-//!   script the skill carries: that one imports `xpl.mjs`. The launcher holds the path it runs, which is also
-//!   the `cli` of `xpl-install.json`; `XPL_CLI` overrides it, as it does for the Node launcher.
+//! - `bin/xpl` of an installed skill is an `sh` launcher that runs this binary ([`launcher`]), not the one
+//!   the skill carries, which finds the CLI from a checkout. The launcher holds the path it runs, which is
+//!   also the `cli` of `xpl-install.json`; `XPL_CLI` overrides it.
 //!
 //! The errors keep what TypeScript's errors carry: the message, and for a file error Node's `code` and `path`
 //! ([`SetupError`]), because `xpl doctor` prints `no such file: <path>` from them.
@@ -192,7 +190,7 @@ fn verify_files(root: &str, files: &IndexMap<String, String>) -> Result<(), Setu
     Ok(())
 }
 
-/// Where the artifact is: the path of the running binary (TypeScript: the folder of `xpl.mjs`).
+/// Where the artifact is: the path of the running binary.
 pub fn artifact_path() -> String {
     std::env::current_exe()
         .map(|path| path.to_string_lossy().into_owned())
@@ -388,7 +386,8 @@ pub fn install_skill(target: &str) -> CliResult<()> {
             let script = launcher(&cli);
             let mut files: IndexMap<String, String> = IndexMap::new();
             for (file, embedded) in embedded::skill_files() {
-                // the Node launcher cannot start a binary: the skill gets one that can
+                // the repository's `bin/xpl` finds the CLI from the checkout: the installed skill gets one
+                // that runs the binary it was installed from
                 let bytes: &[u8] = if file == "bin/xpl" {
                     script.as_bytes()
                 } else {

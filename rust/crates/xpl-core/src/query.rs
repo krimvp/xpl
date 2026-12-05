@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/query.ts`.
-//!
 //! Pure queries over the supplied snapshot. Missing text and pruned/failed analysis remain in the scope.
 //!
 //! A guide is read as stored JSON, tolerantly: a field that is missing or of another type reads as empty,

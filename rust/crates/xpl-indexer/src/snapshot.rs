@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/snapshot.ts`.
-//!
 //! Source and local configuration captured for a watched build. Recheck revision before publishing.
 //!
 //! Rust: TypeScript keeps what `indexInputsChanged` compares against in a `WeakMap` keyed by the snapshot;

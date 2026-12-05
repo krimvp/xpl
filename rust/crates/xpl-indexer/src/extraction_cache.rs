@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/extraction-cache.ts`.
-//!
 //! File-local facts only. Default builds rerun resolution, normalization and semantic tools.
 //! Bump EXTRACTION_REVISION when extraction, resource or HTTP sites, or diagnostics change (see ARCHITECTURE §3).
 //! SHA-256 addresses entries; exact stored input comparison handles address collisions. A separate checksum

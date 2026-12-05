@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/refs.ts`.
+//! `xpl refs`.
 
 use serde_json::{json, Value};
 use xpl_core::util::JsonMap;

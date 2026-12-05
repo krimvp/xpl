@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/build-index.ts`: `xpl index`.
+//! `xpl index`.
 //!
 //! Rust: the build takes the indexer's own `AbortSignal`. A small thread watches the signal of the command
 //! (`Io::watch_signals`: SIGINT, SIGTERM, or the `signal` of a test's `Io`) and aborts the build's; each
@@ -28,7 +28,7 @@ use crate::node_path::{join, resolve};
 use crate::repo::{read_explainer_file, EXPLAINER_DIR, EXPLAINER_SUFFIX};
 
 const PRECISE: [&str; 3] = ["auto", "off", "require"];
-/// The limit `@xpl/indexer` records for precise relationship results (analysis.ts).
+/// The limit the indexer records for precise relationship results (`analysis.rs`).
 const PRECISE_LIMIT: &str =
     "A tool can miss a reference, so an empty result does not prove there is none.";
 

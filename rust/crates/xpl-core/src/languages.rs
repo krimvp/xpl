@@ -1,4 +1,4 @@
-//! Port of `packages/core/src/languages.ts`.
+//! Which file languages are code, and their display names.
 
 use crate::schema::FileLanguage;
 

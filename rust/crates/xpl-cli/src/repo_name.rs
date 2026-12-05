@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/repo-name.ts`.
-//!
 //! The name an explainer gives the repository (`Explainer.repo.name`, the label of the repo node) when
 //! `xpl new` is not told with `--repo`. In this order:
 //!

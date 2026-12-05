@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/ref-data.ts`.
-//!
 //! References around a target, as printed by `xpl refs` and `xpl show --refs`.
 //!
 //! A target's references are the ones that cross its boundary: outgoing = `from` inside the target

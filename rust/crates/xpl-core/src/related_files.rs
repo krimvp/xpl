@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/related-files.ts`.
-//!
 //! The files that belong with a selection without being its code: what the selected code loads, discovers,
 //! configures or overrides (the index's `resources`, and stored edges of those kinds), and the files its
 //! `config` and `test` anchors point into.

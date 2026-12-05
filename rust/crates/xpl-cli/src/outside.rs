@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/outside.ts`.
-//!
 //! What a project talks to outside its own code, found from its import lines: databases, caches, queues, file
 //! stores, other systems' APIs (outbound), and the web server or command-line framework people reach it through
 //! (inbound). `xpl draft repo` turns each into a box of the system map (`Node.role`), anchored at the import
@@ -1301,7 +1299,7 @@ struct Declared {
     file: String,
     name: Option<String>,
     key: DeclaredKey,
-    /// Where it is declared, for a note: "the `bin` of `packages/cli/package.json`".
+    /// Where it is declared, for a note: "the `bin` of `packages/app/package.json`".
     how: String,
 }
 
@@ -1327,7 +1325,7 @@ const SOURCE_EXT: [&str; 8] = [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".c
 
 /// The indexed code file a manifest path names: the file itself, or, for build output (`dist/node/index.js`), the
 /// source it is built from (`src/node/index.ts`), else the package's `src/main`, `src/cli` or `src/index` (a bundle,
-/// `dist/xpl.mjs`, built from `src/main.ts`).
+/// `dist/cli.mjs`, built from `src/main.ts`).
 fn source_of(
     model: &IndexModel,
     is_code: &dyn Fn(&str) -> bool,

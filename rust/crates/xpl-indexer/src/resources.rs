@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/resources.ts`.
-//!
 //! Files a piece of code loads or discovers by path (ARCHITECTURE.md §3, Resources). `collect_resource_sites`
 //! reads one parsed file: imports of data files, and calls that read a file or expand a glob, where the path
 //! is built from literals, `__dirname`, `__file__` and joins. `resolve_resources` runs once per build and

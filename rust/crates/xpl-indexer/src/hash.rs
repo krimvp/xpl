@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/hash.ts`.
-//!
 //! Hashing of line ranges with the exact semantics of `xpl_core`'s `hash_text(slice_lines(text, range))`
 //! (preserve every line, join with `\n`, versioned SHA-256, first 12 hex chars).
 //!

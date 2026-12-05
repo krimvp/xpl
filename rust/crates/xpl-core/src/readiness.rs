@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/readiness.ts`.
-//!
 //! Shared ready-export rules. Workspace discovery stays in the CLI; offline checks cover embedded source only.
 //!
 //! `check_readiness` and `view_content_statuses` return `Result` (PORTING.md, Decisions 9, 22, 25, 26): `Err`

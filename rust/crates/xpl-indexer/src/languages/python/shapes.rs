@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/shapes.ts`.
-//!
 //! Site shapes: for every kind of reference site, one function that says what a node contributes
 //! (`kind`, `name`, the identifier it sits on, the site span). `extract` runs them over all nodes of a kind;
 //! `classify_site` runs them over the ancestors of an identifier and keeps the shape whose `name_node` is that

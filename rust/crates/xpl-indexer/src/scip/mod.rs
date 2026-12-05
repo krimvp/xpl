@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/index.ts`.
-//!
 //! Precise references from SCIP indexes (ARCHITECTURE.md §3, "Precise resolution").
 //!
 //! Rust: TypeScript registers the three providers (`scip-typescript`, `scip-python`, `scip-go`) when this

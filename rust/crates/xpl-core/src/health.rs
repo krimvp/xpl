@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/health.ts`.
-//!
 //! Health check (ARCHITECTURE.md §4.8): a quick list of classic problems in code nobody reads line by line, each
 //! at a file and a line, with a severity, a plain explanation and a short fix. `xpl health` prints it.
 //!

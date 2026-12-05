@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/format.ts`.
-//!
 //! Small text helpers shared by the commands.
 //!
 //! `plural(n, one, many = one + "s")` is two functions here: [`plural`] and [`plural_many`].

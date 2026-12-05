@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/sequence.ts`.
-//!
 //! Small helpers for sequence views (used by the viewer): step and participant lookups, frames
 //! resolved to step index ranges with their nesting depth, and participant labels.
 //!

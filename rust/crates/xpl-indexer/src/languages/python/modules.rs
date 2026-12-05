@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/modules.ts`.
-//!
 //! `resolve_module` for Python: dotted module names to repository files.
 //!
 //! Absolute `a.b.c` is looked up as `a/b/c.py` / `a/b/c/__init__.py` (plus `.pyi` stubs) under a list of

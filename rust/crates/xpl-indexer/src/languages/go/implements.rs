@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/implements.ts`.
-//!
 //! Implicit interface satisfaction: Go's `LanguagePack::infer_refs`.
 //!
 //! A Go type implements an interface without saying so, so no site in the code expresses the relation. This

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/run.ts`.
-//!
 //! Running the SCIP indexers (ARCHITECTURE.md §3, "Precise resolution").
 //!
 //!   TypeScript/JavaScript  npx --yes @sourcegraph/scip-typescript@0.4.0 index --output <tmp>/x.scip <projects>

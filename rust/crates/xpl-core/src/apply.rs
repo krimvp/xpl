@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/apply.ts`.
-//!
 //! Patches (ARCHITECTURE.md section 4.7): `applyPatch` merges what Claude (or the viewer, as `user`)
 //! writes into an explainer, atomically. Nothing is mutated: on any error the input explainer is
 //! returned untouched. The merge rules are documented in patch.ts.

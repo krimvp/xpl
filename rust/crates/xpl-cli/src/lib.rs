@@ -1,4 +1,5 @@
-//! Rust port of `packages/cli` (`@xpl/cli`). One module per TypeScript source file.
+//! The `xpl` command. It began as a port of the TypeScript `@xpl/cli`, one module per source file; where a
+//! comment says "TypeScript", it means that implementation, removed after merge b1e33af (rust/PORTING.md).
 
 pub mod answers;
 pub mod args;

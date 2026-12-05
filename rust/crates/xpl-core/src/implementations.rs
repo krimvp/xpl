@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/implementations.ts`.
-//!
 //! Implementations: who implements an interface (or one of its methods), and which interface method a
 //! method implements. `xpl refs` uses it to hop through interfaces: a call to `JobQueue.Requeue` ends at a
 //! declaration without a body, and what runs is the implementation.

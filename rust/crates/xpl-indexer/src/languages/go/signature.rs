@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/signature.ts`.
-//!
 //! Coarse method signatures, the pack-private data (`FileFacts.data`) that lets `infer_refs` tell methods of the
 //! same name apart.
 //!

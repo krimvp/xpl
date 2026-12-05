@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/http.ts`.
-//!
 //! Web requests linked to the server routes that answer them (ARCHITECTURE.md §3, Web requests).
 //!
 //! `collect_http_sites` reads one parsed file (file-local, cached with the extraction): the routes it defines, the

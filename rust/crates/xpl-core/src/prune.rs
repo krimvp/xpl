@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/prune.ts`.
-//!
 //! Pruning the symbol index for a bundle (ARCHITECTURE.md section 5, "Bundle payload"). `xpl bundle` writes the
 //! index into the page next to the explainer, and left whole it is most of the page: every symbol and every
 //! reference of the repository, when the page carries the code of a dozen files. `prune_index` cuts it down to

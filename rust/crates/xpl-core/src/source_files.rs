@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/source-files.ts`.
-//!
 //! Source selection shared by the offline export and readiness rules.
 //!
 //! # How the Rust shapes differ (PORTING.md, Decision 22)

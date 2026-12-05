@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/build.ts`: `build_index` and `write_index` (ARCHITECTURE.md §3).
+//! `build_index` and `write_index` (ARCHITECTURE.md §3).
 //!
 //! Pipeline: capture source -> TreeSitterProvider extracts declarations and heuristic relationships ->
 //! normalize and merge -> optional semantic providers feed the same normalization and coverage merge ->

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/draft.ts`.
+//! `xpl draft`.
 
 use std::sync::LazyLock;
 

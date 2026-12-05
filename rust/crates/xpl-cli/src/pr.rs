@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/pr.ts`.
-//!
 //! GitHub PR input identities. GitHub access is read-only and uses the configured gh CLI.
 //!
 //! Rust: `prGitOptions` returns the indexer's [`GitOptions`] (its `env` is the whole environment of the child,

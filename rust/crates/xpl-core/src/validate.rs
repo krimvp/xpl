@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/validate.ts`.
-//!
 //! Validation (ARCHITECTURE.md section 4.6). `validate_explainer` returns every problem it finds, with a
 //! JSON-pointer-ish `path` (`views[1].steps[2].anchors[0]`) and, where there is one, the id of the
 //! element it belongs to. Messages are written for Claude to read and fix its patch from.

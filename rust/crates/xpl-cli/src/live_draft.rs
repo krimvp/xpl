@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/live-draft.ts`.
-//!
 //! The structure of the guide `xpl live` keeps, drafted from the index on every cycle with no LLM. Top-down:
 //!
 //! 1. `draft repo`: the system map (`view:system`: who uses the project, the project, what it relies on), whose

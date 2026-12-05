@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/change.ts`.
-//!
 //! The change an explainer is about (`Explainer.change`, written by `xpl change <name> <base>..<head>`): lookups
 //! on the record, its shape check, and the change analysis that `xpl change` prints (`analyze_change`): the changed
 //! files, the index symbols the change touches, their direct callers and two-edge call paths outside tests,

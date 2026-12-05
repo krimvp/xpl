@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/resolve/typescript-experiment.ts`.
-//!
 //! Off-default TypeScript-pack investigation. Retains plain references in one process, never on disk.
 //! Bump SEMANTIC_REVISION when resolver/module rules change independently of the extraction key.
 //! Imports, re-exports and same-directory candidates form a conservative dependency graph. Discovery

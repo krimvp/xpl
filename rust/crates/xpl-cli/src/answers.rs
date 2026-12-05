@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/answers.ts`.
-//!
 //! Frozen question inputs and source evidence; answering never opens or accepts a revision.
 
 use serde_json::{json, Value};

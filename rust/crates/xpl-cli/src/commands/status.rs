@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/status.ts`.
+//! `xpl status`.
 
 use std::collections::HashSet;
 

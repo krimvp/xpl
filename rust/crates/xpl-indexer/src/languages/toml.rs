@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/toml.ts`.
-//!
 //! TOML language pack: every key is a symbol (`kind: "key"`) whose path is the dotted key path, like YAML and
 //! JSON (`pyproject.toml`: `[project.scripts]` + `flask = "flask.cli:main"` -> `project.scripts.flask`).
 //! No reference sites.

@@ -1,4 +1,6 @@
-//! Rust port of `packages/indexer` (`@xpl/indexer`). One module per TypeScript source file.
+//! The indexer: file discovery, the language packs, the resolver and SCIP import. It began as a port of the
+//! TypeScript `@xpl/indexer`, one module per source file; where a comment says "TypeScript", it means that
+//! implementation, removed after merge b1e33af (rust/PORTING.md).
 //!
 //! Two modules have no TypeScript file: `syntax` (the syntax tree, where TypeScript imports
 //! `web-tree-sitter`) and `abort` (JavaScript's `AbortSignal`).

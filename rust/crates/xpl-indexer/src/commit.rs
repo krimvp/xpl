@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/commit.ts`.
-//!
 //! Commit id of an index (ARCHITECTURE.md §3, "Commit id").
 //!
 //! 1. An explicit `--commit` wins.

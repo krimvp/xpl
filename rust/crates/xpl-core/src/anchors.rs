@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/anchors.ts`.
-//!
 //! Anchors (ARCHITECTURE.md section 4.2): resolving stored anchors against an index and the current
 //! file text, building stored anchors from what Claude writes (`AnchorInput`), and re-resolving a
 //! whole explainer after the code changed.

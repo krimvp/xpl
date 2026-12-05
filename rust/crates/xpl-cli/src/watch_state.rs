@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/watch-state.ts`.
-//!
 //! A small publication record. The index is written first, then this pointer is replaced atomically.
 
 use std::sync::LazyLock;

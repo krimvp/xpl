@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/feedback.ts`.
-//!
 //! Reader feedback stays separate from explanation content. Context never changes on import or retry.
 //!
 //! The parsers take the JSON as it was read (`&Value`) and give typed values back, with the keys in the

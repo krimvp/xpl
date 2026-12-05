@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/map.ts`.
-//!
 //! SCIP -> `Reference[]` (ARCHITECTURE.md §3, "Precise resolution").
 //!
 //! Input: one or more decoded SCIP indexes (a Go repository has one per module) and the built symbols of the

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/annotations.ts`.
-//!
 //! Type annotations: which names an annotation mentions (`type-ref` sites) and which single type it declares
 //! (`TypeFact.type_name`).
 //!

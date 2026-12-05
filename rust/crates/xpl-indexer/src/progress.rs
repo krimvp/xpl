@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/progress.ts`.
+//! Build progress events, for the progress line of `xpl index`.
 
 use serde::{Deserialize, Serialize};
 use xpl_core::string_enum;

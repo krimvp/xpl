@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/flow.ts`.
-//!
 //! A view and its steps are the stored JSON (`&Value`); a flow is worked out for views that validation has
 //! not accepted too, so fields are read as loosely as the TypeScript reads them.
 

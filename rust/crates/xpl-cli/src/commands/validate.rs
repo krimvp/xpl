@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/validate.ts`.
+//! `xpl validate`.
 
 use serde_json::{json, Value};
 use xpl_core::{

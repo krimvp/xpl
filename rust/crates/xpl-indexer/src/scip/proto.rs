@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/proto.ts`.
-//!
 //! A minimal protobuf wire-format reader and a decoder for the SCIP messages the importer needs
 //! (no generated code, no dependency).
 //!

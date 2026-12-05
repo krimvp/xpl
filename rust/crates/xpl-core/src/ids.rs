@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/ids.ts`.
-//!
 //! Element ids (ARCHITECTURE.md section 4.3): builders, parsers, and the SymbolId <-> ElementId
 //! mapping. Pure string logic; nothing in here needs an index, except `normalize_element_id`, the
 //! index-aware, loose-input variant used by the CLI.

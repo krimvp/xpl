@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/wasm.ts`: the grammars, ready to parse with.
+//! The grammars, ready to parse with.
 //!
 //! TypeScript reads a `.wasm` file per grammar at run time, once per process. Here each grammar is a crate
 //! that is linked in, so there is nothing to initialise and nothing that can be missing:

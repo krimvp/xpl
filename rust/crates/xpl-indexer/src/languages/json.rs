@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/json.ts`.
-//!
 //! JSON language pack: every object key is a symbol (`kind: "key"`), path = dotted key path, array items
 //! addressed by index (`items.0.id`), max key depth 6. A key's range is its whole `"key": value` pair.
 //! Comments (JSONC) are tolerated by the grammar. No reference sites.

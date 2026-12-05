@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/ts-scope.ts`.
-//!
 //! Which names are bound locally in TypeScript / JavaScript code (parameters, `let` / `const` / `var`, function
 //! and class declarations in a function or block, `catch` parameters, `for` variables): a bare `queue` that is
 //! bound around the place it is used is not the module-level variable of the same name, so it is not a `read`

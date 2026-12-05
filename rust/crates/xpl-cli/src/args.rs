@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/args.ts`.
-//!
 //! Command-line parsing. Every command declares its options; the global ones (`--root`, `--json`,
 //! `--index`, `-h`, `-v`) are added to all of them, so they may appear before or after the command name.
 //!

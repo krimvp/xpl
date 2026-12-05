@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/inventory.ts`.
-//!
 //! Resolve every repository guide against one index. Locations and reports are copies; prose is never saved.
 //!
 //! TypeScript returns one object per guide, `{ name, attention, error }` or the full report; here it is a

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft-class.ts`.
-//!
 //! `xpl draft class`: the type hierarchy around one class or interface, from the index's `extends` and
 //! `implements` references. One map (`view:<name>-types`, `edgeKinds: extends, implements`, no stubs): the types
 //! the entry extends or implements, all the way up, then the entry, then the types that extend or implement it,

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go.ts`.
-//!
 //! Go language pack (ARCHITECTURE.md §3).
 //!
 //! Symbols (kind; path):

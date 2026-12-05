@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/glob.ts`.
-//!
 //! A small glob matcher for repo-relative POSIX paths (`GraphView.excludeFiles`, test-file detection).
 //!
 //! - a double star matches any run of characters, slashes included; a double star followed by a slash, at the

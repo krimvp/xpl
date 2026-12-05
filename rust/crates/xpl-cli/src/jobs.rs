@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/jobs.ts`.
-//!
 //! Durable revisions and answers share attempt fences; only inspected revisions accept guide changes.
 //!
 //! Rust: the ledger is the JSON TypeScript keeps (`j as unknown as WorkerJob`): a job is a `JsonMap`, checked by

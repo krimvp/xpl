@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/`.
+//! The commands of `xpl`, one module each.
 
 pub mod anchors;
 pub mod apply;

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/outline-tree.ts`.
-//!
 //! The tree behind `xpl outline` (and the directory listing of `xpl show`): repo, directories, files
 //! and symbols, each with its kind, line range and fan-in / fan-out.
 //!

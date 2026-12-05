@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/watch-control.ts`.
-//!
 //! Serialize watch cancellation and restart without changing service or job ownership.
 //!
 //! Rust: `serial` is a mutex held for the whole of `change` and `close`, so they run one at a time as the

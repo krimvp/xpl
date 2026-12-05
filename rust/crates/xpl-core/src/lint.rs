@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/lint.ts`.
-//!
 //! `xpl lint`: deterministic checks of the text a reader sees in an explainer. They apply the plain-language and
 //! structure rules of the skill (reference/writing.md), after Orwell and ASD-STE100: a summary first, plain titles,
 //! short summaries, notes and paragraphs, short sentences in the active voice that name their subject, no "we", no

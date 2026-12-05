@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/control-blocks.ts`.
-//!
 //! The loops and branches inside a function, from its syntax tree: what `xpl draft path` needs to put `loop`, `alt`
 //! and `opt` frames around the calls it draws. One walk over tree-sitter node types that the grammars share (TS/JS,
 //! Python, Go, Java, Rust); a grammar with other names simply yields no blocks.

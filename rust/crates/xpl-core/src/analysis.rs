@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/analysis.ts`.
-//!
 //! What the analysis covered, in words: for a change guide (`change_omissions`), for an author
 //! (`describe_analysis`) and for a reader (`reader_coverage`).
 

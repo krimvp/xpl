@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/pr-checkout.ts`.
-//!
 //! Owned PR staging. Only this repository is fetched or checked out; input.json is published last.
 //!
 //! Rust: what TypeScript throws without catching (a Node file error of `realpath`, `lstat`, `mkdir`) is a

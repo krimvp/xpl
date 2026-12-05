@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/server.ts`.
-//!
 //! `xpl view`: a local HTTP server for the viewer (ARCHITECTURE.md §5).
 //!
 //!   GET  /                    the viewer HTML with the bundle injected (`server: { api: "/api" }`,

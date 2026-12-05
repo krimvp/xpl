@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/guide-library.ts`.
-//!
 //! Read-only catalog and opt-in export snapshots. Evidence loading never depends on catalog eligibility.
 
 use serde::Serialize;

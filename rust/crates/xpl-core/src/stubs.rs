@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/stubs.ts`.
-//!
 //! The stub policy (ARCHITECTURE.md section 4.4): how a graph view draws the places where it stops.
 //!
 //! A reference (or stored edge) with exactly one end in the view is a *stub*; the box it leads to is a

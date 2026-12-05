@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/focus.ts`.
-//!
 //! Code focus and reverse lookup (ARCHITECTURE.md section 4.5): which code ranges an element points
 //! at (`code_focus`), how to merge them per file for the editor (`merge_focus_by_file`), and the
 //! code -> elements direction (`build_reverse_index`: innermost range wins, ties return all).

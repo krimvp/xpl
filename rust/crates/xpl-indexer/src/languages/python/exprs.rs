@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/exprs.ts`.
-//!
 //! Expressions as receivers and initialisers: the qualifier chain of `a.b().c` (types.rs: "Qualifier segments")
 //! and what an initialiser evidently is (`x = Queue()`, `x = await self.pool.lease()`, `x = self.queue`).
 

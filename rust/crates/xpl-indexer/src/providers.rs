@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/providers.ts`.
-//!
 //! Source-backed provider facts. No parser or language pack is part of this interface.
 
 use std::cell::{OnceCell, RefCell};

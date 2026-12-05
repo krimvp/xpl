@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/ts-modules.ts`.
-//!
 //! Module resolution for the TypeScript/JavaScript pack.
 //!
 //! - `probe_module`: a repository path (`src/util`, `src/util.js`) -> the files it may denote (extension

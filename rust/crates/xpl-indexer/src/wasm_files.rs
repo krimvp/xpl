@@ -1,14 +1,14 @@
-//! Port of `packages/indexer/src/wasm-files.ts`: the table of grammars.
+//! The table of grammars.
 //!
-//! TypeScript loads each grammar from a `.wasm` file inside an npm package, so this file there is about
-//! where those files are. The Rust port links the grammars in (one crate per grammar, pinned to the version
-//! of the npm package), so nothing is located at run time. What stays:
+//! The TypeScript indexer loaded each grammar from a `.wasm` file inside an npm package. The Rust build links
+//! the grammars in (one crate per grammar, pinned to the version of that npm package), so nothing is located
+//! at run time. What stays:
 //!
 //! - [`GrammarId`], [`GRAMMAR_IDS`] and [`is_grammar_id`], unchanged;
 //! - [`grammar_wasm`] and [`RUNTIME_WASM`]: the npm package and file name of each grammar. The index records
 //!   the npm names and versions in its `tool` strings (`web-tree-sitter@0.27.0 tree-sitter-go@0.25.0`), and
 //!   the Rust port writes the same text (PORTING.md, Decisions 15), so the names are still needed;
-//! - [`package_version`]: `pkg.dependencies[name]` of `packages/indexer/package.json`;
+//! - [`package_version`]: the npm versions the TypeScript indexer depended on;
 //! - [`all_wasm_sources`], for the same reason.
 //!
 //! No port: `resolvePackageWasm`, `setWasmDir`, `getWasmDir`, `resolveWasmFile`. There is no file to find.
@@ -90,12 +90,11 @@ pub fn all_wasm_sources() -> Vec<WasmSource> {
     sources
 }
 
-/// `version` of `packages/indexer/package.json`: what TypeScript reads as `pkg.version`.
+/// The indexer version the `tool` string names: the TypeScript indexer's `pkg.version`. An index records it.
 pub const INDEXER_VERSION: &str = "0.0.0";
 
-/// `pkg.dependencies[name]` of `packages/indexer/package.json`, for the packages that reach output.
-///
-/// A test compares this table with `package.json`, and the grammar versions with `Cargo.lock`.
+/// The npm versions the TypeScript indexer depended on, for the packages that reach output. Tests check them
+/// in the `tool` string, and the grammar crate versions against `Cargo.lock`.
 pub fn package_version(pkg: &str) -> Option<&'static str> {
     Some(match pkg {
         "@tree-sitter-grammars/tree-sitter-toml" => "0.7.0",

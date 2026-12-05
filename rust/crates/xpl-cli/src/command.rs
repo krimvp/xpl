@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/command.ts`.
-//!
 //! A command file holds its spec first (`pub fn <name>_command() -> CommandSpec`, everything `--help` and
 //! `completion` print) and its `pub fn run` below. `cli::commands()` is the table of all of them.
 

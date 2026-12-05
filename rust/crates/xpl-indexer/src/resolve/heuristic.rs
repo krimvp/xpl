@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/resolve/heuristic.ts`.
-//!
 //! The heuristic reference resolver (ARCHITECTURE.md §3, "Heuristic resolution").
 //!
 //! Language-agnostic: it consumes the facts the language packs extracted (sites, import bindings, type

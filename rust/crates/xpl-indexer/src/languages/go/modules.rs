@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/modules.ts`.
-//!
 //! Go modules: import path -> package directory (ARCHITECTURE.md §3, "Go module path from `go.mod` -> package
 //! dir").
 //!

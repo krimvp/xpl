@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/readiness.ts`.
+//! Readiness of a guide in its workspace, with the drift of its anchors: what `ready`, `bundle` and `stage` share.
 
 use xpl_core::{check_readiness, Explainer, ReadinessOptions, ReadinessReport, ReadinessScope};
 

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/cli.ts`: the command table, help, dispatch and error printing.
+//! The command table, help, dispatch and error printing.
 
 use std::sync::{LazyLock, Mutex};
 

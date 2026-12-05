@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/live.ts`.
-//!
 //! `xpl live`: keep one guide in step with the working tree while someone (often an AI agent) changes the code.
 //!
 //! A cycle runs on start and after every settled source change (the watcher's loop, `settle_builds`): build the

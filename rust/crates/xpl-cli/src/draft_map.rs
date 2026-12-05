@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft-map.ts`.
-//!
 //! `xpl draft map`: the quick map of a whole project. Where `draft repo` draws the architecture top-down and leaves the
 //! grouping to the writer, a map covers every code file, so a reader can find any file by what it does:
 //!

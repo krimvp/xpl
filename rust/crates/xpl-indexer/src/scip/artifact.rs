@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/artifact.ts`.
-//!
 //! SCIP declarations from an artifact bound to the source snapshot consumed by its producer.
 
 use std::collections::{HashMap, HashSet};

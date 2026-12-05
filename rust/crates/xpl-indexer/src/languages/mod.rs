@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/index.ts`.
-//!
 //! Registry of language packs. One pack per language family; `pack_for(language)` maps an
 //! `IndexedFile.language` to its pack (`None` for "text"), `pack_for_file(path, language)` also finds the pack
 //! of a `text` file by its extension (`LanguagePack::extensions`, for a format that has no language of its own;

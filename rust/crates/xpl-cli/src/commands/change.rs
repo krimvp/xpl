@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/change.ts`: `xpl change`.
+//! `xpl change`.
 //!
 //! The change a guide already records is stored JSON (Decision 21). `xpl change <guide>` without a range reads
 //! it into a `ChangeRecord` to analyse it, and prints the stored JSON itself under `--json`, as TypeScript does.

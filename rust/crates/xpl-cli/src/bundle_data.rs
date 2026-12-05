@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/bundle-data.ts`.
-//!
 //! The viewer bundle (`ViewerBundle`, ARCHITECTURE.md §5) shared by `xpl bundle` (inlined into the HTML)
 //! and `xpl view` (injected into `GET /`, served at `GET /api/bundle`): which source files go in
 //! (`collect_files`: the referenced files, optionally with a boundary of neighbours, `boundary_files`), and how much

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/completion.ts`.
+//! `xpl completion`.
 
 use serde_json::json;
 

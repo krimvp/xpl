@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft.ts`.
-//!
 //! `xpl draft`: patch skeletons for the three scopes of the skill, built from the index (and, for a change, the change
 //! record) with no LLM. A draft holds the structure the index proves: the boxes of a map, the participants and calls
 //! of a sequence, the tour steps in the order the skill asks for, and anchors copied from the index (symbol ranges,

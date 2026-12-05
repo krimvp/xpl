@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/languages/types.ts`: the language-pack interface (ARCHITECTURE.md §3).
+//! The language-pack interface (ARCHITECTURE.md §3).
 //!
 //! A pack turns one parsed file into plain facts. It never assigns symbol ids, `~2` duplicate suffixes,
 //! hashes or parents, and it never resolves anything: the framework (src/build.rs, src/symbols.rs) does

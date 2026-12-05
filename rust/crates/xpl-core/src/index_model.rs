@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/index-model.ts`.
-//!
 //! `IndexModel`: read-only lookup structures over a `SymbolIndex` (files by path, symbols by id and
 //! per file, symbol children, refs by from/to, derived directories, innermost symbol at a line).
 //! Built once per index; everything else in core (anchors, model, graph, ...) goes through it.

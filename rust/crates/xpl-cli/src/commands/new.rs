@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/new.ts`.
+//! `xpl new`.
 
 use serde_json::{json, Value};
 use xpl_core::util::js_trim;

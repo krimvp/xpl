@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/java.ts`.
-//!
 //! Java syntax facts. Resolution remains in the shared heuristic resolver.
 
 use std::collections::{HashMap, HashSet};

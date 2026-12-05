@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/index-pack.ts`.
-//!
 //! A compact form of the symbol index for a bundle page (`xpl bundle`). As JSON, an index is mostly the same
 //! long strings again and again: every reference spells out both symbol ids and the field names of its site.
 //! Packed, each symbol id is written once, in `ids`, and a symbol or a reference is a short array of numbers; on

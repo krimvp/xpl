@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/review.ts`.
-//!
 //! Scoped author inspection. Separate from artifact identity and source-anchor validity.
 //!
 //! A review record and its scope are read as stored JSON (`&Value`): `review_shape_issues` is what checks

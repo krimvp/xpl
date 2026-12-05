@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/pr-creation.ts`.
-//!
 //! Explicit installed-skill handoff and local PR results. No model runner or current-version publisher.
 //!
 //! Rust: the installed `bin/xpl` of a Rust build is an `sh` launcher (PORTING.md decision 12), so the handoff runs

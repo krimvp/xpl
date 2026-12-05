@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/patch.ts`.
-//!
 //! Patch-side types (ARCHITECTURE.md sections 2 and 4.7). Never stored: `applyPatch` turns a patch into
 //! stored elements. What Claude writes carries `AnchorInput`s (no hashes, no line numbers from memory);
 //! `applyPatch` validates them against the index and fills in hash and `resolved`.

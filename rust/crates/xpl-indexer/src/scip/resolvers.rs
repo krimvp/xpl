@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/resolvers.ts`.
-//!
 //! The precise providers: one per SCIP indexer, so a failing tool only costs its own languages their precise
 //! references (`buildIndex` falls back to the heuristic ones for it, or throws in `precise: "require"` mode).
 //!

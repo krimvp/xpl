@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/claude-runner.ts`.
-//!
 //! One installed Claude Code process writes owned output; the scheduler validates a proposal or answer.
 //!
 //! Rust: TypeScript starts its launcher as `node -e <launcher> -- <claude arguments>`. There is no Node here, so the

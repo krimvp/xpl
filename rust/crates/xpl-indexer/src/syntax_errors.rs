@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/syntax-errors.ts`.
-//!
 //! Where a parsed file has syntax errors, and how seriously to take them.
 //!
 //! tree-sitter recovers from what it cannot parse: the offending tokens become an `ERROR` node (or a zero-width

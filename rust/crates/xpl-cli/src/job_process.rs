@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/job-process.ts`.
-//!
 //! Linux group identity: boot plus kernel start ticks, never PID alone.
 //!
 //! `JobProcess` and `JobCleanup` are the types of core's `jobs.rs` (the TypeScript declares the same shapes

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/view.ts`.
+//! `xpl view`.
 
 use std::process::{Command, Stdio};
 use std::sync::Arc;

@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/analysis.ts`.
+//! The analysis report of an index: what each pack extracted and which relationships it could resolve.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;

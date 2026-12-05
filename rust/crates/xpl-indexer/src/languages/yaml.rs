@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/yaml.ts`.
-//!
 //! YAML language pack: every mapping key is a symbol (`kind: "key"`), path = dotted key path, sequence items
 //! addressed by index (`workers.0.name`), max key depth 6. A key's range is its whole `key: value` pair, so
 //! `retry:` and its indented children are one symbol spanning all their lines. No reference sites.

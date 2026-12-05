@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/ready.ts`.
+//! `xpl ready`.
 
 use serde_json::Value;
 use xpl_core::util::set_field;

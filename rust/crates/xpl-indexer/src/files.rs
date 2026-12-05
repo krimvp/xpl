@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/files.ts`.
-//!
 //! File discovery (ARCHITECTURE.md §3, "Files").
 //!
 //! `git ls-files --cached --others --exclude-standard` when the root is inside a git work tree (restricted

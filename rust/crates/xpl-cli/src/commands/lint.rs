@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/lint.ts`.
+//! `xpl lint`.
 
 use indexmap::IndexMap;
 use serde_json::{json, Value};

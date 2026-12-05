@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/levels.ts`.
-//!
 //! Levels of an architecture explainer (ARCHITECTURE.md §2, amendment 19): a box with `opens` leads to the
 //! view that shows what is inside it (a system map -> the inside of one service -> its code). These helpers
 //! find the way down and the way back up.

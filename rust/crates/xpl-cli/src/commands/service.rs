@@ -1,8 +1,6 @@
-//! Port of `packages/cli/src/commands/service.ts`.
-//!
 //! Repository-scoped ownership around the existing viewer server. No PID is ever signaled.
 //!
-//! Rust: `--background` starts this binary again (TypeScript: `node xpl.mjs`). The readiness message goes over a
+//! `--background` starts this binary again. The readiness message goes over a
 //! socket on fd 3 named by `NODE_CHANNEL_FD`, one JSON line, as Node's IPC channel carries it.
 
 use std::io::Read;

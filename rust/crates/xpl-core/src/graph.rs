@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/graph.ts`.
-//!
 //! Graph derivation (ARCHITECTURE.md section 4.4): what a graph view shows, computed from its
 //! `include` list, the index and the stored edges. Nodes with their render parents and container
 //! flags, derived + stored edges, and stubs with their ghost boxes (edges that leave the view; the

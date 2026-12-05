@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft-data.ts`.
-//!
 //! `xpl draft data`: what data the code keeps and how its types relate. One data-model map (`view:<slug>-data`,
 //! `boxText: "members"`): a table per type (class, interface, type, enum), a row per field the index knows, and
 //! arrows from a field to the type it holds (`references`) and from a type to what it extends or implements.

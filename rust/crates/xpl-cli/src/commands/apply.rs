@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/apply.ts`.
+//! `xpl apply`.
 
 use std::io::{IsTerminal, Read};
 

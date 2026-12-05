@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/bundle.ts`.
-//!
 //! The data the viewer reads (ARCHITECTURE.md §5). `xpl bundle` inlines it into the viewer HTML for a
 //! self-contained file; `xpl view` injects it too, with `server` set and `files` possibly partial (the
 //! viewer then fetches missing files from `${server.api}/file?path=`).

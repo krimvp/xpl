@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/parse.ts`.
-//!
 //! Parsing helpers on top of wasm.rs: one parser per grammar, reused across files, and a `FileContext`
 //! builder. Nothing has to be freed by hand: dropping a `ParserPool` frees its parsers, dropping a
 //! `ParsedFile` frees its tree (TypeScript's `dispose()`).

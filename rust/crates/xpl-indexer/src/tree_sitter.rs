@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/tree-sitter.ts`.
-//!
 //! Rust: `TreeSitterProvider` is not an `IndexProvider`. TypeScript's class keeps what one run found in
 //! fields the build reads afterwards (`usedPacks`, `resourceSites`, ...); here `analyze` takes `&mut self`
 //! for the same purpose, which the shared registry's `&self` cannot give. Only `build_index` runs it.

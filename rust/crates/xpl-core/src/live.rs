@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/live.ts`.
-//!
 //! What a live page shows (ARCHITECTURE §5 "xpl live", §6 "Live"): the status `xpl live` reports at `GET /api/live`
 //! (type-only, like `WatchAttention`: the CLI fills it in, the viewer reads it, never embedded in a saved page), and
 //! the pure reading of a change record across the levels of a guide: what the change did to each box, lifted from

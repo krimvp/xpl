@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/guides.ts`.
+//! `xpl guides`.
 
 use serde_json::json;
 

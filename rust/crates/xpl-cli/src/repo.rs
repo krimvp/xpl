@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/repo.ts`.
-//!
 //! The repository a command works on: which symbol index to use (ARCHITECTURE.md §5, "Index
 //! selection"), whether it is still current, the working-tree text `get_text` reads, and explainer files.
 //!

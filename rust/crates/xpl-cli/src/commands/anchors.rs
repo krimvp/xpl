@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/anchors.ts`.
-//!
 //! The reports are built as JSON objects (`JsonMap`), field by field in the order the TypeScript sets them,
 //! because the order of their keys depends on what is found (a `reason` set late goes last) and because
 //! they copy stored values that nothing has checked (`role`, `origin`, a `span` that is junk) as they are.

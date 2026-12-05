@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/skill.ts`.
+//! `xpl skill`.
 
 use serde_json::json;
 use xpl_core::util::{js_trim, json_quote};

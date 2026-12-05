@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/health.ts`.
+//! `xpl health`.
 
 use indexmap::IndexMap;
 use serde_json::{json, Value};

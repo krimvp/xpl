@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/classify.ts`.
-//!
 //! `classify_site` for Python: what kind of reference site does the identifier at a position belong to?
 //! It runs the same shape functions as `extract` (./shapes.rs) on the ancestors of the identifier and keeps
 //! the shape whose `name_node` is that identifier, so kind and span always agree with the extracted sites.

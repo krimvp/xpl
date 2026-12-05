@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/git.ts`.
-//!
 //! Git for `xpl change` and base anchors: resolving revisions to full SHAs, the files and hunks of a diff between two
 //! commits (`git diff --name-status -M` and `git diff -U0`), and reading a file at a commit (`git show <sha>:<path>`).
 //! Every path is relative to the xpl root (`--relative`, `./<path>`), so a root below the git top level works.

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/symbol.ts`.
-//!
 //! Parser for SCIP symbol strings (the grammar in `scip.proto`, message `Symbol`):
 //!
 //!   <symbol>     ::= <scheme> ' ' <manager> ' ' <package-name> ' ' <version> ' ' (<descriptor>)+ | 'local ' <id>

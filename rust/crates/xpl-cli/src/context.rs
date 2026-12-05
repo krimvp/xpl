@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/context.ts`.
-//!
 //! What every command gets: where to print, the repository root, and the global options.
 //!
 //! `Io` is the only thing that touches the process, so tests (and `xpl view` in tests) run commands

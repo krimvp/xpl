@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/requests.ts`.
-//!
 //! Durable feedback in .explainer/requests.json. Every mutation locks, rereads and atomically merges.
 //!
 //! The callbacks TypeScript awaits (`beforePublish`, `commitDecision`, `commitReceipt`, `checkStore`) are

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/show.ts`.
+//! `xpl show`.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;

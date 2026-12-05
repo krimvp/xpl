@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/classify.ts`.
-//!
 //! `classify_site` for Go: which kind of reference site the identifier at a position is, with the same
 //! rules and the same site span `extract` uses (both go through ./shapes.rs).
 //!

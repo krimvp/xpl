@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/schema.ts`.
-//!
 //! Code Explainer — data schema, draft v0
 //!
 //! Amended by docs/ARCHITECTURE.md §2 (the amendments are marked "(amended)" below).
@@ -1615,7 +1613,7 @@ pub struct ChangedFile {
 }
 
 string_enum! {
-    /// Why file discovery leaves a file out of the index (`@xpl/indexer` `discoverFiles`).
+    /// Why file discovery leaves a file out of the index (`discover_files` of the indexer).
     pub enum ExclusionReason {
         Generated = "generated",
         Dependency = "dependency",

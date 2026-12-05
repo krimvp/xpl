@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/live.ts`.
-//!
 //! `xpl live`: one foreground process next to an AI coding session. It keeps a guide in step with the working tree
 //! (`live.rs`) and serves it, with its status at `/api/live`.
 

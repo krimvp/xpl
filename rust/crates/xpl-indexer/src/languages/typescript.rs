@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/typescript.ts`.
-//!
 //! TypeScript / TSX / JavaScript language pack (ARCHITECTURE.md §3).
 //!
 //! Files: `.ts .mts .cts` (typescript grammar), `.tsx` (tsx grammar) and `.js .mjs .cjs .jsx` (javascript,

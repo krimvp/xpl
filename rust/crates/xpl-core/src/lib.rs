@@ -1,4 +1,6 @@
-//! Rust port of `packages/core` (`@xpl/core`). One module per TypeScript source file.
+//! The core: the schema, anchors, graphs, validation, lint and patches, with no filesystem, process, clock or
+//! network access. It is a port of `@xpl/core` (`packages/core`, which the viewer still uses), one module per
+//! TypeScript source file.
 //!
 //! Like `index.ts`, the crate root re-exports what the modules export: `xpl_core::hash_text`,
 //! `xpl_core::IndexModel`. `util` is the exception, as in TypeScript: name it (`xpl_core::util::cmp`).

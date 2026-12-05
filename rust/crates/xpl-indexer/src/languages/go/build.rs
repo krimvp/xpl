@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/build.ts`.
-//!
 //! Is a Go file left out of a default build? A package often has several files that declare the same names, one
 //! per build: `labels_stringlabels.go` / `labels_dedupelabels.go` behind `//go:build` tags, `mmap_unix.go` /
 //! `mmap_js.go` by file name. The resolver takes the first file of a package that has a name, so it tries the

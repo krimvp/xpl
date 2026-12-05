@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/watch.ts`.
-//!
 //! Poll discovery and content, wait for quiet, build from captured inputs, and fence publication.
 //!
 //! Rust: the hooks of `settleBuilds` are a trait, [`SettleHooks`], with one method per hook; the loop calls them

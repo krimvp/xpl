@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/model.ts`.
-//!
 //! `ExplainerModel` (ARCHITECTURE.md section 4.3): the explainer merged with the index. Derived
 //! structural nodes (repo / dir / file / symbol) overlaid by stored nodes with the same id, stored
 //! groups, edges, concepts, views, tours and sequence steps, plus the structural parent chain.

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/errors.ts`.
-//!
 //! Errors the commands return. `run()` (cli.rs) turns them into a message on stderr (or a JSON object
 //! with `--json`) and an exit code: 1 for failures (validation or apply rejected, unknown id, no index,
 //! unreadable file), 2 for usage errors (unknown command or option, missing argument, bad value).

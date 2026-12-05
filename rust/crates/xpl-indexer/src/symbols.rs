@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/symbols.ts`.
-//!
 //! From symbol drafts (what a language pack found) to `IndexedSymbol`s (what the index stores), and the
 //! innermost-symbol lookup used to attribute reference sites and SCIP occurrences.
 //!

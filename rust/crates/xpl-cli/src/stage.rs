@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/stage.ts`.
-//!
 //! Local ready versions. Readers follow one atomic symlink; failures retain the previous current version.
 //!
 //! Rust: a PR result manifest and a retained version manifest are JSON as the file holds them. What TypeScript

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/update.ts`.
-//!
 //! `xpl update`: the bookkeeping after work on the code, for a map guide, in one run: `xpl index`, `xpl resolve
 //! --write`, `xpl change <since>..HEAD` (with `--since`), and `xpl draft map`. It applies nothing.
 

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft-states.ts`.
-//!
 //! `xpl draft states`: the states of one status type and where the code moves between them. The entry enumerates
 //! states: a TypeScript `enum` or union of string literals, a Python `Enum` class, or a Go type with a `const` block
 //! of its values (in the same file). Its states are its members, read from the declaration text (and the index's

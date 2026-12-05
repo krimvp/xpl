@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/main.ts`.
-//!
 //! TypeScript points the indexer at the bundled grammars here (`setWasmDir`); the Rust grammars are compiled
 //! into `xpl-indexer`, so there is nothing to set. A closed stdout pipe (`xpl ... | head`) ends the process
 //! with exit code 0 where it is written (`Io::process` in context.rs).
