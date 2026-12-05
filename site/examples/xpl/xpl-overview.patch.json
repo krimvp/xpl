@@ -8,43 +8,44 @@
       "id": "grp:xpl",
       "kind": "group",
       "label": "xpl",
+      "tech": "Rust CLI and web page",
       "summary": "Indexes a repository, checks a source-linked explanation, and exports an interactive HTML guide.",
-      "parent": "repo",
       "members": [
-        "dir:packages/cli",
-        "dir:packages/core/src",
-        "dir:packages/indexer/src",
-        "dir:packages/viewer"
+        "dir:rust/crates/xpl-cli",
+        "dir:rust/crates/xpl-core/src",
+        "dir:rust/crates/xpl-indexer/src",
+        "dir:packages/viewer",
+        "dir:packages/core/src"
       ],
-      "role": "service",
-      "tech": "TypeScript CLI",
+      "parent": "repo",
       "opens": "view:overview",
+      "role": "service",
       "anchors": []
     },
     {
-      "id": "dir:packages/cli",
+      "id": "dir:rust/crates/xpl-cli",
       "kind": "dir",
       "label": "CLI",
-      "summary": "Runs the authoring commands, loads repository files, and writes or exports guides.",
-      "parent": "dir:packages",
+      "summary": "Runs the authoring commands, loads repository files, and writes or exports guides. The binary carries the reader page.",
+      "parent": "dir:rust/crates",
       "role": "component",
       "anchors": []
     },
     {
-      "id": "dir:packages/core/src",
+      "id": "dir:rust/crates/xpl-core/src",
       "kind": "dir",
       "label": "Checks and data",
-      "summary": "Defines guide data and checks source anchors, patches, diagrams, and export readiness.",
-      "parent": "dir:packages/core",
+      "summary": "Defines guide data and checks source anchors, patches, diagrams, and export readiness. It reads no files.",
+      "parent": "dir:rust/crates/xpl-core",
       "role": "component",
       "anchors": []
     },
     {
-      "id": "dir:packages/indexer/src",
+      "id": "dir:rust/crates/xpl-indexer/src",
       "kind": "dir",
       "label": "Source index",
       "summary": "Discovers source files and records declarations, ranges, and labeled relationships.",
-      "parent": "dir:packages/indexer",
+      "parent": "dir:rust/crates/xpl-indexer",
       "role": "component",
       "anchors": []
     },
@@ -58,6 +59,15 @@
       "anchors": []
     },
     {
+      "id": "dir:packages/core/src",
+      "kind": "dir",
+      "label": "Rules in the page",
+      "summary": "The guide rules again, in TypeScript, so the reader works out arrows and code focus in the browser.",
+      "parent": "dir:packages/core",
+      "role": "component",
+      "anchors": []
+    },
+    {
       "id": "grp:author",
       "label": "Guide author",
       "summary": "A person or authoring agent writes the explanation as a JSON patch.",
@@ -66,7 +76,7 @@
       "anchors": [
         {
           "file": "README.md",
-          "find": "An authoring agent writes the explanation as data; xpl checks that each",
+          "find": "An agent such as Claude writes the",
           "role": "usage"
         }
       ]
@@ -80,7 +90,7 @@
       "anchors": [
         {
           "file": "README.md",
-          "find": "xpl adds interactive code explanations to an existing repository.",
+          "find": "xpl makes a guide to your code: diagrams linked to the source in both directions.",
           "role": "usage"
         }
       ]
@@ -93,8 +103,9 @@
       "tech": "HTML",
       "anchors": [
         {
-          "file": "packages/cli/src/commands/bundle.ts",
-          "find": "const page = injectBundle(html, bundle, { packIndex: true });",
+          "file": "rust/crates/xpl-cli/src/commands/bundle.rs",
+          "symbol": "run",
+          "find": "let page = inject_bundle(&html, &bundle, &SerializeOptions { pack_index: true })?;",
           "role": "definition"
         }
       ]
@@ -108,7 +119,216 @@
       "anchors": [
         {
           "file": "README.md",
-          "find": "It links diagrams to source code and",
+          "find": "Share a guide as a local page or as one HTML file.",
+          "role": "usage"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:source-index",
+      "from": "grp:source-repo",
+      "to": "grp:xpl",
+      "kind": "custom",
+      "label": "indexes code",
+      "summary": "The index command reads the repository and writes a source index.",
+      "anchors": [
+        {
+          "file": "README.md",
+          "find": "xpl makes a guide to your code: diagrams linked to the source in both directions.",
+          "role": "usage"
+        },
+        {
+          "file": "rust/crates/xpl-cli/src/commands/build_index.rs",
+          "symbol": "run",
+          "find": "let result = build_index(BuildIndexOptions {",
+          "role": "call-site"
+        }
+      ]
+    },
+    {
+      "id": "edge:author-patch",
+      "from": "grp:author",
+      "to": "grp:xpl",
+      "kind": "custom",
+      "label": "submits explanation",
+      "summary": "An author supplies explanation data as a patch; the CLI reads it before checking the merge.",
+      "anchors": [
+        {
+          "file": "README.md",
+          "find": "An agent such as Claude writes the",
+          "role": "usage"
+        },
+        {
+          "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+          "symbol": "run",
+          "find": "let ReadPatch { patch, label } = read_patch(ctx, args.positional(1).unwrap_or_default(), \"-\")?;",
+          "role": "call-site"
+        }
+      ]
+    },
+    {
+      "id": "edge:xpl-guide",
+      "from": "grp:xpl",
+      "to": "grp:guide",
+      "kind": "custom",
+      "label": "exports checked links",
+      "summary": "The bundle command checks readiness, embeds the guide and source, and writes one HTML page. Anchor checks do not verify prose truth.",
+      "anchors": [
+        {
+          "file": "rust/crates/xpl-cli/src/commands/bundle.rs",
+          "symbol": "run",
+          "find": "let checked = workspace_readiness(ctx, &loaded, args.str(\"note\"), args.flag(\"require-review\"))?;",
+          "role": "call-site"
+        },
+        {
+          "file": "rust/crates/xpl-cli/src/commands/bundle.rs",
+          "symbol": "run",
+          "find": "let page = inject_bundle(&html, &bundle, &SerializeOptions { pack_index: true })?;",
+          "role": "call-site"
+        }
+      ]
+    },
+    {
+      "id": "edge:guide-reader",
+      "from": "grp:guide",
+      "to": "grp:reader",
+      "kind": "custom",
+      "label": "shows linked code",
+      "summary": "The browser loads the embedded guide and connects diagram selections to source code.",
+      "anchors": [
+        {
+          "file": "rust/crates/xpl-cli/src/commands/bundle.rs",
+          "symbol": "run",
+          "find": "let page = inject_bundle(&html, &bundle, &SerializeOptions { pack_index: true })?;",
+          "role": "usage"
+        },
+        {
+          "file": "packages/viewer/src/main.tsx",
+          "find": "const store = new ViewerStore(loaded.bundle, readLaunchParams());",
+          "role": "call-site"
+        },
+        {
+          "file": "README.md",
+          "find": "Share a guide as a local page or as one HTML file.",
+          "role": "usage"
+        }
+      ]
+    },
+    {
+      "id": "edge:cli-indexer",
+      "from": "dir:rust/crates/xpl-cli",
+      "to": "dir:rust/crates/xpl-indexer/src",
+      "kind": "custom",
+      "label": "builds source index",
+      "summary": "The CLI calls the indexer to discover files, symbols, and relationships.",
+      "anchors": [
+        {
+          "file": "rust/crates/xpl-cli/src/commands/build_index.rs",
+          "symbol": "run",
+          "find": "let result = build_index(BuildIndexOptions {",
+          "role": "call-site"
+        },
+        {
+          "file": "rust/crates/xpl-indexer/src/build.rs",
+          "symbol": "build_index",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "edge:cli-core",
+      "from": "dir:rust/crates/xpl-cli",
+      "to": "dir:rust/crates/xpl-core/src",
+      "kind": "custom",
+      "label": "checks patches",
+      "summary": "The CLI calls core to validate and merge an authored patch.",
+      "anchors": [
+        {
+          "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+          "symbol": "run",
+          "find": "let result = apply_patch(\n            &loaded.explainer,\n            &patch,\n            &ws.model,\n            ws.texts(),\n            &ApplyOptions { actor },\n        )?;",
+          "role": "call-site"
+        },
+        {
+          "file": "rust/crates/xpl-core/src/apply.rs",
+          "symbol": "apply_patch",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "edge:viewer-core",
+      "from": "dir:packages/viewer",
+      "to": "dir:packages/core/src",
+      "kind": "custom",
+      "label": "uses the page rules",
+      "summary": "The viewer imports the TypeScript rules for graph derivation, source focus, and reader edits.",
+      "anchors": [
+        {
+          "file": "packages/viewer/src/store.ts",
+          "find": "  applyPatch,",
+          "role": "usage"
+        },
+        {
+          "file": "packages/core/src/index.ts",
+          "find": "export * from \"./apply.js\";",
+          "role": "definition"
+        }
+      ]
+    },
+    {
+      "id": "edge:cli-viewer",
+      "from": "dir:rust/crates/xpl-cli",
+      "to": "dir:packages/viewer",
+      "kind": "custom",
+      "label": "embeds reader page",
+      "summary": "The CLI build puts the viewer page into the binary, and the bundle command inserts the guide data into it.",
+      "anchors": [
+        {
+          "file": "rust/crates/xpl-cli/build.rs",
+          "symbol": "main",
+          "find": "files.push((\"viewer.html\".to_string(), viewer));",
+          "role": "definition"
+        },
+        {
+          "file": "rust/crates/xpl-cli/src/commands/bundle.rs",
+          "symbol": "run",
+          "find": "let html = read_viewer_html(&ctx.env)?;",
+          "role": "call-site"
+        },
+        {
+          "file": "packages/viewer/src/main.tsx",
+          "find": "const loaded = loadBundle();",
+          "role": "usage"
+        }
+      ]
+    },
+    {
+      "id": "edge:page-rules-agree",
+      "from": "dir:packages/core/src",
+      "to": "dir:rust/crates/xpl-core/src",
+      "kind": "custom",
+      "label": "same rules",
+      "summary": "No code calls across this arrow: the TypeScript rules and the Rust core implement the same guide rules. The page draws what the CLI checked.",
+      "anchors": [
+        {
+          "file": "packages/core/src/index.ts",
+          "find": "export * from \"./graph.js\";",
+          "role": "usage"
+        },
+        {
+          "file": "rust/crates/xpl-core/src/lib.rs",
+          "span": {
+            "from": 0,
+            "to": 2
+          },
+          "role": "definition"
+        },
+        {
+          "file": "docs/ARCHITECTURE.md",
+          "find": "Two implementations of the same pure logic.",
           "role": "usage"
         }
       ]
@@ -131,6 +351,9 @@
         "grp:guide",
         "grp:reader"
       ],
+      "stubs": {
+        "mode": "none"
+      },
       "excludeFiles": [
         "**/*_test.go",
         "**/test/**",
@@ -143,26 +366,28 @@
         "**/_examples/**",
         "docs/**",
         "benchmarks/**"
-      ],
-      "stubs": {
-        "mode": "none"
-      }
+      ]
     },
     {
       "id": "view:overview",
       "type": "graph",
-      "title": "Four parts turn source into a readable guide",
+      "title": "Five parts turn source into a readable guide",
       "scope": {
         "root": "repo",
         "depth": 3,
         "question": "What does xpl do and how do its main parts fit together?"
       },
       "include": [
-        "dir:packages/cli",
-        "dir:packages/core/src",
-        "dir:packages/indexer/src",
-        "dir:packages/viewer"
+        "dir:rust/crates/xpl-cli",
+        "dir:rust/crates/xpl-core/src",
+        "dir:rust/crates/xpl-indexer/src",
+        "dir:packages/viewer",
+        "dir:packages/core/src"
       ],
+      "stubs": {
+        "mode": "none"
+      },
+      "edgeKinds": [],
       "excludeFiles": [
         "**/*_test.go",
         "**/test/**",
@@ -175,18 +400,14 @@
         "**/_examples/**",
         "docs/**",
         "benchmarks/**"
-      ],
-      "stubs": {
-        "mode": "none"
-      },
-      "edgeKinds": []
+      ]
     }
   ],
   "tours": [
     {
       "id": "tour:overview",
       "title": "How xpl links guides to source",
-      "summary": "xpl turns a repository and an author's text into an interactive guide to the code. xpl indexes source, checks that explanation links point to current code, and exports one HTML page. These checks cannot prove the prose is correct or complete. This tour shows the reader path and the four main parts behind it.",
+      "summary": "xpl turns a repository and an author's text into an interactive guide to the code. xpl indexes source, checks that explanation links point to current code, and exports one HTML page. These checks cannot prove the prose is correct or complete. This tour shows the reader path and the five main parts behind it.",
       "steps": [
         {
           "id": "t1",
@@ -198,8 +419,8 @@
             {
               "file": "README.md",
               "span": {
-                "from": 5,
-                "to": 7
+                "from": 2,
+                "to": 5
               },
               "role": "usage"
             }
@@ -213,76 +434,77 @@
           "id": "t2",
           "view": "view:overview",
           "focus": [
-            "dir:packages/cli"
+            "dir:rust/crates/xpl-cli"
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
               "role": "definition"
             },
             {
-              "file": "packages/cli/src/commands/bundle.ts",
-              "symbol": "bundleCommand",
+              "file": "rust/crates/xpl-cli/src/commands/bundle.rs",
+              "symbol": "run",
               "role": "definition"
             }
           ],
-          "note": "### The CLI runs the authoring workflow\n\nCommands load the index and guide, check an author's patch, and write or export the result. The CLI and the indexer read and write files; core does not, so the viewer can use the same rules in a browser.",
+          "note": "### The CLI runs the authoring workflow\n\nCommands load the index and guide, check an author's patch, and write or export the result. The CLI and the indexer read and write files; core does not.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
           "id": "t3",
           "view": "view:overview",
           "focus": [
-            "dir:packages/core/src"
+            "dir:rust/crates/xpl-core/src"
           ],
           "code": [
             {
-              "file": "packages/core/src/anchors.ts",
-              "symbol": "makeAnchor",
+              "file": "rust/crates/xpl-core/src/anchors.rs",
+              "symbol": "make_anchor",
               "role": "definition"
             },
             {
-              "file": "packages/core/src/apply.ts",
-              "symbol": "applyPatch",
+              "file": "rust/crates/xpl-core/src/apply.rs",
+              "symbol": "apply_patch",
               "role": "definition"
             }
           ],
           "note": "### Shared rules check each source link\n\nThe core builds checked code links from the index and source text. Its patch merge also keeps the fields the user edited.",
           "editor": {
-            "primary": "packages/core/src/anchors.ts"
+            "primary": "rust/crates/xpl-core/src/anchors.rs"
           }
         },
         {
           "id": "t4",
           "view": "view:overview",
           "focus": [
-            "dir:packages/indexer/src"
+            "dir:rust/crates/xpl-indexer/src"
           ],
           "code": [
             {
-              "file": "packages/indexer/src/build.ts",
-              "symbol": "buildIndex",
+              "file": "rust/crates/xpl-indexer/src/build.rs",
+              "symbol": "build_index",
               "role": "definition"
             },
             {
-              "file": "packages/indexer/src/files.ts",
-              "symbol": "discoverFiles",
+              "file": "rust/crates/xpl-indexer/src/files.rs",
+              "symbol": "discover_files",
               "role": "definition"
             }
           ],
           "note": "### The index records what source contains\n\nThe indexer discovers files and extracts symbols and references. The guide can then refer to known locations rather than free-form line claims.",
           "editor": {
-            "primary": "packages/indexer/src/build.ts"
+            "primary": "rust/crates/xpl-indexer/src/build.rs"
           }
         },
         {
           "id": "t5",
           "view": "view:overview",
           "focus": [
-            "dir:packages/viewer"
+            "dir:packages/viewer",
+            "dir:packages/core/src"
           ],
           "code": [
             {
@@ -296,7 +518,7 @@
               "role": "definition"
             }
           ],
-          "note": "### The viewer lets readers follow both directions\n\nThe page renders a diagram and code together. Selecting a diagram element finds its source, while cursor movement can highlight related elements.",
+          "note": "### The viewer lets readers follow both directions\n\nThe page renders a diagram and code together. Selecting a diagram element finds its source, while cursor movement can highlight related elements. Rules in the page, a TypeScript copy of the core's rules, works out what to light up.",
           "editor": {
             "primary": "packages/viewer/src/App.tsx"
           }
@@ -305,187 +527,20 @@
           "id": "t6",
           "view": "view:overview",
           "focus": [
-            "dir:packages/cli",
-            "dir:packages/core/src"
+            "dir:rust/crates/xpl-cli",
+            "dir:rust/crates/xpl-core/src"
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
               "role": "definition"
             }
           ],
           "note": "### Where to go next\n\nThe guide \"How xpl checks and applies guide edits\" follows one patch through `xpl apply`, from the CLI into the core merge. This tour did not open the language packs of the indexer or the viewer's diagram layout.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
-        }
-      ]
-    }
-  ],
-  "edges": [
-    {
-      "id": "edge:source-index",
-      "from": "grp:source-repo",
-      "to": "grp:xpl",
-      "kind": "custom",
-      "label": "indexes code",
-      "summary": "The index command reads the repository and writes a source index.",
-      "anchors": [
-        {
-          "file": "README.md",
-          "find": "xpl adds interactive code explanations to an existing repository.",
-          "role": "usage"
-        },
-        {
-          "file": "packages/cli/src/commands/build-index.ts",
-          "find": "result = await buildIndex({",
-          "role": "call-site"
-        }
-      ]
-    },
-    {
-      "id": "edge:author-patch",
-      "from": "grp:author",
-      "to": "grp:xpl",
-      "kind": "custom",
-      "label": "submits explanation",
-      "summary": "An author supplies explanation data as a patch; the CLI reads it before checking the merge.",
-      "anchors": [
-        {
-          "file": "README.md",
-          "find": "An authoring agent writes the explanation as data; xpl checks that each",
-          "role": "usage"
-        },
-        {
-          "file": "packages/cli/src/commands/apply.ts",
-          "find": "const { patch, label } = await readPatch(ctx, args.positionals[1]!);",
-          "role": "call-site"
-        }
-      ]
-    },
-    {
-      "id": "edge:xpl-guide",
-      "from": "grp:xpl",
-      "to": "grp:guide",
-      "kind": "custom",
-      "label": "exports checked links",
-      "summary": "The bundle command checks readiness, embeds the guide and source, and writes one HTML page. Anchor checks do not verify prose truth.",
-      "anchors": [
-        {
-          "file": "packages/cli/src/commands/bundle.ts",
-          "find": "const { ws, explainer, drift, report } = await workspaceReadiness(",
-          "role": "call-site"
-        },
-        {
-          "file": "packages/cli/src/commands/bundle.ts",
-          "find": "const page = injectBundle(html, bundle, { packIndex: true });",
-          "role": "call-site"
-        }
-      ]
-    },
-    {
-      "id": "edge:guide-reader",
-      "from": "grp:guide",
-      "to": "grp:reader",
-      "kind": "custom",
-      "label": "shows linked code",
-      "summary": "The browser loads the embedded guide and connects diagram selections to source code.",
-      "anchors": [
-        {
-          "file": "packages/cli/src/commands/bundle.ts",
-          "find": "const page = injectBundle(html, bundle, { packIndex: true });",
-          "role": "usage"
-        },
-        {
-          "file": "packages/viewer/src/main.tsx",
-          "find": "const store = new ViewerStore(loaded.bundle, readLaunchParams());",
-          "role": "call-site"
-        },
-        {
-          "file": "README.md",
-          "find": "It links diagrams to source code and",
-          "role": "usage"
-        }
-      ]
-    },
-    {
-      "id": "edge:cli-indexer",
-      "from": "dir:packages/cli",
-      "to": "dir:packages/indexer/src",
-      "kind": "custom",
-      "label": "builds source index",
-      "summary": "The CLI calls the indexer to discover files, symbols, and relationships.",
-      "anchors": [
-        {
-          "file": "packages/cli/src/commands/build-index.ts",
-          "find": "result = await buildIndex({",
-          "role": "call-site"
-        },
-        {
-          "file": "packages/indexer/src/index.ts",
-          "find": "export { buildIndex, writeIndex } from \"./build.js\";",
-          "role": "definition"
-        }
-      ]
-    },
-    {
-      "id": "edge:cli-core",
-      "from": "dir:packages/cli",
-      "to": "dir:packages/core/src",
-      "kind": "custom",
-      "label": "checks patches",
-      "summary": "The CLI calls core to validate and merge an authored patch.",
-      "anchors": [
-        {
-          "file": "packages/cli/src/commands/apply.ts",
-          "find": "const result = applyPatch(loaded.explainer, patch as ExplainerPatch, ws.model, ws.texts, {",
-          "role": "call-site"
-        },
-        {
-          "file": "packages/core/src/apply.ts",
-          "find": "export function applyPatch(",
-          "role": "definition"
-        }
-      ]
-    },
-    {
-      "id": "edge:viewer-core",
-      "from": "dir:packages/viewer",
-      "to": "dir:packages/core/src",
-      "kind": "custom",
-      "label": "uses shared rules",
-      "summary": "The viewer imports core rules for graph derivation, source focus, and reader edits.",
-      "anchors": [
-        {
-          "file": "packages/viewer/src/store.ts",
-          "find": "  applyPatch,",
-          "role": "usage"
-        },
-        {
-          "file": "packages/core/src/index.ts",
-          "find": "export * from \"./apply.js\";",
-          "role": "definition"
-        }
-      ]
-    },
-    {
-      "id": "edge:cli-viewer",
-      "from": "dir:packages/cli",
-      "to": "dir:packages/viewer",
-      "kind": "custom",
-      "label": "embeds reader page",
-      "summary": "The bundle command loads the viewer HTML and inserts the guide data into it.",
-      "anchors": [
-        {
-          "file": "packages/cli/src/commands/bundle.ts",
-          "find": "const html = readViewerHtml(ctx.env);",
-          "role": "call-site"
-        },
-        {
-          "file": "packages/viewer/src/main.tsx",
-          "find": "const loaded = loadBundle();",
-          "role": "usage"
         }
       ]
     }
