@@ -105,7 +105,7 @@ fn capturing(quiet: &Ctx, slot: &Arc<Mutex<Option<Map<String, Value>>>>) -> Ctx 
     })
 }
 
-/// `n ?? 0` of a field that TypeScript reads as a number.
+/// A count field as a number, 0 when it is missing.
 fn count(object: &Value, field: &str) -> Value {
     match object.get(field) {
         None | Some(Value::Null) => Value::from(0),

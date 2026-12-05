@@ -1,4 +1,4 @@
-//! The three tests that make `fs.promises.rename` fail with a spy are ignored: Rust has no such spy.
+//! A `rename` that fails during a revision is not tested here: there is no seam to make it fail.
 
 mod common;
 

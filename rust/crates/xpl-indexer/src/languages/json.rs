@@ -19,9 +19,8 @@ use super::types::{
     PackageScope, RepoView,
 };
 
-/// Rust only: `JSON.parse(raw)` where TypeScript uses it as an unescaper. `Some` when the text is one JSON
-/// string (white space around it allowed), with its escapes read; `None` when `JSON.parse` throws or gives a
-/// value of another type. The three config packs call it, each with its own fallback to the raw text.
+/// `JSON.parse(raw)` as an unescaper. `Some` when the text is one JSON string (white space around it
+/// allowed), with its escapes read; `None` when `JSON.parse` throws or gives a value of another type. The three config packs call it, each with its own fallback to the raw text.
 ///
 /// One input cannot give what JavaScript gives: an escape that is half of a surrogate pair (`"\ud800"`) is a
 /// string of one lone surrogate there, and U+FFFD here, because a Rust string cannot hold it.

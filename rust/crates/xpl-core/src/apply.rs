@@ -16,11 +16,12 @@
 //! (`anchors` in `userFields`) is not rejected for the drift of those anchors, which it cannot
 //! repair; the problem is kept as a warning.
 //!
-//! What differs from TypeScript in shape (PORTING.md, Decisions 1, 9 and 25):
+//! The shapes (PORTING.md, Decisions 1, 9 and 25):
 //!
 //! - **The patch is a `serde_json::Value`** and the explainer an [`Explainer`]: both are read field by field
-//!   with JavaScript's rules, and the result keeps the key order TypeScript writes.
-//! - **`apply_patch` returns `Result`.** `Err` is what TypeScript throws instead of returning a result:
+//!   with JavaScript's rules, and the result keeps the key order of the stored file (a new key goes last).
+//! - **`apply_patch` returns `Result`.** `Err` is an input the patch cannot be applied to, with the message
+//!   the CLI has always printed for it:
 //!   - what `validateExplainer` throws (the `RangeError` of group parents that loop, and its `TypeError`s);
 //!   - `TypeError: Cannot read properties of null (reading 'id')` when a list the patch searches holds `null`
 //!     before the entry it looks for (review note C8), and `(reading 'origin')` when an element whose
@@ -29,8 +30,8 @@
 //!     like a member of `Object.prototype` (`constructor`, `toString`, `__proto__`; review note C4);
 //!   - V8's messages for a stored `provenance.userFields` that cannot be iterated, and for a stored
 //!     `provenance` that is text, a number or a boolean when a user patch changes the element.
-//! - **The actor is an enum.** TypeScript's check of an actor that is neither `llm` nor `user` has no port.
-//! - **On failure `explainer` is a copy of the input** (TypeScript returns the same object).
+//! - **The actor is an enum**, so there is no actor that is neither `llm` nor `user` to check.
+//! - **On failure `explainer` is a copy of the input.**
 //! - **The working model is built over the input** (Decision 9): `applyPatch` asks it only about structural ids.
 
 use std::cell::OnceCell;
@@ -368,8 +369,8 @@ const PATCH_KEYS: [&str; 9] = [
     "title", "scope", "nodes", "edges", "concepts", "views", "tours", "remove", "review",
 ];
 
-/// The names a plain object literal inherits from `Object.prototype`: TypeScript's `spec.fields[key]` finds
-/// them (review note C4).
+/// The names a plain object literal inherits from `Object.prototype`: a patch field with one of these names
+/// gets V8's `TypeError` message, as it always has (review note C4).
 const PROTOTYPE_KEYS: [&str; 12] = [
     "constructor",
     "__defineGetter__",
@@ -462,7 +463,7 @@ fn deep_equal_opt(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
-// ─── JavaScript on loose JSON (Rust only) ───────────────────────────────────────────────────────
+// ─── JavaScript on loose JSON ───────────────────────────────────────────────────────────────────
 
 /// `TypeError: Cannot read properties of null (reading '<name>')`.
 fn null_read(name: &str) -> Error {
@@ -633,7 +634,7 @@ struct StepOps {
     updates: Vec<StepUpdate>,
 }
 
-/// What a merge gives: TypeScript's `existing` itself (nothing changed), or the merged copy.
+/// What a merge gives: the existing value itself (nothing changed), or the merged copy.
 enum Merged {
     Same,
     Changed(Value),
@@ -663,7 +664,7 @@ struct Fields {
 /// - Atomic: any error (in the patch, or introduced by it: see the file header) returns `ok: false`
 ///   and the input explainer, untouched. Issue paths point into the patch where they can.
 ///
-/// `Err` is what TypeScript throws (the file header lists the cases).
+/// `Err` is an input the patch cannot be applied to (the file header lists the cases).
 pub fn apply_patch(
     explainer: &Explainer,
     patch: &Value,

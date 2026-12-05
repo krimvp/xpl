@@ -1,5 +1,5 @@
-//! Port of the 34 tests of `packages/core/test/stubs.test.ts` that derive a graph (`deriveGraph`,
-//! `expandStub`, `drillIn`). The first two tests of that file, which need no graph, are in `stubs.rs`.
+//! The stub tests that derive a graph (`derive_graph`, `expand_stub`, `drill_in`). The two that need no
+//! graph are in `stubs.rs`.
 
 mod common;
 
@@ -57,7 +57,7 @@ fn none() -> Value {
     json!({})
 }
 
-/// TypeScript's `derive(over, ex, include, w)`: the graph of `view:v`.
+/// The graph of `view:v`, with the keys of `over` on the view and the parts `ex` in the explainer.
 fn derive_in(w: &World, over: Value, ex: Value, include: &[&str]) -> Value {
     let view = view_json("view:v", include, over);
     let explainer = explainer_with(common::with_over(json!({ "views": [view.clone()] }), ex));

@@ -1,8 +1,8 @@
-//! Rust only: what JavaScript's `AbortSignal` is to the indexer.
+//! What JavaScript's `AbortSignal` is to the indexer.
 //!
-//! The caller keeps one clone and calls `abort()`; the work holds another and asks `throw_if_aborted()` at
-//! the places where TypeScript does. A git command that is running when the signal fires runs to its end
-//! (TypeScript kills it); the check that follows it stops the work.
+//! The caller keeps one clone and calls `abort()`; the work holds another and asks `throw_if_aborted()`
+//! between steps. A git command that is running when the signal fires runs to its end; the check that
+//! follows it stops the work.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

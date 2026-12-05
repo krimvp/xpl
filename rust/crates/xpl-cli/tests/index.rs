@@ -1,6 +1,6 @@
 //! The test that cancels a running semantic tool runs the binary as a child process with its own `PATH`, and
-//! stops it with SIGINT: TypeScript aborts the `signal` of `run`, and the indexer reads `PATH` and
-//! `XPL_SCIP_TIMEOUT_MS` from the environment of the process.
+//! stops it with SIGINT: the indexer reads `PATH` and `XPL_SCIP_TIMEOUT_MS` from the environment of the
+//! process.
 
 mod common;
 
@@ -402,7 +402,7 @@ fn cancels_a_running_semantic_tool_without_publishing_an_index() {
     use std::process::{Command, Stdio};
     let dir = copy_fixture("ts-jobrunner");
     let marker = format!("{dir}/provider-started");
-    // TypeScript's stub is a Node script; this one is sh, so the test needs no Node. PATH holds only `dir`.
+    // the stub is sh, so the test needs no Node. PATH holds only `dir`.
     let script = write_file(
         &dir,
         "npx",

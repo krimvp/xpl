@@ -1,8 +1,8 @@
-//! Port of the two tests of `packages/core/test/stubs.test.ts` that need no `deriveGraph`, then `plan_stubs`
-//! compared with TypeScript on the graph views of the committed explainers.
+//! Stub policies, then `plan_stubs` against the recorded answers on the graph views of the committed
+//! explainers.
 //!
-//! The other 34 tests of `stubs.test.ts` derive a graph (`deriveGraph`, `expandStub`, `drillIn`): they
-//! are in `stubs_derive.rs`.
+//! The tests of stubs that derive a graph (`derive_graph`, `expand_stub`, `drill_in`) are in
+//! `stubs_derive.rs`.
 
 mod common;
 
@@ -23,7 +23,7 @@ fn policy(mode: StubMode, max: i64) -> ResolvedStubPolicy {
 
 // ─── stub policy: defaults and ids ──────────────────────────────────────────────────────────────
 
-/// TypeScript also passes `{ max: NaN }`, which JSON cannot hold.
+/// `{ max: NaN }` cannot be passed: JSON cannot hold it.
 #[test]
 fn resolve_stub_policy_fills_in_top_8_and_ignores_what_is_not_a_mode_or_a_count() {
     assert_eq!(resolve_stub_policy(None), policy(StubMode::Top, 8));
@@ -125,7 +125,7 @@ fn names_folded_ghosts_ghost_rest_file_path_and_ghost_more_in_out_and_parses_the
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
 /// `null` in the golden file stands for `undefined`; any other entry is JSON text.
 fn loose(text: &Value) -> Option<Value> {
@@ -142,7 +142,7 @@ fn key_info(info: &GhostKeyInfo<'_>) -> Value {
 }
 
 #[test]
-fn stub_policies_and_ghost_keys_read_as_typescript_reads_them() {
+fn stub_policies_and_ghost_keys_read_as_recorded() {
     let cases = common::model_cases("loose").remove(0);
     for case in cases["stubPolicy"].as_array().expect("stubPolicy") {
         let given = loose(&case[0]);
@@ -192,7 +192,7 @@ fn candidate(entry: &Value) -> StubCandidate {
 /// Plans every run of the views of one golden entry and compares it. A view holds the candidates
 /// `deriveGraph` hands to `planStubs` and the ids it calls covered, and the plan for six policies with five
 /// sets of hidden ids. With nothing hidden and the view's own policy, that plan is the stubs and ghosts of
-/// the view as `deriveGraph` returns them (the TypeScript recorder checks that). Returns the kinds of the ghosts.
+/// the view as `deriveGraph` returns them (the golden holds both). Returns the kinds of the ghosts.
 fn check_runs(m: &ExplainerModel<'_>, views: &Value, name: &str) -> Vec<GhostKind> {
     let mut kinds = Vec::new();
     for view in views.as_array().expect("views") {
@@ -232,7 +232,7 @@ fn check_runs(m: &ExplainerModel<'_>, views: &Value, name: &str) -> Vec<GhostKin
 }
 
 #[test]
-fn plan_stubs_plans_the_graph_views_of_the_committed_explainers_as_typescript_does() {
+fn plan_stubs_plans_the_graph_views_of_the_committed_explainers_as_recorded() {
     let mut ghosts = 0;
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
@@ -246,7 +246,7 @@ fn plan_stubs_plans_the_graph_views_of_the_committed_explainers_as_typescript_do
 /// ghosts than fit (the overflow ghosts), equal counts, stored edges that leave the view, groups, hidden
 /// ghosts and stubs.
 #[test]
-fn plan_stubs_folds_and_ranks_ghosts_as_typescript_does() {
+fn plan_stubs_folds_and_ranks_ghosts_as_recorded() {
     let worlds = common::model_cases("stubWorlds");
     assert!(worlds.len() >= 5);
     let mut kinds = Vec::new();

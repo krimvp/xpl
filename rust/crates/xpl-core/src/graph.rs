@@ -4,30 +4,28 @@
 //! policy that keeps them readable is in stubs.rs). Also the pure view edits the viewer applies:
 //! expanding a stub, drilling into a node, collapsing one, the default `include`.
 //!
-//! # How the Rust shapes differ (PORTING.md, Decision 22)
+//! # The shapes (PORTING.md, Decision 22)
 //!
 //! - **A view is the stored JSON** (`&Value`), as the model returns it and as `levels.rs` takes it: lint
 //!   derives views that validation has not accepted. `include`, `hidden`, `edgeKinds`, `excludeFiles`,
 //!   `stubs` and `boxText` are read with JavaScript's rules.
-//! - **`derive_graph` returns `Result`.** `Err` is what TypeScript throws: the `RangeError` for a view that
-//!   reaches a group whose `parent` chain loops (Decision 9), and the `TypeError` for an `edgeKinds` that
-//!   cannot be iterated, a view that is `null`, or a stored edge whose `from` or `to` is not text.
-//! - **The answer is typed.** `serde_json::to_value(&graph)` is the object TypeScript builds, key for key,
-//!   for an explainer that validation accepts. An edge's anchors are [`EdgeAnchor`]: computed from the index
-//!   (an [`Anchor`]) or the stored ones, as the file holds them (`&Value`).
-//! - **Junk that TypeScript passes through** from a stored entry cannot go into a typed field. The port
-//!   decides as TypeScript does (which edges and boxes there are, their ids, counts and order), and reads
-//!   the value as a valid file would hold it: a stored edge's `kind` that is no edge kind is `None` (and
+//! - **`derive_graph` returns `Result`.** `Err` is the stack-overflow `RangeError` for a view that reaches a
+//!   group whose `parent` chain loops (Decision 9), and a `TypeError`, with V8's message, for an `edgeKinds`
+//!   that cannot be iterated, a view that is `null`, or a stored edge whose `from` or `to` is not text.
+//! - **The answer is typed.** `serde_json::to_value(&graph)` is the object the viewer's `deriveGraph`
+//!   builds, key for key, for an explainer that validation accepts. An edge's anchors are [`EdgeAnchor`]:
+//!   computed from the index (an [`Anchor`]) or the stored ones, as the file holds them (`&Value`).
+//! - **Junk in a stored entry** cannot go into a typed field. Which edges and boxes there are, their ids,
+//!   counts and order are decided with JavaScript's rules, and the value is read as a valid file would hold
+//!   it: a stored edge's `kind` that is no edge kind is `None` (and
 //!   adds no kind to a stub); its `label` or `summary` that is truthy but no text reads as JavaScript prints
 //!   it; a node's `role` that is no role, and a `tech`, `opens` or `summary` that is no text, are left out.
-//! - **`Representation` is public** (a private class in TypeScript). [`repr`] makes a new one for every call,
-//!   as TypeScript does; code that asks for many elements of one view keeps one and asks it, which gives the
-//!   same answers from one memo.
-//! - **The view edits** (`expand_stub`, `drill_in`, `collapse`) return `Cow::Borrowed` where TypeScript
-//!   returns the view it was given. They read an `include` that is no list as an empty one, where
-//!   TypeScript throws.
-//! - **`repr`, `hop_refs` and the view edits return for every id.** For a group whose `parent` chain loops
-//!   TypeScript throws there too; the model answers instead (Decision 9).
+//! - **`Representation` is public.** [`repr`] makes a new one for every call; code that asks for many
+//!   elements of one view keeps one and asks it, which gives the same answers from one memo.
+//! - **The view edits** (`expand_stub`, `drill_in`, `collapse`) return `Cow::Borrowed` for the view they
+//!   were given when nothing changed. They read an `include` that is no list as an empty one.
+//! - **`repr`, `hop_refs` and the view edits return for every id**, a group whose `parent` chain loops
+//!   included: the model answers for it (Decision 9).
 
 use std::borrow::{Borrow, Cow};
 use std::cell::RefCell;
@@ -153,7 +151,7 @@ pub enum EdgeAnchor<'a> {
 }
 
 impl EdgeAnchor<'_> {
-    /// The anchor as JSON: what TypeScript holds in `edge.anchors[i]`.
+    /// The anchor as JSON: what the viewer reads in `edge.anchors[i]`.
     pub fn to_value(&self) -> Value {
         match self {
             EdgeAnchor::Derived(anchor) => serde_json::to_value(anchor).unwrap_or(Value::Null),
@@ -197,8 +195,8 @@ pub struct EdgeVia {
 /// An edge as drawn in one view: derived from index references (aggregated per kind and pair of
 /// represented nodes), or a stored edge (llm / user) lifted to what the view shows.
 ///
-/// It serializes as TypeScript builds it: `id, from, to, kind, count, resolution, stored, anchors`, then
-/// `label`, `summary` and `via` where they exist.
+/// It serializes in the key order the viewer has always read: `id, from, to, kind, count, resolution,
+/// stored, anchors`, then `label`, `summary` and `via` where they exist.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DerivedEdge<'a> {
     /// `edge:<kind>:<from>-><to>` for derived edges, the stored id for stored edges.
@@ -220,7 +218,7 @@ pub struct DerivedEdge<'a> {
     pub anchors: Vec<EdgeAnchor<'a>>,
     /// A stored edge's `via`: what the arrow passes through without a box of its own, with their labels.
     pub via: Option<Vec<EdgeVia>>,
-    /// TypeScript set the label after `summary` and `via` ("holds" on a stored edge): it is the last key.
+    /// The label was set after `summary` and `via` ("holds" on a stored edge): it is the last key.
     label_last: bool,
 }
 
@@ -377,7 +375,7 @@ fn without_indexed_access(ty: &str) -> String {
 
 /// Where `name` stands in `line` as a whole word (not part of a longer name), as a byte offset, or `None`.
 ///
-/// TypeScript loops for ever on an empty name when the line ends in a word character; here that is `None`.
+/// An empty name is `None`.
 fn word_at(line: &str, name: &str) -> Option<usize> {
     let word = |byte: Option<&u8>| {
         byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'$')
@@ -469,7 +467,7 @@ impl<'m, 'a> Representation<'m, 'a> {
         self.repr_index(x).map(|at| self.include[at].as_str())
     }
 
-    /// `repr(x)` as a position in `include` (Rust only).
+    /// `repr(x)` as a position in `include`.
     pub fn repr_index(&mut self, x: &str) -> Option<usize> {
         if let Some(known) = self.repr_memo.get(x) {
             return *known;
@@ -511,8 +509,7 @@ impl<'m, 'a> Representation<'m, 'a> {
 /// ..., `repo`; at each step returns the element if it is included, else the first included group
 /// (by id) whose `members` contain it. `None`: `x` is outside the view.
 ///
-/// TypeScript also takes the include list as an array. To ask for many elements of one view, keep a
-/// [`Representation`].
+/// To ask for many elements of one view, keep a [`Representation`].
 pub fn repr(
     x: &str,
     include: &IndexSet<ElementId>,
@@ -531,7 +528,7 @@ pub fn repr(
 /// inheritance all count. In index order.
 pub fn hop_refs<'a>(model: &ExplainerModel<'a>, a: &str, b: &str) -> Vec<&'a Reference> {
     let index: &'a IndexModel = model.index;
-    // Most references share their ends: whether an end lies inside `a` or `b` is worked out once (Rust only).
+    // Most references share their ends: whether an end lies inside `a` or `b` is worked out once.
     let inside = |element: &str, id: &str| -> bool {
         let Some(file) = index.file_of_symbol_id(id) else {
             return false;
@@ -561,7 +558,7 @@ pub fn hop_refs<'a>(model: &ExplainerModel<'a>, a: &str, b: &str) -> Vec<&'a Ref
 
 /// The code of an edge with `via` and no anchors of its own: the references of its hops, as for a derived edge.
 ///
-/// TypeScript takes the edge (`from`, `to`, `via`).
+/// Takes the ends and hops of an edge (`from`, `to`, `via`).
 pub fn via_anchors<S: AsRef<str>>(
     from: &str,
     to: &str,
@@ -577,7 +574,7 @@ pub fn via_anchors<S: AsRef<str>>(
 
 /// The hops of an edge with `via`: `from` → via[0] → … → `to`.
 ///
-/// TypeScript takes the edge (`from`, `to`, `via`).
+/// Takes the ends and hops of an edge (`from`, `to`, `via`).
 pub fn via_hops<S: AsRef<str>>(from: &str, to: &str, via: &[S]) -> Vec<(ElementId, ElementId)> {
     let mut path: Vec<&str> = vec![from];
     path.extend(via.iter().map(AsRef::as_ref));
@@ -763,8 +760,8 @@ fn view_edge_kinds(value: Option<&Value>) -> Result<HashSet<EdgeKind>, Error> {
     }
 }
 
-/// TypeScript's `model.hasNode(id)` for an id the view or an edge names: it does not return for a group
-/// whose `parent` chain loops (PORTING.md, Decision 9).
+/// `model.hasNode(id)` for an id the view or an edge names, or the stack-overflow error for a group whose
+/// `parent` chain loops (PORTING.md, Decision 9).
 pub(crate) fn has_node(model: &ExplainerModel<'_>, id: &str) -> Result<bool, Error> {
     if overflows(model, id) {
         return Err(Error::new(STACK_OVERFLOW_MESSAGE));
@@ -772,7 +769,7 @@ pub(crate) fn has_node(model: &ExplainerModel<'_>, id: &str) -> Result<bool, Err
     Ok(model.has_node(id))
 }
 
-/// Is `id` one of the groups for which the lookups of the TypeScript model overflow the stack?
+/// Is `id` one of the groups whose lookup is the stack-overflow error (`ExplainerModel::looping_groups`)?
 pub(crate) fn overflows(model: &ExplainerModel<'_>, id: &str) -> bool {
     let looping = model.looping_groups();
     !looping.is_empty() && looping.binary_search_by(|group| cmp(group, id)).is_ok()
@@ -851,8 +848,8 @@ struct StubAggs<'m, 'a> {
 impl StubAggs<'_, '_> {
     /// Ghost targets need to know which elements have an included node in their subtree.
     ///
-    /// TypeScript marks the members of a group by recursion; this walks them from a list, so a long chain
-    /// of nested groups cannot overflow the stack. The set is the same, whatever the order.
+    /// This walks the members of a group from a list, so a long chain of nested groups cannot overflow the
+    /// stack. The set is the same, whatever the order.
     fn covered_set(&mut self) -> Result<&HashSet<ElementId>, Error> {
         if self.covered.is_none() {
             let mut covered: HashSet<ElementId> = HashSet::new();
@@ -986,7 +983,7 @@ fn last_segment(path: &str) -> &str {
 ///
 /// Everything is sorted by id.
 ///
-/// `Err` is the error TypeScript throws (see the header).
+/// `Err`: see the file header.
 pub fn derive_graph<'a>(
     view: &Value,
     model: &ExplainerModel<'a>,
@@ -1138,7 +1135,7 @@ pub fn derive_graph<'a>(
         symbol_of_node(index, id).is_some_and(|sym| sym.kind == SymbolKind::Variable)
             && model.parent(id).as_deref() == Some(ty)
     };
-    // What an end of a reference is and what stands for it, worked out once per symbol id (Rust only).
+    // What an end of a reference is and what stands for it, worked out once per symbol id.
     let mut ends: HashMap<&'a str, Option<End>> = HashMap::new();
     for reference in index.refs() {
         let kind = ref_to_edge_kind(reference.kind);
@@ -1611,7 +1608,7 @@ fn symbol_of_node<'i>(index: &'i IndexModel, id: &str) -> Option<&'i IndexedSymb
     }
 }
 
-/// The `excludeFiles` filter of a view: what [`excluded_refs`] returns where TypeScript returns a function.
+/// The `excludeFiles` filter of a view: what [`excluded_refs`] returns.
 pub struct ExcludedRefs<'a> {
     matches: GlobMatcher,
     index: &'a IndexModel,
@@ -1636,7 +1633,7 @@ impl<'a> ExcludedRefs<'a> {
         self.drops_ends(&reference.from, &reference.to)
     }
 
-    /// `drops` for a reference from one symbol id to another (Rust only).
+    /// `drops` for a reference from one symbol id to another.
     pub fn drops_ends(&self, from: &str, to: &str) -> bool {
         self.is_dropped(self.index.file_of_symbol_id(from))
             || self.is_dropped(self.index.file_of_symbol_id(to))
@@ -1659,7 +1656,7 @@ where
     // Files the view names itself: through `file:`/`sym:` ids, and through the members of included groups.
     let mut named: HashSet<String> = HashSet::new();
     let mut seen: HashSet<String> = HashSet::new();
-    // TypeScript visits the members of a group by recursion; a list cannot overflow the stack.
+    // the members of a group are visited from a list, which cannot overflow the stack
     let mut todo: Vec<String> = include_ids
         .into_iter()
         .map(|id| id.as_ref().to_string())
@@ -1731,7 +1728,7 @@ fn with_include(view: &Value, include: Vec<Value>) -> Value {
 /// `more:in`, `more:out`) is not an element and expands nothing: add one of the targets it stands for
 /// (`stub.targets[i].target`, or `Ghost.targets`), which is what `expand_stub(view, target)` does.
 ///
-/// TypeScript takes the stub, or `{ ghost }`.
+/// Takes the id of the stub's ghost.
 pub fn expand_stub<'v>(view: &'v Value, ghost: &str) -> Cow<'v, Value> {
     let own = arr(view.get("include"));
     if is_folded_ghost_key(ghost) || own.iter().any(|id| id.as_str() == Some(ghost)) {
@@ -1827,8 +1824,8 @@ pub fn single_child_chain(model: &ExplainerModel<'_>, id: &str) -> Vec<ElementId
 /// is the end of the chain (`dir:src/flask`), so a src layout does not put a whole project into one box;
 /// the same goes for a `root` that starts such a chain.
 ///
-/// TypeScript takes the scope (`{ root?, depth? }`): `root` defaults to `repo`, `depth` to 1, and a depth
-/// that is no whole number is rounded down.
+/// Takes the scope (`{ root?, depth? }`): `root` defaults to `repo`, `depth` to 1, and a depth that is no
+/// whole number is rounded down.
 pub fn default_include(
     root: Option<&str>,
     depth: Option<f64>,

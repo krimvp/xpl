@@ -1,6 +1,5 @@
-//! Port of `packages/core/test/model.test.ts`, then the model compared with TypeScript: over explainers with
-//! malformed entries (`tests/golden/model.cases.json`) and over the committed explainers
-//! (`tests/golden/<name>.model.json`).
+//! The explainer model, then the model against the recorded answers: over explainers with malformed entries
+//! (`tests/golden/model.cases.json`) and over the committed explainers (`tests/golden/<name>.model.json`).
 
 mod common;
 
@@ -43,7 +42,8 @@ fn step(id: &str, label: &str) -> SequenceStep {
     }
 }
 
-/// TypeScript's `build(over)`. A test keeps its explainer until the process ends.
+/// The test explainer with the keys of `over` put over it, and its model. A test keeps its explainer until
+/// the process ends.
 fn build(over: Value) -> ExplainerModel<'static> {
     let mut parts = json!({
         "nodes": [
@@ -116,7 +116,7 @@ fn build(over: Value) -> ExplainerModel<'static> {
     ExplainerModel::new(explainer, &W.model)
 }
 
-/// vitest's `toMatchObject`: every key of `part` is in `whole` with a matching value.
+/// Every key of `part` is in `whole` with a matching value.
 #[track_caller]
 fn assert_matches(whole: &Value, part: Value) {
     fn matches(whole: &Value, part: &Value) -> bool {
@@ -277,8 +277,7 @@ fn returns_stored_groups_parent_defaults_to_repo() {
     assert_eq!(in_dir.node("grp:zzz"), None);
 }
 
-/// TypeScript returns the same object twice. The Rust model builds a node on each call (PORTING.md,
-/// Decision 9), so what is left of this test is that two calls give equal nodes.
+/// The model builds a node on each call (PORTING.md, Decision 9): two calls give equal nodes.
 #[test]
 fn memoises_nodes() {
     let m = build(json!({}));
@@ -406,9 +405,7 @@ fn subtree_contains_survives_group_cycles() {
     assert!(!cyc.subtree_contains("grp:a", "file:src/queue.ts"));
 }
 
-/// The TypeScript test also counts the calls of `parent` by replacing the method, which only that
-/// implementation allows. Ported: asked a thousand times, the answer is the same, and the returned list is
-/// the caller's to change.
+/// Asked a thousand times, the answer is the same, and the returned list is the caller's to change.
 #[test]
 fn ancestors_are_worked_out_once_per_element() {
     let fresh = build(json!({}));
@@ -632,7 +629,7 @@ fn tolerates_a_hand_edited_explainer_with_missing_arrays() {
     assert!(partial.views().is_empty());
 }
 
-/// In Rust the model takes an `IndexModel`; a raw `SymbolIndex` becomes one with `IndexModel::new`.
+/// The model takes an `IndexModel`; a raw `SymbolIndex` becomes one with `IndexModel::new`.
 #[test]
 fn accepts_a_raw_symbol_index() {
     let explainer = explainer_with(json!({}));
@@ -707,9 +704,9 @@ fn keeps_a_user_authored_overlays_provenance() {
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `Some(message)` when TypeScript threw where this answer would be.
+/// `Some(message)` where the recorded answer is an error.
 fn thrown(answer: &Value) -> Option<&str> {
     answer.as_object()?.get("throws")?.as_str()
 }
@@ -731,10 +728,11 @@ fn location(place: &Value) -> CodeLocation<'_> {
     }
 }
 
-/// The model's lists and what it says about every id, against what TypeScript said.
+/// The model's lists and what it says about every id, against the recorded answers.
 ///
-/// Where TypeScript overflowed its stack the Rust model answers, so there is nothing to compare; what is
-/// checked instead is that TypeScript throws exactly for the ids that `looping_groups` names.
+/// Where the recorded answer is the stack-overflow error the model answers, so there is nothing to
+/// compare; what is checked instead is that the recorded errors are exactly for the ids that
+/// `looping_groups` names.
 fn check_model(m: &ExplainerModel<'_>, answers: &Value, name: &str) {
     let lists = answers["lists"].get(0).unwrap_or(&answers["lists"]);
     let list_ids = |entries: &[&Value]| -> Value {
@@ -768,7 +766,7 @@ fn check_model(m: &ExplainerModel<'_>, answers: &Value, name: &str) {
             .group_ids_containing(id)
             .iter()
             .any(|group| looping.contains(group));
-        // compares one answer, or checks that TypeScript threw for the reason the Rust model gives
+        // compares one answer, or checks that the recorded error has the reason the model gives
         let check = |field: &str, loops: bool, actual: Value| {
             let expected = &answer[field];
             match thrown(expected) {
@@ -776,11 +774,11 @@ fn check_model(m: &ExplainerModel<'_>, answers: &Value, name: &str) {
                     assert_eq!(message, STACK_OVERFLOW_MESSAGE, "{what}: {field}");
                     assert!(
                         loops,
-                        "{what}: {field} throws in TypeScript, no loop in Rust"
+                        "{what}: {field} is a recorded error, but the model finds no loop"
                     );
                 }
                 None => {
-                    assert!(!loops, "{what}: {field} does not throw in TypeScript");
+                    assert!(!loops, "{what}: {field} is no recorded error");
                     assert_same_json(&actual, expected, &format!("{what}: {field}"));
                 }
             }
@@ -835,7 +833,7 @@ fn check_model(m: &ExplainerModel<'_>, answers: &Value, name: &str) {
     }
     assert_eq!(
         threw, looping,
-        "{name}: the groups TypeScript cannot look up"
+        "{name}: the groups whose lookup is a recorded error"
     );
 }
 
@@ -865,7 +863,7 @@ fn check_subtree_and_code(m: &ExplainerModel<'_>, answers: &Value, wheres: &[Val
         let actual: String = inside
             .iter()
             .map(|&id| {
-                // TypeScript works out the ancestors of `id` first, and overflows on a parent loop
+                // the ancestors of `id` come first, and a parent loop is the stack-overflow error
                 if holder != id && looping.contains(id) {
                     '!'
                 } else if m.subtree_contains(holder, id) {
@@ -908,7 +906,7 @@ fn check_subtree_and_code(m: &ExplainerModel<'_>, answers: &Value, wheres: &[Val
 }
 
 #[test]
-fn a_model_over_malformed_entries_answers_as_typescript_does() {
+fn a_model_over_malformed_entries_answers_as_recorded() {
     let index = common::small_index();
     let wheres = common::model_cases("wheres");
     let models = common::model_cases("models");
@@ -922,9 +920,9 @@ fn a_model_over_malformed_entries_answers_as_typescript_does() {
     }
 }
 
-/// PORTING.md, Decision 7 and 9: where two stored groups name each other as `parent`, TypeScript overflows
-/// its stack on every lookup that walks up from them. The Rust model answers, and says which groups those
-/// are, so that a caller can give the error TypeScript gives.
+/// PORTING.md, Decision 7 and 9: where two stored groups name each other as `parent`, every lookup that
+/// walks up from them is the stack-overflow error for the CLI. The model answers, and says which groups
+/// those are, so that a caller can give that error.
 #[test]
 fn groups_in_a_parent_loop_are_looked_up_without_overflow_and_named() {
     let index = common::small_index();
@@ -936,7 +934,7 @@ fn groups_in_a_parent_loop_are_looked_up_without_overflow_and_named() {
     let explainer = Explainer::from_value(case["explainer"].clone()).expect("an object");
     let m = ExplainerModel::new(&explainer, &index);
     // a, b: each other's parent; c: under a; x -> y -> z -> x. A group that is its own parent is no loop
-    // in TypeScript either (its parent reads as "repo").
+    // (its parent reads as "repo").
     assert_eq!(
         m.looping_groups(),
         ["grp:a", "grp:b", "grp:c", "grp:x", "grp:y", "grp:z"]
@@ -964,7 +962,7 @@ fn groups_in_a_parent_loop_are_looked_up_without_overflow_and_named() {
 }
 
 #[test]
-fn the_models_of_the_committed_explainers_answer_as_typescript_does() {
+fn the_models_of_the_committed_explainers_answer_as_recorded() {
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
         assert!(m.looping_groups().is_empty(), "{}", golden.name);
@@ -1007,7 +1005,7 @@ fn loose_values_convert_as_javascript_converts_them() {
 }
 
 #[test]
-fn default_labels_are_the_ones_typescript_gives() {
+fn default_labels_are_the_recorded_ones() {
     let cases = common::model_cases("loose").remove(0);
     for case in cases["symbolLabel"].as_array().expect("symbolLabel") {
         let kind = SymbolKind::parse(case[1].as_str().unwrap()).expect("a symbol kind");

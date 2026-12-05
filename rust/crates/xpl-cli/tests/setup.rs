@@ -1,9 +1,8 @@
 //! `xpl doctor` and `xpl skill`.
 //!
-//! TypeScript stubs `fetch` to test the update check; Rust has no such seam (PORTING.md, decision 30), so that
-//! test is ignored and every other `doctor` test sets `XPL_NO_UPDATE_CHECK=1`, offline as the stub makes
-//! TypeScript's. A Rust build installs an `sh` launcher, not the Node one: the tests of the Node launcher are
-//! ignored, and the launcher a Rust build installs gets a test of its own.
+//! The update check has no seam to stub `fetch` (PORTING.md, decision 30), so it is not tested here, and every
+//! `doctor` test sets `XPL_NO_UPDATE_CHECK=1` to stay offline. `xpl setup` installs an `sh` launcher, which
+//! gets a test of its own.
 
 mod common;
 
@@ -97,7 +96,7 @@ fn reports_a_mismatch_managed_skill_with_the_right_recovery() {
     reports_a_managed_skill_with_the_right_recovery("0.4.0", "mismatch", ">", "CLI version 0.4.0");
 }
 
-/// Not in the TypeScript: the launcher a Rust build installs runs the CLI it was installed from, with the
+/// The launcher `xpl setup` installs runs the CLI it was installed from, with the
 /// same arguments and exit code, and says what to do when that CLI is gone.
 #[test]
 fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
@@ -165,7 +164,7 @@ fn doctor_reports_installed_tools_without_downloading_a_newer_go_toolchain_or_wr
         .env("XPL_NO_UPDATE_CHECK", "1")
         .output()
         .expect("xpl runs");
-    // 1 only when a required check fails (TypeScript: the artifact, before it is built)
+    // 1 only when a required check fails
     assert!(matches!(output.status.code(), Some(0 | 1)));
     let report: Value = serde_json::from_slice(&output.stdout).expect("a report");
     let go = check(&report, "go").expect("a go check");

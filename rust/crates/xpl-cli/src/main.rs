@@ -1,12 +1,11 @@
-//! TypeScript points the indexer at the bundled grammars here (`setWasmDir`); the Rust grammars are compiled
-//! into `xpl-indexer`, so there is nothing to set. A closed stdout pipe (`xpl ... | head`) ends the process
-//! with exit code 0 where it is written (`Io::process` in context.rs).
+//! The `xpl` binary. A closed stdout pipe (`xpl ... | head`) ends the process with exit code 0 where it is
+//! written (`Io::process` in context.rs).
 
 use xpl_cli::cli::run_on_big_stack;
 use xpl_cli::context::Io;
 
 fn main() {
-    // What TypeScript prints for an error that escapes `run`: one line, and the stack only with XPL_DEBUG.
+    // An error that escapes `run` prints one line, and the stack only with XPL_DEBUG.
     std::panic::set_hook(Box::new(|panic| {
         let payload = panic.payload();
         let message = payload
@@ -27,11 +26,10 @@ fn main() {
         .skip(1)
         .map(|arg| arg.to_string_lossy().into_owned())
         .collect();
-    // --- clih: the Claude launcher of claude_runner.rs (TypeScript's `node -e <launcher>`) ---
+    // the Claude launcher of claude_runner.rs: xpl runs itself with `LAUNCHER_FLAG` to start Claude
     if argv.first().map(String::as_str) == Some(xpl_cli::claude_runner::LAUNCHER_FLAG) {
         std::process::exit(xpl_cli::claude_runner::launcher_main(&argv));
     }
-    // --- end clih ---
     let code = run_on_big_stack(argv, Io::process()).unwrap_or(1);
     std::process::exit(code);
 }

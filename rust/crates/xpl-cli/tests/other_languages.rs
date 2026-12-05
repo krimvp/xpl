@@ -61,7 +61,7 @@ fn bundle(dir: &str, argv: &[&str]) -> Invocation {
     )
 }
 
-// ─── describe.each: py-jobrunner, go-jobrunner, rs-jobrunner ────────────────────────────────────
+// ─── Each of py-jobrunner, go-jobrunner, rs-jobrunner ───────────────────────────────────────────
 
 fn index_outline_show_and_search_work(fixture: &str, language: &str) {
     let dir = copy_fixture(fixture);

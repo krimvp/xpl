@@ -1,15 +1,5 @@
-//! Port of `packages/core/test/suggestions.test.ts`: the tests that need the index model, ids.rs and
-//! anchors.rs.
-//!
-//! Left for the porters of validate.rs and apply.rs (11 of the 31 tests):
-//!
-//! - a stored anchor whose symbol was renamed: "validate and reresolve carry the message, and the view of a
-//!   missing or drifted step"
-//! - makeAnchor and applyPatch suggest with what is known: "applyPatch takes the hint from the explainer's own
-//!   whole-symbol anchors"
-//! - ids in an explainer that point at a renamed symbol: "validate finds it by the size its whole-symbol
-//!   anchors remember"
-//! - an unknown id in an explainer says what was probably meant: all eight tests
+//! Suggestions for a renamed or unknown symbol or id, through the index model, ids.rs and anchors.rs.
+//! `validate_waiting.rs` checks what validation and patches suggest.
 
 mod common;
 

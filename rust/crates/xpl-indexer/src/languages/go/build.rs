@@ -121,8 +121,8 @@ fn is_go_version(tag: &str) -> bool {
         .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Rust only. How many calls deep the parser below goes before it gives up, as TypeScript does when its stack
-/// overflows on thousands of `!` or `(` (the `catch` then answers `true`). PORTING.md, Decisions 7.
+/// How many calls deep the parser below goes before it gives up on thousands of `!` or `(`; the constraint
+/// then counts as met, as for any expression it cannot parse. PORTING.md, Decisions 7.
 const MAX_EVALUATE_DEPTH: usize = 9000;
 
 struct Evaluator<'a> {
@@ -130,7 +130,7 @@ struct Evaluator<'a> {
     at: usize,
 }
 
-/// What TypeScript throws: `unbalanced`, `unexpected token`, or a stack overflow. All are caught alike.
+/// Why an expression cannot be parsed: `unbalanced`, `unexpected token`, or too deep. All are treated alike.
 struct Unparsable;
 
 impl<'a> Evaluator<'a> {

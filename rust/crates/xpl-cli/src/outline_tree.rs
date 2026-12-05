@@ -70,7 +70,7 @@ pub struct Fans {
     pub recursive: HashSet<String>,
 }
 
-/// TypeScript's `WeakMap<IndexModel, Fans>`: an entry lives as long as its index does.
+/// The fans of each index: an entry lives as long as its index does.
 static FAN_CACHE: Mutex<Vec<(Weak<SymbolIndex>, Arc<Fans>)>> = Mutex::new(Vec::new());
 
 /// Element ids from a reference endpoint up to the root: symbol, parents, file, directories.

@@ -335,10 +335,10 @@ fn pause_marks_the_record_paused_and_stale_resume_rebuilds_and_close_stops() {
     assert_eq!(*failures.lock().expect("the count"), 0);
 }
 
-// ─── watch.test.ts ──────────────────────────────────────────────────────────────────────────────
+// ─── xpl watch ──────────────────────────────────────────────────────────────────────────────────
 
 /// The registry of index providers is one per process and one test replaces it: the tests that start a
-/// watching service run one at a time, as vitest runs the tests of a file.
+/// watching service run one at a time.
 static SERVICE: Mutex<()> = Mutex::new(());
 
 static VIEWER: std::sync::LazyLock<String> = std::sync::LazyLock::new(common::write_viewer_stub);

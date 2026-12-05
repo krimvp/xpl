@@ -20,7 +20,7 @@
 //! tests), a stage per transition (anchored at the test and the set), linked by `next`. A tour: the big picture,
 //! then each state. The notes name the states never set or never tested and the uses that are neither.
 //!
-//! Rust only. Columns are UTF-16 units, as in TypeScript: the blanked lines keep the length of the line in UTF-16
+//! Columns are UTF-16 units, as everywhere in the index: the blanked lines keep the length of the line in UTF-16
 //! units (a character inside a string becomes one space per unit), so a match in one is at the same column in the
 //! other. JavaScript's `\w`, `\s` and `\b` are written out as ASCII classes and the white-space class of
 //! JavaScript; the patterns with a look-around or a back-reference use `fancy-regex`.

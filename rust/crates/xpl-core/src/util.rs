@@ -1,9 +1,9 @@
-//! Port of `packages/core/src/util.ts`, followed by the JavaScript behaviour every other module needs
-//! (PORTING.md, "JavaScript behaviour the port must reproduce"): UTF-16 string indices, `trim`, number
-//! and JSON text as `JSON.stringify` writes them, and field access on JSON objects by name.
+//! Small helpers, and the JavaScript behaviour every other module needs (PORTING.md, "JavaScript behaviour
+//! the port must reproduce"): UTF-16 string indices, `trim`, number and JSON text as `JSON.stringify` writes
+//! them, and field access on JSON objects by name. Files, explainers and the viewer depend on these rules.
 //!
-//! TypeScript does not re-export `util.ts`; here it is public, because the indexer and the CLI need the
-//! same helpers. Add to this file. Do not write a second copy.
+//! The module is public, because the indexer and the CLI need the same helpers. Add to this file. Do not
+//! write a second copy.
 
 use std::cmp::Ordering;
 use std::hash::Hash;
@@ -24,7 +24,7 @@ pub fn cmp(a: &str, b: &str) -> Ordering {
 
 /// Deep copy of JSON-shaped data (explainers, patches). `undefined` properties are dropped.
 ///
-/// A `serde_json::Value` has no `undefined`, so this is `clone`. It exists so a port reads like its source.
+/// A `serde_json::Value` has no `undefined`, so this is `clone`. It names what the caller means.
 pub fn clone_json<T: Clone>(value: &T) -> T {
     value.clone()
 }
@@ -72,11 +72,12 @@ pub fn sorted_unique<S: Into<String>>(values: impl IntoIterator<Item = S>) -> Ve
     out
 }
 
-// ─── UTF-16 indices (Rust only) ─────────────────────────────────────────────────────────────────
+// ─── UTF-16 indices ─────────────────────────────────────────────────────────────────────────────
 //
 // A JavaScript string index counts UTF-16 code units. A Rust `&str` index counts UTF-8 bytes. Every number
-// that TypeScript computes from a string and that reaches a file or the output (a column, a `span`, a cut-off
-// length, a padded table) must be counted in UTF-16 units: use these helpers.
+// computed from a string that reaches a file or the output (a column, a `span`, a cut-off length, a padded
+// table) is counted in UTF-16 units, because indexes, explainers and the viewer count that way: use these
+// helpers.
 //
 // A Rust string cannot hold half a surrogate pair. Where JavaScript would cut a character above U+FFFF in two,
 // these helpers cut before it: the character goes to the piece that starts there, so pieces cut at any
@@ -170,7 +171,7 @@ pub fn utf16_at(s: &str, index: usize) -> Option<u16> {
     s.encode_utf16().nth(index)
 }
 
-// ─── Trimming (Rust only) ───────────────────────────────────────────────────────────────────────
+// ─── Trimming ───────────────────────────────────────────────────────────────────────────────────
 
 /// What `String.prototype.trim` removes: Unicode white space and line terminators. The same set as
 /// `char::is_whitespace`, except that JavaScript also trims U+FEFF and does not trim U+0085.
@@ -193,7 +194,7 @@ pub fn js_trim_end(s: &str) -> &str {
     s.trim_end_matches(is_js_whitespace)
 }
 
-// ─── Numbers and JSON text (Rust only) ──────────────────────────────────────────────────────────
+// ─── Numbers and JSON text ──────────────────────────────────────────────────────────────────────
 
 /// `String(value)` for a number: `1` for `1.0`, `0.1`, `1e+21`, `1.5e-7`, `0` for `-0`... (ECMAScript
 /// `Number::toString`). Rust's `{}` prints `1e21` as `1000000000000000000000` and serde prints `1.0`.
@@ -379,10 +380,10 @@ pub fn js_entries(map: &JsonMap) -> Vec<(&String, &Value)> {
     entries
 }
 
-// ─── Fields of a JSON object by name (Rust only) ────────────────────────────────────────────────
+// ─── Fields of a JSON object by name ────────────────────────────────────────────────────────────
 //
-// TypeScript reads and writes explainer and patch data by a name held in a variable (`element[field]`, the
-// names in `provenance.userFields`). In Rust that data is a `serde_json::Value` (PORTING.md, Decisions 1):
+// Explainer and patch data is read and written by a name held in a variable (`element[field]`, the names
+// in `provenance.userFields`). That data is a `serde_json::Value` (PORTING.md, Decisions 1):
 //
 //   read      `value.get(field)`             `None` is `undefined`, `Some(Value::Null)` is `null`
 //   write     `set_field(map, field, v)`     `obj[field] = v`: an existing key keeps its place, a new one goes last
@@ -410,11 +411,11 @@ pub fn arr(value: Option<&Value>) -> &[Value] {
     value.and_then(Value::as_array).map_or(&[], Vec::as_slice)
 }
 
-// ─── JavaScript conversions of loose JSON (Rust only; added with model.rs) ──────────────────────
+// ─── JavaScript conversions of loose JSON ───────────────────────────────────────────────────────
 //
-// The model and the sequence helpers read explainer entries that validation has not seen yet. Where the
-// TypeScript puts such a value into a template literal or tests it with `if (value)`, these give what
-// JavaScript gives, so a message about a malformed entry reads the same.
+// The model and the sequence helpers read explainer entries that validation has not seen yet. Where such a
+// value goes into a message or is tested for truth, these give what JavaScript gives, so a message about a
+// malformed entry reads as it always has.
 
 /// `String(value)`, or the value in a template literal: `None` (JavaScript's `undefined`) is
 /// `"undefined"`, an object is `"[object Object]"`, a list is its items joined with commas (`null` items
@@ -462,7 +463,7 @@ pub fn js_strict_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
-// ─── Whole numbers of loose JSON (Rust only; added with anchors.rs) ─────────────────────────────
+// ─── Whole numbers of loose JSON ────────────────────────────────────────────────────────────────
 
 /// The whole number a value is, when `Number.isInteger(value)`: `2` and `2.0`, not `2.5` or `"2"`.
 /// A number outside `i64` (`1e300`) gives the nearest end of it.

@@ -27,7 +27,7 @@ pub struct AnswerInput {
 }
 
 impl AnswerInput {
-    /// The object TypeScript builds, keys in its order.
+    /// The object as JSON, keys in a fixed order.
     pub fn to_value(&self) -> Value {
         json!({
             "expected": self.expected,

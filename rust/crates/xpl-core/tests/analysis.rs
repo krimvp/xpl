@@ -1,7 +1,6 @@
-//! The TypeScript tests write reports and change records as object literals. Here the same literals are
-//! JSON, read into the typed structs.
+//! The tests write reports and change records as JSON, read into the typed structs.
 //!
-//! After the ported tests: the same functions on real indexes against TypeScript's answers
+//! Then the same functions on real indexes against the recorded answers
 //! (`tests/golden/<name>.expected.json`).
 
 mod common;
@@ -300,7 +299,7 @@ fn gives_readers_one_plain_line_per_language_in_the_words_of_the_diagrams() {
         file("package.json").language(FileLanguage::Json),
         file("README.md").language(FileLanguage::Text),
     ]);
-    // TypeScript's `all("partial", files)` with `resolution: "heuristic"` spread over it
+    // every capability partial for `files`, with `resolution: "heuristic"`
     let all_heuristic = |files: Value| {
         json!({
             "capabilities": [
@@ -534,11 +533,11 @@ fn says_a_language_has_no_names_when_its_symbol_pass_failed() {
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
 /// Every fixture is another language, so another set of reports: tree-sitter packs, tag queries, data files.
 #[test]
-fn the_coverage_of_a_real_index_reads_as_typescript_writes_it() {
+fn the_coverage_of_a_real_index_reads_as_recorded() {
     for (name, text) in common::golden_indexes() {
         let index = common::read_index(&text);
         let expected = common::expected(&name);
@@ -563,7 +562,7 @@ fn the_coverage_of_a_real_index_reads_as_typescript_writes_it() {
 /// Five change records per index: files that are there, renamed, removed, left out for every reason, a
 /// working-tree change, a change of another commit, and every file at once.
 #[test]
-fn what_a_change_guide_did_not_check_on_a_real_index_reads_as_typescript_writes_it() {
+fn what_a_change_guide_did_not_check_on_a_real_index_reads_as_recorded() {
     for (name, text) in common::golden_indexes() {
         let index = common::read_index(&text);
         let expected = common::expected(&name);
@@ -586,7 +585,7 @@ fn what_a_change_guide_did_not_check_on_a_real_index_reads_as_typescript_writes_
 }
 
 #[test]
-fn a_file_the_index_lacks_gets_the_reason_typescript_gives() {
+fn a_file_the_index_lacks_gets_the_recorded_reason() {
     let cases = common::cases("constants");
     let reasons = cases["notAnalyzed"].as_array().expect("notAnalyzed");
     assert_eq!(reasons.len(), ExclusionReason::ALL.len() + 1);

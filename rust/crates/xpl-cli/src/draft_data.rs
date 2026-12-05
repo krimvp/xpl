@@ -13,8 +13,7 @@
 //! summary TODO with what the index knows. Field rows get none: a row shows its declaration. A tour: the first type,
 //! the next types (each group's first among them), a step on the rest of the map, and where to go next.
 //!
-//! Rust only: types are compared by address (`std::ptr::eq`) where TypeScript compares the objects; every symbol is
-//! one object of the model in both.
+//! Types are compared by address (`std::ptr::eq`); every symbol is one object of the model.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ptr;

@@ -37,9 +37,9 @@
 //! It binds to 127.0.0.1 by default. Against DNS rebinding and cross-site writes it checks the Host
 //! header (loopback binds), and requires an application/json body and a same-origin Origin for PUT/POST.
 //!
-//! Rust: `node:http` is replaced by `std::net` and the small HTTP/1.1 reader and writer at the end of this file,
-//! which answer with the status lines and headers Node writes (`Date`, `Connection: keep-alive`, `Keep-Alive:
-//! timeout=5`), so a client cannot tell the two apart. A connection is a thread; `serial` is a mutex. The WHATWG
+//! The server is `std::net` and the small HTTP/1.1 reader and writer at the end of this file, which answer with
+//! the status lines and headers Node's server writes (`Date`, `Connection: keep-alive`, `Keep-Alive:
+//! timeout=5`), so the viewer and other clients get what they always got. A connection is a thread; `serial` is a mutex. The WHATWG
 //! `URL` parsing the routes rely on (dot segments, percent-encoding, `searchParams`) is reproduced for the
 //! request targets an HTTP client sends. `fetch` at the end is the client `xpl service` uses.
 

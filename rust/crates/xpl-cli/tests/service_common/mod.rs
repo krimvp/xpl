@@ -101,7 +101,7 @@ pub fn map(value: Value) -> JsonMap {
     }
 }
 
-/// `expect.poll(read, { timeout }).toBe(want)`.
+/// Reads until `read` gives `want`; fails after `timeout`.
 #[track_caller]
 pub fn poll<T: PartialEq + std::fmt::Debug>(
     timeout: Duration,

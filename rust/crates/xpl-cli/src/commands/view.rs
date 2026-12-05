@@ -51,7 +51,7 @@ pub fn open_browser(url: &str) {
 }
 
 /// Returns when the abort signal fires or the process gets SIGINT / SIGTERM. The signals are watched from
-/// `ctx.io.watch_signals()`, which the caller holds from the moment TypeScript calls `untilStopped`.
+/// `ctx.io.watch_signals()`, which the caller holds from the moment the server listens.
 pub fn until_stopped(signal: &AbortSignal) {
     signal.wait();
 }
@@ -129,7 +129,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         ));
     }
     drop(ws);
-    // `untilStopped` below: the signals count from here, as the handlers TypeScript installs after `listen`
+    // `until_stopped` below: the signals count from here, once the server listens
     let server = listen(ctx, &loaded.abs, &host, port, None, None)?;
     if !["127.0.0.1", "localhost", "::1"].contains(&host.as_str()) {
         ctx.warn(&format!(

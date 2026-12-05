@@ -47,7 +47,7 @@ pub const STUB_VIEWER_HTML: &str = "<!doctype html><html><head><meta charset=\"u
 
 static TEMP_DIRS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// `afterAll`: Rust tests have no such hook, so the directories go when the test process ends.
+/// The test harness has no hook after all tests, so the directories go when the test process ends.
 extern "C" fn remove_temp_dirs() {
     if let Ok(mut dirs) = TEMP_DIRS.lock() {
         for dir in dirs.drain(..) {
@@ -113,7 +113,7 @@ fn copy_dir(from: &Path, to: &Path, keep: &dyn Fn(&Path) -> bool) {
     }
 }
 
-/// A fresh copy of a fixture repo (without `.explainer/` and `node_modules`). TypeScript's default is
+/// A fresh copy of a fixture repo (without `.explainer/` and `node_modules`). Most tests use
 /// `"ts-jobrunner"`.
 pub fn copy_fixture(name: &str) -> String {
     let dir = make_temp_dir_named(&format!("xpl-cli-{name}-"));
@@ -308,7 +308,7 @@ pub fn xpl_json(root: &str, argv: &[&str]) -> JsonInvocation {
 
 /// A fresh copy of a fixture with its index built: the starting point of most tests. Indexing takes a
 /// while, so build it once per test file (a `LazyLock<String>`), and let tests that change files
-/// [`clone_dir`] it. TypeScript's default is `"ts-jobrunner"`.
+/// [`clone_dir`] it. Most tests use `"ts-jobrunner"`.
 pub fn indexed_fixture(name: &str) -> String {
     let dir = copy_fixture(name);
     let result = xpl(&dir, &["index", "--precise", "off"]);
@@ -342,7 +342,7 @@ pub fn apply_stdin(dir: &str, patch: &Value, flags: &[&str]) -> Invocation {
 
 // ─── Golden files ───────────────────────────────────────────────────────────────────────────────
 
-/// A file of `tests/golden/`: what the TypeScript CLI answered.
+/// A file of `tests/golden/`: the recorded answers of xpl's Node implementation (rust/PORTING.md, "Tests").
 pub fn golden(name: &str) -> Value {
     let path = join(&[env!("CARGO_MANIFEST_DIR"), "tests/golden", name]);
     let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
@@ -421,7 +421,7 @@ pub fn full_index(dir: &str) -> xpl_core::SymbolIndex {
     serde_json::from_str(&read_file(dir, &format!(".explainer/{name}"))).expect("a symbol index")
 }
 
-/// `expect(text).toMatch(/pattern/)`: write the pattern as JavaScript has it, with `(?m)` for the `m` flag.
+/// Does `pattern` match `text`? Write `(?m)` for multi-line patterns.
 pub fn is_match(text: &str, pattern: &str) -> bool {
     regex::Regex::new(pattern)
         .unwrap_or_else(|error| panic!("{pattern}: {error}"))

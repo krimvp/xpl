@@ -1,4 +1,4 @@
-//! Port of `packages/core/test/user-edits.test.ts`: one test per TypeScript test, same names and literals.
+//! User edits from the viewer: bounded field edits and their inverses.
 
 mod common;
 
@@ -84,7 +84,7 @@ fn edits(w: &World, ex: &Explainer, edits: &Value) -> Saved {
     try_edits(w, &w.model, ex, edits).unwrap_or_else(|e| panic!("{}", e.message()))
 }
 
-/// `expect(() => applyUserEdits(...)).toThrow(text)`.
+/// The edits fail, with a message that holds `text`.
 #[track_caller]
 fn throws(w: &World, ex: &Explainer, edit_list: &Value, text: &str) {
     match try_edits(w, &w.model, ex, edit_list) {
@@ -166,7 +166,7 @@ fn members_of(ex: &Value) -> Vec<(Value, Value)> {
         .collect()
 }
 
-/// `{ edges, stubs }` of a derived graph as JSON, and the whole graph: the tests compare graphs with `toEqual`.
+/// `{ edges, stubs }` of a derived graph as JSON, and the whole graph, for the tests to compare.
 fn graph_json(w: &World, ex: &Explainer) -> Value {
     let model = ExplainerModel::new(ex, &w.model);
     let view = model.view("view:map").expect("view:map").clone();

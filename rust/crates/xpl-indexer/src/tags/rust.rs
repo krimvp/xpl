@@ -1,9 +1,8 @@
 //! Rust syntax tags and bounded heuristic calls; no macro expansion or precise dispatch.
 //!
-//! The walks here recurse once per level of the tree, as TypeScript's do. Each function that parses a file
-//! calls `check_tree_depth` first: a tree deeper than `MAX_TREE_DEPTH` fails the provider with the error
-//! TypeScript reports when its stack overflows (PORTING.md, Decisions 19). A file with syntax errors is
-//! never walked, in either implementation.
+//! The walks here recurse once per level of the tree. Each function that parses a file calls
+//! `check_tree_depth` first: a tree deeper than `MAX_TREE_DEPTH` fails the provider with the stack-overflow
+//! error (PORTING.md, Decisions 19). A file with syntax errors is never walked.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -820,8 +819,7 @@ fn receiver_calls(
         .iter()
         .filter_map(|source| crate_root(&source.path))
         .collect();
-    // The nodes of a call live as long as its tree: parse every file before the first walk. TypeScript
-    // parses a file right before it walks it, which gives the same facts.
+    // The nodes of a call live as long as its tree: parse every file before the first walk.
     let mut trees: Vec<(&ProviderSource, SyntaxTree<'_>)> = Vec::new();
     for source in &rust_sources {
         throw_if_aborted(signal)?;

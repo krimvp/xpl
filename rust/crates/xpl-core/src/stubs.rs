@@ -14,7 +14,7 @@
 //! `derive_graph` (graph.rs) collects the candidates and calls `plan_stubs`; everything else here is data
 //! shapes and the helpers for the ids of folded ghosts.
 //!
-//! `StubMode` is `schema::StubMode`: TypeScript declares the same union in both files.
+//! `StubMode` is `schema::StubMode`.
 
 use indexmap::{IndexMap, IndexSet};
 use serde::{Deserialize, Serialize};
@@ -231,7 +231,7 @@ pub struct StubPlanOptions<'m, 'a> {
     pub hidden: &'m IndexSet<String>,
 }
 
-/// What `plan_stubs` returns: TypeScript's `{ stubs, ghosts }`.
+/// What `plan_stubs` returns: `{ stubs, ghosts }`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StubPlan {
     pub stubs: Vec<Stub>,

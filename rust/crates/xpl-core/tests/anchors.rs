@@ -1,8 +1,7 @@
-//! Port of `packages/core/test/anchors.test.ts`, and the comparison with TypeScript on real explainers
+//! Anchors, and the anchor functions against the recorded answers on real explainers
 //! (`tests/golden/<name>.source.json`) and on loose input (`tests/golden/source.cases.json`).
 //!
-//! TypeScript's `resolveAnchor(anchor, index, getText)` takes an index or a model, and a reader or a cache.
-//! The Rust one takes the model and a `TextCache`; the helpers below build them.
+//! `resolve_anchor` takes the model and a `TextCache`; the helpers below build them.
 
 mod common;
 
@@ -616,7 +615,7 @@ fn treats_an_invalid_span_as_missing() {
     assert!(reason(&r).contains("invalid span"));
 }
 
-/// TypeScript catches a `getText` that throws. A Rust reader has no way to throw: it answers `None` for a
+/// A reader has no way to throw: it answers `None` for a
 /// file it cannot read, and that is what this test hands in.
 #[test]
 fn treats_an_unreadable_file_get_text_throws_as_unavailable() {
@@ -1446,7 +1445,7 @@ fn uses_the_views_origin_for_sequence_steps() {
     assert!(other_ids(&out).contains(&"s:1"));
 }
 
-// ─── Compared with TypeScript: tests/golden/source.cases.json ───────────────────────────────────
+// ─── Compared with the recorded answers: tests/golden/source.cases.json ─────────────────────────
 
 const CASES: &str = "source.cases.json";
 
@@ -1489,7 +1488,7 @@ impl Golden {
     }
 }
 
-/// A `ResolvedAnchor` of TypeScript that holds what the type says: a status, a range of whole lines, a hash.
+/// A recorded `ResolvedAnchor` that holds what the type says: a status, a range of whole lines, a hash.
 fn is_typed(resolved: &Value) -> bool {
     let line = |key: &str| resolved["range"][key].as_i64().is_some();
     resolved["status"]
@@ -1500,7 +1499,7 @@ fn is_typed(resolved: &Value) -> bool {
         && resolved["hash"].is_string()
 }
 
-/// A site or a report entry of TypeScript as Rust types it: the element id printed (an id that is no text
+/// A recorded site or report entry as Rust types it: the element id printed (an id that is no text
 /// reads as JavaScript prints it, a missing one as `undefined`), and of `userFields` the texts.
 fn typed_entry(entry: &Value) -> Value {
     let mut out = serde_json::Map::new();
@@ -1556,7 +1555,7 @@ fn made_json(made: Result<Anchor, String>) -> Value {
 }
 
 #[test]
-fn golden_make_anchor_answers_as_typescript_does() {
+fn golden_make_anchor_answers_as_recorded() {
     let g = golden();
     let base = "a".repeat(40);
     let mut differences = Differences::default();
@@ -1595,7 +1594,7 @@ fn golden_make_anchor_answers_as_typescript_does() {
 }
 
 #[test]
-fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() {
+fn golden_resolve_with_answers_as_recorded_on_stored_and_loose_anchors() {
     let g = golden();
     let base = "a".repeat(40);
     let other = "c".repeat(40);
@@ -1613,7 +1612,7 @@ fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() 
     let (mut type_errors, mut echoed) = (0, 0);
     for case in golden_list(CASES, "anchors.resolved") {
         let anchor = &case[0];
-        // TypeScript hands back a `file` that is no text as it is; Rust prints it (JSON has no `undefined`)
+        // the golden holds a `file` that is no text as it is; Rust prints it (JSON has no `undefined`)
         let file = anchor.get("file").filter(|_| !case[1].is_string());
         let described = json!(xpl_core::util::js_string(
             file.or(Some(&case[1]).filter(|text| text.is_string()))
@@ -1657,7 +1656,7 @@ fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() 
             let answer = match answer {
                 Ok(answer) => answer,
                 Err(error) => {
-                    // a `file` or a `symbol` that is no text: the TypeError of TypeScript, with its message
+                    // a `file` or a `symbol` that is no text: a `TypeError` with V8's message
                     differences.same(
                         || format!("the error of resolveWith({anchor}), {what}"),
                         &json!({ "throws": error.message }),
@@ -1690,7 +1689,7 @@ fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() 
                 continue;
             }
             if !is_typed(expected) {
-                // junk in the cached resolution or the hash comes back as it is in TypeScript: Rust gives a
+                // the golden holds junk in the cached resolution or the hash as it is: the code gives a
                 // typed answer (anchors.rs says which), and the reason is the same
                 differences.same(
                     || format!("the reason of resolveWith({anchor}), {what}"),
@@ -1712,7 +1711,7 @@ fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() 
 }
 
 #[test]
-fn golden_collect_anchors_and_reresolve_explainer_answer_as_typescript_does_on_odd_explainers() {
+fn golden_collect_anchors_and_reresolve_explainer_answer_as_recorded_on_odd_explainers() {
     let g = golden();
     let base = "a".repeat(40);
     let mut differences = Differences::default();
@@ -1850,10 +1849,10 @@ fn golden_a_stored_hint_steers_the_candidates_of_a_symbol_that_is_gone() {
     differences.finish();
 }
 
-// ─── Compared with TypeScript on the real indexes: tests/golden/<name>.source.json ──────────────
+// ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
-fn golden_make_anchor_answers_as_typescript_does_on_the_real_indexes() {
+fn golden_make_anchor_answers_as_recorded_on_the_real_indexes() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         let (real, none) = (source.texts("real"), source.texts("none"));
@@ -1877,7 +1876,7 @@ fn golden_make_anchor_answers_as_typescript_does_on_the_real_indexes() {
 }
 
 #[test]
-fn golden_every_anchor_of_the_committed_explainers_resolves_as_in_typescript() {
+fn golden_every_anchor_of_the_committed_explainers_resolves_as_recorded() {
     const READERS: [&str; 3] = ["real", "none", "shifted"];
     let mut differences = Differences::default();
     let mut explainers = 0;

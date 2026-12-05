@@ -29,8 +29,8 @@ export function environment(root, bin) {
     PATH: bin,
     HOME: join(root, "home"),
     TMPDIR: join(root, "tmp"),
-    XDG_CONFIG_HOME: join(root, "home", ".config"), // git's global ignore file (snapshot.ts)
-    XDG_CACHE_HOME: join(root, "home", ".cache"), // the `xpl pr` cache (pr-checkout.ts)
+    XDG_CONFIG_HOME: join(root, "home", ".config"), // git's global ignore file (xpl-indexer/src/snapshot.rs)
+    XDG_CACHE_HOME: join(root, "home", ".cache"), // the `xpl pr` cache (xpl-cli/src/pr_checkout.rs)
     NO_COLOR: "1",
     TERM: "dumb",
     TZ: "UTC",

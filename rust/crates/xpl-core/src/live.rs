@@ -4,37 +4,35 @@
 //! the files under it to the part and the service that hold them (`lift_change`), the boxes of deleted files and
 //! folders a map no longer has (`removed_boxes`), and the "What changed" list, part by part (`live_summary`).
 //!
-//! # How the Rust functions differ in shape (PORTING.md, Decisions 1, 9 and 21)
+//! # The shapes (PORTING.md, Decisions 1, 9 and 21)
 //!
 //! `lint` runs these functions on an explainer nothing has checked, so the change record, a view and a tour
 //! come in as the stored JSON (`&Value`) and are read with JavaScript's rules. The answers are typed structs
-//! that serialize to the JSON TypeScript builds, key for key.
+//! that serialize to the JSON the viewer reads, key for key.
 //!
-//! - **Every function that reads the change or walks the levels returns `Result`.** `Err` is the `TypeError`
-//!   TypeScript throws on malformed JSON, with its message: a change, a view, a file entry, a hunk or a tour
-//!   step that is `null` where an object is read, an `id` that is no text where `startsWith` is called, an
-//!   `excludeFiles` entry that is no text, `nodes` that is no list. It is also the `RangeError` of a stored
-//!   group whose `parent` chain runs in a loop, at the lookups where TypeScript throws it
-//!   (`ExplainerModel::looping_groups`). On an explainer that validation accepted, none of them happens.
-//! - **Changed files are told apart by their place in `change.files`** where TypeScript keeps a set of the
-//!   objects, and views by their address where it compares objects.
-//! - **Lines are counted, not collected.** TypeScript puts changed lines into a `Set` one by one, and V8
-//!   throws `RangeError: Set maximum size exceeded` at 16,777,217 entries. The same error comes back here
-//!   for the same hunks and ranges, without the memory and the seconds it costs there.
+//! - **Every function that reads the change or walks the levels returns `Result`.** `Err` is a `TypeError`
+//!   on malformed JSON, with V8's message: a change, a view, a file entry, a hunk or a tour step that is
+//!   `null` where an object is read, an `id` that is no text where `startsWith` is called, an `excludeFiles`
+//!   entry that is no text, `nodes` that is no list. It is also the `RangeError` of a stored group whose
+//!   `parent` chain runs in a loop, at the lookups that reach it (`ExplainerModel::looping_groups`). On an
+//!   explainer that validation accepted, none of them happens.
+//! - **Changed files are told apart by their place in `change.files`**, and views by their address.
+//! - **Lines are counted, not collected.** A hunk or a range of more than 16,777,216 lines is the error
+//!   `RangeError: Set maximum size exceeded`, the message xpl has always given for it (V8's limit on a
+//!   `Set`), without the memory and the seconds that holding the lines would cost.
 //! - **Boxes nested more than a thousand deep** (members in members, maps opened by boxes) are the
-//!   `RangeError` here; TypeScript gives up somewhere near ten thousand.
+//!   `RangeError` here (Decision 7).
 //!
 //! Typed answers do not echo junk (Decision 21). Where a value has not the type a valid file gives it:
 //!
-//! - a `status` that is none of the four reads as `modified` in a [`LiveFile`] (TypeScript copies the value);
-//!   in every test it behaves as in TypeScript, where it equals none of `added`, `deleted` and `renamed`;
+//! - a `status` that is none of the four reads as `modified` in a [`LiveFile`]; it equals none of `added`,
+//!   `deleted` and `renamed`, so it counts as a change to the file;
 //! - an `oldPath` that is not text is left out;
 //! - a hunk that is not `null` and has not four whole numbers is left out of the counts and of the status of
-//!   a range (TypeScript adds what it finds: `NaN`, or text put end to end);
-//! - a line of the cached range of a group's anchor that is text, a list or an object reads as `NaN`
-//!   (TypeScript converts it: `"3"` is 3);
+//!   a range;
+//! - a line of the cached range of a group's anchor that is text, a list or an object reads as `NaN`;
 //! - a `note` of a tour step that is not text is left out, with its `stepId`;
-//! - an `excludeFiles` entry that is a list is skipped (TypeScript reads its entries as characters).
+//! - an `excludeFiles` entry that is a list is skipped.
 
 use std::collections::{HashMap, HashSet};
 
@@ -176,11 +174,11 @@ pub fn design_step_id(r#box: &str) -> String {
 }
 
 /// How deep boxes may be nested (members in members, maps opened by boxes) before `held_files` gives up with
-/// the error TypeScript gives when its stack is full (PORTING.md, Decision 7).
+/// the stack-overflow `RangeError` (PORTING.md, Decision 7).
 const MAX_DEPTH: usize = 1000;
 
-/// The most entries a `Set` of V8 holds. TypeScript collects changed lines in sets, one line at a time, so a
-/// hunk or a range of more lines than this ends in its `RangeError`. Here the lines are counted, not held.
+/// The most entries a `Set` of V8 holds. A hunk or a range of more lines than this is that `RangeError`,
+/// as it has always been (see the file header). Here the lines are counted, not held.
 const SET_MAX: f64 = 16_777_216.0;
 
 fn set_overflow() -> Error {
@@ -191,8 +189,8 @@ fn stack_overflow() -> Error {
     Error::new(STACK_OVERFLOW_MESSAGE)
 }
 
-/// `model.node(id)` throws in TypeScript for a group whose parents run in a loop, and with it `opensView`,
-/// `zoomTrail` and `model.label`.
+/// The stack-overflow error for a group whose parents run in a loop, which `opensView`, `zoomTrail` and
+/// `model.label` give too (PORTING.md, Decision 9).
 fn not_looping(model: &ExplainerModel<'_>, id: &str) -> Result<(), Error> {
     if model.looping_groups().contains(&id) {
         return Err(stack_overflow());
@@ -206,7 +204,7 @@ fn opens_view<'a>(model: &ExplainerModel<'a>, id: &str) -> Result<Option<&'a Val
     Ok(crate::levels::opens_view(model, id))
 }
 
-/// `zoomTrail(model, viewId)`. TypeScript looks up the boxes of the graph views in order until one opens the
+/// `zoomTrail(model, viewId)`. The boxes of the graph views are looked up in order until one opens the
 /// view, so a looping group is its error only when the search reaches it.
 fn trail<'a>(model: &ExplainerModel<'a>, view_id: &str) -> Result<Vec<ZoomLevel<'a>>, Error> {
     if model.looping_groups().is_empty() {
@@ -254,7 +252,7 @@ fn label(model: &ExplainerModel<'_>, id: &str) -> Result<String, Error> {
     Ok(model.label(id))
 }
 
-/// `Cannot read properties of null (reading '<key>')`: what TypeScript throws when it reads `key` of `null`.
+/// `Cannot read properties of null (reading '<key>')`: V8's message for reading `key` of `null`.
 fn null_read(key: &str) -> Error {
     Error::new(format!("Cannot read properties of null (reading '{key}')"))
 }
@@ -323,16 +321,16 @@ pub fn removed_id(path: &str) -> String {
     format!("removed:{path}")
 }
 
-/// One changed file, as the functions of this module read it from the stored record (Rust only).
+/// One changed file, as the functions of this module read it from the stored record.
 struct Changed<'a> {
     path: &'a str,
-    /// `""` when it is not text: it equals none of the statuses then, as in TypeScript.
+    /// `""` when it is not text: it equals none of the statuses then.
     status: &'a str,
     /// A truthy `oldPath` that is text.
     old_path: Option<&'a str>,
     /// The hunks with four whole numbers, up to the first `null` among them.
     hunks: Vec<ChangeHunk>,
-    /// A hunk is `null`: TypeScript throws when it reads it.
+    /// A hunk is `null`: reading it is a `TypeError`.
     null_hunk: bool,
 }
 
@@ -370,7 +368,7 @@ fn read_hunks(file: &Value) -> (Vec<ChangeHunk>, bool) {
     (hunks, false)
 }
 
-/// TypeScript's `files(change)`: the entries of `change.files` that are objects with a `path` that is text.
+/// `files(change)`: the entries of `change.files` that are objects with a `path` that is text.
 fn files(change: &Value) -> Result<Vec<Changed<'_>>, Error> {
     if change.is_null() {
         return Err(null_read("files"));
@@ -403,8 +401,7 @@ fn lines_of(file: &Changed<'_>) -> Result<BoxChangeLines, Error> {
 }
 
 /// `changeStatusOfRange(file, range)` on a file as this module reads it. `start` and `end` are the lines of
-/// the range as JavaScript's arithmetic reads them (`line_number`): with a `NaN` every comparison is false,
-/// as in TypeScript.
+/// the range as JavaScript's arithmetic reads them (`line_number`): with a `NaN` every comparison is false.
 fn status_of_range(
     file: &Changed<'_>,
     start: f64,
@@ -416,8 +413,8 @@ fn status_of_range(
     if file.added() {
         return Ok(Some(SymbolChange::New));
     }
-    // The lines TypeScript adds to a set one by one, as runs of whole steps from a first line: nothing is
-    // built line by line here, so a range or a hunk of a billion lines costs nothing.
+    // The changed lines, as runs of whole steps from a first line: nothing is built line by line, so a
+    // range or a hunk of a billion lines costs nothing.
     let mut added: Vec<(f64, f64)> = Vec::new();
     let mut at_most = 0.0;
     let mut touched = false;
@@ -493,8 +490,7 @@ fn distinct_lines(runs: &[(f64, f64)]) -> f64 {
 }
 
 /// A line of a cached range as JavaScript's arithmetic reads it: a number is itself, `null` and `false` are
-/// 0, `true` is 1, and a line that is missing is `NaN`. Text, a list and an object are `NaN` too (TypeScript
-/// converts them: `"3"` is 3).
+/// 0, `true` is 1, and a line that is missing is `NaN`. Text, a list and an object are `NaN` too.
 fn line_number(range: &Value, key: &str) -> f64 {
     match range.get(key) {
         Some(Value::Number(line)) => line.as_f64().unwrap_or(f64::NAN),
@@ -537,7 +533,7 @@ fn summed(
 /// box that opens a map the files of that map's boxes, so a change deep in a file reaches the part and the service
 /// above it.
 ///
-/// The files are places in `all`, in the order TypeScript's set holds them.
+/// The files are places in `all`, in the order they were first reached.
 fn held_files(
     model: &ExplainerModel<'_>,
     all: &[Changed<'_>],
@@ -688,8 +684,7 @@ fn whole_status(model: &ExplainerModel<'_>, id: &str, added: &HashSet<&str>) -> 
 /// all of it is new, else `inside`, with the counts of what it holds. Lifting goes down through `members` and `opens`,
 /// so the service box on the system map counts every changed file of its parts.
 ///
-/// `change` is the stored record (`explainer.get("change")`). The map keeps the order of `ids`, as
-/// TypeScript's `Map` does.
+/// `change` is the stored record (`explainer.get("change")`). The map keeps the order of `ids`.
 pub fn lift_change<I>(
     model: &ExplainerModel<'_>,
     change: &Value,
@@ -827,7 +822,7 @@ struct Gone {
 }
 
 /// `matchesAnyGlob(path, exclude)` for the raw `excludeFiles` of a view: an entry that is no text is the
-/// `TypeError` TypeScript throws when it reaches it.
+/// `TypeError` when the check reaches it.
 fn excluded(path: &str, exclude: &[Value]) -> Result<bool, Error> {
     for pattern in exclude {
         match pattern {
@@ -998,7 +993,7 @@ pub struct LiveDesign {
     pub outside: Vec<LiveFile>,
 }
 
-/// The "What changed" list. TypeScript builds the object with `design` first, so it is the first field here.
+/// The "What changed" list. `design` is the first key of the JSON the viewer reads.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiveSummary {
     /// With a design level: its changed boxes in the order of the view, and the changed files in none of them.
@@ -1084,7 +1079,7 @@ fn step_with_id<'t>(steps: &'t [Value], id: &str) -> Result<Option<&'t Value>, E
     Ok(None)
 }
 
-/// TypeScript's `partNote(tour, path, id)`.
+/// `partNote(tour, path, id)`.
 fn part_note<'t>(
     tour: Option<&'t Value>,
     path: &str,
@@ -1131,7 +1126,7 @@ fn note_of(step: Option<&Value>) -> (Option<String>, Option<String>) {
     }
 }
 
-/// The record `analyzeChange` gets. TypeScript reads `path` of every entry of `change.files` first and then the
+/// The record `analyzeChange` gets. It reads `path` of every entry of `change.files` first and then the
 /// hunks of each, so a `null` among the entries, or among the hunks of one, is its `TypeError`, and a file with
 /// more new lines than a set holds is its `RangeError` (`analyze_change` is not asked about such a file: it
 /// would build the lines one by one).
@@ -1455,7 +1450,7 @@ pub fn live_trail<'a>(
 
 /// The files a design box holds now: its `file:` members and the files under its `dir:` members.
 ///
-/// In the order TypeScript's `Set` holds them.
+/// In the order they were first reached.
 pub fn design_files(model: &ExplainerModel<'_>, r#box: &str) -> IndexSet<FilePath> {
     let mut out: IndexSet<FilePath> = IndexSet::new();
     for member in model.members(r#box) {

@@ -56,7 +56,7 @@ pub const EDGE_KINDS: [EdgeKind; 14] = [
     EdgeKind::Custom,
 ];
 
-/// `Reference.kind` -> derived `Edge.kind` (TypeScript's `REF_TO_EDGE_KIND[kind]`).
+/// `Reference.kind` -> derived `Edge.kind`.
 pub fn ref_to_edge_kind(kind: ReferenceKind) -> DerivedEdgeKind {
     match kind {
         ReferenceKind::Call => EdgeKind::Calls,
@@ -70,8 +70,7 @@ pub fn ref_to_edge_kind(kind: ReferenceKind) -> DerivedEdgeKind {
     }
 }
 
-/// Derived `Edge.kind` -> `Reference.kind` (`emits` and `custom` have no references). TypeScript's
-/// `EDGE_TO_REF_KIND[kind]`.
+/// Derived `Edge.kind` -> `Reference.kind` (`emits` and `custom` have no references).
 pub fn edge_to_ref_kind(kind: EdgeKind) -> Option<ReferenceKind> {
     match kind {
         EdgeKind::Calls => Some(ReferenceKind::Call),
@@ -93,7 +92,7 @@ pub const RESERVED_PREFIXES: [&str; 11] = [
 
 /// Slugs (the part after `grp:`, `concept:`, `edge:`, `view:`, `tour:`, `frame:`).
 ///
-/// How a JavaScript regular expression is ported: compiled once in a `LazyLock`, with ASCII classes spelled
+/// How a JavaScript regular expression is written here: compiled once in a `LazyLock`, with ASCII classes spelled
 /// out (JavaScript's `\d` and `\w` are ASCII without the `u` flag; the `regex` crate's are Unicode).
 pub static SLUG_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]*$").expect("a valid pattern"));
@@ -534,7 +533,7 @@ fn slug_parts(id: &str) -> SlugParts<'_> {
 ///
 /// Structural ids (`file:`, `dir:`, `sym:`) are the index's business: see `normalize_element_id`.
 ///
-/// TypeScript's default: `limit` 3.
+/// Callers with no reason to choose pass `limit` 3.
 pub fn suggest_ids<S: AsRef<str>>(
     wanted: &str,
     known: impl IntoIterator<Item = S>,
@@ -590,7 +589,7 @@ pub fn suggest_ids<S: AsRef<str>>(
 
 /// `dispatch:1, dispatch:2, ...` (at most `max` ids, then how many there are in all).
 ///
-/// TypeScript's default: `max` 8.
+/// Callers with no reason to choose pass `max` 8.
 pub fn list_ids<S: AsRef<str>>(ids: &[S], max: usize) -> String {
     let join = |ids: &[S]| {
         ids.iter()
@@ -607,15 +606,15 @@ pub fn list_ids<S: AsRef<str>>(ids: &[S], max: usize) -> String {
 
 // ─── Loose input (CLI arguments) ────────────────────────────────────────────────────────────────
 
-/// Why `normalize_element_id` could not name an element: the `{ ok: false, ... }` of TypeScript.
+/// Why `normalize_element_id` could not name an element.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NormalizeIdError {
     pub error: String,
-    /// Nearby element ids worth suggesting, when there are any. `None` where TypeScript leaves the field out.
+    /// Nearby element ids worth suggesting, when there are any. `None` leaves the field out of the JSON.
     pub candidates: Option<Vec<String>>,
 }
 
-/// `Ok` is the element id (`{ ok: true, id }` in TypeScript).
+/// `Ok` is the element id.
 pub type NormalizeIdResult = Result<ElementId, NormalizeIdError>;
 
 /// What is known about a symbol that is not in the index (see `SymbolHint`): steers the suggestions.

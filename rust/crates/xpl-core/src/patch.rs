@@ -6,8 +6,8 @@
 //! checks every key and type itself and reports each problem by path, so it cannot be read into these
 //! structs first (PORTING.md, Decisions 1). The structs are for code that *writes* a patch (the drafts, user
 //! edits): build one, then `serde_json::to_value`. Their fields come out in the order declared here, which
-//! is the order of a stored element; where the TypeScript prints a patch with its keys in another order,
-//! build that JSON by hand.
+//! is the order of a stored element; where xpl prints a patch with its keys in another order, build that
+//! JSON by hand.
 //!
 //! Merge semantics (see `applyPatch` in apply.ts):
 //!
@@ -112,8 +112,8 @@ impl AnchorInput {
     }
 }
 
-/// A field of a patch that may be absent, `null` or a value: TypeScript's `PatchFields<T>` on a field that
-/// is optional in `T`. Absent keeps the existing value, `null` clears it.
+/// A field of a patch that may be absent, `null` or a value: a field that is optional in the element.
+/// Absent keeps the existing value, `null` clears it.
 ///
 /// On a struct field, always with `#[serde(default, skip_serializing_if = "PatchField::is_keep")]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -1,8 +1,8 @@
 //! Resolve every repository guide against one index. Locations and reports are copies; prose is never saved.
 //!
-//! TypeScript returns one object per guide, `{ name, attention, error }` or the full report; here it is a
-//! [`GuideInventory`] whose `result` holds one or the other. `serde_json::to_value` writes the object
-//! TypeScript writes, key for key (`xpl status --all --json`, `xpl watch --json`).
+//! One [`GuideInventory`] per guide, whose `result` holds `{ name, attention, error }` or the full report.
+//! `serde_json::to_value` writes the object `xpl status --all --json` and `xpl watch --json` print, key for
+//! key.
 
 use serde::ser::{Serialize, SerializeMap, Serializer};
 use serde_json::Value;

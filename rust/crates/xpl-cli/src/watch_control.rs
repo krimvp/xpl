@@ -1,7 +1,7 @@
 //! Serialize watch cancellation and restart without changing service or job ownership.
 //!
-//! Rust: `serial` is a mutex held for the whole of `change` and `close`, so they run one at a time as the
-//! TypeScript promise queue makes them. The watch runs on its own thread; `drain` aborts it and joins it.
+//! `serial` is a mutex held for the whole of `change` and `close`, so they run one at a time. The watch runs on
+//! its own thread; `drain` aborts it and joins it.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

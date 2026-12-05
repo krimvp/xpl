@@ -23,16 +23,15 @@
 //! variables) are skipped. The files are the index's, so its ignore rules apply. Pure: text comes through a
 //! `TextCache`.
 //!
-//! # Where the Rust report differs (Rust only)
+//! # Counting
 //!
-//! One case: a hint is the start of the secret, cut by UTF-16 units as in TypeScript. A cut inside a
-//! character above U+FFFF leaves half of it in JavaScript and leaves the character out here (PORTING.md,
-//! Decision 4). Everything else is the same, the oddities included: `one_unit_repeated` and `entropy` count
-//! as JavaScript does, and `key_shape_at` looks at the first match of each shape only.
+//! A hint is the start of the secret, cut by UTF-16 units. A cut inside a character above U+FFFF leaves the
+//! character out (PORTING.md, Decision 4). `one_unit_repeated` and `entropy` count as JavaScript does, and
+//! `key_shape_at` looks at the first match of each shape only: reports keep the findings they have always had.
 //!
-//! # The patterns with a look-behind or a back-reference (Rust only)
+//! # The patterns with a look-behind or a back-reference
 //!
-//! Four TypeScript patterns need what the `regex` crate does not have. They are matched by hand here, which is
+//! Four of the patterns need what the `regex` crate does not have. They are matched by hand here, which is
 //! also what keeps a long line linear. Each note below says why the hand-written matcher finds the match the
 //! JavaScript pattern finds; `tests/health.rs` compares them with Node on 2,595 made-up lines, each read as
 //! code, as config, as JSON, as a sample and as an `.env` file.
@@ -97,7 +96,7 @@ pub struct HealthFinding {
     pub heuristic: Option<True>,
 }
 
-/// `HealthReport.counts`: TypeScript's `Record<HealthSeverity, number>`.
+/// `HealthReport.counts`: a count per severity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HealthCounts {
     pub high: i64,
@@ -188,7 +187,7 @@ const UNUSED: Prose = Prose {
     fix: "Check whether anything still uses it, and delete it if nothing does.",
 };
 
-/// A finding: TypeScript's `{ check, severity, ...at, title, ...prose, hint? }`.
+/// A finding: `{ check, severity, ...at, title, ...prose, hint? }`.
 fn finding(
     check: HealthCheckKind,
     severity: HealthSeverity,
@@ -351,7 +350,7 @@ fn run_until(line: &str, from: usize, stop: impl Fn(char) -> bool) -> (usize, Op
 
 /// `scheme://user:password@host`: the user and the password of the first one in the line.
 ///
-/// TypeScript's
+/// The JavaScript pattern
 /// `/(?<![\w+.-])[+.-]*[a-z](?=([a-z0-9+.-]*))\1:\/\/([^\s:@/"'`]*):([^\s@/"'`]+)@[^\s"'`]/i`.
 ///
 /// Why this finds the same match. Every character the pattern takes before `://` is a scheme character
@@ -668,10 +667,10 @@ fn one_unit_repeated(value: &str) -> bool {
 
 /// Shannon entropy in bits per character.
 ///
-/// As in TypeScript, the characters counted are code points and the length is in UTF-16 units, so the
-/// number is off for a value with characters above U+FFFF.
+/// The characters counted are code points and the length is in UTF-16 units, so the number is off for a
+/// value with characters above U+FFFF. It stays that way so that a value keeps the finding it has always had.
 fn entropy(value: &str) -> f64 {
-    // in the order of first appearance: the order of the sum is the order of TypeScript's `Map`
+    // in the order of first appearance: the order of the sum decides the last bits of the result
     let mut counts: IndexMap<char, f64> = IndexMap::new();
     for ch in value.chars() {
         *counts.entry(ch).or_insert(0.0) += 1.0;
@@ -1062,7 +1061,7 @@ static ENTRY_RUST: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Source text that makes a file a program's entry point, which nothing refers to by design: Java's
 /// `static void main`, Python's `if __name__ == "__main__"`, Go's `func main` in package main and Rust's
-/// `fn main`. TypeScript's `ENTRY_TEXT[language]`; `None` for a language without such a text.
+/// `fn main`. `None` for a language without such a text.
 fn entry_text(language: FileLanguage) -> Option<fn(&str) -> bool> {
     match language {
         FileLanguage::Java => Some(|text| ENTRY_JAVA.is_match(text)),
@@ -1241,7 +1240,7 @@ fn named_files<'a>(
     }
     let mut named: HashSet<&'a str> = HashSet::new();
     if paths.is_empty() {
-        // nothing can be named; TypeScript reads every file here all the same, and `health_check` reads them next
+        // nothing can be named; `health_check` reads every file next
         return named;
     }
     for file in model.files() {
@@ -1378,7 +1377,7 @@ fn file_findings(file: &IndexedFile, unused: Option<&HashSet<&str>>) -> Vec<Heal
 
 /// Every finding of the checks above over the indexed files, read through `texts`.
 ///
-/// TypeScript's `healthCheck(index, text)`: build the `IndexModel` once and wrap a reader in a `TextCache`
+/// `healthCheck(index, text)`: build the `IndexModel` once and wrap a reader in a `TextCache`
 /// (PORTING.md, Decisions 1 and 21).
 pub fn health_check(model: &IndexModel, texts: &TextCache<'_>) -> HealthReport {
     let mut notes: Vec<String> = Vec::new();

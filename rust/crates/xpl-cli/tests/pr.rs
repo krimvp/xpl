@@ -714,8 +714,8 @@ fn removes_failed_base_fetch_and_required_index_staging_with_no_input_manifest_p
 
 // ─── Creation, finish, stage and link ───────────────────────────────────────────────────────────
 //
-// TypeScript's installed skill runs the source CLI through tsx. Here `bin/xpl` is the launcher of a Rust build
-// (`setup::launcher`), bound to `xpl-cli`, an sh script that runs the Rust binary of this build.
+// `bin/xpl` is the launcher `xpl setup` installs (`setup::launcher`), bound to `xpl-cli`, an sh script that runs
+// the binary of this build.
 
 const RUST_XPL: &str = env!("CARGO_BIN_EXE_xpl");
 
@@ -733,7 +733,7 @@ fn installed_skill() -> Installed {
         &format!("{}/skill/code-explainer", common::repo_root()),
         &skill,
     );
-    // a small script, as TypeScript's: the installation binds the hash of `cli`, and hashing the debug binary
+    // a small script: the installation binds the hash of `cli`, and hashing the debug binary
     // takes seconds
     let cli = format!("{dir}/xpl-cli");
     executable(&cli, &format!("#!/bin/sh\nexec '{RUST_XPL}' \"$@\"\n"));

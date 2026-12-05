@@ -4,12 +4,10 @@
 //!
 //! This module is a leaf (it imports only the schema types and `util`), so ids.rs can depend on it.
 //!
-//! What differs from TypeScript:
-//!
 //! - The model owns its index (an `Arc<SymbolIndex>`), and its lists are positions into it. A list comes
 //!   back as a [`Subset`]: iterate it, ask its `len()`, `get(i)`, or `to_vec()`.
-//! - There is no `asIndexModel`. TypeScript lets a function take an index or a model and memoises the model
-//!   per index object. Here every function takes `&IndexModel`: build it once (`IndexModel::new`) and pass it.
+//! - Every function takes `&IndexModel`: build it once (`IndexModel::new`) and pass it. Building it is the
+//!   slow part.
 //! - A default argument (`limit = 5`) is an ordinary argument; the doc comment names the default.
 
 use std::cmp::Ordering;
@@ -109,8 +107,8 @@ fn size_similarity(a: i64, b: i64) -> f64 {
     1.0 - (a - b).abs() as f64 / a.max(b).max(1) as f64
 }
 
-/// Some entries of a list of the index, in the model's order: what TypeScript returns as a
-/// `readonly T[]` (the files sorted by path, the symbols of a file, the references to a symbol).
+/// Some entries of a list of the index, in the model's order (the files sorted by path, the symbols of a
+/// file, the references to a symbol).
 /// It borrows from the model and copies nothing.
 #[derive(Debug)]
 pub struct Subset<'a, T> {
@@ -290,8 +288,8 @@ impl IndexModel {
             by_file_path.insert(file_path_key(&sym.file, &sym.path), *at);
             by_file.entry(sym.file.clone()).or_default().push(*at);
         }
-        // TypeScript walks the lists of `byFile`; walking all symbols in their sorted order fills each list
-        // of children and each list of top-level symbols in the same order, since one list holds one file.
+        // Walking all symbols in their sorted order fills each list of children and each list of top-level
+        // symbols in the order of the file's own list, since one list holds one file.
         let mut child_map: HashMap<SymbolId, Vec<u32>> = HashMap::new();
         let mut top_level_map: HashMap<FilePath, Vec<u32>> = HashMap::new();
         for at in &symbols {
@@ -642,7 +640,7 @@ impl IndexModel {
     /// Test files rank after everything else of the same tier and are never preferred over production code
     /// (unless `file` is a test file itself).
     ///
-    /// TypeScript's defaults: `limit` 5, an empty `hint`.
+    /// Callers with no reason to choose pass `limit` 5 and an empty `hint`.
     pub fn suggest_symbols(
         &self,
         file: &str,
@@ -771,7 +769,7 @@ impl IndexModel {
 
     /// Candidate file paths for an unknown path: same base name, then containing the text.
     ///
-    /// TypeScript's default: `limit` 5.
+    /// Callers with no reason to choose pass `limit` 5.
     pub fn suggest_files(&self, input: &str, limit: usize) -> Vec<FilePath> {
         // `input.replace(/^\.?\//, "")`
         let stripped = input

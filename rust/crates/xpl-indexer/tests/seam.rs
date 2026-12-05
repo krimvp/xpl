@@ -1,9 +1,9 @@
-//! The resolver, the HTTP pass and the resource pass against TypeScript's, on whole repositories.
+//! The resolver, the HTTP pass and the resource pass against the recorded answers, on whole repositories.
 //!
-//! The TypeScript recorder indexed each repository with the TypeScript indexer and wrote what
-//! `resolveHeuristic`, `collectHttpSites`, `collectResourceSites`, `resolveRequests` and `resolveResources`
-//! were given and what they answered. A test here runs the port on the same input and expects the same
-//! answer: every reference, in order, with every field.
+//! The recorder indexed each repository and wrote what `resolveHeuristic`, `collectHttpSites`,
+//! `collectResourceSites`, `resolveRequests` and `resolveResources` were given and what they answered
+//! (rust/PORTING.md, "Tests"). A test here runs the code on the same input and expects the same answer:
+//! every reference, in order, with every field.
 //!
 //! `seam-sample.json` is in git: the seven fixtures and `tests/golden/seam-edge.tree.json` (the cases the
 //! fixtures lack).
@@ -18,14 +18,14 @@ fn check_all(recordings: &Value) -> (usize, SeamCounts) {
     let recordings = recordings.as_object().expect("recordings by name");
     for (name, recording) in recordings {
         let counts = check_seam_recording(name, recording);
-        println!("{name}: equal to TypeScript on {counts:?}");
+        println!("{name}: equal to the recording on {counts:?}");
         total += counts;
     }
     (recordings.len(), total)
 }
 
 #[test]
-fn the_fixtures_and_the_edge_repository_give_what_typescript_gives() {
+fn the_fixtures_and_the_edge_repository_give_the_recorded_answers() {
     let (repositories, total) = on_big_stack(|| check_all(&expected("seam-sample.json")));
     println!("{repositories} repositories: {total:?}");
     assert_eq!(repositories, 8);

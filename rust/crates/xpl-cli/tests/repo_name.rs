@@ -1,5 +1,5 @@
-//! `repo_name.rs`: the `remote_base_name` cases, and the recorded repositories with the name TypeScript found
-//! for each in `tests/golden/repo_name.json`.
+//! `repo_name.rs`: the `remote_base_name` cases, and the recorded repositories with the recorded name of each
+//! in `tests/golden/repo_name.json`.
 
 mod common;
 
@@ -27,7 +27,7 @@ fn remote_base_name_takes_the_last_path_element_without_git() {
 }
 
 #[test]
-fn remote_base_name_answers_like_typescript() {
+fn remote_base_name_gives_the_recorded_names() {
     for case in golden("repo_name.json")["remoteBaseName"]
         .as_array()
         .expect("the cases")
@@ -38,7 +38,7 @@ fn remote_base_name_answers_like_typescript() {
 }
 
 #[test]
-fn detect_repo_name_finds_the_name_typescript_finds() {
+fn detect_repo_name_finds_the_recorded_name() {
     let temp = make_temp_dir();
     let cases = golden("repo_name.json");
     for (i, case) in cases["detect"]

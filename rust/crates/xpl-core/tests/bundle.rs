@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/bundle.test.ts`. The comparison with TypeScript on recorded calls and on the
-//! committed explainers is `readiness_golden.rs`.
+//! Bundles. `readiness_golden.rs` checks them against the recorded answers on recorded calls and on the
+//! committed explainers.
 
 mod common;
 
@@ -177,7 +177,7 @@ fn keeps_an_entry_of_a_shape_it_does_not_know_as_it_is() {
     let mut lines = index.refs[0].clone();
     lines.site = Range::lines(3, 5);
     // `{ ...index.refs[0], extra: true }`: a key the typed reference does not have is dropped on read, so
-    // the Rust entry is the reference itself, which packs to an object only through its columns
+    // the entry is the reference itself, which packs to an object only through its columns
     odd.refs = vec![columns, index.refs[0].clone(), lines];
     let packed = pack_index(&odd);
     let symbol_arrays: Vec<bool> = packed

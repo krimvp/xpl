@@ -4,19 +4,19 @@
 //!
 //! A bundle is a JSON object (`ViewerBundle`, a `JsonMap`), as an explainer is (PORTING.md, Decision 1): its
 //! callers put its keys in different orders (`xpl view` writes `guideId` first, `xpl bundle` last), a parsed
-//! bundle keeps keys the port does not know, and the viewer reads the JSON. Build one with the CLI's
-//! `make_bundle` and set the other keys with `util::set_field`, in the order TypeScript assigns them.
+//! bundle keeps keys xpl does not know, and the viewer reads the JSON. Build one with the CLI's
+//! `make_bundle` and set the other keys with `util::set_field`, in the order the page has always held them.
 //!
-//! Where the port differs from TypeScript, on input that only a hand-edited page holds:
+//! Limits, on input that only a hand-edited page holds:
 //!
 //! - `parse_bundle` reads the text with `serde_json`, so the message for text that is no JSON is not V8's
 //!   (`SyntaxError: ...`). The CLI reads the text with `fsutil::parse_json` first and calls
-//!   `parse_bundle_value`, which gives TypeScript's messages for everything after `JSON.parse`.
+//!   `parse_bundle_value`, which gives the messages xpl has always given for everything after `JSON.parse`.
 //! - A packed index is read into the typed `PackedIndex`: one whose parts are not of their type is an error
-//!   (`invalid packed index: ...`), where TypeScript unpacks what it can or fails with a `TypeError`.
+//!   (`invalid packed index: ...`).
 //! - `createdAt` of a published version is accepted when V8's `Date.parse` reads it as an ISO date (the form
 //!   `xpl stage` writes, `2026-10-04T12:00:00.000Z`, and the shorter ones of the standard). V8 also reads
-//!   texts like `Tue Mar 01 2022` or `1` with its legacy parser; the port rejects them.
+//!   texts like `Tue Mar 01 2022` or `1` with its legacy parser; xpl rejects them.
 
 use std::collections::HashSet;
 
@@ -70,7 +70,7 @@ pub struct PublishedVersion {
 pub type GuideSnapshot = JsonMap;
 
 /// The bundle: `schema`, `explainer`, `index` (plain, or packed in a page), `files` (source text by
-/// repo-relative path; may be partial in server mode), and the optional keys of TypeScript's `ViewerBundle`:
+/// repo-relative path; may be partial in server mode), and the optional keys of the viewer's `ViewerBundle`:
 /// `guideId`, `guides`, `readOnlyGuide`, `baseFiles`, `mode`, `tour`, `server`, `sourceWarning`, `feedback`,
 /// `exportInfo`, `publication`, `launch` (bundle.ts documents each).
 pub type ViewerBundle = JsonMap;
@@ -323,7 +323,7 @@ fn to_value<T: Serialize>(value: &T) -> Result<Value, Error> {
 
 /// `unpackIndex(index)`: `{ ...rest, symbols, refs }`, the keys of the packed index in its order but for the four
 /// of the packing, then `symbols` and `refs`. A key the typed index does not know is kept as it is, and so is an
-/// entry the packing kept as an object; an entry built from its array form has the keys in TypeScript's order.
+/// entry the packing kept as an object; an entry built from its array form has the keys in the index's order.
 fn unpacked(index: &Value) -> Result<Value, Error> {
     let packed = PackedIndex::deserialize(index)
         .map_err(|error| Error::new(format!("invalid packed index: {error}")))?;

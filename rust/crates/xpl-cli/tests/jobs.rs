@@ -1,7 +1,6 @@
 //! Durable job lifecycle (controlled runner only).
 //!
-//! A TypeScript runner is an async function the test resolves later (`deferred`). Here a runner runs on the job
-//! worker's thread and blocks on a [`Deferred`] or a channel the test fills. A `progress` callback is borrowed for
+//! A runner runs on the job worker's thread and blocks on a [`Deferred`] or a channel the test fills. A `progress` callback is borrowed for
 //! the call: a test that calls it late does so from inside the call, before it returns.
 
 mod common;
@@ -392,7 +391,7 @@ fn retries_a_failed_invocation_once_with_the_same_job_revision_and_immutable_req
     jobs.retry("demo", id, Some(&json!(1))).expect("a retry");
     jobs.retry("demo", id, Some(&json!(1))).expect("a retry");
     eventually(|| calls.load(Ordering::SeqCst), 2);
-    // TypeScript calls the progress of the failed attempt here; a Rust `progress` cannot outlive its call
+    // the progress of the failed attempt cannot be called now: a `progress` cannot outlive its call
     assert_eq!(
         jobs.get("demo", id).expect("the job")["progress"],
         json!([])

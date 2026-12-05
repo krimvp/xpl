@@ -719,7 +719,7 @@ fn the_written_index_does_not_change_what_the_next_build_indexes() {
 type Analyze =
     Box<dyn Fn(&ProviderInput<'_>) -> Result<ProviderOutput, xpl_core::Error> + Send + Sync>;
 
-/// `fake(overrides)`: a TypeScript resolver whose default `analyze` reports one call, and one for a Python
+/// A fake TypeScript resolver whose default `analyze` reports one call, and one for a Python
 /// file that it was not asked for (to be ignored).
 fn fake(id: &str, languages: &[FileLanguage], analyze: Option<Analyze>) -> Arc<dyn IndexProvider> {
     let own = id.to_string();
@@ -930,8 +930,7 @@ fn a_resolver_replaces_the_heuristic_references_of_its_languages_and_marks_them_
 
 #[test]
 fn hands_the_resolver_everything_a_scip_importer_needs() {
-    // TypeScript keeps the input and asserts after the build; here the input borrows from the build, so
-    // `analyze` notes what the assertions read.
+    // The input borrows from the build, so `analyze` notes what the assertions read after it.
     let seen: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
     let noted = seen.clone();
     let resolver = fake(

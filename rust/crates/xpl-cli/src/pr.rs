@@ -1,8 +1,7 @@
 //! GitHub PR input identities. GitHub access is read-only and uses the configured gh CLI.
 //!
-//! Rust: `prGitOptions` returns the indexer's [`GitOptions`] (its `env` is the whole environment of the child,
-//! its `args` go before the subcommand), the object TypeScript hands to `buildIndex`, `computeChange` and
-//! `gitShowReader` as well. `prProcess` is `execFile` with its error messages: a child that fails prints the first
+//! `prGitOptions` returns the indexer's [`GitOptions`] (its `env` is the whole environment of the child, its
+//! `args` go before the subcommand), the object `buildIndex`, `computeChange` and `gitShowReader` take as well. `prProcess` is `execFile` with its error messages: a child that fails prints the first
 //! line of its stderr, else the `error` of a JSON stdout, else Node's `error.message`.
 
 use std::io::Read;

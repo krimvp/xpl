@@ -324,7 +324,7 @@ fn usage_errors_missing_argument_unknown_option_bad_value_extra_argument() {
     assert!(root.err.contains("not a directory"));
 }
 
-/// In TypeScript this is one more step of the test above. It is the only one the command itself answers.
+/// One more step of the test above. It is the only one the command itself answers.
 #[test]
 fn usage_errors_a_bad_value_of_an_option() {
     let bad = run(&["outline", "--depth", "abc"]);
@@ -390,8 +390,8 @@ fn the_hidden_smoke_command_parses_a_snippet_with_every_grammar() {
     assert_eq!(result.code, 0);
 }
 
-/// Not in TypeScript, where a deep recursion is a `RangeError` someone can catch. In Rust it would end the
-/// process, so `main` and `invoke` run a command with a large stack (PORTING.md, "The big-stack thread").
+/// A stack overflow would end the process, so `main` and `invoke` run a command with a large stack (PORTING.md,
+/// "The big-stack thread").
 #[test]
 fn a_command_has_room_for_recursion_far_deeper_than_an_ordinary_thread_allows() {
     // each call keeps 1 KiB on the stack: 64 MiB in all, where a thread gets 2 MiB and `main` 8 MiB
