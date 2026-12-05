@@ -92,7 +92,7 @@ fn write_json(dir: &str, path: &str, value: &Value) {
 }
 
 /// Puts `fields` on the graph view of the crowded explainer (a hand edit: `apply` does not know them). A `null`
-/// field is TypeScript's `undefined`: it goes away.
+/// field goes away.
 fn edit_view(dir: &str, fields: Value) {
     let mut explainer = read_json(dir, EXPLAINER);
     let view = explainer["views"]

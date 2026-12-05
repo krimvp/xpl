@@ -1,16 +1,16 @@
-//! The syntax tree every pack walks. Rust only: it stands where TypeScript imports `web-tree-sitter`.
+//! The syntax tree every pack walks.
 //!
-//! TypeScript hands web-tree-sitter a JavaScript string, so every offset and column it gets back counts
-//! UTF-16 code units, and the index stores those numbers. [`SyntaxTree::parse`] gives the native parser the
-//! same UTF-16 text (`Parser::parse_utf16_le`), which runs the same C code web-tree-sitter runs, and
-//! [`Node`] halves the byte offsets the way web-tree-sitter does. A pack therefore never converts a
-//! position: `start_index()`, `start_position().column` and the rest are already the numbers TypeScript
-//! sees. PORTING.md, Decisions 9, has the reasoning and the proof (every node of 3 repositories compared).
+//! Every offset and column the index stores counts UTF-16 code units, as web-tree-sitter gives them for a
+//! JavaScript string. [`SyntaxTree::parse`] gives the native parser UTF-16 text (`Parser::parse_utf16_le`),
+//! which runs the same C code web-tree-sitter runs, and [`Node`] halves the byte offsets the way
+//! web-tree-sitter does. A pack therefore never converts a position: `start_index()`,
+//! `start_position().column` and the rest are already the numbers the index stores. PORTING.md, Decisions 9,
+//! has the reasoning and the proof (every node of 3 repositories compared).
 //!
-//! [`Node`] has the members of web-tree-sitter's `Node` that the TypeScript indexer uses, under snake_case
-//! names, each calling the C function web-tree-sitter calls:
+//! [`Node`] has the members of web-tree-sitter's `Node` that the packs use, under snake_case names, each
+//! calling the C function web-tree-sitter calls:
 //!
-//! | TypeScript                         | Rust                                    |
+//! | web-tree-sitter                    | Rust                                    |
 //! | ---------------------------------- | --------------------------------------- |
 //! | `node.type`                        | `node.kind()`                           |
 //! | `node.text`                        | `node.text()` (a slice of the source)   |
@@ -122,7 +122,7 @@ impl<'s> SyntaxTree<'s> {
         self.source
     }
 
-    /// Facts a pack derives once per tree. Stands in for TypeScript's `WeakMap<Tree, X>`.
+    /// Facts a pack derives once per tree, dropped with it.
     pub fn cache(&self) -> &PackCache {
         &self.cache
     }

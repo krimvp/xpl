@@ -1,7 +1,7 @@
-//! The tags providers against TypeScript, on whole projects.
+//! The tags providers against the recorded answers, on whole projects.
 //!
-//! The TypeScript recorder wrote what `rust-tags`, `ruby-tags` and `php-tags` return for each
-//! project; the Rust providers get the same sources and must return the same.
+//! The golden files hold what `rust-tags`, `ruby-tags` and `php-tags` returned for each project
+//! (rust/PORTING.md, "Tests"); the providers get the same sources and must return the same.
 
 mod common;
 
@@ -19,7 +19,7 @@ fn assert_equal(name: &str, dir: &Path, golden: serde_json::Value, whole: bool) 
     );
     assert!(
         compared.differences.is_empty(),
-        "{name}: {} of {} files differ from TypeScript\n{}",
+        "{name}: {} of {} files differ from the recorded answers\n{}",
         compared.files - compared.equal,
         compared.files,
         compared.differences.join("\n")

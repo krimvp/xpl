@@ -1,14 +1,13 @@
 //! Scoped author inspection. Separate from artifact identity and source-anchor validity.
 //!
 //! A review record and its scope are read as stored JSON (`&Value`): `review_shape_issues` is what checks
-//! them, and the fingerprint hashes the scope as it is written. Where TypeScript fails with a `TypeError` on
-//! data of the wrong type (an explainer without `nodes`, a `null` in a list of records, a scope whose
-//! `content` is a number), `review_fingerprint` returns an error with the message V8 gives (PORTING.md,
-//! Decisions 9); `check_review` turns every error into `out-of-date`, as TypeScript's `catch` does.
+//! them, and the fingerprint hashes the scope as it is written. On data of the wrong type (an explainer
+//! without `nodes`, a `null` in a list of records, a scope whose `content` is a number),
+//! `review_fingerprint` returns an error with the message V8 gives (PORTING.md, Decisions 9);
+//! `check_review` turns every error into `out-of-date`.
 //!
-//! One answer differs from TypeScript on purpose: `review_source_files` gives paths (`Vec<String>`), so it
-//! leaves out the entries of `scope.files` that are no text, where TypeScript hands them back. No scope that
-//! `review_shape_issues` accepts has such an entry.
+//! `review_source_files` gives paths (`Vec<String>`), so it leaves out the entries of `scope.files` that are
+//! no text. No scope that `review_shape_issues` accepts has such an entry.
 
 use indexmap::IndexSet;
 use serde::Serialize;
@@ -36,13 +35,12 @@ fn is_hash(text: &str) -> bool {
     })
 }
 
-/// A valid UTC ISO timestamp as TypeScript accepts it: `2026-10-04T12:00:00Z` or with `.123` before the `Z`,
-/// naming a real moment.
+/// A valid UTC ISO timestamp: `2026-10-04T12:00:00Z` or with `.123` before the `Z`, naming a real moment.
 ///
-/// TypeScript tests the form with a regular expression, then that `Date` reads the text and writes the same
-/// text back. That holds exactly when the month, the day of that month, the hour (0 to 23), the minute and
-/// the second (0 to 59) exist: `Date` reads `02-30` as March 2 and `24:00:00` as the next day, which it
-/// writes back differently.
+/// The rule xpl has always used: the form matches a regular expression, and JavaScript's `Date` reads the
+/// text and writes the same text back. That holds exactly when the month, the day of that month, the hour
+/// (0 to 23), the minute and the second (0 to 59) exist: `Date` reads `02-30` as March 2 and `24:00:00` as
+/// the next day, which it writes back differently.
 fn is_utc_timestamp(text: &str) -> bool {
     let bytes = text.as_bytes();
     let form: &[u8] = match bytes.len() {
@@ -78,7 +76,7 @@ fn is_utc_timestamp(text: &str) -> bool {
 /// Validates stored/input review shapes without requiring historical content to still exist.
 ///
 /// `stored`: the record is one an explainer holds (it has `sourceCommit`); `false` for the review a patch
-/// brings. TypeScript's default is `true`.
+/// brings. Callers with no reason to choose pass `true`.
 pub fn review_shape_issues(value: &Value, stored: bool) -> Vec<ShapeIssue> {
     let mut issues: Vec<ShapeIssue> = Vec::new();
     let mut error = |path: &str, message: &str| {
@@ -262,7 +260,7 @@ fn project(value: &Value) -> Value {
     }
 }
 
-/// What TypeScript's `[...new Set([...indexed, ...(scope.files ?? [])])].sort()` holds: entries that are no
+/// What `[...new Set([...indexed, ...(scope.files ?? [])])].sort()` holds in JavaScript: entries that are no
 /// text stay in (a file named `3` is then "not indexed"), text is spread into its characters, and anything
 /// else that cannot be spread is a `TypeError`.
 fn source_file_values(scope: &Value, index: &IndexModel) -> Result<Vec<Value>, Error> {
@@ -295,10 +293,9 @@ fn source_file_values(scope: &Value, index: &IndexModel) -> Result<Vec<Value>, E
 
 /// Whole indexed files explicitly added to scoped anchor evidence.
 ///
-/// `scope` is `review.scope` as stored. A scope `review_shape_issues` accepts gives what TypeScript gives.
-/// For one it rejects, the answer holds the entries of `files` that are text and leaves the others out
-/// (TypeScript hands them back as they are), and it is empty where TypeScript fails with a `TypeError`
-/// (`files` is a number or an object); `review_fingerprint` fails in both cases as TypeScript does.
+/// `scope` is `review.scope` as stored. For a scope `review_shape_issues` rejects, the answer holds the
+/// entries of `files` that are text and leaves the others out, and it is empty where `files` is a number
+/// or an object; `review_fingerprint` fails in both cases.
 pub fn review_source_files(scope: &Value, index: &IndexModel) -> Vec<String> {
     source_file_values(scope, index)
         .unwrap_or_default()
@@ -495,7 +492,7 @@ string_enum! {
     }
 }
 
-/// The result of `check_review`: TypeScript's `{ status }`.
+/// The result of `check_review`: `{ status }`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct ReviewCheck {
     pub status: ReviewStatus,

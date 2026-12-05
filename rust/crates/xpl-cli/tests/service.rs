@@ -1,6 +1,6 @@
 //! The repository service lifecycle.
 //!
-//! The service runs in-process ([`serve`]) and stops when its signal aborts, as in TypeScript.
+//! The service runs in-process ([`serve`]) and stops when its signal aborts.
 
 mod common;
 mod service_common;

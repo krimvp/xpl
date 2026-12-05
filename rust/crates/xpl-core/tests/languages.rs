@@ -1,5 +1,4 @@
-//! `languages.rs` against TypeScript's answers (`tests/golden/cases.json`). TypeScript has no test file
-//! for `languages.ts`.
+//! `languages.rs` against the recorded answers (`tests/golden/cases.json`).
 
 mod common;
 

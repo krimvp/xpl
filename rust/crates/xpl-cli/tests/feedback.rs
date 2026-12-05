@@ -21,7 +21,7 @@ fn context(root: &str) -> Value {
     serde_json::to_value(artifact_identity(&explainer, &full_index(root))).unwrap()
 }
 
-/// `expect(actual).toMatchObject(expected)`: every key of `expected` is in `actual` with a matching value.
+/// Every key of `expected` is in `actual` with a matching value.
 fn assert_matches(actual: &Value, expected: &Value) {
     match (actual, expected) {
         (Value::Object(actual_map), Value::Object(expected_map)) => {

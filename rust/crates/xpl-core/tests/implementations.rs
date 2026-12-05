@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/implementations.test.ts`, and the comparison with TypeScript on the real
-//! indexes (`tests/golden/<name>.source.json`).
+//! The lookups of overrides and implementations, and the same lookups against the recorded answers on the
+//! real indexes (`tests/golden/<name>.source.json`).
 
 mod common;
 
@@ -355,7 +355,7 @@ fn leaves_out_constructors_go_embedding_is_not_overriding_and_what_is_not_a_meth
     );
 }
 
-// ─── Compared with TypeScript on the real indexes: tests/golden/<name>.source.json ──────────────
+// ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
 fn golden_the_four_lookups_answer_as_typescript_does_on_the_real_indexes() {

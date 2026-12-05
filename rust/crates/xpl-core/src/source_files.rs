@@ -1,15 +1,14 @@
 //! Source selection shared by the offline export and readiness rules.
 //!
-//! # How the Rust shapes differ (PORTING.md, Decision 22)
+//! # The shapes (PORTING.md, Decision 22)
 //!
 //! - **`referenced_files` returns `Result`**: `Err` is what `derive_graph`, `code_focus` and `related_files`
-//!   return for this explainer, and the `TypeError` TypeScript throws for a tour step that is `null`.
+//!   return for this explainer, and V8's `TypeError` message for a tour step that is `null`.
 //! - **`base_source_files` returns the changed files as the change record stores them** (`&Value`), as
 //!   `change::base_version_files` does.
-//! - **Ids and paths are text.** A tour step's `focus` entry that is no text is left out (TypeScript skips
-//!   it for the code, and can throw a `TypeError` in `relatedFiles`). A path that is no text names no file.
-//! - **One [`Representation`] per view** answers which box stands for an end of a reference, where
-//!   TypeScript builds one per element it asks about. The answers are the same.
+//! - **Ids and paths are text.** A tour step's `focus` entry that is no text is left out. A path that is no
+//!   text names no file.
+//! - **One [`Representation`] per view** answers which box stands for an end of a reference.
 
 use std::collections::{HashMap, HashSet};
 

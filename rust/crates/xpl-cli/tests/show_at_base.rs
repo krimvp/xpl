@@ -112,7 +112,7 @@ fn make_repo() -> String {
 
 static REPO: LazyLock<String> = LazyLock::new(make_repo);
 
-/// `beforeAll` of "base anchors through the CLI": a copy with the change recorded.
+/// The directory the "base anchors through the CLI" tests share: a copy with the change recorded.
 static DIR: LazyLock<String> = LazyLock::new(|| {
     let dir = clone_dir(&REPO);
     xpl_ok(&dir, &["change", "demo", "HEAD~1..HEAD"]);

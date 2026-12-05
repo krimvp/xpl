@@ -277,9 +277,9 @@ pub struct CollectOptions<'a> {
     pub explainer: &'a Explainer,
     /// Default `referenced`.
     pub choice: Option<FilesChoice>,
-    /// Also measure the indexed files on disk (`indexed_bytes`; one `stat` per file). TypeScript's default: yes.
+    /// Also measure the indexed files on disk (`indexed_bytes`; one `stat` per file). Default: yes.
     pub measure: bool,
-    /// With `referenced`: also the code behind the stubs of graph views (TypeScript's default: yes; see
+    /// With `referenced`: also the code behind the stubs of graph views (default: yes; see
     /// `referenced_files`).
     pub stubs: bool,
     /// With `boundary`: how many files it adds at most (default `BOUNDARY_MAX`).
@@ -287,7 +287,7 @@ pub struct CollectOptions<'a> {
 }
 
 impl<'a> CollectOptions<'a> {
-    /// The options with TypeScript's defaults: `referenced`, measured, with stubs.
+    /// The options with their defaults: `referenced`, measured, with stubs.
     pub fn new(
         root: &'a str,
         index: &'a IndexModel,
@@ -317,8 +317,7 @@ fn sorted(mut paths: Vec<String>) -> Vec<String> {
 /// see `referenced_files`), those plus a boundary of callers, callees and tests around its anchored symbols
 /// (`boundary`, see `boundary_files`), or every indexed file (`all`).
 ///
-/// `Err` is what TypeScript throws: an error of `referenced_files`, or the `TypeError` of a `review` without a
-/// `scope`.
+/// `Err` is an error of `referenced_files`, or the `TypeError` of a `review` without a `scope`.
 pub fn collect_files(opts: &CollectOptions<'_>) -> Result<CollectedFiles, xpl_core::Error> {
     let choice = opts.choice.unwrap_or(FilesChoice::Referenced);
     let mut paths: Vec<String>;

@@ -319,8 +319,8 @@ fn control_blocks(root: Node<'_>, lines: LineRange) -> Vec<ControlBlock> {
     out
 }
 
-/// Parse `source` and return the loops and branches between `lines`; `[]` for a language without a grammar. `Err`
-/// is what TypeScript throws (the caller treats it as "no blocks").
+/// Parse `source` and return the loops and branches between `lines`; `[]` for a language without a grammar.
+/// The caller treats an `Err` as "no blocks".
 pub fn control_blocks_of(
     pool: &ParserPool,
     file: &str,

@@ -1,5 +1,5 @@
 //! The resolver's handling of import bindings across files (src/resolve/heuristic.rs), with the facts the real
-//! language packs of TypeScript gave:
+//! language packs give:
 //!
 //! - cycles of bindings and star imports must end (the lookups used to restart with a fresh `visited` set at
 //!   every binding: RangeError, and the whole build aborted);

@@ -1,8 +1,7 @@
-//! Port of `packages/core/test/feedback.test.ts` and `packages/core/test/answers.test.ts` (both exercise
-//! feedback.ts), then every function of feedback.rs compared with TypeScript
+//! Feedback requests and answers, then every function of feedback.rs against the recorded answers
 //! (`tests/golden/feedback.cases.json`).
 //!
-//! A test of TypeScript's `it.each` is one test here, with its rows in a loop.
+//! A table of cases is one test here, with its rows in a loop.
 
 mod common;
 
@@ -289,9 +288,9 @@ fn refuses_reusing_one_portable_answer_id_for_another_request() {
         .contains("answer ID job-1 belongs to another request"));
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `{ "ok": result }` or `{ "error": message }`, as the TypeScript recorder writes what a call did.
+/// `{ "ok": result }` or `{ "error": message }`, as the golden file records what a call did.
 fn tried<T: Serialize>(result: Result<T, Error>) -> Value {
     match result {
         Ok(value) => json!({ "ok": value }),
@@ -387,7 +386,7 @@ fn answers_are_validated_as_typescript_validates_them() {
 fn requests_merge_as_typescript_merges_them() {
     for case in common::feedback_cases("merges") {
         let requests: Vec<FeedbackRequest> = typed(&case[0]);
-        // TypeScript puts `answers` last when it adds them to a request that had none; a typed request
+        // the golden has `answers` last when they were added to a request that had none; a typed request
         // writes its keys in one order, so the values are compared and not their text
         assert_eq!(
             tried(merge_feedback_requests(&requests)),

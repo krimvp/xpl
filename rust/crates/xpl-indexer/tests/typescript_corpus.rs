@@ -1,10 +1,10 @@
-//! The TypeScript pack against TypeScript's own answers, on whole files.
+//! The TypeScript pack against the recorded answers, on whole files.
 //!
 //! For every file of a corpus the test compares, as JSON:
 //!
-//! - `extract` with what TypeScript's pack extracted (the TypeScript recorder);
+//! - `extract` with the recorded facts;
 //! - `classify_site` at the start of every site of those facts (the same file), and at the start of every
-//!   word and quote and a few positions outside the text (the TypeScript recorder);
+//!   word and quote and a few positions outside the text (recorded too);
 //! - `resolve_module` for every module the file imports or exports from, and a few no file names (the same
 //!   file), over a repository view of the corpus;
 //! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives, in the table of a
@@ -13,8 +13,8 @@
 //!   which files `read_project_configuration` reads after it, in order.
 //!
 //! `tests/golden/ts-modules-cases.json` holds inputs no repository has (odd JSON with comments, odd
-//! specifiers, configuration files written to reach every branch) next to TypeScript's answers
-//! (the TypeScript recorder); one test compares those.
+//! specifiers, configuration files written to reach every branch) next to the recorded answers; one test
+//! compares those.
 //!
 //! Two corpora are committed: `tests/golden/typescript-sample.tree.json` (the cases a real repository rarely
 //! has) and the `ts-jobrunner` fixture.
@@ -107,7 +107,7 @@ fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> 
                 }
             }
             Some(format!(
-                "{path}: {} items in Rust, {} in TypeScript; the first extra one: {}",
+                "{path}: {} items here, {} recorded; the first extra one: {}",
                 a.len(),
                 b.len(),
                 a.get(b.len()).or(b.get(a.len())).unwrap_or(&Value::Null)
@@ -121,17 +121,17 @@ fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> 
                             return Some(found);
                         }
                     }
-                    None => return Some(format!("{path}.{key}: only in Rust: {x}")),
+                    None => return Some(format!("{path}.{key}: only here: {x}")),
                 }
             }
             let missing = b.keys().find(|key| !a.contains_key(*key));
-            missing.map(|key| format!("{path}.{key}: only in TypeScript: {}", b[key]))
+            missing.map(|key| format!("{path}.{key}: only recorded: {}", b[key]))
         }
-        _ => Some(format!("{path}: Rust {ours}, TypeScript {theirs}")),
+        _ => Some(format!("{path}: got {ours}, recorded {theirs}")),
     }
 }
 
-/// The positions the TypeScript recorder asks at: the start of every word and every quote, and a few
+/// The positions the recorder asked at: the start of every word and every quote, and a few
 /// outside the text. Columns count UTF-16 code units.
 fn positions_of(lines: &[&str]) -> Vec<(i64, i64)> {
     let word = |code: u16| {
@@ -303,7 +303,7 @@ fn compare(dir: &Path, facts: &Value, answers: &Value) -> Outcome {
         assert_eq!(
             positions.len() as u64,
             dense_row["positions"].as_u64().unwrap(),
-            "{path}: the positions TypeScript asked at"
+            "{path}: the positions the recorder asked at"
         );
         for (line, col) in positions {
             let theirs = match answers.peek() {
@@ -342,7 +342,7 @@ fn assert_equal(name: &str, outcome: &Outcome) {
     );
     assert!(
         outcome.differences.is_empty(),
-        "{name}: {} of {} files differ from TypeScript:\n{}",
+        "{name}: {} of {} files differ from the recorded answers:\n{}",
         outcome.differences.len(),
         outcome.files,
         outcome.differences.join("\n")
@@ -372,7 +372,7 @@ fn the_jobrunner_fixture_gives_what_typescript_gives() {
     assert_eq!(outcome.files, 8);
 }
 
-/// The files of a case, in the order TypeScript had them.
+/// The files of a case, in their recorded order.
 fn memory_repo(root: &str, files: &Value) -> common::MemoryRepo {
     let files: Vec<(&str, &str)> = files
         .as_object()
@@ -406,7 +406,7 @@ fn the_module_cases_give_what_typescript_gives() {
         .iter()
         .enumerate()
     {
-        // one view for every question of a case, as in TypeScript: what it remembers must not change an answer
+        // one view for every question of a case: what it remembers must not change an answer
         let repo = memory_repo("/repo", &case["files"]);
         for ask in case["asks"].as_array().unwrap() {
             let (spec, from) = (ask[0].as_str().unwrap(), ask[1].as_str().unwrap());
@@ -447,7 +447,7 @@ fn the_module_cases_give_what_typescript_gives() {
     assert!(texts.len() >= 80 && asked >= 5000 && configurations.len() >= 9);
     assert!(
         differences.is_empty(),
-        "{} answers differ from TypeScript:\n{}",
+        "{} answers differ from the recorded ones:\n{}",
         differences.len(),
         differences.join("\n")
     );

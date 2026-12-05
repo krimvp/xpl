@@ -1,7 +1,7 @@
-//! Port of `packages/core/test/focus.test.ts`: one test per `it(...)`, with the same literals.
+//! Code focus and reverse lookup.
 //!
-//! `tests/focus_golden.rs` compares focus, reverse lookup, related files and source files with TypeScript on
-//! the committed explainers.
+//! `tests/focus_golden.rs` compares focus, reverse lookup, related files and source files with the recorded
+//! answers on the committed explainers.
 
 mod common;
 

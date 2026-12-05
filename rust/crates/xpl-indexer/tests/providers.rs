@@ -1,7 +1,7 @@
 //! The providers, for what needs only `providers.rs`.
 //!
-//! Two tests there start from what the syntax provider (`TreeSitterProvider`) finds; here they start from the
-//! facts TypeScript's syntax provider found, recorded in `tests/golden/cases.json` (`previous` of a case).
+//! These tests start from facts the syntax provider (`TreeSitterProvider`) found, recorded in
+//! `tests/golden/cases.json` (`previous` of a case).
 
 mod common;
 
@@ -181,7 +181,7 @@ struct Previous {
     providers: Vec<AnalysisProvenance>,
 }
 
-/// What TypeScript's syntax provider found for the input of the golden case `name`, normalized.
+/// What the syntax provider found for the input of the golden case `name`, as recorded, normalized.
 fn syntax_facts(name: &str) -> Previous {
     let cases = expected("cases.json");
     let case = cases["providers"]

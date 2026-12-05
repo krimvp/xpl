@@ -1,5 +1,5 @@
-//! TypeScript reads the symbols of these tests from an index (`indexFiles`); here they come from
-//! `assemble_symbols` on the facts of the one file, which is what `buildIndex` stores for it.
+//! The symbols of these tests come from `assemble_symbols` on the facts of the one file, which is what
+//! `buildIndex` stores for it.
 
 mod common;
 mod python_support;

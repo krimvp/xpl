@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/health.test.ts` (all 16 tests), and the comparison with TypeScript: the whole
-//! report of every real index (`tests/golden/<name>.health.json`), and made-up lines for the secret patterns
+//! `xpl health`'s checks, and the same checks against the recorded answers: the whole report of every real
+//! index (`tests/golden/<name>.health.json`), and made-up lines for the secret patterns
 //! (`tests/golden/health.cases.json`).
 
 mod common;
@@ -783,9 +783,9 @@ fn orders_findings_by_severity_then_file_and_line_and_counts_the_files_it_read()
     assert_eq!(report.files, 2);
 }
 
-// ─── The comparison with TypeScript ─────────────────────────────────────────────────────────────
+// ─── The comparison with the recorded answers ───────────────────────────────────────────────────
 
-/// A finding as the TypeScript recorder writes it for a made-up line: without its place, with a hash for its prose.
+/// A finding as the golden file records it for a made-up line: without its place, with a hash for its prose.
 fn brief_finding(f: &HealthFinding) -> Value {
     let prose = xpl_core::hash_text(&format!("{}\n{}", f.explanation, f.fix));
     json!([
@@ -945,7 +945,7 @@ fn same_report(differences: &mut Differences, what: &str, actual: &HealthReport,
     );
 }
 
-/// The reports the TypeScript recorder wrote for one index: with the texts, without them, and for the variants of the
+/// The recorded reports for one index: with the texts, without them, and for the variants of the
 /// index `xpl health` can meet (pruned, without references, without recorded analysis).
 fn same_reports(
     differences: &mut Differences,
@@ -1013,7 +1013,7 @@ fn reports_about_the_real_indexes_what_typescript_reports() {
     let mut seen = 0;
     for source in golden_sources() {
         let path = golden_dir().join(format!("{}.health.json", source.name));
-        // xpl's own report is there only where the TypeScript recorder ran
+        // xpl's own report is there only on the machine that recorded it
         let Ok(text) = std::fs::read_to_string(&path) else {
             assert_eq!(source.name, "xpl", "{} is committed", path.display());
             continue;

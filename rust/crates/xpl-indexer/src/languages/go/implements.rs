@@ -22,9 +22,9 @@
 //! at its name, see ./extract.rs). Embedded fields and interface elements are the `extends` sites the
 //! resolver already turned into `extends` refs, which is how they are resolved here.
 //!
-//! Rust only: the types are held in a list and name each other by position, and `flatten` and
-//! `is_constraint` loop where TypeScript recurses, so a long chain of embedded types cannot overflow the
-//! stack (PORTING.md, Decisions 7). They visit the types in the order the recursion does.
+//! The types are held in a list and name each other by position, and `flatten` and `is_constraint` loop
+//! instead of recursing, so a long chain of embedded types cannot overflow the stack (PORTING.md,
+//! Decisions 7). They visit the types in depth-first order, as a recursion would.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -104,7 +104,7 @@ fn site_key<'a>(from: &'a str, site: &Range) -> SiteKey<'a> {
     )
 }
 
-/// The first step of TypeScript's `flatten`: the methods the type declares itself.
+/// The first step of `flatten`: the methods the type declares itself.
 fn start_flatten(node: &mut TypeNode<'_>) {
     let mut methods = IndexMap::new();
     for (name, sig) in &node.own {

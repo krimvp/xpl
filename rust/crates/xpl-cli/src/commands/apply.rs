@@ -63,7 +63,7 @@ pub struct ReadPatch {
 }
 
 /// The patch of `<file|->`; `arg` is how the command spells stdin, for the error when stdin is a terminal.
-/// TypeScript's default for `arg` is `"-"`.
+/// Callers with nothing else to say pass `"-"`.
 pub fn read_patch(ctx: &Ctx, source: &str, arg: &str) -> CliResult<ReadPatch> {
     if source == "-" {
         let text = match &ctx.io.read_stdin {

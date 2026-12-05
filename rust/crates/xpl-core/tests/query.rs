@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/query.test.ts`, and the comparison with V8 on `tests/golden/regexp.cases.json`
-//! and with TypeScript's `query` on the real indexes (`tests/golden/<name>.source.json`).
+//! `query`, its JavaScript regular expressions against V8's answers on `tests/golden/regexp.cases.json`, and
+//! `query` against the recorded answers on the real indexes (`tests/golden/<name>.source.json`).
 
 mod common;
 
@@ -179,7 +179,7 @@ fn counts_matching_lines_before_limiting_with_exact_columns_and_enclosing_symbol
 #[test]
 fn searches_only_supplied_indexed_text_and_reports_pruned_analysis_independently_from_no_matches() {
     let w = world();
-    // prune.rs is not ported yet: this is the index `pruneIndex(w.index, { files: ["src/queue.ts"] })` returns
+    // the index `prune_index` returns for `files: ["src/queue.ts"]`, written out
     let index = IndexModel::new(SymbolIndex {
         symbols: w
             .index
@@ -711,9 +711,9 @@ fn golden_regular_expressions_made_from_a_grammar_answer_as_v8_does() {
     assert!(wrong.is_empty(), "differ from V8:\n{}", wrong.join("\n"));
 }
 
-// ─── Compared with TypeScript's `query`: tests/golden/source.cases.json and <name>.source.json ───
+// ─── Compared with the recorded answers: tests/golden/source.cases.json and <name>.source.json ──
 
-/// `query` with the options the TypeScript recorder wrote (their JavaScript names), as the JSON TypeScript answers, or
+/// `query` with the options the golden file holds (their JavaScript names), as the recorded JSON, or
 /// `{ "throws": message }`.
 fn answer(
     ask: &Value,
@@ -831,7 +831,7 @@ fn golden_query_answers_as_typescript_does_on_the_real_indexes() {
         for case in source.list("queries") {
             let reader = case[1].as_str().expect("a reader");
             let mut expected = case[2].clone();
-            // the TypeScript recorder keeps the scope once for each reader where it is the same for every ask
+            // the golden keeps the scope once for each reader where it is the same for every ask
             if expected["scope"].is_string() {
                 expected["scope"] = scopes[reader].clone();
             }

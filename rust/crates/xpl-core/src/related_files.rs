@@ -2,18 +2,20 @@
 //! configures or overrides (the index's `resources`, and stored edges of those kinds), and the files its
 //! `config` and `test` anchors point into.
 //!
-//! # How the Rust shapes differ (PORTING.md, Decision 22)
+//! # The shapes (PORTING.md, Decision 22)
 //!
-//! - **`related_files` returns `Result`.** `Err` is what TypeScript throws: the `RangeError` for a group
-//!   whose `parent` chain loops, when it is looked up (Decision 9), and the `TypeError` for a stored edge
-//!   of one of the four kinds that is drawn here and has an end that is no text, no `provenance`, an
-//!   `anchors` that is no list, an anchor that is `null`, or a cached resolution without a range.
-//! - **A set is typed** and serialises to TypeScript's object, with the keys in the order TypeScript writes
-//!   them for that kind of set. A stored edge's `id`, `label` and `summary` that are no text read as JavaScript
-//!   prints them; an anchor's `file` too; its cached `startLine` that is no whole number reads as 0.
-//! - **A concept's `related` is read as TypeScript iterates it**: a text is its characters, an entry of a list
-//!   that is no text is kept, and asking whether it is a node throws what `parseId` throws (see `Selected`);
-//!   a `related` that is neither a list nor a text nor `null` throws that it is not iterable.
+//! - **`related_files` returns `Result`.** `Err` is the stack-overflow `RangeError` for a group whose
+//!   `parent` chain loops, when it is looked up (Decision 9), and a `TypeError`, with V8's message, for a
+//!   stored edge of one of the four kinds that is drawn here and has an end that is no text, no
+//!   `provenance`, an `anchors` that is no list, an anchor that is `null`, or a cached resolution without a
+//!   range.
+//! - **A set is typed** and serialises with its keys in the order the viewer has always read for that kind
+//!   of set. A stored edge's `id`, `label` and `summary` that are no text read as JavaScript prints them; an
+//!   anchor's `file` too; its cached `startLine` that is no whole number reads as 0.
+//! - **A concept's `related` is read as JavaScript iterates it**: a text is its characters, an entry of a
+//!   list that is no text is kept, and asking whether it is a node is the error of `parseId` (see
+//!   `Selected`); a `related` that is neither a list nor a text nor `null` is the error that it is not
+//!   iterable.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -122,8 +124,8 @@ impl Serialize for RelatedFileSet {
 /// The files `id` stands for: a file, the files under a folder, a group's members' files, else the files of
 /// its code.
 ///
-/// TypeScript recurses into a group's members with the ids it has seen; this walks the same ids in the same
-/// order from a list (PORTING.md, Decision 7).
+/// This walks a group's members depth first, in order, from a list, not by recursion (PORTING.md,
+/// Decision 7).
 fn target_files(id: &str, model: &ExplainerModel<'_>) -> Result<Vec<FilePath>, Error> {
     let mut out: Vec<FilePath> = Vec::new();
     let mut seen: HashSet<&str> = HashSet::new();
@@ -160,7 +162,7 @@ fn target_files(id: &str, model: &ExplainerModel<'_>) -> Result<Vec<FilePath>, E
     Ok(out)
 }
 
-/// TypeScript's `parseId(id)` for an end of a stored edge, which can be anything: the id when it is
+/// `parseId(id)` for an end of a stored edge, which can be anything: the id when it is
 /// text, `None` for an array (it has an `indexOf` and names nothing), and the `TypeError` otherwise.
 pub(crate) fn end_id(end: Option<&Value>) -> Result<Option<&str>, Error> {
     match end {
@@ -176,7 +178,7 @@ pub(crate) fn end_id(end: Option<&Value>) -> Result<Option<&str>, Error> {
     }
 }
 
-/// An entry of TypeScript's `selected`, a `Set` of the ids asked about and what the `related` of the concepts
+/// An entry of `selected`, a `Set` of the ids asked about and what the `related` of the concepts
 /// among them hold, compared as a `Set` compares (SameValueZero): text and other values that are no object by
 /// value, a list or an object by which entry of the file it is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -216,8 +218,8 @@ impl<'v> Selected<'v> {
     }
 }
 
-/// `edge.anchors.filter(...).map(...)`: where the anchors of the head point, and what TypeScript throws for
-/// an `anchors` that is no list or holds what is no anchor.
+/// `edge.anchors.filter(...).map(...)`: where the anchors of the head point, and the error for an
+/// `anchors` that is no list or holds what is no anchor.
 fn edge_evidence(edge: &Value) -> Result<Vec<RelatedEvidence>, Error> {
     let anchors = match edge.get("anchors") {
         Some(Value::Array(anchors)) => anchors,

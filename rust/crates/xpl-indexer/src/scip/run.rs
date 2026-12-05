@@ -29,11 +29,10 @@
 //!  - scip-python resolves `import flask` to `src/flask` only when `src` is on `PYTHONPATH` (pyright reads the
 //!    interpreter's sys.path), so the package roots of the repository are put there.
 //!
-//! Rust: the commands, their arguments, working directories, environments and timeouts are the ones of the
-//! TypeScript, so the port inherits its weakness too: `npx` runs with the indexed repository as its working
-//! directory (docs/review-2026-12-03.md, finding I1). An error is a `RunError`: a `ScipRunError`, or
-//! `Other` for everything else the TypeScript throws (an abort, a file-system error). Timeouts are `f64`
-//! milliseconds because the TypeScript takes any number (`XPL_SCIP_TIMEOUT_MS=0.5`).
+//! A known weakness: `npx` runs with the indexed repository as its working directory
+//! (docs/review-2026-12-03.md, finding I1). An error is a `RunError`: a `ScipRunError`, or `Other` for
+//! everything else (an abort, a file-system error). Timeouts are `f64` milliseconds because
+//! `XPL_SCIP_TIMEOUT_MS` takes any number (`0.5`).
 
 use std::fs;
 use std::io::{self, Read};
@@ -117,7 +116,7 @@ pub type CommandRunner =
 /// Grace period between SIGTERM and SIGKILL when a tool times out.
 const KILL_GRACE_MS: u64 = 3000;
 
-/// How often `run_command` looks at the abort signal, the timers and the child (Rust only: Node is told).
+/// How often `run_command` looks at the abort signal, the timers and the child, which do not tell it.
 const POLL: Duration = Duration::from_millis(5);
 
 #[cfg(unix)]
@@ -148,7 +147,7 @@ mod os {
 
     pub fn kill_tree(child: &mut Child, signal: i32) {
         // A negative pid signals the whole process group (npx -> node -> the tool).
-        // SAFETY: `kill` only sends a signal; a failure (already gone) is ignored, as in TypeScript.
+        // SAFETY: `kill` only sends a signal; a failure (already gone) is ignored.
         unsafe {
             kill(-(child.id() as i32), signal);
         }
@@ -250,8 +249,7 @@ fn read_tail(
 
 /// The text of a captured stream: its last `MAX_CAPTURE` UTF-16 units.
 ///
-/// TypeScript decodes chunk by chunk, so a character cut by a chunk boundary becomes U+FFFD there; here the
-/// stream is decoded once.
+/// The stream is decoded once, so a character cut by a chunk boundary stays whole.
 fn captured(reader: thread::JoinHandle<Vec<u8>>) -> String {
     let bytes = reader.join().unwrap_or_default();
     let text = read_utf8(&bytes);
@@ -396,7 +394,7 @@ impl ScipRunError {
     }
 }
 
-/// What a run fails with (Rust only): a `ScipRunError`, or any other error the TypeScript throws.
+/// What a run fails with: a `ScipRunError`, or any other error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunError {
     Scip(ScipRunError),
@@ -749,7 +747,7 @@ fn dir_of(path: &str) -> String {
 /// that holds a `tsconfig.json` (the root is ""), or the `jsconfig.json` of a directory that has no tsconfig.
 /// Monorepos have several; a root config that only `references` others is handled by the tool itself.
 ///
-/// Rust: takes the paths of the files, which is all the TypeScript reads of them.
+/// Takes the paths of the files: nothing else of them is read.
 pub fn typescript_projects<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let mut tsconfig_dirs: IndexSet<String> = IndexSet::new();
     let mut jsconfigs: IndexMap<String, &str> = IndexMap::new();
@@ -1101,7 +1099,7 @@ pub fn run_scip_python(
 
 /// Directories (relative to the root, "" = the root) with a `go.mod`, skipping vendored and test data copies.
 ///
-/// Rust: takes the paths of the files, which is all the TypeScript reads of them.
+/// Takes the paths of the files: nothing else of them is read.
 pub fn go_modules<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let mut dirs: IndexSet<String> = IndexSet::new();
     for path in paths {

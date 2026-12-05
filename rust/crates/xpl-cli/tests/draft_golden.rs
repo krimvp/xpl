@@ -1,7 +1,7 @@
 //! Compares the draft engine (`control_blocks.rs`, `outside.rs`, `draft.rs`) with the recorded answers on the
 //! seven fixtures: `tests/golden/draft/<fixture>.json`.
 //!
-//! Each file holds the arguments of every call and the answer, so a test calls the Rust function with the same
+//! Each file holds the arguments of every call and the answer, so a test calls the function with the same
 //! arguments and compares. A patch is compared as text, key order included: `xpl draft` prints it.
 
 use std::collections::HashSet;
@@ -340,7 +340,7 @@ fn outside_systems_match_the_recorded_answers() {
     tally.report("outside");
 }
 
-/// The base of the changes the TypeScript recorder made up: their base text is the head text (`gone/<file>` is `<file>`). A real
+/// The base of the changes the recorder made up: their base text is the head text (`gone/<file>` is `<file>`). A real
 /// change reads its base with `git show` in the repository the golden file names.
 const SYNTHETIC_BASE: &str = "0000000000000000000000000000000000000000";
 

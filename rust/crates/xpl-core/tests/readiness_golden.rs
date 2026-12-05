@@ -1,6 +1,6 @@
-//! `readiness.rs` and `bundle.rs` against TypeScript: every call the unit tests of core and cli made
-//! (`tests/golden/readiness.cases.json`, recorded by running them), the live guides, pages a hand can make,
-//! and the committed explainers (`<name>.readiness.json`). See the block of the TypeScript recorder for what each holds.
+//! `readiness.rs` and `bundle.rs` against the recorded answers: every call the unit tests of core and cli
+//! made (`tests/golden/readiness.cases.json`), the live guides, pages a hand can make, and the committed
+//! explainers (`<name>.readiness.json`).
 
 mod common;
 
@@ -15,7 +15,7 @@ use xpl_core::{
     ViewerBundle,
 };
 
-/// The answer as the TypeScript recorder writes it: the value, or `{ throws }`.
+/// The answer as the golden file records it: the value, or `{ throws }`.
 fn answer<T: serde::Serialize>(result: Result<T, xpl_core::Error>) -> Value {
     match result {
         Ok(value) => serde_json::to_value(value).expect("JSON"),
@@ -64,7 +64,7 @@ fn recorded_texts<'a>(texts: &'a Value, at: &'a Value) -> TextCache<'a> {
 }
 
 /// `parse_bundle`'s answer; a text that is no JSON is compared by whether both throw (the message is
-/// V8's in TypeScript, see the header of bundle.rs).
+/// V8's in the golden, see the header of bundle.rs).
 fn parse_answer(text: &str) -> Value {
     answer(parse_bundle(text))
 }
@@ -220,7 +220,7 @@ fn pages_a_hand_can_make_are_read_as_typescript_reads_them() {
     diff.finish();
 }
 
-/// Texts V8 reads with its legacy date parser, which the port does not have (see the header of bundle.rs).
+/// Texts V8 reads with its legacy date parser, which xpl does not accept (see the header of bundle.rs).
 const LEGACY_DATES: [&str; 1] = ["2026-10-4"];
 
 #[test]
@@ -327,7 +327,7 @@ fn the_committed_explainers_answer_as_typescript_does() {
             }
         }
         eprintln!(
-            "{name}: checkReadiness took {ms:.1} ms (TypeScript {:.1} ms)",
+            "{name}: checkReadiness took {ms:.1} ms (recorded: {:.1} ms)",
             answers["ms"][0].as_f64().unwrap_or(f64::NAN)
         );
         for mutation in answers["mutations"].as_array().expect("mutations") {

@@ -170,8 +170,8 @@ fn rejects_conflicting_ids_and_failed_selected_batches_without_writing_partial_o
     assert_eq!(read_requests(&root).requests, vec![original]);
 }
 
-/// TypeScript makes `fs.promises.rename` fail once with a spy. Rust has no such spy: the failure comes from the
-/// hook that runs at the same point, after the real lock, read and merge and just before the store is published.
+/// There is no seam to make `rename` fail: the failure comes from the hook that runs at the same point, after
+/// the real lock, read and merge and just before the store is published.
 #[test]
 fn keeps_ids_ranges_and_reasons_after_a_filesystem_write_failure_and_retry() {
     let root = make_temp_dir();

@@ -1,13 +1,13 @@
-//! graph.rs compared with TypeScript: `tests/golden/graph.cases.json` (small worlds, and what a file edited
-//! by hand can hold) and `<name>.graph.json` (the real indexes with the committed explainers). The TypeScript recorder
-//! said what is in them.
+//! graph.rs against the recorded answers: `tests/golden/graph.cases.json` (small worlds, and what a file
+//! edited by hand can hold) and `<name>.graph.json` (the real indexes with the committed explainers). The
+//! viewer draws what these graphs hold.
 //!
 //! Three known differences, which the comparison leaves out or reads the typed way:
 //!
-//! - A value of the file that no typed field can hold (PORTING.md, Decision 22): [`typed`] reads the graph
-//!   TypeScript built as the port does.
+//! - A value of the file that no typed field can hold (PORTING.md, Decision 22): [`typed`] reads the
+//!   recorded graph as graph.rs types it.
 //! - `repr`, `hop_refs`, `drill_children`, `single_child_chain` and `default_include` return for a group
-//!   whose `parent` chain loops, where TypeScript overflows its stack (Decision 9).
+//!   whose `parent` chain loops, where the recorded answer is the stack-overflow error (Decision 9).
 //! - `default_include` takes the depth as a number: the golden scopes hold nothing else.
 
 mod common;
@@ -55,7 +55,7 @@ fn graph_json(view: &Value, m: &ExplainerModel<'_>, opts: &DeriveOptions<'_>) ->
     }
 }
 
-/// Runs the calls of `deriveGraph` that the TypeScript recorder made for one view, and compares each graph. A call that
+/// Runs the recorded calls of `deriveGraph` for one view, and compares each graph. A call that
 /// read a file which is not the same here is skipped. Returns how many were skipped.
 fn check_runs(
     d: &mut Differences,
@@ -113,7 +113,7 @@ fn check_runs(
             skipped += 1;
             continue;
         }
-        // the files TypeScript could read, and no other
+        // the files the recorded call could read, and no other
         let cache = TextCache::new(|file| {
             read.iter()
                 .any(|known| known == file)
@@ -128,7 +128,7 @@ fn check_runs(
     skipped
 }
 
-/// The other exports of graph.ts, as `graphAnswers()` of the TypeScript recorder asked them.
+/// The other exports of graph.rs, asked as the golden file records them.
 fn check_answers(
     d: &mut Differences,
     name: &str,
@@ -141,7 +141,7 @@ fn check_answers(
             .as_array()
             .unwrap_or_else(|| panic!("{name} has a list {section}"))
     };
-    // TypeScript overflows its stack for a group in a parent loop: the port answers (Decision 9)
+    // the recorded answer for a group in a parent loop is the stack-overflow error; graph.rs answers (Decision 9)
     let overflow = |answer: &Value| thrown(answer) == Some("Maximum call stack size exceeded");
 
     for entry in list("repr") {
@@ -268,7 +268,7 @@ fn derives_the_graphs_of_small_worlds_as_typescript_does() {
     d.finish();
 }
 
-/// The graph TypeScript built, read as the typed port reads a value no typed field can hold (the header of
+/// The recorded graph, read as graph.rs reads a value no typed field can hold (the header of
 /// graph.rs): an edge's `kind` that is no edge kind is left out, here and in the kinds of a stub; a label or
 /// a summary that is no text is the text JavaScript prints for it; a node's `role` that is no role and a
 /// `tech`, `opens` or `summary` that is no text are left out, and its label is the text JavaScript prints.
@@ -356,7 +356,7 @@ fn derives_views_that_validation_rejects_as_typescript_does_and_throws_what_it_t
     assert!(cases.len() > 250, "{} cases", cases.len());
     assert!(
         thrown_count > 60,
-        "{thrown_count} graphs TypeScript throws for"
+        "{thrown_count} graphs whose recorded answer is an error"
     );
     assert!(junk > 60, "{junk} graphs with a value no typed field holds");
     d.finish();
@@ -385,7 +385,7 @@ fn derives_the_graphs_of_the_committed_explainers_as_typescript_does() {
         }
         check_answers(&mut d, &golden.name, &m, views, &golden.answers);
         eprintln!(
-            "compared with TypeScript on {}: {} answers so far",
+            "compared with the recorded answers on {}: {} answers so far",
             golden.name,
             d.seen()
         );

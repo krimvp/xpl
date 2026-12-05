@@ -1,8 +1,8 @@
-//! Port of `packages/core/test/validate.test.ts`, one test per `it`.
+//! The unit tests of `validate_explainer`.
 //!
-//! The explainers are the JSON a file stores, changed in place as the TypeScript tests change them
-//! (`ex.views[1].steps[0].id = ...` is `ex["views"][1]["steps"][0]["id"] = json!(...)`), and the issues are
-//! compared as JSON. TypeScript's `validateExplainer(null)` is `validate_json`.
+//! The explainers are the JSON a file stores, changed in place (`ex["views"][1]["steps"][0]["id"] =
+//! json!(...)`), and the issues are compared as JSON. `validate_json` is `validate_explainer` for a value
+//! that may not be an object.
 
 mod common;
 
@@ -21,7 +21,7 @@ mod f {
     pub const METRICS: &str = "file:src/metrics.ts";
 }
 
-/// TypeScript's `A`: stored anchors made against the job runner world.
+/// Stored anchors made against the job runner world.
 struct Anchors {
     dispatch_def: Value,
     pop_call: Value,
@@ -240,7 +240,7 @@ fn only(issues: Vec<Value>) -> Value {
     issues.into_iter().next().unwrap()
 }
 
-/// TypeScript's `has(issues, match)`: one issue has every key of `matching`, and `text` in its message.
+/// One issue has every key of `matching`, and `text` in its message.
 fn has(issues: &[Value], matching: Value, text: Option<&str>) -> bool {
     issues.iter().any(|issue| {
         matching
@@ -1341,7 +1341,7 @@ mod llm_edge_evidence {
             with_edge(llm_edge(f::WORKER, f::METRICS, vec![], user_json())),
             Vec::<Value>::new()
         );
-        // an llm patch can claim `origin: "static"` and skip the rule: TypeScript's behaviour, kept
+        // an llm patch can claim `origin: "static"` and skip the rule: a known gap, kept as it was
         assert_eq!(
             with_edge(llm_edge(
                 f::WORKER,
@@ -1744,8 +1744,8 @@ mod lenient_mode_keeps_structural_rules {
     }
 }
 
-/// What TypeScript throws, Rust returns as the error (validate.rs, file header).
-mod what_typescript_throws {
+/// The inputs that are an error, not a list of issues (validate.rs, file header).
+mod inputs_that_are_an_error {
     use super::*;
 
     fn thrown(ex: &Value) -> String {

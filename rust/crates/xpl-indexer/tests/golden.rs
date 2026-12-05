@@ -1,8 +1,7 @@
-//! The Rust indexer against what the TypeScript indexer answered for the same inputs.
+//! The indexer against the recorded answers for the same inputs.
 //!
-//! The TypeScript recorder wrote `tests/golden/cases.json`; each test here reads one section of it. The
-//! recorder's function for a section said what was
-//! recorded.
+//! `tests/golden/cases.json` holds what xpl's Node implementation answered, written by its recorder before
+//! that implementation was removed (rust/PORTING.md); each test here reads one section of it.
 
 mod common;
 
@@ -166,7 +165,7 @@ struct Indexed {
     commit: String,
 }
 
-/// What `indexedFiles` of the TypeScript recorder does: discovery, reading, hashing, the commit id.
+/// What the recorder did for a directory: discovery, reading, hashing, the commit id.
 fn index_of(root: &str, options: DiscoverOptions, git: Option<&GitInfo>) -> Indexed {
     let discovery = discover_files(root, &options).expect("discovery");
     let files: Vec<IndexedFile> = discovery
@@ -247,7 +246,7 @@ fn each_fixture_has_the_files_hashes_and_commit_id_typescript_finds() {
     for (name, want) in fixtures {
         let root = repo_root().join("fixtures").join(name);
         let root = root.to_str().unwrap();
-        // walked, as TypeScript did on a copy outside git
+        // walked, as the recorder did on a copy outside git
         let walk = DiscoverOptions {
             git: Some(None),
             ..DiscoverOptions::default()
@@ -646,8 +645,8 @@ fn pairs<V: serde::Serialize>(map: &indexmap::IndexMap<String, V>) -> Value {
     map.iter().map(|(key, value)| json!([key, value])).collect()
 }
 
-/// A normalized provider as the TypeScript recorder writes one. Entries compare without their key order (it is not
-/// part of the index); references and reports are compared as text below.
+/// A normalized provider as the recorder wrote one. Entries compare without their key order (it is not part
+/// of the index); references and reports are compared as text below.
 fn normalized_json(n: &NormalizedProvider) -> Value {
     json!({
         "providers": n.providers,
@@ -726,7 +725,7 @@ fn provider_facts_normalize_and_merge_as_in_typescript() {
     assert!(merges >= 12, "{merges} merges");
 }
 
-/// The lines the TypeScript recorder hashes for a fixture: an entry with sorted keys, a reference as written.
+/// The lines the recorder hashed for a fixture: an entry with sorted keys, a reference as written.
 fn fixture_lines(
     normalized: &NormalizedProvider,
     merged: &MergedFacts,
@@ -850,10 +849,9 @@ fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_in_typescript() {
 
 // ─── the facts of a pack ────────────────────────────────────────────────────────────────────────
 
-/// `tests/golden/facts.json` holds what the TypeScript packs extracted (the TypeScript recorder). No pack is ported
-/// in this layer, so this compares no pack: it checks that `FileFacts` and `ClassifiedSite` can hold what
-/// TypeScript's packs produce, and write it back unchanged. A field the Rust types lack would be dropped
-/// on the way in and missed on the way out.
+/// `tests/golden/facts.json` holds the facts the packs extracted when it was recorded. This compares no pack:
+/// it checks that `FileFacts` and `ClassifiedSite` can hold every recorded fact, and write it back unchanged.
+/// A field the types lack would be dropped on the way in and missed on the way out.
 ///
 /// XPL_FACTS_DIR names a directory with more such files.
 #[test]
@@ -1001,7 +999,7 @@ fn analysis_reports_are_what_typescript_writes() {
             Err(error) => assert_eq!(json!(error.to_string()), case["error"], "{id}"),
         }
     }
-    // a reference from a file that is no source: TypeScript throws, Rust returns the same message
+    // a reference from a file that is no source: an error with the recorded message
     let stray = &relationship["stray"];
     let mut with_gone = input.clone();
     with_gone.files.push(IndexedFile {

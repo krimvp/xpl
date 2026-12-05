@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/text.test.ts`, then the same functions against TypeScript's answers
-//! (`tests/golden/cases.json`) and against the hashes in real indexes.
+//! Lines, slices and hashes, then the same functions against the recorded answers (`tests/golden/cases.json`)
+//! and against the hashes in real indexes.
 
 mod common;
 
@@ -33,7 +33,7 @@ fn slices_1_based_inclusive_full_lines() {
     assert_eq!(slice_lines(text, &Range::lines(3, 2)), "");
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
 #[test]
 fn lines_slices_and_hashes_match_typescript_on_every_line_ending_and_on_non_ascii_text() {
@@ -59,7 +59,7 @@ fn lines_slices_and_hashes_match_typescript_on_every_line_ending_and_on_non_asci
     }
 }
 
-/// The TypeScript indexer hashed every file and every symbol of the fixtures; the same text hashed here
+/// The golden indexes hold the hash of every file and every symbol of the fixtures; the same text hashed here
 /// must give the hashes and line counts its indexes hold.
 #[test]
 fn the_hashes_in_the_fixture_indexes_are_the_hashes_of_the_fixture_files() {

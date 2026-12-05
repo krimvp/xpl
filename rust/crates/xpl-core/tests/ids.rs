@@ -1,5 +1,5 @@
-//! Port of `packages/core/test/ids.test.ts`, then the same functions against TypeScript's answers
-//! (`tests/golden/`): ids of every shape, and loose input checked against real indexes.
+//! The id helpers, then the same functions against the recorded answers (`tests/golden/`): ids of every
+//! shape, and loose input checked against real indexes.
 
 mod common;
 
@@ -244,7 +244,7 @@ fn accepts_prefixed_structural_ids() {
     );
 }
 
-/// Rust has no "index or model" argument: a raw index gets its model first (`IndexModel::new`).
+/// There is no "index or model" argument: a raw index gets its model first (`IndexModel::new`).
 #[test]
 fn accepts_loose_forms_and_takes_a_raw_symbol_index_too() {
     let w = jobrunner();
@@ -381,9 +381,9 @@ fn suggests_the_directory_of_that_name_first_then_near_names_then_those_that_con
     assert_eq!(candidates("dir:zzz"), Vec::<String>::new());
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// A parsed id as the object TypeScript's `parseId` returns.
+/// A parsed id as the golden file records it.
 fn parsed_json(parsed: ParsedId<'_>) -> Value {
     let id_type = parsed.id_type().as_str();
     match parsed {
@@ -426,7 +426,7 @@ fn every_shape_of_id_parses_as_typescript_parses_it() {
         // `n` of a step is a number: 3 and 3.0 are the same
         assert!(
             deep_equal(&parsed, &case[1]),
-            "parseId({id:?}) is {parsed}, TypeScript says {}",
+            "parseId({id:?}) is {parsed}, the golden says {}",
             case[1]
         );
         assert_eq!(
@@ -442,7 +442,7 @@ fn every_shape_of_id_parses_as_typescript_parses_it() {
 fn symbol_ids_split_and_map_to_element_ids_as_in_typescript() {
     let cases = common::cases("ids");
     let parts = |parts: SymbolIdParts<'_>| json!({ "file": parts.file, "path": parts.path });
-    // the `hasFile` of the TypeScript recorder: it knows two files
+    // the `hasFile` the answers were recorded with: it knows two files
     let has_file = |path: &str| path == "a#b.ts" || path == "src/a.ts";
     for case in cases["symbolIds"].as_array().expect("symbolIds") {
         let id = case[0].as_str().expect("an id");
@@ -523,14 +523,14 @@ fn suggestions_lists_and_candidates_read_as_typescript_writes_them() {
 }
 
 /// What a person types, against real indexes: exact ids, loose forms, typos, wrong case, files given as
-/// directories. The answer, the error text and the candidates must be TypeScript's.
+/// directories. The answer, the error text and the candidates must be the recorded ones.
 #[test]
 fn loose_input_is_normalized_against_a_real_index_with_the_errors_and_candidates_of_typescript() {
     let mut asked = 0;
     for (name, text) in common::golden_indexes() {
         let expected = common::expected(&name);
         let Some(cases) = expected["normalize"].as_array() else {
-            continue; // an index that only gets the short questions (the TypeScript recorder, FULL)
+            continue; // an index that was only asked the short questions
         };
         let model = IndexModel::new(common::read_index(&text));
         for case in cases {

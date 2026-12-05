@@ -71,7 +71,7 @@ const BINDING_NODES: [&str; 7] = [
     "class_definition",
 ];
 
-/// The names a function declares `global`: TypeScript's `(fn: Node) => ReadonlySet<string>`.
+/// The names a function declares `global`.
 pub type GlobalsOf<'a> = Box<dyn for<'n> Fn(Node<'n>) -> Rc<HashSet<String>> + 'a>;
 
 pub struct PyScopes<'a> {

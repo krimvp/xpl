@@ -174,7 +174,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
             abort.abort();
         })
     };
-    // a failed watch ends the command at once, as TypeScript's `await live.watch()` throws past the rest
+    // a failed watch ends the command at once, past the rest
     live.watch()?;
     let _ = stopped.join();
     server.close();

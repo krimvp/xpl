@@ -1,7 +1,7 @@
-//! The config packs (`json`, `yaml`, `toml`) against TypeScript, file by file.
+//! The config packs (`json`, `yaml`, `toml`) against the recorded answers, file by file.
 //!
-//! The TypeScript recorder wrote what each TypeScript pack extracted, or the error it threw, and the
-//! lines of the syntax errors that count; the Rust packs must give the same for the same bytes.
+//! The golden files hold what each pack extracted, or the error it threw, and the lines of the syntax errors
+//! that count (rust/PORTING.md, "Tests"); the packs must give the same for the same bytes.
 
 mod common;
 
@@ -18,7 +18,7 @@ fn assert_equal(name: &str, dir: &Path, golden: &serde_json::Value, whole: bool)
     );
     assert!(
         compared.differences.is_empty(),
-        "{name}: {} of {} files differ from TypeScript\n{}",
+        "{name}: {} of {} files differ from the recorded answers\n{}",
         compared.files - compared.equal,
         compared.files,
         compared.differences.join("\n")

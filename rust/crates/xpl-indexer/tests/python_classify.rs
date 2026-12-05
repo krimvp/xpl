@@ -440,10 +440,10 @@ fn module_variables_written_under_global_are_writes_plain_locals_are_not() {
     );
 }
 
-// ─── Rust only ──────────────────────────────────────────────────────────────────────────────────
+// ─── Positions outside the file ─────────────────────────────────────────────────────────────────
 
 /// A caller may ask about a position before the first line or column (a SCIP occurrence with a broken
-/// range). TypeScript answers `undefined` for each of these; the indexer must not stop on them either.
+/// range). The answer is nothing, and the indexer must not stop on them.
 #[test]
 fn a_position_before_the_first_line_or_column_is_nothing() {
     let source = "x = 1\nfoo(x)\ny = x.z\n";

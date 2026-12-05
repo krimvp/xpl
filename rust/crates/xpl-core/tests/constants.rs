@@ -1,5 +1,5 @@
-//! The constants of `constants.rs`, `ids.rs`, `analysis.rs` and `index_pack.rs` against TypeScript's
-//! values (`tests/golden/cases.json`). TypeScript has no test file for `constants.ts`.
+//! The constants of `constants.rs`, `ids.rs`, `analysis.rs` and `index_pack.rs` against the recorded values
+//! (`tests/golden/cases.json`). Files and messages hold these values.
 
 mod common;
 

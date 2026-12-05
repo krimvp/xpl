@@ -1,5 +1,5 @@
-//! `repo_name.rs`: the `remote_base_name` cases, and the recorded repositories with the name TypeScript found
-//! for each in `tests/golden/repo_name.json`.
+//! `repo_name.rs`: the `remote_base_name` cases, and the recorded repositories with the recorded name of each
+//! in `tests/golden/repo_name.json`.
 
 mod common;
 

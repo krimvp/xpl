@@ -1,5 +1,5 @@
-//! `args.rs` against the TypeScript `args.ts` (`node:util` `parseArgs` under it): the recorded cases,
-//! with what TypeScript parsed or the error it raised in `tests/golden/args.json`.
+//! `args.rs` against the recorded answers of xpl's Node implementation (`node:util` `parseArgs` under it):
+//! the cases, with what was parsed or the error raised, in `tests/golden/args.json`.
 
 mod common;
 
@@ -62,7 +62,7 @@ fn parse_command_args_answers_like_typescript() {
         };
         if got != case["result"] {
             failures.push(format!(
-                "xpl {name} {argv:?}\n  rust: {got}\n  node: {}",
+                "xpl {name} {argv:?}\n  got:      {got}\n  recorded: {}",
                 case["result"]
             ));
         }

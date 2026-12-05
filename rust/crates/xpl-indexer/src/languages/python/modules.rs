@@ -97,7 +97,7 @@ fn strip_py(file: &str) -> Option<&str> {
         .or_else(|| file.strip_suffix(".pyi"))
 }
 
-/// What `source_roots` found for a repository: TypeScript's `sourceRootCache`.
+/// What `source_roots` found for a repository.
 struct SourceRoots(Vec<String>);
 
 /// Directories that directly contain a top-level package (a package whose parent is not a package).
@@ -156,7 +156,7 @@ xdrlib xml xmlrpc zipapp zipfile zipimport zlib zoneinfo"
         .collect()
 });
 
-/// What `suffix_index` built for a repository: TypeScript's `suffixCache`.
+/// What `suffix_index` built for a repository.
 struct SuffixIndex(HashMap<String, Vec<String>>);
 
 /// Every dotted suffix of two or more parts of a module's path -> the module's path (`libs/a/b`). Built lazily.

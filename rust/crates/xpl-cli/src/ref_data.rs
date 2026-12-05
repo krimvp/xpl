@@ -182,8 +182,8 @@ pub const DEFAULT_MAX_CHILDREN: i64 = 15;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum KindMember {
     Kind(RefKind),
-    /// A name every JavaScript object has (`constructor`, `toString`): TypeScript looks the value up in an
-    /// object literal, finds the inherited member and keeps it as a kind. No reference has that kind.
+    /// A name every JavaScript object has (`constructor`, `toString`). The kinds were looked up in a JavaScript
+    /// object, which finds the inherited member and keeps it as a kind; no reference has that kind.
     Inherited(&'static str),
 }
 
@@ -482,9 +482,9 @@ pub struct RefNode {
     /// `seen`: expanded above, as far down as this line would be; `cycle`: an ancestor of this line.
     pub note: Option<RefNote>,
     pub children: Option<Vec<RefNode>>,
-    /// Implementations under this line that were cut (`MAX_IMPLS_PER_HOP`). 0: none (absent in TypeScript).
+    /// Implementations under this line that were cut (`MAX_IMPLS_PER_HOP`). 0: none.
     pub more_impls: usize,
-    /// References under this line that were left out (`max_children`). 0: none (absent in TypeScript).
+    /// References under this line that were left out (`max_children`). 0: none.
     pub more_children: usize,
 }
 
@@ -727,7 +727,7 @@ impl<'a> RefTreeBuilder<'a, '_> {
             } else {
                 self.hopped.insert(id.clone());
                 self.path.insert(id.clone());
-                // TypeScript lets a failure of `resolveTarget` through; the id is of a symbol of the index
+                // `resolve_target` cannot fail here: the id is of a symbol of the index
                 if let Ok(target) = resolve_target(model, &id) {
                     let found = self.expand(&target, depth, true, false);
                     if found.more > 0 {
@@ -742,7 +742,7 @@ impl<'a> RefTreeBuilder<'a, '_> {
         out
     }
 
-    /// `is_root`: TypeScript's `current === target`.
+    /// `is_root`: `current` is the target itself.
     fn expand(
         &mut self,
         current: &Target<'a>,

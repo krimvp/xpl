@@ -154,7 +154,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         } else {
             0
         };
-        // `tree.hops - overrides` is a number in TypeScript: it may go below zero
+        // `tree.hops - overrides` may go below zero
         let via_interface = tree.hops as i64 - overrides as i64;
         let mut via = String::new();
         if via_interface > 0 {

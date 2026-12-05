@@ -1,7 +1,6 @@
 //! Reviewing and accepting the proposal of a service job.
 //!
-//! The four "recovers ... interruption" tests make
-//! one `rename` fail (TypeScript spies on `fs.promises.rename`); Rust has no such seam, so they are ignored.
+//! Recovery from a `rename` that fails is not tested here: there is no seam to make it fail.
 
 mod common;
 mod service_common;

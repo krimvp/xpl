@@ -1,5 +1,4 @@
-//! Port of `packages/core/test/glob.test.ts`, then the matcher against TypeScript's answers
-//! (`tests/golden/cases.json`).
+//! Globs, then the matcher against the recorded answers of JavaScript's `RegExp` (`tests/golden/cases.json`).
 
 mod common;
 
@@ -139,7 +138,7 @@ fn leaves_production_code_alone() {
     }
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
 /// One character per path: 1 where the test holds.
 fn marks(paths: &[&str], test: impl Fn(&str) -> bool) -> String {

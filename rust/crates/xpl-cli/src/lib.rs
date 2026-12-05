@@ -1,5 +1,7 @@
-//! The `xpl` command. It began as a port of the TypeScript `@xpl/cli`, one module per source file; where a
-//! comment says "TypeScript", it means that implementation, removed after merge b1e33af (rust/PORTING.md).
+//! The `xpl` command.
+//!
+//! Where a comment in `repo`, `stage`, `setup` or `claude_runner` says "TypeScript" about xpl itself, it means
+//! xpl's Node implementation, removed after merge b1e33af (rust/PORTING.md).
 
 pub mod answers;
 pub mod args;

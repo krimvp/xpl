@@ -1,6 +1,6 @@
-//! `build_index` against TypeScript's `buildIndex` on whole directories (the TypeScript recorder): the
-//! index must be the same bytes `writeIndex` writes, and the warnings, exclusions and extraction reports the
-//! same values, without the extraction cache and with it, cold and warm.
+//! `build_index` against the recorded indexes of whole directories (rust/PORTING.md, "Tests"): the index
+//! must be the recorded bytes, and the warnings, exclusions and extraction reports the recorded values,
+//! without the extraction cache and with it, cold and warm.
 //!
 //! The goldens are in `tests/golden/build/`, built from `git archive HEAD fixtures`; the ts, py and go
 //! fixtures also with `precise: "auto"` and the SCIP providers, their tool runs played back from
@@ -32,7 +32,7 @@ fn report(extraction: &xpl_indexer::extraction_cache::ExtractionReport) -> Value
     value
 }
 
-/// `text` with the root TypeScript built in replaced by `root`.
+/// `text` with the root the recording was built in replaced by `root`.
 fn rooted(text: &str, theirs: &str, root: &str) -> String {
     text.replace(theirs, root)
 }
@@ -122,7 +122,7 @@ fn compare(dir: &Path, name: &str, root: &str, scip: Option<&str>) -> Result<(),
     Ok(())
 }
 
-/// The SCIP providers' runner the TypeScript recorder used: each run writes the `.scip` file the real tool
+/// The SCIP providers' runner the recorder used: each run writes the `.scip` file the real tool
 /// wrote for the fixture `test` where it is told to write, and returns what the tool returned.
 fn replayed(test: &str) -> CommandRunner {
     let recorded = common::expected("scip/real.json");
@@ -158,7 +158,7 @@ fn replayed(test: &str) -> CommandRunner {
     })
 }
 
-/// `fixtures/<name>` of HEAD in a fresh directory, as the TypeScript recorder read it.
+/// `fixtures/<name>` of HEAD in a fresh directory, as the recorder read it.
 fn fixture(name: &str) -> (common::TempDir, String) {
     let dir = empty_dir();
     let mut archive = Command::new("git")
@@ -185,8 +185,8 @@ fn check_fixture(name: &str) {
     }
 }
 
-/// `check_fixture` with the SCIP runs of the fixture played back, in a directory named `<name>-scip` as for
-/// TypeScript (scip-python takes the name of the directory as the project name).
+/// `check_fixture` with the SCIP runs of the fixture played back, in a directory named `<name>-scip` as in
+/// the recording (scip-python takes the name of the directory as the project name).
 fn check_fixture_with_scip(name: &str) {
     let (dir, root) = fixture(name);
     let scip_root = dir.join(&format!("fixtures/{name}-scip"));

@@ -32,12 +32,12 @@ viewer, committed guides and older xpl versions depend on them.
 
 1. **Files on disk.** The index (`index-<commit>.json`), explainers, requests, bundles, job and revision
    records. Same field names, same values, same field order, same indentation and trailing newline. A field
-   that TypeScript leaves out (`undefined`) is left out (`Option` with `skip_serializing_if`); `null` is
-   written only where TypeScript writes `null`.
-2. **Hashes and ids.** `hashText` and every id rule. An explainer written by one implementation validates
-   under the other.
+   that TypeScript left out (`undefined`) is left out (`Option` with `skip_serializing_if`); `null` is
+   written only where TypeScript wrote `null`.
+2. **Hashes and ids.** `hashText` and every id rule. An explainer written by either implementation validates
+   under xpl now.
 3. **Positions.** Lines and columns are 1-based and inclusive, and **columns count UTF-16 code units**
-   (`schema.ts`, amendment 1). So do `span` offsets and everything else TypeScript computes from a string
+   (`schema.ts`, amendment 1). So do `span` offsets and everything else TypeScript computed from a string
    index.
 4. **Output.** Standard output and standard error of every command, `--json` output, `--help` text, exit
    codes.
@@ -57,7 +57,7 @@ viewer, committed guides and older xpl versions depend on them.
   integer-like keys iterate those keys first, in numeric order.
 - **`localeCompare`** is `xpl_core::collate::locale_compare`: the ICU `en-US` order, which is what Node
   gives when `LANG` is unset, `C` or `en_US.UTF-8`. It is not the order of `util::cmp`. The TypeScript
-  output changes under other locales; the port's does not.
+  CLI's output changed under other locales; xpl's does not.
 - **Regular expressions.** In JavaScript without the `u` flag, `\d`, `\w` and `\b` are ASCII only; `\s` is
   Unicode white space plus U+FEFF; `.` does not match `\n`, `\r`, U+2028, U+2029. The `regex` crate is
   Unicode by default: write `(?-u:\w)` or an explicit class. Look-behind, look-ahead and back-references
@@ -65,7 +65,7 @@ viewer, committed guides and older xpl versions depend on them.
 - **Numbers.** `JSON.stringify(1.0)` writes `1`; serde writes `1.0` for an `f64`. Use integer types for
   whole numbers. Where a fraction is printed (`toFixed`, percentages), reproduce the rounding.
 - **`JSON.stringify` drops `undefined`**, keeps `null`, and writes object keys in insertion order. Declare
-  struct fields in the order TypeScript writes them; `serde_json` is built with `preserve_order`.
+  struct fields in the order TypeScript wrote them; `serde_json` is built with `preserve_order`.
 - **`trim()`** removes Unicode white space and line terminators, the same set as Rust's `str::trim` except
   U+FEFF (JavaScript trims it, Rust does not) and U+0085 (Rust trims it, JavaScript does not).
 - **Errors.** A thrown `Error` becomes a `Result::Err` with the same message text. No `panic!`, `unwrap` or
@@ -75,11 +75,11 @@ viewer, committed guides and older xpl versions depend on them.
 ## Dependencies
 
 Use what the workspace `Cargo.toml` declares. A new crate needs a reason in your report, a look at what it
-pulls in, and an exact reason the standard library does not do. No `clap`: `args.ts` is ported by hand, its
+pulls in, and an exact reason the standard library does not do. No `clap`: `args.rs` follows `parseArgs` by hand, and its
 help text and error text are part of the output.
 
 Tree-sitter grammars and the runtime are pinned to exact versions in `crates/xpl-indexer/Cargo.toml`, the
-versions the TypeScript indexer used, so an index built by either parses alike. The index's `tool` string
+versions the TypeScript indexer used, so an index built by either implementation holds the same positions. The index's `tool` string
 names them (Decision 20).
 
 ## Tests
@@ -140,7 +140,7 @@ back: that drops unknown keys and reorders the rest.
 writes a patch.
 
 The rule for `validate.rs`, `apply.rs` and every module that changes an explainer: work on `&Value` and
-`JsonMap` as the TypeScript works on `unknown` and objects.
+`JsonMap` as the TypeScript worked on `unknown` and objects.
 
 - Read a field by name with `value.get(field)`, `util::str_field`, `util::arr`. A dynamic field name
   (`node[field]`) is the same call.
@@ -162,7 +162,7 @@ is only ever `true` has the type `True`.
 
 ### 2. Ids and paths are `String`
 
-`FilePath`, `SymbolPath`, `SymbolId`, `Hash` and `ElementId` are aliases of `String`. The TypeScript
+`FilePath`, `SymbolPath`, `SymbolId`, `Hash` and `ElementId` are aliases of `String`. The code
 builds, cuts and compares them as plain strings everywhere (`id.startsWith("file:")`, `id.slice(4)`), and
 most of them arrive from JSON that is not checked yet. A newtype would need a conversion at each of those
 places and would catch little. The alias names the meaning in a signature. `ids::parse_id` gives the typed
@@ -170,7 +170,7 @@ view (`ParsedId`) where code needs to tell the kinds apart.
 
 ### 3. Whole numbers are `i64`, positions in a list are `usize`
 
-Lines, columns, span offsets, counts and depths are `i64`. JavaScript numbers are signed, the TypeScript
+Lines, columns, span offsets, counts and depths are `i64`. JavaScript numbers are signed, the code
 subtracts them freely (`line - 1`, `end - start`), and a validator has to see a negative or huge number
 from a hand-written file and report it. An unsigned or narrow type would fail the read instead.
 `Ref.provider` and other positions in a `Vec` are `usize`. Layout positions and scores are `f64`. A number
@@ -182,7 +182,7 @@ kept as `Value` is written as it was read, except that `util::json_stringify*` w
 
 ### 4. UTF-16 helpers live in `util.rs`
 
-Rust strings stay UTF-8. Every position that TypeScript computes from a string index goes through these:
+Rust strings stay UTF-8. Every position that TypeScript computed from a string index goes through these:
 `utf16_len`, `utf16_to_byte`, `byte_to_utf16`, `utf16_slice`, `js_slice` (negative indices, like
 `s.slice`), `utf16_index_of`, `utf16_last_index_of`, `utf16_at`. Also in `util.rs`: `cmp` (order by UTF-16
 unit), `js_trim`, `js_trim_start`, `js_trim_end`, `is_js_whitespace`, `js_number_to_string`, `json_quote`,
@@ -193,7 +193,7 @@ cannot. A cut inside a pair moves back to the start of that character, so the pi
 the whole character and the piece that ends there gets none of it. xpl does not cut there on real input
 (columns come from tree-sitter and from line starts).
 
-A UTF-16 column costs TypeScript nothing and costs Rust a walk of the line. Where many columns fall on one
+A UTF-16 column cost TypeScript nothing and costs Rust a walk of the line. Where many columns fall on one
 line, measure the line once: `normalize_provider` looks columns up in `LineColumns`, a table per line built
 on first use, because a minified JSON file puts 2000 keys on one 700 KB line.
 
@@ -209,22 +209,22 @@ once per input and kept by the caller, never per call in a loop.
 `glob.rs` does not use the `regex` crate. `glob_to_reg_exp` returns a `GlobRegExp`: the pattern cut into
 pieces and matched over UTF-16 units. The reason is that the JavaScript regex it stands for matches by
 UTF-16 unit (`?` is one unit, so half of an emoji) and its `.` stops at four line terminators, and neither
-is cheap to get from `regex`. `GlobRegExp::source()` returns the text TypeScript gives to `new RegExp`, for
+is cheap to get from `regex`. `GlobRegExp::source()` returns the text TypeScript gave to `new RegExp`, for
 messages. The matcher agrees with the JavaScript regex on 56 patterns times 65 paths (`cases.json`, section
 `glob`). Build a `GlobMatcher` once per pattern list.
 
 ### 6. One error type: `xpl_core::Error`
 
-`Error { pub message: String }` is what TypeScript throws as `new Error(message)`. It holds the message and
-nothing else, because the message is what the user sees and what both implementations must print alike.
-A function that throws in TypeScript returns `Result<T, xpl_core::Error>` (`unpack_index`). There is no
+`Error { pub message: String }` is what TypeScript threw as `new Error(message)`. It holds the message and
+nothing else, because the message is what the user sees, and it must stay as xpl has always printed it.
+A function that threw in TypeScript returns `Result<T, xpl_core::Error>` (`unpack_index`). There is no
 `Result` alias at the crate root, so `Result` always means the standard one. A function that returns
-problems as data in TypeScript (`validate`, `applyPatch`, `normalizeElementId`) returns them as data here
+problems as data (`validate`, `applyPatch`, `normalizeElementId`) returns them as data here
 too, not as an `Err` of this type. The CLI wraps or converts it as it needs.
 
 ### Smaller choices the other modules meet
 
-- `asIndexModel` has no port. A function that takes `SymbolIndex | IndexModel` in TypeScript takes
+- `asIndexModel` has no port. A function that took `SymbolIndex | IndexModel` in TypeScript takes
   `&IndexModel` here. Build the model once (`IndexModel::new(index)`) and pass it down: building it is the
   slow part.
 - A default argument is a plain argument in Rust. Several optional arguments are an options struct with
@@ -236,15 +236,15 @@ too, not as an `Err` of this type. The CLI wraps or converts it as it needs.
 
 ### 7. Deep recursion must not abort the process
 
-A stack overflow in JavaScript is a `RangeError` that the TypeScript catches in places (a file with
+A stack overflow in JavaScript is a `RangeError` that the TypeScript caught in places (a file with
 thousands of nested brackets loses its symbols, the build goes on). In Rust it kills the process. Code that
 recurses over input of unbounded depth (syntax trees, group parents, nested JSON) counts its depth and
-returns the error the TypeScript reports, or loops instead of recursing. The CLI runs its work on a thread
+returns the error the TypeScript reported, or loops instead of recursing. The CLI runs its work on a thread
 with a large stack, so ordinary deep code does not get near the limit.
 
 ### 8. The review notes
 
-`docs/review-2026-12-03-rust-port-notes.md` lists, with `file:line`, the places where the TypeScript leans
+`docs/review-2026-12-03-rust-port-notes.md` lists, with `file:line`, the places where the TypeScript leaned
 on JavaScript behaviour. Read the part for your package before you port a file.
 
 ### 9. The explainer model borrows, answers every lookup, and says where TypeScript would overflow
@@ -263,14 +263,14 @@ on JavaScript behaviour. Read the part for your package before you port a file.
   `parent`, `symbol_kind`, `kind_word`, `stored`, `structural`). What a stored node passes through is read
   by methods that give the value only when it has the type of a valid file: `summary()`, `detail()`,
   `role()`, `tech()`, `opens()`, `sketch()`, `members()`, `anchors()`, `provenance()`, and `entry()` for the
-  stored node itself. `to_value()` is the object TypeScript builds, key for key, so
+  stored node itself. `to_value()` is the object TypeScript built, key for key, so
   `node.to_value().get(name)` is TypeScript's `node[name]` for a malformed value. There is no node cache:
   ask `has_node`, `parent`, `element_type` or `label` when you do not need the node.
 - **A label that is not a string reads as JavaScript prints it** (`util::js_string`): `label` of a group
   without one is `"undefined"`. `util.rs` also has `js_truthy` and `js_strict_equal` for the places where
-  the TypeScript tests a loose value with `if (x)` or `===`.
+  the TypeScript tested a loose value with `if (x)` or `===`.
 - **Every lookup returns (Decision 7).** Two stored groups that name each other as `parent` make
-  TypeScript's `node`, `hasNode`, `parent`, `element`, `label` and `ancestors` throw
+  TypeScript's `node`, `hasNode`, `parent`, `element`, `label` and `ancestors` threw
   `RangeError: Maximum call stack size exceeded` for every group whose parent chain runs into the loop. The
   Rust model answers instead: such a group is a node, its parent is the group it names, and `ancestors`
   stops at the first id it has seen. `looping_groups()` lists those groups, and `stack_overflow()` is
@@ -278,12 +278,12 @@ on JavaScript behaviour. Read the part for your package before you port a file.
   `applyPatch` through it (the CLI prints the message and exits with 1): their ports return
   `model.stack_overflow()` as the error. `deriveGraph` throws only for a view that reaches one of those
   groups: a port that walks some of the nodes checks `looping_groups()` for the ids it looks up. A group
-  that is its own parent is no loop in TypeScript either: its parent reads as `repo`.
+  that is its own parent was no loop in TypeScript either: its parent reads as `repo`.
 - **A TypeScript `TypeError` on malformed JSON is an `Err`.** `resolve_frames` and `process_flow` return
-  `Result`: a frame that is `null` gives the message TypeScript throws
+  `Result`: a frame that is `null` gives the message TypeScript threw
   (`Cannot read properties of null (reading 'fromStep')`). `frame_arms` returns `Result<_, String>`, where
-  `Err` is the text TypeScript returns in place of the list.
-- **`apply` can build its model over the explainer it was given.** TypeScript builds it over the working
+  `Err` is the text TypeScript returned in place of the list.
+- **`apply` can build its model over the explainer it was given.** TypeScript built it over the working
   copy it changes, but only asks `hasNode` and `parent` about structural ids, which the index answers. A
   model borrows its explainer, so it cannot be built over a value that is being changed.
 
@@ -311,22 +311,22 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
 - **`CommandSpec`** (`command.rs`) holds what `--help` and `completion` print (`name`, `usage`, `summary`,
   `details`, `options`, `positionals`) and `run: fn(&Ctx, &Args) -> CliResult`. `cli::commands()` is the
   table, in the order of `COMMANDS`. A command that runs another one calls its `run` with
-  `Args::new([("out", path.into())], ["map", name])`, as `start` and `update` do in TypeScript.
+  `Args::new([("out", path.into())], ["map", name])`, as `start` and `update` did in TypeScript.
 - **Options** are a list of `OptionDef`, in the order help prints them. `Args` reads them with the methods of
   the TypeScript class: `flag`, `str`, `list`, `int`, `int_bounds` (`int(name, { min, max })`), `choice`,
   and `positional(i)`. `args.rs` is a hand port of the part of `node:util` `parseArgs` the CLI uses; its
   messages are checked against Node in `tests/golden/args.json`.
-- **Commands are synchronous.** No async runtime. What TypeScript awaits is a blocking call; what it runs
+- **Commands are synchronous.** No async runtime. What TypeScript awaited is a blocking call; what it ran
   beside something else is a thread.
-- **One error type, `CliError`** (`errors.rs`), with the three cases `run()` tells apart in TypeScript.
+- **One error type, `CliError`** (`errors.rs`), with the three cases `run()` tells apart.
   `CliError::new(message)` is `new CliError`: exit code 1, `.code(n)` and `.extra(key, value)` set the rest.
   `CliError::usage(message)` is `new UsageError`: exit code 2, and the dispatcher adds the usage line.
-  `CliError::other(message)` is anything else TypeScript throws (`new Error`, an error of core): exit code
+  `CliError::other(message)` is anything else TypeScript threw (`new Error`, an error of core): exit code
   1, and the `--json` object has `ok` and `error` only. `?` turns an `xpl_core::Error` and an `FsError` into
-  `other`, because that is what they are in TypeScript when nobody catches them.
+  `other`, because that is what they were in TypeScript when nobody caught them.
 - **File errors.** There is no `From<std::io::Error>`: its text is not Node's. `fsutil::fs_error(&error,
 "open", path)` makes an `FsError` with Node's `code` and message (`ENOENT: no such file or directory, open
-'/x'`). Where TypeScript catches a file error and writes its own sentence, match on `FsError::code`.
+'/x'`). Where TypeScript caught a file error and wrote its own sentence, match on `FsError::code`.
 - **Paths are `String`** (Decision 2). `node_path.rs` has `join`, `resolve`, `dirname`, `basename`,
   `relative`, `normalize` with Node's results, checked against Node in `tests/golden/node_path.json`. Do not
   use `std::path` to build a path that is printed or stored: `Path::join` keeps `..`.
@@ -343,7 +343,7 @@ Tests run commands in-process, on parallel threads (`tests/common/mod.rs`, `invo
 | State             | Rule                                                                                                                                                                                                                  |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Working directory | `ctx.cwd`. Never `std::env::current_dir` or `set_current_dir`. A child process gets `.current_dir(..)`.                                                                                                               |
-| Environment       | `ctx.env` (an `IndexMap`). Never `std::env::var` or `set_var`. A child process gets its variables from `ctx.env`. Two places read the real environment because TypeScript does: `repo_name.rs` (git) and `XPL_DEBUG`. |
+| Environment       | `ctx.env` (an `IndexMap`). Never `std::env::var` or `set_var`. A child process gets its variables from `ctx.env`. Two places read the real environment because TypeScript did: `repo_name.rs` (git) and `XPL_DEBUG`. |
 | Output            | `ctx.out`, `ctx.warn`, `ctx.emit`, `ctx.io.err`. Never `println!` or `eprintln!`.                                                                                                                                     |
 | Exit code         | `run` returns it. Never `std::process::exit`. `main` exits with what `cli::run` returned.                                                                                                                             |
 | Standard input    | `ctx.io.read_stdin` when set (tests), else the stdin of the process, read by `apply`.                                                                                                                                 |
@@ -359,7 +359,7 @@ in Node. The handlers are Unix only; elsewhere Ctrl+C ends the process.
 
 A closed stdout pipe (`xpl ... | head`) ends the process with exit code 0, as `main.ts` does.
 
-### 12. What the binary carries, and where a Rust build answers differently
+### 12. What the binary carries, and where the Rust CLI answered differently
 
 The TypeScript build copied files next to `xpl.mjs`. `crates/xpl-cli/build.rs` compiles them in
 (`include_bytes!`), each with its SHA-256, and `embedded.rs` hands them out:
@@ -376,14 +376,14 @@ The viewer page is the one file that is not in git. `XPL_BUILD_VIEWER_HTML=<file
 elsewhere (in a worktree: the one of the main checkout). A **release** build without the page fails with
 `build the viewer first: npm run build`, unless `XPL_BUILD_WITHOUT_VIEWER=1`. A **debug** build
 (`cargo build`, `cargo test`, `cargo clippy`) goes on without it and prints a warning, so the checks run on
-a clone where Node never ran. Tests set `XPL_VIEWER_HTML` to a stub page, as the TypeScript tests do. At run
+a clone where Node never ran. Tests set `XPL_VIEWER_HTML` to a stub page, as the TypeScript tests did. At run
 time `XPL_VIEWER_HTML` wins; else the page inside is used; `viewerHtmlCandidates` and `findViewerHtml` have
 no port.
 
-A user can tell a Rust build from the TypeScript one in these places, and nowhere else. `--help` of every
+A user could tell the Rust CLI from the TypeScript one in these places, and nowhere else. `--help` of every
 command, `--version` (`0.3.0`) and every error text of the shell were the same bytes.
 
-- **`xpl doctor`, the `node` row.** TypeScript prints the Node version. Rust keeps the row and its place:
+- **`xpl doctor`, the `node` row.** TypeScript printed the Node version. Rust keeps the row and its place:
   `ok required node: not needed (native binary)`, with an empty `recovery`.
 - **`xpl doctor`, the `artifact` row.** Same shape, `<version>, <n> files verified in <path>`. The path is
   that of the binary, and `n` counts the embedded files (no `xpl.mjs`, `package.json` or `.wasm`). The check
@@ -401,8 +401,8 @@ command, `--version` (`0.3.0`) and every error text of the shell were the same b
 - **`xpl __smoke`.** The first line is `wasm dir: (built in)`.
 - **No viewer page.** A build without one says `the viewer is unavailable: this xpl was built without the
 viewer page. Set XPL_VIEWER_HTML=<file>, or run npm run build in the xpl repository and build xpl again`
-  (with backticks around the npm command), where TypeScript lists the three files it looked for.
-- **`XPL_DEBUG`** prints a Rust backtrace where TypeScript prints a JavaScript stack.
+  (with backticks around the npm command), where TypeScript listed the three files it looked for.
+- **`XPL_DEBUG`** prints a Rust backtrace where TypeScript printed a JavaScript stack.
 - **A bug.** A panic prints `xpl: <message>` and exits 1, like the `catch` of `main.ts`. A write error on
   stdout other than a closed pipe prints `xpl: <error>` and exits 1; Node prints a stack and exits 1.
 - **`parseJson`.** The value is read by `serde_json` and the message is written by a scanner that follows
@@ -423,7 +423,7 @@ with 1.
 
 ### 14. The syntax tree: the native tree-sitter runtime, fed UTF-16
 
-TypeScript hands web-tree-sitter a JavaScript string, so every offset and column it reads from a node
+TypeScript handed web-tree-sitter a JavaScript string, so every offset and column it reads from a node
 counts UTF-16 code units, and the index stores those numbers. The Rust indexer gets the same numbers
 without converting any:
 
@@ -434,7 +434,7 @@ without converting any:
   that the indexer uses, under snake_case names (the table is at the top of `src/syntax.rs`). `Node` is
   `Copy`; `node.text()` is a slice of the source, not a copy.
 - A pack never calls `tree_sitter` itself and never converts a position. `node.start_index()`,
-  `node.start_position().column` and `node_span(node, lines)` are the numbers TypeScript sees.
+  `node.start_position().column` and `node_span(node, lines)` are the numbers TypeScript saw.
 
 Rejected: parsing UTF-8 and converting every position (a conversion at each of some hundred call sites, and
 one forgotten place gives a wrong column only on a line with a non-ASCII character), and running the
@@ -464,14 +464,13 @@ and, before the TypeScript side was removed, on 884 files of this repository (3,
   method with a default that does what a missing member does. `extract` returns `Result`: an `Err` is a
   thrown exception.
 - Each pack module holds one `pub static` (`pub static GO_PACK: GoPack = GoPack;`). The registry in
-  `languages/mod.rs` lists all seven in TypeScript's order. A pack that is not ported yet is a `NotPorted`
-  value under the final name: porting a pack replaces that one line and changes nothing else.
+  `languages/mod.rs` lists all seven in TypeScript's order.
 - The rest of the indexer holds a pack as `&'static dyn LanguagePack`. Two packs are the same when their
   `id()` is equal.
 - The fact types (`SymbolDraft`, `SiteDraft`, `ImportBinding`, `TypeFact`, `ExportFact`, `FileFacts`,
   `ClassifiedSite`) are serde structs. An optional field is an `Option`. An optional `true` flag is a
   `bool`, and an optional list is a `Vec`: both are left out of the JSON when `false` or empty, as
-  TypeScript leaves the key out. So `serde_json::to_value(&facts)` can be compared with what TypeScript's
+  TypeScript left the key out. So `serde_json::to_value(&facts)` can be compared with what TypeScript's
   `extract` returned, and the extraction cache stores facts as they are.
 - A `WeakMap<RepoView, X>` or `WeakMap<Tree, X>` of a pack is `repo.cache()` or `tree.cache()`: a
   `PackCache`, one value per Rust type (`cache.get_or_init(|| X::build(repo))`).
@@ -484,23 +483,18 @@ Proof that the types hold what the packs produce: `tests/golden/facts.json` is t
 sites). `tests/golden.rs` reads each into the Rust type and writes it back unchanged. The same holds for
 every ts, py, go and java fixture file (72 files, 2,193 sites; `XPL_FACTS_DIR` adds more such files).
 
-To port a pack on this base:
+To add a pack:
 
-1. In the pack's module (`src/languages/go/mod.rs`), replace `pub static GO_PACK: super::NotPorted = ...`
-   with your type: `pub struct GoPack; pub static GO_PACK: GoPack = GoPack;`, and implement
-   `ConfigurationReader` (empty unless the pack reads project configuration) and `LanguagePack` for it.
-   Until then the pack handles no language and its files are indexed without symbols.
+1. In the pack's module, declare its type and static (`pub struct GoPack; pub static GO_PACK: GoPack =
+   GoPack;`), implement `ConfigurationReader` (empty unless the pack reads project configuration) and
+   `LanguagePack` for it, and list it in `languages/mod.rs`.
 2. Walk the tree from `ctx.tree.root_node()` with `Node`: `kind()`, `text()`, `children()`,
    `named_children()`, `child_for_field_name("name")`, `descendants_of_type(&["call_expression"])`.
 3. A symbol is `SymbolDraft::new(path, kind, node_span(node, ctx.lines))` with the optional fields set
    after; a site is `SiteDraft::new(kind, name, qualifier, node_span(name_node, ctx.lines))`. Spans come
    from `crate::ast` (`node_span`, `span_between`), never from your own arithmetic.
-4. Port the pack's TypeScript tests with `common::extract(path, source)`, `common::symbols_of` and
-   `common::symbol_lines` (TypeScript's `extract` and `symbolLines` of `helpers.ts`).
-5. Check it on real files: record, per file, the facts and a `classified` row (`classifySite` at the start
-   of each site) in a golden, as the other packs do. Assert
-   `serde_json::to_value(&common::extract(path, source))` equals `common::ts_facts(row["facts"])`, and
-   `classify_site` against the rows.
+4. Test it with `common::extract(path, source)`, `common::symbols_of` and `common::symbol_lines`.
+5. Check it on real files, not only snippets: a fixture of its own, indexed through `build_index`.
 6. If your walks recurse once per level of the tree, keep the default `max_tree_depth()` and run deep
    tests with `common::on_big_stack` (Decision 19).
 
@@ -510,7 +504,7 @@ To port a pack on this base:
 leading BOM stays, which is what `buffer.toString("utf8")` and `readFileSync(path, "utf8")` give. It was
 compared with Node on 115 byte sequences (truncated and overlong forms, surrogates, bytes above F4).
 Every source file, every output of git and every configuration file a pack reads goes through it
-(`read_source`, `RepoView::read_text`), so columns and hashes agree with TypeScript on any file.
+(`read_source`, `RepoView::read_text`), so columns and hashes agree with what the TypeScript CLI computed on any file.
 
 Lines are `xpl_core::split_lines` (splits on `\n` or `\r\n`; a lone `\r` stays in its line). Columns count
 UTF-16 code units of that line. The BOM is part of line 1, as in TypeScript.
@@ -519,17 +513,17 @@ File system paths are `&str`, and a failed file operation carries the message No
 (`node_fs_error`: `ENOENT: no such file or directory, open '/x/a.ts'`). `node_join` is `path.join` and
 `posix_normalize` is `path.posix.normalize`; both were compared with Node on recorded inputs.
 
-### 17. Discovery runs git as TypeScript does, and a signal stops it
+### 17. Discovery runs git as TypeScript did, and a signal stops it
 
-- `run_git(cwd, args, &GitOptions)` runs the `git` on the PATH with the same arguments TypeScript passes,
+- `run_git(cwd, args, &GitOptions)` runs the `git` on the PATH with the same arguments TypeScript passed,
   and gives `None` when git fails, is missing, or writes more than TypeScript's `maxBuffer`. `GitOptions`
   has TypeScript's `args` and `env`. No git library: the output of the real command is the contract.
-- Discovery sorts as TypeScript does: `util::cmp` for the files, `locale_compare` where TypeScript calls
+- Discovery sorts as TypeScript did: `util::cmp` for the files, `locale_compare` where TypeScript called
   `localeCompare`. The fallback to a directory walk when `git ls-files` fails is silent, as in TypeScript
   (review note A9).
 - `AbortSignal` (`src/abort.rs`) is a shared flag with JavaScript's error message. The work checks it where
-  TypeScript calls `throwIfAborted()`. One difference: a git command that is running when the signal fires
-  runs to its end, and the check after it stops the work. TypeScript kills the command.
+  TypeScript called `throwIfAborted()`. One difference: a git command that is running when the signal fires
+  runs to its end, and the check after it stops the work. TypeScript killed the command.
 - There are no file-system mocks. A test makes a real directory or a real git repository
   (`common::make_repo`).
 
@@ -538,11 +532,11 @@ fixtures and of this repository at a pinned commit, by walk (964 files) and thro
 the 120 files of the indexer's subtree). The repository's HEAD moves, so `cases.json` records the commit,
 and the test checks that commit out of git into a temporary directory.
 
-### 18. The extraction cache shares the directory with TypeScript and no entry
+### 18. The extraction cache never reads an entry the TypeScript CLI wrote
 
-Both implementations use `.explainer/cache/extraction-v1/` and the same entry file: `{input, payload,
+Both implementations used `.explainer/cache/extraction-v1/` and the same entry file: `{input, payload,
 checksum}`, named by the SHA-256 of `input`, taken only when the stored `input` is exactly the one asked
-for. The `input` differs, so neither can ask for the other's entry:
+for. The `input` differs, so neither could ask for the other's entry:
 
 |                | TypeScript                       | Rust                                    |
 | -------------- | -------------------------------- | --------------------------------------- |
@@ -550,22 +544,22 @@ for. The `input` differs, so neither can ask for the other's entry:
 | `revision`     | its own counter                  | its own counter (`EXTRACTION_REVISION`) |
 | what parsed it | SHA-256 of the two `.wasm` files | name and version of the two crates      |
 
-Each sees the other's files as entries it did not ask for and leaves them alone. A user can switch
-between the two builds in one checkout and both caches stay warm. The reason for the wall: the facts are
-equal only once every pack is proven equal, and a cache that hides a difference would be the worst place
-to find one. `tests/extraction_cache.rs` plants an entry TypeScript wrote for the same file and checks
+Each saw the other's files as entries it did not ask for and left them alone, so a user could switch
+between the two builds in one checkout. The reason for the wall: the facts were equal only once every pack
+was proven equal, and a cache that hides a difference would be the worst place to find one. Entries the
+TypeScript CLI wrote can still be in a checkout; xpl leaves them as they are. `tests/extraction_cache.rs` plants an entry TypeScript wrote for the same file and checks
 that Rust does not read it, extracts afresh, and leaves the file byte for byte.
 
 Bump `EXTRACTION_REVISION` in `src/extraction_cache.rs` when a ported pack's facts change. The crate
 versions in the key (`wasm_files::grammar_crate`, `RUNTIME_CRATE`) are checked against `Cargo.lock` by
 `tests/base.rs`.
 
-Rust is stricter in one place: a stored payload must deserialize into the type asked for, else it is a
-miss. TypeScript takes any JSON (review note A11).
+Rust is stricter than the TypeScript CLI was in one place: a stored payload must deserialize into the type
+asked for, else it is a miss. TypeScript took any JSON (review note A11).
 
 ### 19. A deep tree is an error for the file, not a crash
 
-20,000 nested brackets parse into a tree 20,000 levels deep. TypeScript's recursive walks overflow the
+20,000 nested brackets parse into a tree 20,000 levels deep. TypeScript's recursive walks overflowed the
 JavaScript stack on it; the build catches the `RangeError`, the file loses its symbols and the build goes
 on. Measured on Node 22, the depth at which that happens: java about 1,500, the Rust tags query 3,050,
 typescript 3,800, python and go 9,500; json, yaml, toml, ruby and php take 20,000.
@@ -575,21 +569,21 @@ In Rust:
 - Nothing in the base recurses over a tree. `SyntaxTree::max_depth`, `descendants_of_type`,
   `find_syntax_errors` and dropping a tree are loops.
 - `parse_file` measures the tree and fails one deeper than the pack's `max_tree_depth()` with the message
-  TypeScript reports, `Maximum call stack size exceeded`. The default is `parse::MAX_TREE_DEPTH`, 4,000.
+  TypeScript reported, `Maximum call stack size exceeded`. The default is `parse::MAX_TREE_DEPTH`, 4,000.
   A pack that bounds its own depth or walks with a loop returns `None` (the config formats).
 - A recursive walk of 4,000 levels needs more stack than a default thread has. Whoever runs packs (the
   build, the CLI) does it on a thread of `parse::PACK_STACK_BYTES` (256 MiB, 64 KiB per level). A pack test
   that goes deep uses `common::on_big_stack`.
 - Code that parses for itself (a tags provider) calls `parse::check_tree_depth` before a recursive walk.
 
-The limit is not TypeScript's: its own depends on the pack, the Node version and the stack size flag. A
-file between the two limits has symbols in one implementation and a warning in the other. No real source
+The limit is not TypeScript's: its own depended on the pack, the Node version and the stack size flag. A
+file between the two limits had symbols in one implementation and a warning in the other. No real source
 file is near either.
 
-### 20. The `tool` string and the versions say what TypeScript says
+### 20. The `tool` string and the versions say what TypeScript said
 
 An index names what made it (`tool`, the versions of providers). The Rust indexer writes the strings
-TypeScript writes, so an index does not differ by who built it: `wasm_files::INDEXER_VERSION`,
+TypeScript wrote, so an index does not differ by who built it: `wasm_files::INDEXER_VERSION`,
 `package_version("web-tree-sitter")`, `grammar_wasm(id)` and `RUNTIME_WASM` repeat what the TypeScript
 indexer's `package.json` said (the npm package, its version, the `.wasm` file name). `tests/build.rs` checks
 the versions in the `tool` string. Keep these strings as they are: an index records them.
@@ -608,9 +602,9 @@ rules.
   head), `GetTextAt` is `dyn Fn(&str, &str) -> Option<String>` (commit, path: the code before a change).
   `None` stands for "not there" and for "the reader threw". Every function takes a `&TextCache`, built with
   `TextCache::new(|file| ...)` or `TextCache::with_text_at(head, base)`. There is no `to_text_cache`: where
-  TypeScript accepts a bare `GetText`, write `TextCache::new`. Build one cache for a batch and pass it down:
+  TypeScript accepted a bare `GetText`, write `TextCache::new`. Build one cache for a batch and pass it down:
   it reads each file once and keeps its lines (`SourceText`). A cache is not `Sync`. `analyze_change` alone
-  takes `Option<&GetText>`, as TypeScript does.
+  takes `Option<&GetText>`, as TypeScript did.
 - **What is stored is `&Value`.** `resolve_with`, `describe_anchor`, `is_base_anchor`, `collect_anchors`,
   `reresolve_explainer`, the lookups of `change.rs` (`changed_file`, `base_file_of`, `describe_no_base`,
   `change_shape_issues`), `review_shape_issues`, `review_fingerprint` and `check_review` run on files nothing
@@ -622,14 +616,14 @@ rules.
   `analyze_change` and `change_status_of_range` take `ChangeRecord` and `ChangedFile`. A shape check returns
   `Vec<ShapeIssue>` (`path`, `message`).
 - **Typed answers do not echo junk.** `ResolvedAnchor`, `AnchorSite` and the entries of `ResolveReport` are
-  structs. Where TypeScript copies a malformed value into its answer (a cached range that is text, an
+  structs. Where TypeScript copied a malformed value into its answer (a cached range that is text, an
   element id that is a number, `userFields` that is no list), the Rust answer holds the typed reading of it;
   the header of `anchors.rs` lists each case. `review_source_files` returns paths and leaves out entries
   that are no text.
 - **`resolve_with`, `resolve_anchor` and `reresolve_explainer` return `Result`** (Decision 9): `Err` is the
-  `TypeError` TypeScript throws for an anchor of the head whose `file` is no text, or whose `symbol` is no
+  `TypeError` TypeScript threw for an anchor of the head whose `file` is no text, or whose `symbol` is no
   text. `validate` rules such an anchor out before it resolves it, so it can `expect` there; the CLI
-  commands that resolve unchecked anchors print the message as TypeScript does.
+  commands that resolve unchecked anchors print the message as TypeScript did.
 - **`query` takes JavaScript regular expressions.** `src/query/js_regexp.rs` parses the pattern as V8 does
   and writes it out for the `regex` crate, or for `fancy-regex` when it has a lookaround or a
   backreference. Its header lists what is not covered (a lookbehind without a fixed length, backreferences
@@ -652,29 +646,29 @@ rules.
 - **Options are a struct**: `derive_graph(view, &model, &DeriveOptions { edge_kinds, text })`, and
   `&DeriveOptions::default()` for TypeScript's `deriveGraph(view, model)`. `text` is a `&TextCache`
   (Decision 21); only a `boxText: "members"` view and the word "constant" read it.
-- **`derive_graph` returns `Result<DerivedGraph, Error>`.** `Err` carries what TypeScript throws: the
+- **`derive_graph` returns `Result<DerivedGraph, Error>`.** `Err` carries what TypeScript threw: the
   `RangeError` (`STACK_OVERFLOW_MESSAGE`) for a view that reaches a group whose `parent` chain loops, and
   the `TypeError` for an `edgeKinds` that cannot be iterated, a view that is `null`, or a stored edge whose
   `from` or `to` is no text. Validation reports each of these before it derives, so after a clean
   `validate` a caller can `expect`; a command that derives an unchecked view prints the message.
 - **The graph is typed and serialises to TypeScript's object.** `serde_json::to_value(&graph)` has the keys
-  TypeScript writes, in its order, for every explainer validation accepts. Write a graph into a bundle or
+  TypeScript wrote, in its order, for every explainer validation accepts. Write a graph into a bundle or
   into `--json` output that way; do not rebuild it by hand. `DerivedGraph<'a>` borrows from the explainer:
   an edge's `anchors` are `EdgeAnchor::Derived(Anchor)` (computed from the index) or
   `EdgeAnchor::Stored(&Value)` (the stored edge's own, as the file holds them). Use `anchor.file()`,
   `anchor.role()` or `anchor.to_value()` instead of matching.
-- **Typed fields do not echo junk** (as in Decision 21). The port decides as TypeScript does which boxes
+- **Typed fields do not echo junk** (as in Decision 21). The port decides as TypeScript did which boxes
   and edges there are, their ids, counts and order. A stored edge's `kind` that is no edge kind reads as
   `None`; a `label` or `summary` that is truthy but no text reads as JavaScript prints it; a node's `role`,
   `tech`, `opens` or `summary` of the wrong type is left out.
 - **`Representation` answers "which box of this view draws this element".** `Representation::new(&model,
-&include)` keeps one memo; ask it for every element of one view. `repr(x, &include, &model)` is
-  TypeScript's function and builds a new one per call: do not call it in a loop over references.
-- **View edits return `Cow<Value>`**: `expand_stub`, `drill_in`, `collapse`. `Cow::Borrowed` is "TypeScript
-  returned the view it was given" (the viewer compares by identity). `default_include(root, depth, &model)`
+&include)` keeps one memo; ask it for every element of one view. `repr(x, &include, &model)`
+  builds a new one per call: do not call it in a loop over references.
+- **View edits return `Cow<Value>`**: `expand_stub`, `drill_in`, `collapse`. `Cow::Borrowed` is "the view it
+  was given, unchanged" (the viewer compares by identity). `default_include(root, depth, &model)`
   takes the depth as `Option<f64>`, the number as stored.
 - **Ids are the test.** Edge ids (`edge:<kind>:<from>-><to>`), ghost ids and stub ids are compared with
-  TypeScript character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
+  the recorded ids character for character in `graph.cases.json` and `<name>.graph.json`; anything that stores or
   prints one can rely on that.
 
 ### 23. A command gets the repository and the index from `repo.rs`
@@ -693,16 +687,16 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
 - **`open_workspace(env, OpenOptions { .. })`** is `openWorkspace(env, opts)`: it picks the index file
   (`--index`, the guide's own, the one of the current commit id, the newest), checks it against the working
   tree and warns, in the words and the order of TypeScript. `OpenOptions::default()` is `{}`; set the fields
-  TypeScript sets (`explainer`, `require_fresh_index`, `skip_freshness_check`, `defer_stale_warning`,
+  TypeScript set (`explainer`, `require_fresh_index`, `skip_freshness_check`, `defer_stale_warning`,
   `skip_explainer_index`, `tree`).
 - **`Workspace`** has `root`, `index_file`, `index_rel`, `stale`, and `model: Arc<IndexModel>`. Pass
   `&ws.model` to core; `ws.index()` is `ws.index` and `ws.texts()` is `ws.texts`, the `TextCache` of the
   working tree (Decision 21). `ws.tree` is the `WorkingTree`: `commit()` and `file_hashes()` are computed
   once and return `CliResult`, because they run git and read files.
 - **An index file is read typed**, once per process and file state (`load_index_file`, a cache of six).
-  One answer differs from TypeScript: a file with the right `schema` whose `files`, `symbols` or `refs` are
-  missing or of another type is refused with "is not a complete xpl symbol index (...)". TypeScript reads it
-  as it is and fails later with a `TypeError`, or prints `undefined`.
+  One answer differed from TypeScript: a file with the right `schema` whose `files`, `symbols` or `refs` are
+  missing or of another type is refused with "is not a complete xpl symbol index (...)". TypeScript read it
+  as it was and failed later with a `TypeError`, or printed `undefined`.
 - **Guides**: `load_explainer(env, name)` returns a `LoadedExplainer` (`abs`, `rel`, `name`, `explainer`);
   `load_read_explainer(ctx, name, command)` is the one for a command whose guide argument is optional.
 - **Targets**: `resolve_target(&model, input)` returns `Target::{Repo, Dir, File, Symbol}`, which borrow the
@@ -722,7 +716,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
 `focus.rs`, `related_files.rs`, `source_files.rs` and `prune.rs` follow Decision 22; these are the shapes
 their callers (validate, lint, bundle, the viewer's data) pass and get.
 
-- **`Err` is what TypeScript throws** on an explainer validation would reject: the `RangeError` for a group
+- **`Err` is what TypeScript threw** on an explainer validation would reject: the `RangeError` for a group
   whose `parent` chain loops, and the `TypeError`s of junk (an edge end, a `via` hop or a concept's `related`
   entry that is no text, an edge's `anchors` that is no list). After a clean `validate` a caller can `expect`.
 - **Options are structs with `Default`**: `FocusOptions { derived_edges }` (from `derived_edge_map(&graph)`;
@@ -734,8 +728,8 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
   indexer's, with `pruned` last.
 - **A `FocusRange` and a `RelatedFileSet` are typed** and serialise to TypeScript's objects for every
   explainer validation accepts; a range's keys are always `startLine, startCol, endLine, endCol` (TypeScript
-  copies the order of the range it read). Junk in a stored anchor or edge reads as the module headers say.
-- **Ids are passed as `&[impl AsRef<str>]`**; an id that is no text is never passed (TypeScript skips it).
+  copied the order of the range it read). Junk in a stored anchor or edge reads as the module headers say.
+- **Ids are passed as `&[impl AsRef<str>]`**; an id that is no text is never passed (TypeScript skipped it).
   `build_reverse_index` returns a `ReverseIndex`; ask it with `lookup(file, line)`.
 
 ### 25. `validate_explainer` returns `Result<Vec<Issue>, Error>`; the options are a struct
@@ -746,37 +740,37 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
   `mode: None` is strict, as TypeScript's default; `assume_ids` is TypeScript's `assumeIds`, in the order
   the caller adds them (they become suggestions in that order). `validate_json(&value, ...)` takes a value
   that may not be an object and answers TypeScript's one issue for it.
-- **`Err` is what TypeScript throws** instead of returning issues: the `RangeError` for a group whose
+- **`Err` is what TypeScript threw** instead of returning issues: the `RangeError` for a group whose
   `parent` chain loops (`ExplainerModel::stack_overflow`), and the `TypeError` for an edge with `via` whose
   `id` is no text, a flow or sequence view with `steps` whose `id` is no text, a flow step that compares a
   participant that is no text, and a `null` frame. The validate.rs header lists them. TypeScript's
-  `applyPatch` and `xpl validate` let the throw through, so a port passes the `Err` on (`?`) and the CLI
+  `applyPatch` and `xpl validate` let the throw through, so the code passes the `Err` on (`?`) and the CLI
   prints its message.
 - **Issues are typed and serialise to TypeScript's objects**, keys in its order (`severity`, `path`,
   `elementId`, `message`, `code`, `userLocked`). Print or write them with `serde_json`.
-- **Comparison with TypeScript.** `tests/golden/validate.cases.json` records every call of
+- **Comparison with the recordings.** `tests/golden/validate.cases.json` records every call of
   `validateExplainer` that the unit tests of core made (recorded with the function wrapped), with
-  the index, options and texts it read, so the port of a test that validates through `applyPatch` can check
+  the index, options and texts it read, so a test that validates through `applyPatch` can check
   the issues of each call (`tests/validate_waiting.rs`). `<name>.validate.json` holds the committed
   explainers and thousands of one-field mutations of them.
 
 ### 26. Lint returns `Result`, and a finding serialises to TypeScript's object
 
-`lint.rs` is TypeScript's `lint.ts`. The readiness check and the CLI's `xpl lint` read it this way.
+`lint.rs` was ported from `lint.ts`. The readiness check and the CLI's `xpl lint` read it this way.
 
 - **`lint_explainer(&explainer, Option<&ExplainerModel>)` returns `Result<LintResult, Error>`.** `Err`
-  carries what TypeScript throws on an explainer that validation would reject: `code_focus` on groups whose
+  carries what TypeScript threw on an explainer that validation would reject: `code_focus` on groups whose
   members loop, `live.rs` (`unassigned_files`, `removed_boxes` and the rest of the design checks) on a box id
   that is no text, a `nodes` that is no list or a malformed change record, and the `TypeError` of a text that
   holds lint's own placeholder characters (U+E000, a number, U+E001) for a code span that is not there. A
-  command that lints an unchecked explainer prints the message, as the TypeScript CLI does.
-- **Write a finding with `serde_json::to_value`.** `LintFinding` has the keys TypeScript writes, in its order.
+  command that lints an unchecked explainer prints the message, as the TypeScript CLI did.
+- **Write a finding with `serde_json::to_value`.** `LintFinding` has the keys TypeScript wrote, in its order.
   `view_after_field` exists only for that order (a frame inside a view and `tour-covers-map` put `view`
   after `field`); do not set it by hand.
 - **Rules are a `LintRule` enum**, serialised as their codes (`"todo-left"`). `lint_rule_name(rule)` is
   `LINT_RULES[rule]`. `LINT_LIMITS`, `FILLER_WORDS`, `TOOL_WORDS`, `ABSOLUTE_WORDS` and `ABSOLUTE_IDIOMS`
   keep TypeScript's order; `filler_hint(word)` and `tool_word_hint(word)` look a word up.
-- **Quotes cut before a surrogate pair** (Decision 4). Where TypeScript cuts inside one, its quote ends in
+- **Quotes cut before a surrogate pair** (Decision 4). Where TypeScript cut inside one, its quote ends in
   half a character and Rust's is one character shorter; the golden test marks those answers `lossy`.
 
 ### 27. `apply_patch` returns `Result<ApplyResult, Error>`; the caller writes `result.explainer` itself
@@ -789,7 +783,7 @@ the server) and `user_edits.rs` need to know:
   value: a patch that is no object gets TypeScript's issue). `actor` is `Actor::Llm` or `Actor::User`
   (`Actor::parse` reads the `--actor` text); TypeScript's issue for any other actor has no port. The model
   is built from the index once (`IndexModel::new`): TypeScript's raw `SymbolIndex` overload has no port.
-- **`Err` is what TypeScript throws**: every `Err` of `validate_explainer` (Decision 25), and V8's
+- **`Err` is what TypeScript threw**: every `Err` of `validate_explainer` (Decision 25), and V8's
   `TypeError`s for the malformed stored lists and patch field names the apply.rs header lists (review notes
   C4 and C8). TypeScript's callers let the throw through, so pass it on with `?` and print its message.
 - **`ApplyResult { ok, explainer, issues, changed }`.** On `ok: false` nothing is applied: `explainer` is a
@@ -798,11 +792,11 @@ the server) and `user_edits.rs` need to know:
   exit 1; with no protected issue it is "no changes".
 - **Writing it.** Write only when `ok`, `changed` is not empty and it is not a dry run, as
   `util::json_stringify_pretty(&result.explainer.into_value())` followed by `"\n"`: TypeScript's
-  `jsonFile`, byte for byte, keys in the order TypeScript creates them.
-- **Comparison with TypeScript.** `tests/golden/apply.cases.json` records every call of `applyPatch` and
+  `jsonFile`, byte for byte, keys in the order TypeScript created them.
+- **Comparison with the recordings.** `tests/golden/apply.cases.json` records every call of `applyPatch` and
   `applyUserEdits` that the unit tests of core made and a sample of those of the CLI and the viewer, each
   with the explainer, the input, the index, the actor and the texts it read, and the result; `<name>.apply.json` holds patches of every kind on the committed
-  explainers. A port of a CLI test that applies a patch can replay its calls with `recorded_applies` and
+  explainers. A CLI test that applies a patch can replay its calls with `recorded_applies` and
   `apply_answer` (tests/common).
 
 ### 28. A bundle is a `JsonMap`; readiness and the bundle data are functions with option structs
@@ -820,7 +814,7 @@ What `xpl bundle`, `xpl view`, `stage.rs` and `server.rs` need to know:
   `parse_bundle_value`: `parse_bundle(text)` gives serde's message for text that is not JSON.
 - **Readiness:** `check_readiness(&explainer, &index_model, &texts, &ReadinessOptions { scope,
 source_warning, decision_note, require_review })` returns `Result<ReadinessReport, Error>`; `Err` is what
-  TypeScript throws. `workspace_readiness(env, &loaded, note, require_review)` is the CLI's adapter: it
+  TypeScript threw. `workspace_readiness(env, &loaded, note, require_review)` is the CLI's adapter: it
   returns `WorkspaceReadiness { ws, explainer, drift, report }`, `explainer` with fresh anchors. An empty
   `--note` counts as none. `describe_readiness(&report)` is the text.
 - **Bundle data:** `collect_files(&CollectOptions { choice, boundary_max, .. CollectOptions::new(root,
@@ -845,17 +839,17 @@ source_warning, decision_note, require_review })` returns `Result<ReadinessRepor
 (draft-class, data, map, states) and `commands/draft.rs` do the same:
 
 - **The input is `DraftInput { explainer, model, texts, commits }`**, the answer a `Draft { kind, patch, notes,
-entry }`. `Err` is what TypeScript throws (a `null` view, `draftPath` with no entries); the command prints its
+entry }`. `Err` is what TypeScript threw (a `null` view, `draftPath` with no entries); the command prints its
   message.
 - **Anchors are `AnchorInput` while they are worked on**, and `anchor_value` writes them (`file, symbol, at,
 span, role`, the keys that are set). Tour steps come from `tour_step`, new ids from `FreeIds`, notes from
-  `note`, `todo` and `tick`: they hold the texts TypeScript prints.
-- **Comparison with TypeScript.** `tests/golden/draft/` holds the calls and answers TypeScript recorded per
+  `note`, `todo` and `tick`: they hold the texts TypeScript printed.
+- **Comparison with the recordings.** `tests/golden/draft/` holds the calls and answers TypeScript recorded per
   fixture, and `tests/draft_golden.rs` replays them and compares the printed patches as text.
 
 ### 30. doctor's update check uses `ureq` with rustls and the system's certificates
 
-`xpl doctor` asks `https://registry.npmjs.org/@krimvp%2Fxpl/latest` for the latest version, as TypeScript does.
+`xpl doctor` asks `https://registry.npmjs.org/@krimvp%2Fxpl/latest` for the latest version, as TypeScript did.
 The standard library has no TLS, so `xpl-cli` depends on `ureq` 3: blocking (no async runtime), without its
 default features (no gzip), with `rustls` (ring) and `platform-verifier`. The release binary grows by 2.1 MiB
 (24,400,080 to 26,596,880 bytes).
@@ -867,11 +861,11 @@ default features (no gzip), with `rustls` (ring) and `platform-verifier`. The re
 - **No proxy.** Node 22's `fetch` ignores `HTTPS_PROXY` (it reads it only with `NODE_USE_ENV_PROXY=1`), so the
   agent is built with `proxy(None)`: behind a proxy with no direct route, both print no `update` row. ureq would
   otherwise read the variables from the process, past `Ctx` (decision 11).
-- **The rest is TypeScript's.** One timeout of 1.5 s for the whole exchange, redirects and body included.
+- **The rest is as the TypeScript CLI had it.** One timeout of 1.5 s for the whole exchange, redirects and body included.
   `XPL_NO_UPDATE_CHECK=1` skips the request. Any error, a status outside 2xx, or a `version` that is not text
   gives no row; `compare_versions` (already in `doctor.rs` for the skill check) decides whether it is newer.
-- **Tests.** TypeScript stubs `fetch`. Rust adds no seam for a test, so that test stays ignored, the other
-  `doctor` tests set `XPL_NO_UPDATE_CHECK=1` (offline, as TypeScript's stub makes them), and `compare_versions`
+- **Tests.** There is no seam to stub `fetch`, so the request itself is not tested, the `doctor` tests set
+  `XPL_NO_UPDATE_CHECK=1` to stay offline, and `compare_versions`
   has a unit test in `doctor.rs`.
 
 ### 31. Writes to a guide and to the request store go through `apply.rs` and `requests.rs`
@@ -881,14 +875,14 @@ default features (no gzip), with `rustls` (ring) and `platform-verifier`. The re
 
 - **A guide is changed under its lock.** `with_locked_explainer(ctx, name, |loaded, save| ..)` takes the file
   lock of apply.ts, loads the guide and hands over `save`, which writes `explainer_file(&next)` atomically.
-  Write a guide no other way, or two writers can lose an edit that TypeScript keeps. `read_patch(ctx, source,
+  Write a guide no other way, or two writers can lose an edit that TypeScript kept. `read_patch(ctx, source,
 arg)` reads a patch file or `-` as apply.ts does.
 - **The request store is changed only by `import_requests`, `append_request`, `record_outcomes` and
   `record_answer`.** Each takes the repository lock, reads the store, merges, checks and writes it atomically.
-  `read_requests(root)` returns the requests and the error TypeScript would throw, without throwing.
-- **A `Hook` stands where TypeScript awaits a callback.** `before_publish` and the like are `Option<Hook>`, a
+  `read_requests(root)` returns the requests and the error TypeScript would have thrown, without throwing.
+- **A `Hook` stands where TypeScript awaited a callback.** `before_publish` and the like are `Option<Hook>`, a
   `&mut dyn FnMut() -> CliResult<()>`; an `Err` is a throw. A test that spies on `fs.promises.rename` in
-  TypeScript passes a failing hook instead; where no hook reaches the spied call, the test stays ignored.
+  TypeScript passed a failing hook instead; where no hook reaches the spied call, the test stays ignored.
 - **Revisions.** `select_revision(ctx, name, ids, include, service_job)` and `continue_revision(ctx, name,
 run_id, RevisionAction { proposal, decisions, accept, review_token, assert_current, service_job })` return
   `RevisionReview { data, issues, readiness }`; `data` is the JSON revise.ts prints. A service job passes its
@@ -907,7 +901,7 @@ user sees it in two places:
 
 - **The handoff.** `command` in `handoff.json` and the printed `invocation` start with the launcher, with no
   Node path before it.
-- **A failed installed command** reads `<launcher> <subcommand> failed: …` where TypeScript writes
+- **A failed installed command** reads `<launcher> <subcommand> failed: …` where TypeScript wrote
   `<node> <launcher> failed: …`.
 
 Whoever ports a caller of the installed skill does the same: run `bin/xpl` itself, never with a Node path.
@@ -929,7 +923,7 @@ Whoever ports a caller of the installed skill does the same: run `bin/xpl` itsel
   checks for the flag before anything else. A program that links `xpl_cli` but is not the xpl binary (a test
   binary) names it once with `claude_runner::set_launcher_program(path)`.
 - **`xpl service start` in the background** starts the binary again with `NODE_CHANNEL_FD=3` and waits for
-  the line `{"type":"xpl-service-ready"}` on that fd, the message Node's IPC channel carries in TypeScript.
+  the line `{"type":"xpl-service-ready"}` on that fd, the message Node's IPC channel carried in TypeScript.
   The child removes the variable from its env, as Node does.
 - **Jobs are a raw `JsonMap` ledger** (`.explainer/service/jobs.json`), changed under `with_repository_lock`,
   so a record keeps TypeScript's keys and order.

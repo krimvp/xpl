@@ -1,4 +1,4 @@
-//! What the rest of the base promises and no test of TypeScript covers on its own: parsing for a pack, the
+//! What the rest of the base promises and no other test covers on its own: parsing for a pack, the
 //! depth limit, the pack registry, the per-owner cache, stopping on a signal, single-file exclusion checks,
 //! git through `GitOptions`, and the pinned grammar versions.
 
@@ -171,7 +171,7 @@ fn a_pack_says_which_syntax_errors_are_harmless() {
 
 #[test]
 fn a_file_with_a_hundred_errors_reports_the_first_sixty_four() {
-    // TypeScript on the same text: 64 spots, lines 2 to 65.
+    // 64 spots, lines 2 to 65, as recorded for the same text.
     let pool = ParserPool::new();
     let source = format!("[\n{}  1\n]\n", "  {\"a\": },\n".repeat(100));
     let parsed = parse_with(&pool, &ANY_DEPTH, "a.json", FileLanguage::Json, &source).unwrap();
@@ -189,8 +189,7 @@ fn the_registry_lists_the_seven_packs_in_the_order_of_typescript() {
         ids,
         ["typescript", "python", "go", "java", "yaml", "json", "toml"]
     );
-    // A language belongs to the pack that lists it, and to no other. A pack that is not ported yet lists
-    // none, so this loop starts to check a pack on the day it lands.
+    // A language belongs to the pack that lists it, and to no other.
     for pack in language_packs() {
         for &language in pack.languages() {
             assert_eq!(

@@ -1,15 +1,14 @@
 //! Shared ready-export rules. Workspace discovery stays in the CLI; offline checks cover embedded source only.
 //!
 //! `check_readiness` and `view_content_statuses` return `Result` (PORTING.md, Decisions 9, 22, 25, 26): `Err`
-//! is what TypeScript throws on an explainer validation would reject, from `validate_explainer`,
-//! `derive_graph` or `lint_explainer`, and the `TypeError` `view_content_statuses` meets on a participant or
-//! a step that is junk. After a clean `validate` a caller can `expect`.
+//! is the error of `validate_explainer`, `derive_graph` or `lint_explainer` on an explainer validation would
+//! reject, and the `TypeError` `view_content_statuses` meets on a participant or a step that is junk. After a
+//! clean `validate` a caller can `expect`.
 //!
 //! Typed answers do not echo junk (Decision 22), with two exceptions kept for `xpl status`, which counts an
 //! explainer nothing has checked: a view's `type` and `title` are carried as stored, and so are the ids of
-//! its unexplained steps (`null` where TypeScript lists `undefined`). An edge `summary` that is truthy but no
-//! text reads as JavaScript prints it (graph.rs), so such an edge counts as explained here, where TypeScript
-//! counts it as unexplained; validation rejects that summary.
+//! its unexplained steps (`null` for a step without one). An edge `summary` that is truthy but no text reads
+//! as JavaScript prints it (graph.rs), so such an edge counts as explained; validation rejects that summary.
 
 use indexmap::IndexSet;
 use serde::{Deserialize, Serialize};
@@ -194,8 +193,8 @@ pub struct UnexplainedEdge {
     pub stored: bool,
 }
 
-/// Serialises to TypeScript's object. `view_type` and `title` are the view's own values (left out when it has
-/// none); a step id is the step's `id` as stored, `null` where it has none.
+/// `view_type` and `title` are the view's own values (left out when it has none); a step id is the step's
+/// `id` as stored, `null` where it has none.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ViewContentStatus<'a> {
     pub id: &'a str,
@@ -366,7 +365,7 @@ fn finding(
 }
 
 /// Is an export of this explainer ready: validation, the source it shows, the text it needs, lint, and the
-/// author review policy. `index` is the index as an `IndexModel` (TypeScript takes the `SymbolIndex`).
+/// author review policy. `index` is the index as an `IndexModel`.
 pub fn check_readiness(
     explainer: &Explainer,
     index: &IndexModel,

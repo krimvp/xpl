@@ -1,8 +1,7 @@
 //! Answer jobs (`open_jobs` with an answer runner), the request
 //! store they publish to, and the answer routes of the view server.
 //!
-//! A TypeScript runner is an async function the test resolves later; here it runs on the job worker's thread and
-//! blocks on a [`Deferred`] the test resolves.
+//! A runner runs on the job worker's thread and blocks on a [`Deferred`] the test resolves.
 
 mod common;
 mod service_common;
@@ -795,7 +794,7 @@ fn submits_and_reads_a_same_session_answer_through_loopback_routes_and_exports_i
 }
 
 #[test]
-#[ignore = "opt-in provider proof: TypeScript runs it only with XPL_TEST_CLAUDE_ANSWER=1 and an installed Claude"]
+#[ignore = "opt-in provider proof: needs XPL_TEST_CLAUDE_ANSWER=1 and an installed Claude"]
 fn real_installed_claude_answers_a_frozen_question_opt_in_provider_proof() {
     let Setup {
         ctx: local,

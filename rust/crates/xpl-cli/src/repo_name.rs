@@ -107,7 +107,7 @@ fn from_toml_table(text: Option<&str>, wanted: &str) -> Option<String> {
 /// The project's own `<artifactId>` in a pom.xml: not the parent's, not a dependency's or a plugin's.
 fn from_pom(text: Option<&str>) -> Option<String> {
     static COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| re(r"(?s)<!--.*?-->"));
-    // the back-reference of the TypeScript pattern, written out: one alternative per element name
+    // a back-reference written out (the regex crate has none): one alternative per element name
     static NESTED_RE: LazyLock<Regex> = LazyLock::new(|| {
         let names = [
             "parent",
@@ -131,7 +131,7 @@ fn from_pom(text: Option<&str>) -> Option<String> {
 }
 
 /// `git <args>` in `root`: its output without the white space around it, or `None` when git fails, is
-/// missing, or takes more than 5 seconds. Reads the environment of the process, as the TypeScript does.
+/// missing, or takes more than 5 seconds. Reads the environment of the process.
 fn git(root: &str, args: &[&str]) -> Option<String> {
     let mut child = Command::new("git")
         .args(args)

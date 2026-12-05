@@ -1,6 +1,6 @@
-//! Port of `packages/core/test/members.test.ts`: `GraphView.boxText: "members"`, a data-model view. A type
-//! box draws its included fields as rows, each row names the type its declaration line gives, and arrows
-//! start at the rows, not at the code inside the type's methods.
+//! `GraphView.boxText: "members"`, a data-model view. A type box draws its included fields as rows, each
+//! row names the type its declaration line gives, and arrows start at the rows, not at the code inside the
+//! type's methods.
 
 mod common;
 
@@ -119,7 +119,7 @@ fn graph_with_text(world: &World, view: &Value) -> Value {
     )
 }
 
-/// TypeScript's `derive(include, boxText)`, the ids without their `sym:`.
+/// The graph of a view of `include` with `boxText`, the ids without their `sym:`.
 fn derive(include: &[&str], box_text: Option<&str>) -> Value {
     let include: Vec<String> = include.iter().map(|id| symbol_id(id)).collect();
     let mut view = json!({

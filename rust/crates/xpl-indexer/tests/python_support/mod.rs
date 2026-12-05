@@ -1,5 +1,5 @@
-//! What the ported `python-*.test.ts` files share: the small helpers each of those TypeScript files defines
-//! for itself (`src`, `covered`, `show`, `sitesOf`, `symbolsOf`). Use it with `mod python_support;`.
+//! What the `python_*.rs` tests share: small helpers (`src`, `covered`, `show`, `sites_of`, `symbols_of_file`).
+//! Use it with `mod python_support;`.
 
 // each test file is its own crate and uses a part of this
 #![allow(dead_code)]
@@ -34,12 +34,12 @@ pub fn lines_of(first: &[&str], middle: &[String], last: &[&str]) -> Vec<String>
         .collect()
 }
 
-/// A value as the JSON TypeScript's `toEqual` compares.
+/// A value as JSON, to compare with a JSON literal.
 pub fn json<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).expect("facts are JSON")
 }
 
-/// `expect(actual).toMatchObject(expected)`: every key of `expected` is in `actual` with a matching value.
+/// Every key of `expected` is in `actual` with a matching value.
 pub fn matches(actual: &Value, expected: &Value) -> bool {
     match (actual, expected) {
         (Value::Object(have), Value::Object(want)) => want
@@ -115,9 +115,8 @@ pub fn of_kind(facts: &FileFacts, kind: SiteKind) -> Vec<&SiteDraft> {
     facts.sites.iter().filter(|s| s.kind == kind).collect()
 }
 
-/// The symbols the index holds for `source` as the file `file`, as `kind path startLine-endLine`: what
-/// TypeScript's `symbolLines(index, file)` gives after `indexFiles({ [file]: source })`. The symbols of a file
-/// come from its own facts alone, so this needs no `build_index`.
+/// The symbols the index holds for `source` as the file `file`, as `kind path startLine-endLine`. The
+/// symbols of a file come from its own facts alone, so this needs no `build_index`.
 pub fn symbols_of_file(source: &str, file: &str) -> Vec<String> {
     let facts = extract(file, source);
     symbol_lines(&symbols_of(file, source, &facts))

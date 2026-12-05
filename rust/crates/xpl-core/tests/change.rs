@@ -1,10 +1,5 @@
-//! Port of `packages/core/test/change.test.ts`, and the comparison with TypeScript on loose input
-//! (`tests/golden/source.cases.json`) and on the real indexes (`tests/golden/<name>.source.json`).
-//!
-//! Not ported yet, because they need modules that are not: "are left out of the head focus, and given as base
-//! ranges apart" (`ExplainerModel`, `codeFocus`, `baseAnchorFocus` of focus.ts), "go through applyPatch and
-//! validate, and re-resolve with the base commit" (apply.ts, validate.ts), and the three tests of
-//! "validate: change" (validate.ts, apply.ts).
+//! Change records and the change analysis, and the same functions against the recorded answers on loose
+//! input (`tests/golden/source.cases.json`) and on the real indexes (`tests/golden/<name>.source.json`).
 
 mod common;
 
@@ -96,7 +91,7 @@ fn world() -> World {
     })
 }
 
-/// TypeScript's `CHANGE`, as the explainer stores it.
+/// The test change record, as the explainer stores it.
 fn change() -> Value {
     json!({
         "base": base(),
@@ -741,7 +736,7 @@ fn resolve_against_the_record_ok_moved_after_a_new_base_missing_without_a_record
     );
 }
 
-// ─── Compared with TypeScript: tests/golden/source.cases.json ───────────────────────────────────
+// ─── Compared with the recorded answers: tests/golden/source.cases.json ─────────────────────────
 
 const CASES: &str = "source.cases.json";
 
@@ -843,9 +838,9 @@ fn golden_the_helpers_that_read_a_record_answer_as_typescript_does() {
     differences.finish();
 }
 
-/// The value with every range written in the order the typed `Range` has. TypeScript's test helper writes
-/// the site of a reference as `{startLine, endLine, startCol, endCol}`; the indexer and Rust write the
-/// columns next to their lines.
+/// The value with every range written in the order the typed `Range` has. The golden writes
+/// the site of a reference as `{startLine, endLine, startCol, endCol}`; the indexer writes the columns next
+/// to their lines.
 fn ranges_as_typed(value: &Value) -> Value {
     match value {
         Value::Array(items) => Value::Array(items.iter().map(ranges_as_typed).collect()),
@@ -893,7 +888,7 @@ fn golden_analyze_change_answers_as_typescript_does() {
     differences.finish();
 }
 
-// ─── Compared with TypeScript on the real indexes: tests/golden/<name>.source.json ──────────────
+// ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
 fn golden_analyze_change_answers_as_typescript_does_on_the_real_indexes() {

@@ -1,5 +1,5 @@
-//! `attention.rs` holds one type. This test holds its JSON shape: the keys of the TypeScript interface, with
-//! `null` written where the interface says `| null`.
+//! `attention.rs` holds one type. This test holds its JSON shape, which the viewer reads: its keys, with
+//! `null` written where the viewer's `WatchAttention` says `| null`.
 
 use serde_json::json;
 use xpl_core::{WatchAttention, WatchAttentionStatus, WatchState};

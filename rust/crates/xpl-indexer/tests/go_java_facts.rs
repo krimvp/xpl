@@ -1,10 +1,10 @@
-//! The Go and Java packs against the TypeScript packs, on files instead of snippets.
+//! The Go and Java packs against the recorded answers, on files instead of snippets.
 //!
-//! A corpus is a directory of source files and two golden files TypeScript wrote for it:
+//! A corpus is a directory of source files and two golden files recorded for it (rust/PORTING.md, "Tests"):
 //!
-//! - `<name>.facts.json` (the TypeScript recorder): per file what `extract` returned and what
-//!   `classifySite` answered at the start of every site;
-//! - `<name>.extras.json` (the TypeScript recorder): `offByDefault`, `packageName` and
+//! - `<name>.facts.json`: per file what `extract` returned and what `classifySite` answered at the start of
+//!   every site;
+//! - `<name>.extras.json`: `offByDefault`, `packageName` and
 //!   `resolveModule` per file, the symbols `buildIndex` assembled from the drafts, and what the Go pack's
 //!   `inferRefs` was given and returned.
 //!
@@ -29,7 +29,7 @@ use xpl_indexer::repo::SourceRepoView;
 use xpl_indexer::resolve::heuristic::ResolverFile;
 use xpl_indexer::symbols::{assemble_symbols, SymbolEntry, SymbolLookup};
 
-/// A directory of sources and the two files TypeScript wrote for it.
+/// A directory of sources and the two files recorded for it.
 struct Corpus {
     name: String,
     root: PathBuf,
@@ -41,7 +41,7 @@ struct Corpus {
 struct Tally {
     /// Files in the golden.
     rows: usize,
-    /// Files whose bytes are the ones TypeScript read.
+    /// Files whose bytes are the ones the recorder read.
     compared: usize,
     equal: usize,
     /// `path: what differs first`, for the files that are not equal.
@@ -72,7 +72,7 @@ fn first_difference(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
                 }
             }
             Some(format!(
-                "{at}: {} items, TypeScript has {}; first extra: {}",
+                "{at}: {} items, the recording has {}; first extra: {}",
                 a.len(),
                 b.len(),
                 a.get(b.len()).or(b.get(a.len())).unwrap_or(&Value::Null)
@@ -92,7 +92,7 @@ fn first_difference(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
             let missing = b.keys().find(|key| !a.contains_key(*key));
             Some(format!("{at}: lacks {missing:?}"))
         }
-        _ => Some(format!("{at}: {ours} but TypeScript has {theirs}")),
+        _ => Some(format!("{at}: {ours} but the recording has {theirs}")),
     }
 }
 
@@ -180,7 +180,7 @@ fn compare(corpus: &Corpus) -> Tally {
             &common::ts_facts(row["facts"].clone()),
             "facts",
         );
-        // Values compare without the order of keys; the pack's own data is also written in TypeScript's order.
+        // Values compare without the order of keys; the pack's own data is also written in the recorded order.
         if difference.is_none() && facts.data.is_some() {
             let ours = serde_json::to_string(&facts.data).unwrap();
             let theirs = serde_json::to_string(&row["facts"]["data"]).unwrap();
@@ -243,7 +243,7 @@ fn compare(corpus: &Corpus) -> Tally {
         extracted.insert(path.clone(), facts);
     }
 
-    // The implicit `implements` pass of Go, with TypeScript's entries and refs and this port's facts.
+    // The implicit `implements` pass of Go, with the recorded entries and refs and the facts of this run.
     let infer = &extras["infer"];
     if !infer.is_null() {
         let paths: Vec<String> = serde_json::from_value(infer["files"].clone()).unwrap();
@@ -298,7 +298,7 @@ fn compare(corpus: &Corpus) -> Tally {
 fn assert_equal(tally: &Tally, name: &str) {
     assert!(
         tally.different.is_empty(),
-        "{name}: {} of {} files differ from TypeScript:\n{}",
+        "{name}: {} of {} files differ from the recorded answers:\n{}",
         tally.compared - tally.equal,
         tally.compared,
         tally

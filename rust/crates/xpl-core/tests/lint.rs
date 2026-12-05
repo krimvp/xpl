@@ -1,8 +1,7 @@
-//! Port of `packages/core/test/short-text.test.ts`, then every export of lint.rs compared with TypeScript
-//! (`tests/golden/lint.cases.json`). The lint tests of
-//! `live.test.ts` are at the end of `tests/live.rs`.
+//! The short-text rules, then every export of lint.rs against the recorded answers
+//! (`tests/golden/lint.cases.json`). The lint tests of the design level are at the end of `tests/live.rs`.
 //!
-//! A test of TypeScript's `it.each` is one test here, with its rows in a loop.
+//! A table of cases is one test here, with its rows in a loop.
 
 mod common;
 
@@ -91,7 +90,7 @@ fn quiet_text_the_same_on_a_live_page_where_nobody_writes_no_mark() {
     }
 }
 
-// ─── lint.rs against TypeScript ─────────────────────────────────────────────────────────────────
+// ─── lint.rs against the recorded answers ───────────────────────────────────────────────────────
 
 fn golden(name: &str) -> Value {
     let path = golden_dir().join(name);
@@ -113,7 +112,7 @@ fn index_of(value: &Value) -> IndexModel {
     IndexModel::new(serde_json::from_value::<SymbolIndex>(value.clone()).expect("an index"))
 }
 
-/// `lintAnswer` of the TypeScript recorder: `{ result }` or `{ throws }`.
+/// An answer as the golden file records it: `{ result }` or `{ throws }`.
 fn answer(result: &Result<LintResult, Error>) -> Value {
     match result {
         Ok(result) => json!({ "result": serde_json::to_value(result).expect("JSON") }),
@@ -128,10 +127,10 @@ fn lint(explainer: &Explainer, index: Option<&IndexModel>) -> Result<LintResult,
     }
 }
 
-/// The text of a JSON value without U+FFFD and characters past U+FFFF. Where TypeScript cut a quote inside a
-/// surrogate pair, the TypeScript recorder made the half a U+FFFD and marked the answer `lossy`; Rust cuts before the pair
-/// (PORTING.md, Decision 4), and so trims a space before the pair that TypeScript keeps before the half. The
-/// space goes with the U+FFFD.
+/// The text of a JSON value without U+FFFD and characters past U+FFFF. Where the recorded answer cut a quote
+/// inside a surrogate pair, the golden holds the half as a U+FFFD and marks the answer `lossy`; Rust cuts
+/// before the pair (PORTING.md, Decision 4), and so trims a space before the pair that the golden keeps
+/// before the half. The space goes with the U+FFFD.
 fn without_pairs(value: &Value) -> String {
     let mut out = String::new();
     for c in json_stringify(value).chars() {
@@ -169,7 +168,7 @@ impl Counts {
     }
 }
 
-/// Compares what Rust answers with what TypeScript answered: the whole answer, its digest (`lintDigest`: the hash
+/// Compares an answer with the recorded one: the whole answer, its digest (`lintDigest`: the hash
 /// of the result's JSON and its findings per rule), or "same" as `plain`.
 fn compare(
     differ: &mut Differences,
@@ -221,7 +220,7 @@ fn compare(
     }
 }
 
-/// `applyEdits` of the TypeScript recorder: `["set", path, value]` and `["delete", path]` on a copy, as JavaScript does them
+/// The edits a golden case lists: `["set", path, value]` and `["delete", path]` on a copy, as JavaScript does them
 /// on parsed JSON, then read back through JSON (a set past the end of a list leaves `null`s before it).
 fn apply_edits(base: &Value, edits: &[Value]) -> Value {
     let mut out = base.clone();

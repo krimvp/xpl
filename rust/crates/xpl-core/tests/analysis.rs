@@ -1,7 +1,6 @@
-//! The TypeScript tests write reports and change records as object literals. Here the same literals are
-//! JSON, read into the typed structs.
+//! The tests write reports and change records as JSON, read into the typed structs.
 //!
-//! After the ported tests: the same functions on real indexes against TypeScript's answers
+//! Then the same functions on real indexes against the recorded answers
 //! (`tests/golden/<name>.expected.json`).
 
 mod common;
@@ -300,7 +299,7 @@ fn gives_readers_one_plain_line_per_language_in_the_words_of_the_diagrams() {
         file("package.json").language(FileLanguage::Json),
         file("README.md").language(FileLanguage::Text),
     ]);
-    // TypeScript's `all("partial", files)` with `resolution: "heuristic"` spread over it
+    // every capability partial for `files`, with `resolution: "heuristic"`
     let all_heuristic = |files: Value| {
         json!({
             "capabilities": [
@@ -534,7 +533,7 @@ fn says_a_language_has_no_names_when_its_symbol_pass_failed() {
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
 /// Every fixture is another language, so another set of reports: tree-sitter packs, tag queries, data files.
 #[test]

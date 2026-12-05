@@ -2,16 +2,15 @@
 //! with `--json`) and an exit code: 1 for failures (validation or apply rejected, unknown id, no index,
 //! unreadable file), 2 for usage errors (unknown command or option, missing argument, bad value).
 //!
-//! TypeScript has two classes and whatever else is thrown (`new Error` in core, a Node file error). Rust has
-//! one type, `CliError`, with three kinds (PORTING.md, "The command interface"):
+//! There is one type, `CliError`, with three kinds (PORTING.md, "The command interface"):
 //!
-//! | TypeScript                               | Rust                                  | exit | `--json` object            |
-//! | ---------------------------------------- | ------------------------------------- | ---- | -------------------------- |
-//! | `new CliError(message, code?, extra?)`   | `CliError::new(message)` + `.code()`, `.extra()` | 1 or `code` | `ok, error, ...extra` |
-//! | `new UsageError(message, usage?)`        | `CliError::usage(message)` + `.with_usage()` | 2 | `ok, error, usage, ...extra` |
-//! | any other thrown value (`new Error(..)`) | `CliError::other(message)`, `From<xpl_core::Error>`, `From<FsError>` | 1 | `ok, error` |
+//! | Kind            | Made with                             | exit | `--json` object            |
+//! | --------------- | ------------------------------------- | ---- | -------------------------- |
+//! | a failure       | `CliError::new(message)` + `.code()`, `.extra()` | 1 or `code` | `ok, error, ...extra` |
+//! | a usage error   | `CliError::usage(message)` + `.with_usage()` | 2 | `ok, error, usage, ...extra` |
+//! | any other error | `CliError::other(message)`, `From<xpl_core::Error>`, `From<FsError>` | 1 | `ok, error` |
 //!
-//! `errorMessage(error)` has no port: `error.message`, or `error.to_string()`.
+//! The message is `error.message`, or `error.to_string()`.
 
 use std::backtrace::Backtrace;
 use std::fmt;
@@ -25,11 +24,11 @@ pub type CliResult<T = i32> = Result<T, CliError>;
 
 #[derive(Debug)]
 enum Kind {
-    /// `CliError` in TypeScript.
+    /// A failure the command reports.
     Cli,
     /// `UsageError`: wrong command line. `usage` is filled in by the dispatcher when the command did not set it.
     Usage { usage: Option<String> },
-    /// Anything else TypeScript throws. `stack` is what `XPL_DEBUG` prints.
+    /// Any other error. `stack` is what `XPL_DEBUG` prints.
     Other { stack: Option<String> },
 }
 
@@ -81,11 +80,10 @@ impl CliError {
         CliError::of(message.into(), 2, Kind::Usage { usage: None })
     }
 
-    /// An error that is not a `CliError` in TypeScript: `throw new Error(message)`, an error of core or the
-    /// indexer, a file error nobody caught. `run()` prints `error: <message>` and exits 1; with `--json` the
+    /// Any other error: an error of core or the indexer, a file error nobody caught. `run()` prints `error: <message>` and exits 1; with `--json` the
     /// object holds `ok` and `error` only.
     pub fn other(message: impl Into<String>) -> CliError {
-        // TypeScript prints `error.stack` under XPL_DEBUG; here it is where the error was made.
+        // XPL_DEBUG prints where the error was made.
         let stack = std::env::var_os("XPL_DEBUG")
             .filter(|value| !value.is_empty())
             .map(|_| Backtrace::force_capture().to_string());
@@ -167,7 +165,7 @@ impl fmt::Display for CliError {
 
 impl std::error::Error for CliError {}
 
-/// An error of core is a plain `Error` in TypeScript: the message, exit 1, no extra fields.
+/// An error of core: the message, exit 1, no extra fields.
 impl From<xpl_core::Error> for CliError {
     fn from(error: xpl_core::Error) -> CliError {
         CliError::other(error.message)

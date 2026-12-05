@@ -42,7 +42,7 @@ const PROBE_EXTENSIONS: [&str; 10] = [
     ".ts", ".tsx", ".d.ts", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json",
 ];
 
-// ─── node:path (Rust only) ────────────────────────────────────────────────────────────────────────
+// ─── node:path ────────────────────────────────────────────────────────────────────────────────────
 
 /// `posix.join(first, ...rest)`.
 pub(crate) fn posix_join(first: &str, rest: &[&str]) -> String {
@@ -323,8 +323,8 @@ fn json_parse(text: &str) -> Option<Value> {
 
 /// Parse JSON with comments and trailing commas (tsconfig style). `None` if it is not valid.
 pub fn parse_jsonc(text: &str) -> Option<Value> {
-    // TypeScript walks the UTF-16 units of the text. Everything it compares with is ASCII, and a byte of a
-    // longer UTF-8 sequence is never ASCII, so the bytes are walked here.
+    // Everything the walk compares with is ASCII, and a byte of a longer UTF-8 sequence is never ASCII, so
+    // walking bytes cuts where a walk by UTF-16 units would.
     let bytes = text.as_bytes();
     let n = bytes.len();
     let mut out = String::with_capacity(n);
@@ -367,13 +367,13 @@ pub fn parse_jsonc(text: &str) -> Option<Value> {
     )
 }
 
-/// How deep `read_project_configuration` follows `extends` and `references` (Rust only: TypeScript recurses
-/// until its stack overflows; a chain this long is no real project).
+/// How deep `read_project_configuration` follows `extends` and `references` (a chain this long is no real
+/// project).
 const MAX_CONFIGURATION_DEPTH: usize = 1000;
 
 /// scip-typescript@0.4.0 src/main.ts delegates these local probes to TypeScript's config loader.
 ///
-/// TypeScript's `seen` defaults to a new set: pass `&mut HashSet::new()`.
+/// A first call passes `&mut HashSet::new()` for `seen`.
 pub fn read_project_configuration(
     repo: &dyn RepoView,
     path: &str,
@@ -463,7 +463,7 @@ pub struct PathsConfig {
     pub paths_dir: Option<String>,
 }
 
-/// TypeScript's `configCache`: per repository, the configuration of each directory asked about.
+/// Per repository, the configuration of each directory asked about.
 #[derive(Default)]
 struct ConfigCache(RefCell<HashMap<String, Option<Rc<PathsConfig>>>>);
 
@@ -683,7 +683,7 @@ struct WorkspacePackage {
     json: JsonMap,
 }
 
-/// TypeScript's `packageCache`: the packages of a repository by name, in the order they were found.
+/// The packages of a repository by name, in the order they were found.
 struct WorkspacePackages(IndexMap<String, WorkspacePackage>);
 
 fn workspace_packages(repo: &dyn RepoView) -> Rc<WorkspacePackages> {
@@ -792,7 +792,7 @@ fn subpath_targets(map: &JsonMap, key: &str) -> Vec<String> {
 /// Build-output directories mapped back to source directories.
 const OUTPUT_DIRS: [&str; 6] = ["dist", "lib", "build", "out", "esm", "cjs"];
 
-/// TypeScript's `outDirCache`: per repository and package folder, `outDir` -> `rootDir`.
+/// Per repository and package folder, `outDir` -> `rootDir`.
 #[derive(Default)]
 struct OutDirCache(RefCell<HashMap<String, Rc<HashMap<String, String>>>>);
 

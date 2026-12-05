@@ -1,9 +1,9 @@
-//! Where TypeScript's stack overflows, the port returns the same error and the process lives on.
+//! Past its depth limit the resolver returns the stack-overflow error, and the process lives on.
 //!
-//! Measured with Node 22 and its default stack on hand-written facts: `resolveHeuristic` resolves at most a
-//! chain of 1,180 classes that each extend a member of the next, and `resolveRequests` follows at most a
-//! chain of 1,864 mounts (fewer before V8 has compiled the code). The port's limits are above both, so it
-//! answers every input TypeScript answers.
+//! xpl's Node implementation, measured with Node 22 and its default stack on hand-written facts, resolved at
+//! most a chain of 1,180 classes that each extend a member of the next, and followed at most a chain of 1,864
+//! mounts (fewer before V8 had compiled the code). The limits are above both, so every input it answered
+//! still gets an answer.
 
 mod common;
 

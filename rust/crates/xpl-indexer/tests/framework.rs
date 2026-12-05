@@ -1,6 +1,6 @@
 //! Spans, the span index, symbol assembly and lookup.
 //!
-//! Not ported: "handles many spans quickly", a clock in a test.
+//! Not tested: speed on many spans (a clock in a test fails on a busy machine).
 
 use std::collections::HashMap;
 
