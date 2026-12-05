@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/update.test.ts`.
-//!
 //! `xpl update <guide> [--since <rev>]`: one command after work on the code. It builds the index of the code as
 //! it is, moves the guide to it, records the change since `<rev>`, and drafts the map again (only what is new or
 //! gone, plus a tour of the change). It applies nothing: the new boxes still need their text.

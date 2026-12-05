@@ -1,7 +1,7 @@
 //! jobs.rs holds types only, and `packages/core/test` has no test of jobs.ts. What is checked here is what
 //! the CLI needs of them: that the revision packets `xpl revise --json` printed, and the ledger entry of a job
 //! in each state, read into the types and write back as the same text (`tests/golden/jobs.cases.json`,
-//! made by `golden.mts`).
+//! made by the TypeScript recorder).
 
 mod common;
 

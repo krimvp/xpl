@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/answers.test.ts`: answer jobs (`open_jobs` with an answer runner), the request
+//! Answer jobs (`open_jobs` with an answer runner), the request
 //! store they publish to, and the answer routes of the view server.
 //!
 //! A TypeScript runner is an async function the test resolves later; here it runs on the job worker's thread and

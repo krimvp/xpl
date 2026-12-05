@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/fixture.test.ts`.
-//!
 //! Integration test on the TS job-runner fixture (fixtures/ts-jobrunner), which reproduces the worked example
 //! of docs/handoff.md exactly (ARCHITECTURE.md §8).
 

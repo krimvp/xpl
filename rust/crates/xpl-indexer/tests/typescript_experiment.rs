@@ -1,6 +1,6 @@
 //! `TypeScriptResolutionExperiment` against TypeScript's, build after build.
 //!
-//! `tests/golden/seam-experiment.mts` ran TypeScript's experiment through the mutation sequences of its own
+//! The TypeScript recorder ran TypeScript's experiment through the mutation sequences of its own
 //! test (scripts/semantic-invalidation-scenarios.ts) and two more, and wrote for every `resolve` call what
 //! it was given, what it answered and the report it left. A test here makes the same calls on one experiment
 //! of the port, with a pack that answers what TypeScript's answered, and expects the same references in
@@ -8,7 +8,7 @@
 //!
 //! The second part is the port of `semantic-invalidation.test.ts`, which reaches the experiment through
 //! `build_index`. Its mutation sequences are `mutationScenarios` of scripts/semantic-invalidation-scenarios.ts,
-//! written to `tests/golden/mutation-scenarios.json` by `regenerate.sh --seam`. The tests of
+//! recorded in `tests/golden/mutation-scenarios.json`. The tests of
 //! `extraction-cache.test.ts` that use the experiment are in tests/extraction_cache.rs.
 
 mod common;

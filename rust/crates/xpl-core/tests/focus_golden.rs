@@ -1,10 +1,10 @@
 //! focus.rs, related_files.rs, source_files.rs and prune.rs compared with TypeScript: `tests/golden/focus.cases.json`
 //! (the small worlds of graph.cases.json, a world with resources and stored edges of the related kinds, and the
 //! explainers validation rejects) and `<name>.focus.json` (the real indexes with the committed explainers).
-//! `golden.mts` says what is in them; the ids and the points of code TypeScript was asked about are read from there.
+//! The TypeScript recorder chose what is in them; the ids and the points of code TypeScript was asked about are read from there.
 //!
 //! The ranges of a `FocusRange` are compared with their keys in the order of the indexer: TypeScript copies the
-//! order of the range it read, the Rust range is a struct (golden.mts writes them with `canonRange`).
+//! order of the range it read, the Rust range is a struct (the TypeScript recorder writes them with `canonRange`).
 
 mod common;
 
@@ -20,7 +20,7 @@ use xpl_core::{
     ReferencedFilesOptions, SymbolIndex,
 };
 
-/// The value, or what was thrown, as `safe()` of golden.mts writes it.
+/// The value, or what was thrown, as `safe()` of the TypeScript recorder writes it.
 fn answer<T: Serialize>(result: Result<T, Error>) -> Value {
     match result {
         Ok(value) => serde_json::to_value(value).expect("JSON"),
@@ -28,7 +28,7 @@ fn answer<T: Serialize>(result: Result<T, Error>) -> Value {
     }
 }
 
-/// `digest()` of golden.mts: the hash of the JSON text.
+/// `digest()` of the TypeScript recorder: the hash of the JSON text.
 fn digest<T: Serialize + ?Sized>(value: &T) -> String {
     hash_text(&serde_json::to_string(value).expect("JSON"))
 }
@@ -59,7 +59,7 @@ fn ref_positions(full: &SymbolIndex, kept: &SymbolIndex) -> Vec<usize> {
         .collect()
 }
 
-/// One call of `pruneIndex` as golden.mts records it; `"nope.ts"` is always one of the files.
+/// One call of `pruneIndex` as the TypeScript recorder records it; `"nope.ts"` is always one of the files.
 fn prune_answer(
     index: &IndexModel,
     files: &[String],
@@ -92,7 +92,7 @@ fn prune_answer(
     }
 }
 
-/// Runs what `focusAnswers()` of golden.mts asked about one explainer over one index, and compares each answer.
+/// Runs what `focusAnswers()` of the TypeScript recorder asked about one explainer over one index, and compares each answer.
 fn check_focus(
     d: &mut Differences,
     name: &str,
@@ -621,7 +621,10 @@ fn focus_related_files_source_files_and_pruning_of_the_committed_explainers_are_
         let expected: Value = serde_json::from_str(&text).expect("JSON");
         // the explainer golden_graphs read is the one this file was written from
         if expected["explainer"] != golden.answers["explainer"] {
-            assert_eq!(golden.name, "xpl", "run tests/golden/regenerate.sh --cases");
+            assert_eq!(
+                golden.name, "xpl",
+                "update the golden (rust/PORTING.md, \"Tests\")"
+            );
             eprintln!("xpl.focus.json is left out: it was written from another explainer");
             continue;
         }

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/draft-data.test.ts`. `xpl draft data <guide> [scope]`: what data the code keeps and
+//! `xpl draft data <guide> [scope]`: what data the code keeps and
 //! how its types relate, from the index. One data map (`boxText: "members"`): a table per type, a row per field,
 //! arrows from a field to the type it holds. It starts at the most used type that links to another (or at a type
 //! entry) and grows along the links.

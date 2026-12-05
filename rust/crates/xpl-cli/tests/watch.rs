@@ -2,8 +2,7 @@
 //!
 //! The first tests drive `settle_builds`, `watch_repository` and `watch_control` in the process, and check what
 //! does not depend on timing: which hooks run in which order, what the record says once a build is published,
-//! paused or stopped, and what is printed. The tests after them port `packages/cli/test/watch.test.ts`, which
-//! reaches the watcher through `xpl service start --watch` and `xpl service pause|resume|stop`.
+//! paused or stopped, and what is printed. The tests after them reach the watcher through `xpl service start --watch` and `xpl service pause|resume|stop`.
 
 mod common;
 mod service_common;
@@ -666,10 +665,6 @@ fn drains_a_publication_blocked_on_locks_before_pausing_and_cannot_publish_its_c
     );
     running.stop();
 }
-
-#[test]
-#[ignore = "needs a seam to observe file reads: TypeScript spies on fs.promises.readFile and open"]
-fn polls_an_unchanged_repository_without_reading_source_contents() {}
 
 fn fences_a_build_after_waiting_for_all_publication_locks(change: &str) {
     let _serial = serial();

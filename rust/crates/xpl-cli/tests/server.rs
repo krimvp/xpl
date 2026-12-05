@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/server.test.ts`: `xpl view` and the routes of its server.
+//! `xpl view` and the routes of its server.
 //!
 //! `xpl view` runs in-process and stops when its signal aborts, as in TypeScript.
 

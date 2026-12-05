@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/refs-hierarchy.test.ts`.
-//!
 //! `xpl refs --depth n` on a small made-up index: a subtree is printed once (and again, deeper, when the first
 //! print stopped short of what a nearer occurrence needs), and `--max-children` caps every level.
 

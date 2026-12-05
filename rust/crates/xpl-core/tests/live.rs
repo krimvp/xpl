@@ -665,7 +665,7 @@ fn lists_the_changed_design_boxes_first_in_what_changed_with_their_notes_and_fil
 
 // ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
 
-/// What `safe()` of golden.mts keeps: the answer, or `{ "throws": message }`.
+/// What `safe()` of the TypeScript recorder keeps: the answer, or `{ "throws": message }`.
 fn safe<T: serde::Serialize>(answer: Result<T, xpl_core::Error>) -> Value {
     match answer {
         Ok(answer) => stored(&answer),
@@ -775,7 +775,7 @@ fn live_lint(explainer: &Explainer, model: &ExplainerModel<'_>) -> Result<Value,
     Ok(Value::Array(found))
 }
 
-/// `liveAnswers` of golden.mts: every function of live.rs that takes a model, asked about one explainer. A
+/// `liveAnswers` of the TypeScript recorder: every function of live.rs that takes a model, asked about one explainer. A
 /// guide the CLI wrote (`real`) is also asked for the summary without the tour and without the texts, and
 /// for what lint says about its design level.
 fn live_answers(explainer: &Explainer, index: &IndexModel, texts: &Value, real: bool) -> Value {

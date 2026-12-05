@@ -1,5 +1,5 @@
 //! Port of `packages/core/test/short-text.test.ts`, then every export of lint.rs compared with TypeScript
-//! (`tests/golden/lint.cases.json`, and `xpl.lint.json` where `regenerate.sh` wrote it). The lint tests of
+//! (`tests/golden/lint.cases.json`). The lint tests of
 //! `live.test.ts` are at the end of `tests/live.rs`.
 //!
 //! A test of TypeScript's `it.each` is one test here, with its rows in a loop.
@@ -8,7 +8,6 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::time::Instant;
 
 use common::{golden_dir, read_index, repo_root, small_index, Differences};
 use serde_json::{json, Value};
@@ -114,7 +113,7 @@ fn index_of(value: &Value) -> IndexModel {
     IndexModel::new(serde_json::from_value::<SymbolIndex>(value.clone()).expect("an index"))
 }
 
-/// `lintAnswer` of golden.mts: `{ result }` or `{ throws }`.
+/// `lintAnswer` of the TypeScript recorder: `{ result }` or `{ throws }`.
 fn answer(result: &Result<LintResult, Error>) -> Value {
     match result {
         Ok(result) => json!({ "result": serde_json::to_value(result).expect("JSON") }),
@@ -130,7 +129,7 @@ fn lint(explainer: &Explainer, index: Option<&IndexModel>) -> Result<LintResult,
 }
 
 /// The text of a JSON value without U+FFFD and characters past U+FFFF. Where TypeScript cut a quote inside a
-/// surrogate pair, golden.mts made the half a U+FFFD and marked the answer `lossy`; Rust cuts before the pair
+/// surrogate pair, the TypeScript recorder made the half a U+FFFD and marked the answer `lossy`; Rust cuts before the pair
 /// (PORTING.md, Decision 4), and so trims a space before the pair that TypeScript keeps before the half. The
 /// space goes with the U+FFFD.
 fn without_pairs(value: &Value) -> String {
@@ -222,7 +221,7 @@ fn compare(
     }
 }
 
-/// `applyEdits` of golden.mts: `["set", path, value]` and `["delete", path]` on a copy, as JavaScript does them
+/// `applyEdits` of the TypeScript recorder: `["set", path, value]` and `["delete", path]` on a copy, as JavaScript does them
 /// on parsed JSON, then read back through JSON (a set past the end of a list leaves `null`s before it).
 fn apply_edits(base: &Value, edits: &[Value]) -> Value {
     let mut out = base.clone();
@@ -310,7 +309,7 @@ impl Bases {
         assert_eq!(
             Some(hash_text(&text).as_str()),
             base["hash"].as_str(),
-            "{path} changed after lint.cases.json was written: run tests/golden/regenerate.sh --cases"
+            "{path} changed after lint.cases.json was written: update the golden (rust/PORTING.md, \"Tests\")"
         );
         let name = base["index"].as_str().expect("an index file");
         let index = self.indexes.entry(name.to_string()).or_insert_with(|| {
@@ -557,53 +556,5 @@ fn answers_every_call_of_the_cli_lint_test_as_typescript_does() {
         }
     }
     print_counts("calls of the CLI lint test", &counts);
-    differ.finish();
-}
-
-/// xpl's own explainer over xpl's own index, with the time each implementation takes (the best of five runs; a
-/// debug build is several times slower than `cargo test --release`). Skipped when `regenerate.sh` did not write
-/// `xpl.lint.json` on this machine (git ignores it).
-#[test]
-fn lints_xpl_s_own_explainer_as_typescript_does() {
-    if !golden_dir().join("xpl.lint.json").exists() {
-        eprintln!("skipped: no tests/golden/xpl.lint.json");
-        return;
-    }
-    let golden = golden("xpl.lint.json");
-    let path = golden["explainer"][0].as_str().expect("a path");
-    let text = fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
-    assert_eq!(
-        Some(hash_text(&text).as_str()),
-        golden["explainer"][1].as_str(),
-        "{path} changed after xpl.lint.json was written: run tests/golden/regenerate.sh --cases"
-    );
-    let explainer = explainer_of(serde_json::from_str(&text).expect("JSON"));
-    let index_text =
-        fs::read_to_string(golden_dir().join("xpl.index.json")).expect("xpl.index.json");
-    let index = IndexModel::new(read_index(&index_text));
-    let model = ExplainerModel::new(&explainer, &index);
-    let (mut differ, mut counts) = (Differences::default(), Counts::default());
-    for (i, model) in [None, Some(&model)].into_iter().enumerate() {
-        let mut best = f64::MAX;
-        let mut result = None;
-        for _ in 0..5 {
-            let start = Instant::now();
-            result = Some(lint_explainer(&explainer, model));
-            best = best.min(start.elapsed().as_secs_f64() * 1000.0);
-        }
-        let result = result.expect("a run");
-        eprintln!(
-            "xpl's explainer, model: {}: rust {best:.1} ms, typescript {:.1} ms",
-            model.is_some(),
-            golden["ms"][i].as_f64().expect("a time")
-        );
-        compare(
-            &mut differ,
-            &mut counts,
-            &|| format!("xpl's explainer (model: {})", model.is_some()),
-            &result,
-            &golden["answers"][i],
-        );
-    }
     differ.finish();
 }

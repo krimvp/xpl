@@ -2,7 +2,7 @@
 //! summary (`GraphView.boxText: "summary"`), the derived graph hands each box its summary.
 //!
 //! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainer comes from `tests/golden/graph.cases.json` ("applied"), where `golden.mts` stores what
+//! explainer comes from `tests/golden/graph.cases.json` ("applied"), where the TypeScript recorder stores what
 //! `applyPatch` made of the same patch.
 //!
 //! Left for the port of apply.ts: that the patch has no errors (the first line of the test below),

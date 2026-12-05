@@ -1,7 +1,5 @@
-//! Compares the draft engine (`control_blocks.rs`, `outside.rs`, `draft.rs`) with what TypeScript answered on the
-//! same code: `tests/golden/draft/<fixture>.json` for the seven fixtures (committed), and
-//! `tests/golden/draft/outside/<name>.json` for bigger repositories (git ignores them; `tests/golden/draft.sh`
-//! writes them, and a test skips a corpus whose files are gone).
+//! Compares the draft engine (`control_blocks.rs`, `outside.rs`, `draft.rs`) with the recorded answers on the
+//! seven fixtures: `tests/golden/draft/<fixture>.json`.
 //!
 //! Each file holds the arguments of every call and the answer, so a test calls the Rust function with the same
 //! arguments and compares. A patch is compared as text, key order included: `xpl draft` prints it.
@@ -54,44 +52,24 @@ impl Corpus {
     }
 }
 
-/// Every golden file whose code is here: the fixtures from the repository, the others from where `draft.sh` put
-/// them.
+/// Every golden file, with its fixture.
 pub fn corpora() -> Vec<Corpus> {
     let mut out = Vec::new();
-    let mut paths: Vec<PathBuf> = Vec::new();
-    for dir in [golden_dir(), golden_dir().join("outside")] {
-        let Ok(entries) = fs::read_dir(&dir) else {
-            continue;
-        };
-        let mut found: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|x| x == "json"))
-            .collect();
-        found.sort();
-        paths.extend(found);
-    }
+    let mut paths: Vec<PathBuf> = fs::read_dir(golden_dir())
+        .expect("the golden files")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    paths.sort();
     for path in paths {
         let golden: Value =
             serde_json::from_str(&fs::read_to_string(&path).expect("golden file")).expect("JSON");
         let name = golden["name"].as_str().expect("name").to_string();
-        let fixture = repo_root().join("fixtures").join(&name);
-        let (root, index) = if name.ends_with("-jobrunner") && fixture.is_dir() {
-            (
-                fixture,
-                repo_root().join(format!(
-                    "rust/crates/xpl-core/tests/golden/{name}.index.json"
-                )),
-            )
-        } else {
-            (
-                PathBuf::from(golden["root"].as_str().expect("root")),
-                PathBuf::from(golden["index"].as_str().expect("index")),
-            )
-        };
-        let Ok(text) = fs::read_to_string(&index) else {
-            eprintln!("skipped {name}: no index at {}", index.display());
-            continue;
-        };
+        let root = repo_root().join("fixtures").join(&name);
+        let index = repo_root().join(format!(
+            "rust/crates/xpl-core/tests/golden/{name}.index.json"
+        ));
+        let text = fs::read_to_string(&index).expect("the index of the fixture");
         let index: SymbolIndex = serde_json::from_str(&text).expect("an index");
         out.push(Corpus {
             name,
@@ -118,7 +96,7 @@ impl Tally {
             self.equal += 1;
         } else if self.diffs.len() < 12 {
             self.diffs.push(format!(
-                "{}\n  rust:       {}\n  typescript: {}",
+                "{}\n  actual:   {}\n  expected: {}",
                 what(),
                 cut(&actual.to_string()),
                 cut(&expected.to_string())
@@ -140,7 +118,7 @@ impl Tally {
                 .map_or(a.len().min(e.len()), |((i, _), _)| i);
             let from = floor(&a, at.saturating_sub(200));
             self.diffs.push(format!(
-                "{}\n  rust:       …{}\n  typescript: …{}",
+                "{}\n  actual:   …{}\n  expected: …{}",
                 what(),
                 cut(&a[from..]),
                 cut(e.get(from..).unwrap_or(&e))
@@ -164,9 +142,10 @@ impl Tally {
             "{section}: {} calls compared, {} equal",
             self.calls, self.equal
         );
+        assert!(self.calls > 0, "{section}: no call compared");
         assert!(
             self.diffs.is_empty(),
-            "{section}: {} of {} calls differ from TypeScript:\n{}",
+            "{section}: {} of {} calls differ from the recorded answers:\n{}",
             self.calls - self.equal,
             self.calls,
             self.diffs.join("\n")
@@ -225,7 +204,7 @@ fn strings(value: &Value) -> Vec<String> {
 }
 
 #[test]
-fn control_blocks_match_typescript() {
+fn control_blocks_match_the_recorded_answers() {
     let mut tally = Tally::default();
     for corpus in corpora() {
         let texts = corpus.texts();
@@ -262,7 +241,7 @@ fn control_blocks_match_typescript() {
 }
 
 #[test]
-fn outside_systems_match_typescript() {
+fn outside_systems_match_the_recorded_answers() {
     let mut tally = Tally::default();
     for corpus in corpora() {
         let texts = corpus.texts();
@@ -361,7 +340,7 @@ fn outside_systems_match_typescript() {
     tally.report("outside");
 }
 
-/// The base of the changes `draft.mts` made up: their base text is the head text (`gone/<file>` is `<file>`). A real
+/// The base of the changes the TypeScript recorder made up: their base text is the head text (`gone/<file>` is `<file>`). A real
 /// change reads its base with `git show` in the repository the golden file names.
 const SYNTHETIC_BASE: &str = "0000000000000000000000000000000000000000";
 
@@ -414,7 +393,7 @@ fn anchor_json(anchor: Option<xpl_core::AnchorInput>) -> Value {
 }
 
 #[test]
-fn drafts_match_typescript() {
+fn drafts_match_the_recorded_answers() {
     let mut all = Tally::default();
     for corpus in corpora() {
         let Some(cases) = corpus.golden.get("draft") else {

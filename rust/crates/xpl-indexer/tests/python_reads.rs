@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/python-reads.test.ts`.
-//!
 //! `read` sites of the Python pack: names and attributes in value positions, minus targets, callees,
 //! annotations, imports, bases and everything a function, lambda, comprehension or class binds locally.
 

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/python-imports.test.ts`.
-
 mod common;
 mod python_support;
 

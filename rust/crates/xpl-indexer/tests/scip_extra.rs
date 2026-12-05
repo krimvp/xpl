@@ -1,4 +1,4 @@
-//! What `tests/golden/scip/extra.mts` recorded from TypeScript and Node, asked of the Rust port:
+//! What the TypeScript recorder recorded from TypeScript and Node, asked of the Rust code:
 //!
 //! - damaged and odd protobuf: the decoder gives the same index or the same error, and never panics;
 //! - the functions of Node that `src/scip/node.rs` has its own code for;
@@ -38,7 +38,7 @@ fn sha(text: &str) -> String {
         .collect()
 }
 
-/// JSON with the keys of every object sorted, as `canonical` of extra.mts writes it.
+/// JSON with the keys of every object sorted, as `canonical` of the TypeScript recorder writes it.
 fn canonical(value: &Value) -> String {
     json_stringify(&sorted_keys(value))
 }

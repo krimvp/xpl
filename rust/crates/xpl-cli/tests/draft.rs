@@ -1,5 +1,4 @@
-//! Port of the `draftProblems` case of `packages/cli/test/draft.test.ts`. The cases of that file that run
-//! `xpl draft` are in `tests/draft_command.rs`.
+//! `draft_problems`, called directly. The tests that run `xpl draft` are in `tests/draft_command.rs`.
 
 use serde_json::{json, Map, Value};
 use xpl_cli::draft::{draft_problems, Draft, DraftKind};

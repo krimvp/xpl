@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/status-ghosts.test.ts`. `xpl status`: where a graph view stops (ghosts and stubs,
+//! `xpl status`: where a graph view stops (ghosts and stubs,
 //! what a folded ghost stands for, a warning for a crowded view) and the tours of the explainer (steps that
 //! point at something that is gone).
 

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/explainer.test.ts`: `xpl new`, `apply`, `validate`, `resolve` and `status` on the
+//! `xpl new`, `apply`, `validate`, `resolve` and `status` on the
 //! TS fixture.
 
 mod common;

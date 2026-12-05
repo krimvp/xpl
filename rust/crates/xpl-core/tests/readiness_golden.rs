@@ -1,6 +1,6 @@
 //! `readiness.rs` and `bundle.rs` against TypeScript: every call the unit tests of core and cli made
 //! (`tests/golden/readiness.cases.json`, recorded by running them), the live guides, pages a hand can make,
-//! and the committed explainers (`<name>.readiness.json`). See the block of golden.mts for what each holds.
+//! and the committed explainers (`<name>.readiness.json`). See the block of the TypeScript recorder for what each holds.
 
 mod common;
 
@@ -15,7 +15,7 @@ use xpl_core::{
     ViewerBundle,
 };
 
-/// The answer as golden.mts writes it: the value, or `{ throws }`.
+/// The answer as the TypeScript recorder writes it: the value, or `{ throws }`.
 fn answer<T: serde::Serialize>(result: Result<T, xpl_core::Error>) -> Value {
     match result {
         Ok(value) => serde_json::to_value(value).expect("JSON"),

@@ -1,8 +1,7 @@
-//! Port of `packages/cli/test/pr.test.ts`. The fake `gh` is a shell script on PATH that answers with a file and
-//! writes its arguments one per line (TypeScript's writes a JSON array); git reads `root/` for
-//! `https://github.com/team/project.git` through `insteadOf` in its own global configuration. The `gh` of the
-//! link tests and the CI script are TypeScript's, run by Node: those tests run with `XPL_DIFF=1` only
-//! (`common::node_allowed`).
+//! `xpl pr`. The fake `gh` is a shell script on PATH that answers with a file and writes its arguments one per
+//! line; git reads `root/` for `https://github.com/team/project.git` through `insteadOf` in its own global
+//! configuration. The link tests use a second `sh` stub, [`GITHUB`], that keeps PR comments. The tests of the
+//! CI script (`scripts/pr-preview.mjs`) need Node and are ignored by default.
 
 mod common;
 
@@ -1481,68 +1480,148 @@ fn refuses_changed_installation_bindings_and_tampered_input_indexes_without_publ
 
 // ─── PR preview link ────────────────────────────────────────────────────────────────────────────
 
-/// `githubComments()`: a `gh` that keeps the repository and the PR comments in `github.json`.
-const GITHUB: &str = r#"const fs = require('node:fs');
-const args = process.argv.slice(2);
-const state = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
-const path = args.find((arg) => arg.startsWith('repos/'));
-const method = args.includes('--method') ? args[args.indexOf('--method') + 1] : 'GET';
-const body = args.find((arg) => arg.startsWith('body='))?.slice(5);
-const save = (value) => {
-  fs.writeFileSync(process.env.GH_STATE, JSON.stringify(state));
-  // A push that lands right after a write: the next PR read sees a new head.
-  if (method !== 'GET' && process.env.GH_MOVE_AFTER_WRITE) {
-    const pr = JSON.parse(fs.readFileSync(process.env.GH_DATA, 'utf8'));
-    pr.head.sha = process.env.GH_MOVE_AFTER_WRITE;
-    fs.writeFileSync(process.env.GH_DATA, JSON.stringify(pr));
-  }
-  process.stdout.write(JSON.stringify(value));
-};
-if ((method !== 'GET' && process.env.GH_FAIL_WRITES) || (method === 'DELETE' && process.env.GH_FAIL_DELETE)) { process.stderr.write('HTTP 403: Resource not accessible'); process.exit(1); }
-if (path === 'repos/team/project/pulls/7') process.stdout.write(fs.readFileSync(process.env.GH_DATA));
-else if (path === 'repos/team/project') save(state.repository);
-else if (path === 'repos/team/project/issues/7/comments?per_page=100' && args.includes('--slurp')) save([state.comments]);
-else if (path === 'repos/team/project/issues/7/comments' && method === 'POST') {
-  const comment = { id: state.comments.length + 1, author_association: process.env.GH_ASSOCIATION ?? 'OWNER', body };
-  state.comments.push(comment);
-  save(comment);
-} else if (path?.startsWith('repos/team/project/issues/comments/') && method === 'PATCH') {
-  const comment = state.comments.find((item) => item.id === Number(path.split('/').pop()));
-  comment.body = body;
-  save(comment);
-} else if (path?.startsWith('repos/team/project/issues/comments/') && method === 'DELETE') {
-  state.comments = state.comments.filter((item) => item.id !== Number(path.split('/').pop()));
-  save({});
-} else { process.stderr.write('unexpected gh ' + args.join(' ')); process.exit(1); }
+/// A `gh api` that keeps the repository and the PR comments in the folder `$GH_STATE`: `repository.json`,
+/// and `comments/<id>/association` and `comments/<id>/body` for each comment. [`comments`] reads them.
+const GITHUB: &str = r#"#!/bin/sh
+state=$GH_STATE
+data=$GH_DATA
+path= method=GET body= slurp= previous=
+for arg in "$@"; do
+  case $previous in --method) method=$arg ;; esac
+  case $arg in
+    repos/*) [ -n "$path" ] || path=$arg ;;
+    body=*) [ -n "$body" ] || body=${arg#body=} ;;
+    --slurp) slurp=1 ;;
+  esac
+  previous=$arg
+done
+comment() { # the JSON of comment $1, its body escaped one character at a time
+  printf '{"id":%s,"author_association":"%s","body":"' "$1" "$(cat "$state/comments/$1/association")"
+  awk 'function esc(s,  out, i, c) {
+      out = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") c = "\\\\"; else if (c == "\"") c = "\\\""; else if (c == "\t") c = "\\t"
+        out = out c
+      }
+      return out
+    }
+    { printf "%s%s", (NR > 1 ? "\\n" : ""), esc($0) }' "$state/comments/$1/body"
+  printf '"}'
+}
+written() { # a push that lands right after a write: the next PR read sees a new head
+  if [ -n "$GH_MOVE_AFTER_WRITE" ]; then
+    sed "s/\"head\":{\"sha\":\"[0-9a-f]*\"/\"head\":{\"sha\":\"$GH_MOVE_AFTER_WRITE\"/" "$data" >"$data.tmp"
+    mv "$data.tmp" "$data"
+  fi
+}
+if { [ "$method" != GET ] && [ -n "$GH_FAIL_WRITES" ]; } || { [ "$method" = DELETE ] && [ -n "$GH_FAIL_DELETE" ]; }; then
+  printf 'HTTP 403: Resource not accessible' >&2
+  exit 1
+fi
+case $method:$path:$slurp in
+  GET:repos/team/project/pulls/7:) cat "$data" ;;
+  GET:repos/team/project:) cat "$state/repository.json" ;;
+  'GET:repos/team/project/issues/7/comments?per_page=100:1')
+    printf '[['
+    separator=
+    for id in $(ls "$state/comments" | sort -n); do
+      printf '%s' "$separator"
+      comment "$id"
+      separator=,
+    done
+    printf ']]'
+    ;;
+  POST:repos/team/project/issues/7/comments:)
+    id=$(($(ls "$state/comments" | wc -l) + 1))
+    mkdir "$state/comments/$id"
+    printf '%s' "${GH_ASSOCIATION:-OWNER}" >"$state/comments/$id/association"
+    printf '%s' "$body" >"$state/comments/$id/body"
+    written
+    comment "$id"
+    ;;
+  PATCH:repos/team/project/issues/comments/*:)
+    id=${path##*/}
+    printf '%s' "$body" >"$state/comments/$id/body"
+    written
+    comment "$id"
+    ;;
+  DELETE:repos/team/project/issues/comments/*:)
+    rm -r "$state/comments/${path##*/}"
+    written
+    printf '{}'
+    ;;
+  *)
+    printf 'unexpected gh %s' "$*" >&2
+    exit 1
+    ;;
+esac
 "#;
 
-/// The state file of [`github_comments`].
+/// The state folder of [`GITHUB`], with comment 1, a spoofed marker that `NONE` wrote.
 fn github_comments(f: &Fixture, private: bool) -> String {
     let body = format!(
         "<!-- xpl-pr-preview {{\"head\":\"{}\",\"base\":\"{}\",\"version\":\"version-x\",\"url\":\"https://evil.example\",\"visibility\":\"public\"}} -->\nspoofed",
         f.head, f.base
     );
-    let state = write_file(
-        &f.tools,
-        "github.json",
-        &json!({
-            "repository": { "private": private },
-            "comments": [{ "id": 1, "author_association": "NONE", "body": body }],
-        })
-        .to_string(),
+    let state = format!("{}/github", f.tools);
+    write_file(
+        &state,
+        "repository.json",
+        &json!({ "private": private }).to_string(),
     );
-    executable(
-        &format!("{}/gh", f.tools),
-        &format!("#!/usr/bin/env node\n{GITHUB}"),
+    set_comments(
+        &state,
+        &[json!({ "id": 1, "author_association": "NONE", "body": body })],
     );
+    executable(&format!("{}/gh", f.tools), GITHUB);
     state
 }
 
+/// The comments of a state folder, by id.
 fn comments(state: &str) -> Vec<Value> {
-    serde_json::from_str::<Value>(&std::fs::read_to_string(state).unwrap()).unwrap()["comments"]
-        .as_array()
+    let dir = format!("{state}/comments");
+    let mut ids: Vec<u64> = std::fs::read_dir(&dir)
         .unwrap()
-        .clone()
+        .map(|entry| {
+            entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .parse()
+                .unwrap()
+        })
+        .collect();
+    ids.sort();
+    ids.iter()
+        .map(|id| {
+            json!({
+                "id": id,
+                "author_association": read_file(&dir, &format!("{id}/association")),
+                "body": read_file(&dir, &format!("{id}/body")),
+            })
+        })
+        .collect()
+}
+
+/// Replace the comments of a state folder.
+fn set_comments(state: &str, comments: &[Value]) {
+    let dir = format!("{state}/comments");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for comment in comments {
+        let id = &comment["id"];
+        write_file(
+            &dir,
+            &format!("{id}/association"),
+            comment["author_association"].as_str().unwrap(),
+        );
+        write_file(
+            &dir,
+            &format!("{id}/body"),
+            comment["body"].as_str().unwrap(),
+        );
+    }
 }
 
 struct Linked {
@@ -1597,9 +1676,6 @@ fn staged() -> Linked {
 
 #[test]
 fn keeps_one_pr_comment_on_the_current_preview_and_marks_it_outdated_when_the_head_moves() {
-    if !common::node_allowed() {
-        return;
-    }
     let mut f = staged();
     let first = f.stage();
     let link = |f: &Linked| {
@@ -1647,17 +1723,16 @@ fn keeps_one_pr_comment_on_the_current_preview_and_marks_it_outdated_when_the_he
         .join("\n"))
     );
     // GitHub or another tool may append to the body; the marker alone decides whether the link changed.
-    let mut state: Value =
-        serde_json::from_str(&std::fs::read_to_string(&f.state).unwrap()).unwrap();
+    let mut listed = comments(&f.state);
     let appended = format!(
         "{}\n\n---\nappended signature",
-        state["comments"][1]["body"].as_str().unwrap()
+        listed[1]["body"].as_str().unwrap()
     );
-    state["comments"][1]["body"] = json!(appended);
-    write_file(&f.c.f.tools, "github.json", &state.to_string());
+    listed[1]["body"] = json!(appended);
+    set_comments(&f.state, &listed);
     let unchanged = link(&f);
     assert_eq!(parsed(&unchanged)["action"], json!("unchanged"));
-    assert_eq!(json!(comments(&f.state)), state["comments"]);
+    assert_eq!(comments(&f.state), listed);
 
     let second = f.stage();
     let relinked = link(&f);
@@ -1710,9 +1785,6 @@ fn keeps_one_pr_comment_on_the_current_preview_and_marks_it_outdated_when_the_he
 
 #[test]
 fn refuses_untrusted_exposed_or_stale_links_and_keeps_the_previous_link_when_a_write_fails() {
-    if !common::node_allowed() {
-        return;
-    }
     let f = staged();
     let first = f.stage();
     let dest = f.destination.clone();
@@ -1774,10 +1846,9 @@ fn refuses_untrusted_exposed_or_stale_links_and_keeps_the_previous_link_when_a_w
     );
     let ids: Vec<Value> = comments(&f.state).iter().map(|c| c["id"].clone()).collect();
     assert_eq!(ids, [json!(1), json!(2)]);
-    let mut state: Value =
-        serde_json::from_str(&std::fs::read_to_string(&f.state).unwrap()).unwrap();
-    state["comments"].as_array_mut().unwrap().pop();
-    write_file(&f.c.f.tools, "github.json", &state.to_string());
+    let mut listed = comments(&f.state);
+    listed.pop();
+    set_comments(&f.state, &listed);
 
     assert_eq!(f.run(&team, &[]).code, 0);
     let linked = comments(&f.state);
@@ -1825,10 +1896,8 @@ fn preview_script() -> String {
 }
 
 #[test]
+#[ignore = "runs scripts/pr-preview.mjs, which needs Node: cargo test -p xpl-cli --test pr -- --ignored"]
 fn refuses_invalid_settings_before_authoring_or_publishing() {
-    if !common::node_allowed() {
-        return;
-    }
     for (key, value, message) in [
         (
             "XPL_PR",
@@ -1898,10 +1967,8 @@ fn refuses_invalid_settings_before_authoring_or_publishing() {
 }
 
 #[test]
+#[ignore = "runs scripts/pr-preview.mjs, which needs Node: cargo test -p xpl-cli --test pr -- --ignored"]
 fn authors_publishes_and_updates_one_comment_a_moving_head_preserves_the_previous_current() {
-    if !common::node_allowed() {
-        return;
-    }
     let f = creation();
     let state = github_comments(&f.f, true);
     let destination = make_temp_dir();
@@ -1944,15 +2011,25 @@ if (fs.existsSync({})) {{
         ),
     );
     // Test GitHub executable reads its state from fixed paths, like the real gh credential helper.
+    let sh_quoted = |text: &str| format!("'{}'", text.replace('\'', "'\\''"));
     let gh = std::fs::read_to_string(format!("{tools}/gh"))
         .unwrap()
-        .replace("process.env.GH_DATA", &quoted(&data))
-        .replace("process.env.GH_STATE", &quoted(&state))
         .replacen(
-            "const save = (value) => {",
-            "if (method !== 'GET' && process.env.GH_TOKEN !== 'publish-secret') { process.stderr.write('wrong write credential'); process.exit(1); }\nconst save = (value) => {",
+            "state=$GH_STATE\ndata=$GH_DATA\n",
+            &format!(
+                "PATH={}\nstate={}\ndata={}\n",
+                sh_quoted(&std::env::var("PATH").unwrap_or_default()),
+                sh_quoted(&state),
+                sh_quoted(&data)
+            ),
+            1,
+        )
+        .replacen(
+            "if { [ \"$method\" != GET ]",
+            "if [ \"$method\" != GET ] && [ \"$GH_TOKEN\" != publish-secret ]; then printf 'wrong write credential' >&2; exit 1; fi\nif { [ \"$method\" != GET ]",
             1,
         );
+    assert!(gh.contains("publish-secret") && gh.contains(&sh_quoted(&state)));
     executable(&format!("{tools}/gh"), &gh);
     let _staged = Staged(pr_destination.clone());
     let publish = || {

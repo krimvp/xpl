@@ -1,6 +1,5 @@
-//! The last test of `packages/indexer/test/build.test.ts`, in a test binary of its own: it empties the
-//! provider registry for a while, and the other tests of `build.test.ts` (`tests/build.rs`) run on other
-//! threads of their binary.
+//! A test of `build_index` in a test binary of its own: it empties the provider registry for a while, and
+//! the other tests of `build_index` (`tests/build.rs`) run on other threads of their binary.
 
 mod common;
 

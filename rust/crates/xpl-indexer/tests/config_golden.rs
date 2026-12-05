@@ -1,14 +1,13 @@
 //! The config packs (`json`, `yaml`, `toml`) against TypeScript, file by file.
 //!
-//! `tests/golden/config-facts.mts` wrote what each TypeScript pack extracts, or the error it throws, and the
+//! The TypeScript recorder wrote what each TypeScript pack extracted, or the error it threw, and the
 //! lines of the syntax errors that count; the Rust packs must give the same for the same bytes.
-//! `tests/golden/config-tags.sh` rebuilds the golden files.
 
 mod common;
 
 use std::path::Path;
 
-use common::{compare_config_facts, expected, golden, golden_dir, repo_root, unpack_tree};
+use common::{compare_config_facts, expected, repo_root, unpack_tree};
 
 /// `whole`: the files were written together with the golden file, so every one of them must be compared.
 fn assert_equal(name: &str, dir: &Path, golden: &serde_json::Value, whole: bool) {
@@ -53,24 +52,5 @@ fn the_fixtures_give_what_typescript_gives() {
         &repo_root().join("fixtures"),
         &expected("config-fixtures.json"),
         false,
-    );
-}
-
-/// Real JSON, YAML and TOML of this machine. `config-tags.sh --corpus` stages the files and writes the golden
-/// file; git ignores both.
-#[test]
-fn the_corpus_gives_what_typescript_gives() {
-    let Some(golden) = golden("config-tags-corpus/config.json") else {
-        eprintln!(
-            "skipped: tests/golden/config-tags-corpus/config.json is not there; \
-             run tests/golden/config-tags.sh --corpus"
-        );
-        return;
-    };
-    assert_equal(
-        "config-corpus",
-        &golden_dir().join("config-tags-corpus/config"),
-        &golden,
-        true,
     );
 }

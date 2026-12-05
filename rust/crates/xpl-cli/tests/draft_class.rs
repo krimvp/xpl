@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/draft-class.test.ts`. `xpl draft class <guide> <type>`: the type hierarchy around one
+//! `xpl draft class <guide> <type>`: the type hierarchy around one
 //! class or interface, from the index. The types it extends or implements (all the way up), the types that extend
 //! or implement it (two levels down), on one map of `extends` and `implements` arrows, each box with a summary to
 //! write, and a short tour.

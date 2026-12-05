@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/typescript-symbols.test.ts`: the symbols of TypeScript and JavaScript files.
+//! The symbols of TypeScript and JavaScript files.
 //!
 //! TypeScript builds an index of one file and reads its symbols; here the pack extracts and
 //! `common::symbols_of` assembles the drafts the way the index does.

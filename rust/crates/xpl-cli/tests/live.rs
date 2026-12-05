@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/live.test.ts`.
-//!
 //! `xpl live`: one cycle (`--once`) on a small git repository, the base it measures from, the loop behind the
 //! server (`/api/live`, `/api/bundle`), and the background agent through a fake (`open_live` with `agent`).
 

@@ -1,5 +1,4 @@
-//! Port of the `xpl ready` tests of `packages/cli/test/bundle.test.ts` (its `describe("xpl ready")`). The other
-//! tests of that file are the bundle command's.
+//! `xpl ready`. The tests of `xpl bundle` are in `bundle.rs`.
 
 mod common;
 

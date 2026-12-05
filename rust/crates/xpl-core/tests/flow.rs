@@ -143,7 +143,7 @@ fn views_of_every_shape_become_the_flow_typescript_makes() {
 }
 
 /// A sequence view has no links: its flow is its steps in order (`projected`). Each fixture explainer has
-/// one; xpl's own explainer, compared where `regenerate.sh` built its index, has flow views too.
+/// one.
 #[test]
 fn the_views_of_the_committed_explainers_become_the_flow_typescript_makes() {
     let mut projected = 0;

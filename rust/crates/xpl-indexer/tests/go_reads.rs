@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/go-reads.test.ts`: `read` sites of the Go pack: names and selector fields
+//! `read` sites of the Go pack: names and selector fields
 //! in value positions, minus callees, assignment targets, declarations, literal keys, packages and the
 //! locals of every function and block.
 

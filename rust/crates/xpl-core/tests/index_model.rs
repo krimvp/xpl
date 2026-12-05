@@ -1,5 +1,3 @@
-//! Port of `packages/core/test/index-model.test.ts`.
-//!
 //! Not ported: "memoises asIndexModel per index object and passes models through". Rust has no
 //! `asIndexModel` (see the header of `index_model.rs`), so there is nothing to test.
 
@@ -369,7 +367,7 @@ fn the_symbols_and_references_of_a_real_index_are_found_as_the_typescript_model_
         let (Some(files), Some(symbols)) =
             (expected["files"].as_array(), expected["symbols"].as_array())
         else {
-            continue; // an index that only gets the short questions (golden.mts, FULL)
+            continue; // an index that only gets the short questions (the TypeScript recorder, FULL)
         };
         full += 1;
         // a reference is named by its place in `index.refs`

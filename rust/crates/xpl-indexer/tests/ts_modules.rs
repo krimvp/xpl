@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/ts-modules.test.ts`: JSON with comments, extension probing, tsconfig `paths`
+//! JSON with comments, extension probing, tsconfig `paths`
 //! and `baseUrl`, workspace packages and `package.json` `imports`.
 
 mod common;

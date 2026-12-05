@@ -1,12 +1,9 @@
-//! Port of `packages/cli/test/helpers.ts`: temp copies of the fixture repos, and [`invoke`], which runs the
-//! CLI in-process with captured output (the same `run()` the binary uses, so exit codes and messages are the
-//! real ones). Use it with `mod common;`.
+//! What the test files share: temp copies of the fixture repos, and [`invoke`], which runs the CLI in-process
+//! with captured output (the same `run()` the binary uses, so exit codes and messages are the real ones). Use
+//! it with `mod common;`.
 //!
 //! Nothing here touches the state of the process (working directory, environment), so tests run in parallel
 //! threads: the working directory and the environment of a command are those of its `Io`.
-//!
-//! The TypeScript CLI ([`xpl_ts`]) is for the differential tests only, which compare the two and run with
-//! `XPL_DIFF=1` ([`differential_cli`]). Every other test runs without Node.
 //!
 //! Add helpers freely. Do not change what an existing one does: other test files rely on it.
 
@@ -25,7 +22,7 @@ use xpl_cli::context::{process_env, AbortSignal, Io};
 use xpl_cli::node_path::{dirname, join};
 use xpl_cli::server::ViewServer;
 
-/// The root of the repository (the directory with `packages/`, `fixtures/` and `rust/`).
+/// The root of the repository (the directory with `fixtures/`, `skill/` and `rust/`).
 pub fn repo_root() -> String {
     join(&[env!("CARGO_MANIFEST_DIR"), "..", "..", ".."])
 }
@@ -38,8 +35,8 @@ pub fn fixtures_dir() -> String {
 /// `PATCH_PATH`.
 pub fn patch_path() -> String {
     join(&[
-        &repo_root(),
-        "packages/cli/test/fixtures/ts-example.patch.json",
+        env!("CARGO_MANIFEST_DIR"),
+        "tests/data/ts-example.patch.json",
     ])
 }
 
@@ -345,7 +342,7 @@ pub fn apply_stdin(dir: &str, patch: &Value, flags: &[&str]) -> Invocation {
 
 // ─── Golden files ───────────────────────────────────────────────────────────────────────────────
 
-/// A file of `tests/golden/`: what the TypeScript CLI answers (`generate.mts` there writes them).
+/// A file of `tests/golden/`: what the TypeScript CLI answered.
 pub fn golden(name: &str) -> Value {
     let path = join(&[env!("CARGO_MANIFEST_DIR"), "tests/golden", name]);
     let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
@@ -360,106 +357,7 @@ pub fn strings(value: &Value) -> Vec<&str> {
         .unwrap_or_default()
 }
 
-// ─── Added with outline, show, refs and search: the TypeScript CLI, and indexed fixtures ────────────
-
-/// The TypeScript CLI (`xpl.mjs`), or why there is none: `packages/cli/dist/xpl.mjs` of this checkout
-/// (`npm run build` makes it), or the file `XPL_TS_CLI` names.
-pub fn typescript_cli() -> Result<String, String> {
-    let node = Command::new("node").arg("--version").output();
-    if !node.is_ok_and(|output| output.status.success()) {
-        return Err("`node` is not installed".to_string());
-    }
-    let built = join(&[&repo_root(), "packages/cli/dist/xpl.mjs"]);
-    let candidates = [
-        std::env::var("XPL_TS_CLI").ok(),
-        Some(built.clone()),
-        // a git worktree has no build of its own: the main checkout of the machine the port is made on
-        Some("/home/user/xpl/packages/cli/dist/xpl.mjs".to_string()),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .find(|path| Path::new(path).is_file())
-        .ok_or_else(|| {
-            format!(
-                "no TypeScript CLI at {built}: run `npm run build`, or set XPL_TS_CLI=<xpl.mjs>"
-            )
-        })
-}
-
-/// The TypeScript CLI a differential test compares with, or `None` when it is to be skipped. The differential
-/// tests (`tests/differential*.rs`) run only with `XPL_DIFF=1`: they take most of an hour. Without it this says
-/// so on the real stderr, which the test harness shows also when the test passes. With it, a missing TypeScript
-/// CLI is a failure, not a skip.
-pub fn differential_cli() -> Option<String> {
-    use std::io::Write;
-    if std::env::var("XPL_DIFF").as_deref() != Ok("1") {
-        let _ = writeln!(
-            std::io::stderr(),
-            "skipped: set XPL_DIFF=1 to compare with the TypeScript CLI"
-        );
-        return None;
-    }
-    Some(typescript_cli().unwrap_or_else(|why| panic!("XPL_DIFF=1: {why}")))
-}
-
-/// Whether a test that runs Node may run: with `XPL_DIFF=1` only, as the differential tests, so that a plain
-/// `cargo test` needs no Node. Such a test runs a Node script the product ships (the CI preview script), or a
-/// stub that TypeScript's test writes in JavaScript. Without `XPL_DIFF=1` this says so and the test passes.
-pub fn node_allowed() -> bool {
-    use std::io::Write;
-    if std::env::var("XPL_DIFF").as_deref() == Ok("1") {
-        return true;
-    }
-    let _ = writeln!(
-        std::io::stderr(),
-        "skipped: this test runs Node; set XPL_DIFF=1 to run it"
-    );
-    false
-}
-
-/// `xpl <argv>` run by the TypeScript CLI in `root`: for a differential test, which compares the two. Panics
-/// when there is no TypeScript CLI. The output is as [`xpl`] gives it: without the final line break.
-pub fn xpl_ts(root: &str, argv: &[&str]) -> Invocation {
-    xpl_ts_with(root, argv, None)
-}
-
-/// [`xpl_ts`] with text on stdin.
-pub fn xpl_ts_with(root: &str, argv: &[&str], stdin: Option<&str>) -> Invocation {
-    use std::io::Write;
-    use std::process::Stdio;
-    let script = typescript_cli().unwrap_or_else(|why| {
-        panic!("this test needs the TypeScript CLI until every command it runs is ported: {why}")
-    });
-    let mut child = Command::new("node")
-        .arg(script)
-        .args(argv)
-        .current_dir(root)
-        .env_remove("XPL_DEBUG")
-        .stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("node runs");
-    if let Some(text) = stdin {
-        let mut pipe = child.stdin.take().expect("a pipe to the command");
-        pipe.write_all(text.as_bytes()).expect("the input is taken");
-    }
-    let output = child.wait_with_output().expect("the command ends");
-    let text = |bytes: &[u8]| {
-        let text = String::from_utf8_lossy(bytes);
-        text.strip_suffix('\n').unwrap_or(&text).to_string()
-    };
-    Invocation {
-        code: output.status.code().unwrap_or(-1),
-        out: text(&output.stdout),
-        err: text(&output.stderr),
-    }
-}
+// ─── Indexed fixtures ───────────────────────────────────────────────────────────────────────────
 
 /// `xpl index --precise off <more>` in `dir`.
 pub fn build_index(dir: &str, more: &[&str]) -> Invocation {

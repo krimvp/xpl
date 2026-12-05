@@ -1,5 +1,3 @@
-//! Port of `packages/core/test/analysis.test.ts`.
-//!
 //! The TypeScript tests write reports and change records as object literals. Here the same literals are
 //! JSON, read into the typed structs.
 //!

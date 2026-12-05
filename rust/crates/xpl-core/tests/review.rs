@@ -428,7 +428,7 @@ fn one(section: &str) -> Value {
     golden_list(CASES, section).remove(0)
 }
 
-/// What `safe(() => reviewFingerprint(...))` of golden.mts holds: the fingerprint, or `{ "throws": message }`.
+/// What `safe(() => reviewFingerprint(...))` of the TypeScript recorder holds: the fingerprint, or `{ "throws": message }`.
 fn fingerprint_json(
     explainer: &Explainer,
     index: &xpl_core::IndexModel,

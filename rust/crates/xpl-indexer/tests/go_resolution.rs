@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-resolution.test.ts`.
-//!
 //! End-to-end: Go sources -> facts -> heuristic resolver -> references. Every repository here is a small temp
 //! directory built through `build_index`, so module resolution (`go.mod`), package scope (directory) and the
 //! type facts of the pack are exercised together.

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/python-classify.test.ts`.
-//!
 //! `classify_site` must classify an identifier exactly like `extract` emits sites: same kind, same span. The
 //! SCIP importer relies on that to turn occurrences into references.
 

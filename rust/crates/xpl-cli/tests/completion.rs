@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/completion.test.ts`.
-
 mod common;
 
 use std::io::Write;

@@ -1,6 +1,5 @@
-//! Port of the `describe("xpl lint")` tests of `packages/cli/test/lint.test.ts`: the command (text output,
-//! `--json`, `--strict`, `--patch`, exit codes) on an explainer applied to the TS fixture. The other tests of that
-//! file check `lintExplainer` of `lint.ts`, which is core's `lint.rs`: they are not the command's.
+//! `xpl lint`: the command (text output, `--json`, `--strict`, `--patch`, exit codes) on an explainer applied
+//! to the TS fixture. The lint rules themselves are tested in xpl-core's `tests/lint.rs`.
 
 mod common;
 

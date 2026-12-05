@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/service.test.ts`: the repository service lifecycle.
+//! The repository service lifecycle.
 //!
 //! The service runs in-process ([`serve`]) and stops when its signal aborts, as in TypeScript.
 

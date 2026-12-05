@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-fixture.test.ts`.
-//!
 //! Integration test on the Go job-runner fixture (fixtures/go-jobrunner): the same design as the TS fixture,
 //! written the way Go is written (packages under internal/, implicit interfaces, an event bus).
 //!

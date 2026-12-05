@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-classify.test.ts`.
-
 mod common;
 
 use std::collections::HashSet;

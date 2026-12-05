@@ -12,8 +12,8 @@
 //!   document with `Explainer::from_data(&data)`.
 //!
 //! A third family reads files: [`repo_root`] for fixtures and committed explainers, and [`cases`],
-//! [`golden_indexes`] and [`expected`] for `tests/golden/`, where `regenerate.sh` stores real indexes and what
-//! the TypeScript answers about them.
+//! [`golden_indexes`] and [`expected`] for `tests/golden/`, where the TypeScript recorder stored real indexes and
+//! what TypeScript answered about them.
 //!
 //! `anchor(world, input)` is in the block of `anchors.rs` at the end of this file.
 //!
@@ -509,7 +509,7 @@ pub fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// `tests/golden/`: real indexes and what the TypeScript answers about them (see `regenerate.sh` there).
+/// `tests/golden/`: real indexes and what TypeScript answered about them.
 pub fn golden_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden")
 }
@@ -527,8 +527,8 @@ pub fn cases(section: &str) -> Value {
 }
 
 /// Every index in `tests/golden/`, as `(name, text of the file)`: `("ts-jobrunner", "{...}\n")`. The seven
-/// fixture indexes are committed. `("xpl", ...)`, the repository's own index, is there only after
-/// `regenerate.sh` ran on this machine (it is about 20 MB and git ignores it).
+/// fixture indexes are committed. `("xpl", ...)`, the repository's own index, is there only where the
+/// TypeScript recorder ran (it is about 20 MB and git ignores it).
 pub fn golden_indexes() -> Vec<(String, String)> {
     let dir = golden_dir();
     let mut names: Vec<String> = fs::read_dir(&dir)
@@ -632,8 +632,8 @@ pub struct GoldenModel {
     pub answers: Value,
 }
 
-/// The explainers of the ts, py and go fixtures, and xpl's own when `regenerate.sh` built its index and
-/// `xpl.model.json` on this machine (git ignores both).
+/// The explainers of the ts, py and go fixtures, and xpl's own where the TypeScript recorder built its
+/// index and `xpl.model.json` (git ignores both).
 pub fn golden_models() -> Vec<GoldenModel> {
     let dir = golden_dir();
     let mut found = Vec::new();
@@ -648,7 +648,7 @@ pub fn golden_models() -> Vec<GoldenModel> {
         assert_eq!(
             Some(hash_text(&text).as_str()),
             answers["explainer"][1].as_str(),
-            "{path} changed after {name}.model.json was written: run tests/golden/regenerate.sh --cases"
+            "{path} changed after {name}.model.json was written: update the golden (rust/PORTING.md, \"Tests\")"
         );
         let value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
         found.push(GoldenModel {
@@ -713,7 +713,7 @@ pub fn text_in(texts: &Value, file: &str) -> Option<String> {
 }
 
 /// What TypeScript threw where the golden file expected an answer (`{ "throws": message }`, written by
-/// `safe()` in golden.mts).
+/// `safe()` in the TypeScript recorder).
 pub fn thrown(answer: &Value) -> Option<&str> {
     match answer.as_object() {
         Some(object) if object.len() == 1 => object.get("throws").and_then(Value::as_str),
@@ -784,7 +784,7 @@ impl GoldenSource {
             .clone()
     }
 
-    /// What a reader of golden.mts answers for a file: `real` is the text the index was built from, `none`
+    /// What a reader of the TypeScript recorder answers for a file: `real` is the text the index was built from, `none`
     /// has no text, and `shifted` is the real text one line further down, behind a line that is not ASCII.
     pub fn read(&self, reader: &str, file: &str) -> Option<String> {
         let text = self.texts.get(file);
@@ -802,11 +802,10 @@ impl GoldenSource {
     }
 }
 
-/// The real indexes that have a `<name>.source.json`: the seven fixtures, and xpl's own when `regenerate.sh`
-/// built it on this machine (git ignores it) and the files are still the ones it read.
+/// The real indexes that have a `<name>.source.json`: the seven fixtures, and xpl's own where the
+/// TypeScript recorder built it (git ignores it) and the files are still the ones it read.
 ///
-/// The files are read from this checkout, or from the one `XPL_REPO` names: `regenerate.sh` takes them from
-/// there, so `XPL_REPO=/path/to/checkout cargo test -p xpl-core` right after it compares xpl's own index too.
+/// The files are read from this checkout, or from the one `XPL_REPO` names.
 pub fn golden_sources() -> Vec<GoldenSource> {
     let dir = golden_dir();
     let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
@@ -839,7 +838,7 @@ pub fn golden_sources() -> Vec<GoldenSource> {
         let same_files = answers["readable"][0].as_u64() == Some(texts.len() as u64);
         if !same_files || explainer == Some(None) {
             // xpl's own files change with every commit; a fixture changes only together with its index
-            assert_eq!(name, "xpl", "fixtures/{name} changed after {name}.source.json was written: run tests/golden/regenerate.sh");
+            assert_eq!(name, "xpl", "fixtures/{name} changed after {name}.source.json was written: update the golden (rust/PORTING.md, \"Tests\")");
             eprintln!(
                 "xpl.source.json is left out: {} of the {} files it was written from are the same here",
                 texts.len(),
@@ -877,7 +876,7 @@ pub fn golden_sources() -> Vec<GoldenSource> {
 // One block, so that it merges with what other porters add: values a golden file carries as a hash,
 // `tests/golden/graph.cases.json` and `<name>.graph.json`.
 
-/// The hash a golden file carries in place of a long value (`carry()` in golden.mts writes
+/// The hash a golden file carries in place of a long value (`carry()` in the TypeScript recorder writes
 /// `{ "digest": [...sizes, hash] }`), or `None` for a value it carries whole.
 pub fn carried_digest(expected: &Value) -> Option<&str> {
     match expected.as_object() {
@@ -946,7 +945,7 @@ pub fn golden_graphs() -> Vec<GoldenGraphs> {
         if Some(hash_text(&text).as_str()) != answers["explainer"][1].as_str() {
             assert_eq!(
                 name, "xpl",
-                "{path} changed after {name}.graph.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} changed after {name}.graph.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.graph.json is left out: {path} is not the file it was written from");
             continue;
@@ -1117,7 +1116,7 @@ pub fn derive(include: &[&str], over: Value, ex: Value) -> Derived {
 // One block, so that it merges with what other porters add: `tests/golden/validate.cases.json` (every call of
 // `validateExplainer` the TypeScript tests of core make, and mutations of some) and `<name>.validate.json`.
 
-/// `value` with the changes of a golden file made (`changed()` in golden.mts): `["s", path, value]` sets,
+/// `value` with the changes of a golden file made (`changed()` in the TypeScript recorder): `["s", path, value]` sets,
 /// `["d", path]` deletes (a list item is cut out), `["p", path, items]` appends to a list.
 pub fn changed(value: &Value, ops: &Value) -> Value {
     let mut root = value.clone();
@@ -1257,7 +1256,7 @@ pub fn validate_calls() -> ValidateCalls {
     }
 }
 
-/// What `validateExplainer` answers as golden.mts writes it: the issues, or `{ "throws": message }`.
+/// What `validateExplainer` answers as the TypeScript recorder writes it: the issues, or `{ "throws": message }`.
 pub fn validate_answer(
     explainer: &Value,
     index: &IndexModel,
@@ -1286,7 +1285,7 @@ pub struct GoldenValidation {
 }
 
 impl GoldenValidation {
-    /// What a reader of golden.mts answers for a file: `real`, `none` or `shifted`, as [`GoldenSource::read`].
+    /// What a reader of the TypeScript recorder answers for a file: `real`, `none` or `shifted`, as [`GoldenSource::read`].
     pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
         xpl_core::TextCache::new(move |file| {
             let text = self.texts.get(file);
@@ -1331,7 +1330,7 @@ pub fn golden_validations() -> Vec<GoldenValidation> {
         if !same {
             assert_eq!(
                 name, "xpl",
-                "{path} or its files changed after {name}.validate.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} or its files changed after {name}.validate.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.validate.json is left out: {path} or its files are not the ones it was written from");
             continue;
@@ -1454,7 +1453,7 @@ pub fn recorded_applies(name: &str) -> Option<RecordedApplies> {
     })
 }
 
-/// What `applyPatch` answers as golden.mts writes it: `{ ok, ex, issues, changed }` with the explainer whole
+/// What `applyPatch` answers as the TypeScript recorder writes it: `{ ok, ex, issues, changed }` with the explainer whole
 /// (the caller turns the golden file's changes into a whole explainer to compare), or `{ throws }`.
 pub fn apply_answer(
     explainer: &Value,
@@ -1527,7 +1526,7 @@ pub struct GoldenApply {
 }
 
 impl GoldenApply {
-    /// What a reader of golden.mts answers for a file: `real` or `shifted`.
+    /// What a reader of the TypeScript recorder answers for a file: `real` or `shifted`.
     pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
         xpl_core::TextCache::new(move |file| {
             let text = self.texts.get(file);
@@ -1570,7 +1569,7 @@ pub fn golden_applies() -> Vec<GoldenApply> {
         if !same {
             assert_eq!(
                 name, "xpl",
-                "{path} or its files changed after {name}.apply.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} or its files changed after {name}.apply.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.apply.json is left out: {path} or its files are not the ones it was written from");
             continue;
@@ -1597,7 +1596,7 @@ pub fn golden_applies() -> Vec<GoldenApply> {
 // One block, so that it merges with what other porters add: `tests/golden/readiness.cases.json` and
 // `<name>.readiness.json`.
 
-/// `value` with every `{"$v": n}` replaced by `values[n]`, itself expanded (golden.mts, `readyShare`).
+/// `value` with every `{"$v": n}` replaced by `values[n]`, itself expanded (the TypeScript recorder, `readyShare`).
 pub fn unshare(value: &Value, values: &[Value], memo: &mut Vec<Option<Value>>) -> Value {
     match value {
         Value::Object(map) if map.len() == 1 && map.contains_key("$v") => {
@@ -1641,7 +1640,7 @@ pub fn readiness_cases() -> Value {
     Value::Object(out)
 }
 
-/// `ReadinessOptions` as golden.mts passes them (`{ scope, sourceWarning?, decisionNote?, requireReview? }`).
+/// `ReadinessOptions` as the TypeScript recorder passes them (`{ scope, sourceWarning?, decisionNote?, requireReview? }`).
 pub fn readiness_options(options: &Value) -> xpl_core::ReadinessOptions {
     let text = |key: &str| options.get(key).and_then(Value::as_str).map(str::to_string);
     xpl_core::ReadinessOptions {
@@ -1665,7 +1664,7 @@ pub struct GoldenReadiness {
 }
 
 impl GoldenReadiness {
-    /// What a reader of golden.mts answers for a file: `real`, `none` or `shifted`.
+    /// What a reader of the TypeScript recorder answers for a file: `real`, `none` or `shifted`.
     pub fn read(&self, reader: &str, file: &str) -> Option<String> {
         let text = self.texts.get(file);
         match reader {
@@ -1708,7 +1707,7 @@ pub fn golden_readiness() -> Vec<GoldenReadiness> {
         if !same {
             assert_eq!(
                 name, "xpl",
-                "{path} or its files changed after {name}.readiness.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} or its files changed after {name}.readiness.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.readiness.json is left out: {path} or its files are not the ones it was written from");
             continue;

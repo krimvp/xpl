@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-sites.test.ts`.
-
 mod common;
 
 use common::extract;

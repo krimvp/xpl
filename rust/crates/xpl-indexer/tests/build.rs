@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/build.test.ts`: `build_index` and `write_index`, and how precise
+//! `build_index` and `write_index`, and how precise
 //! providers and the modes act on the index.
 //!
 //! The last test there ("resolvers only run when their languages occur, and the registry is honoured by
@@ -159,19 +159,9 @@ fn names_the_indexer_and_the_grammar_versions_in_tool() {
     ] {
         assert!(index.tool.contains(grammar), "{grammar}");
     }
-    let pkg: Value = serde_json::from_str(
-        &fs::read_to_string(common::repo_root().join("packages/indexer/package.json")).unwrap(),
-    )
-    .unwrap();
-    let dependency = |name: &str| pkg["dependencies"][name].as_str().unwrap().to_string();
-    assert!(index.tool.contains(&format!(
-        "tree-sitter-typescript@{}",
-        dependency("tree-sitter-typescript")
-    )));
-    assert!(index.tool.contains(&format!(
-        "web-tree-sitter@{}",
-        dependency("web-tree-sitter")
-    )));
+    // the versions xpl-indexer's Cargo.toml pins the grammar and the runtime to
+    assert!(index.tool.contains("tree-sitter-typescript@0.23.2"));
+    assert!(index.tool.contains("web-tree-sitter@0.27.0"));
 }
 
 #[test]

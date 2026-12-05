@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/scip-proto.test.ts`: the protobuf reader, the SCIP decoder and SCIP symbol
+//! The protobuf reader, the SCIP decoder and SCIP symbol
 //! strings. One test per `it(...)`, with the same literals.
 
 mod common;

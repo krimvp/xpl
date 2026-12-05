@@ -1,6 +1,5 @@
-//! Where the viewer page comes from (`viewer_html.rs`). TypeScript tests the override inside
-//! `packages/cli/test/bundle.test.ts`; its search of three files next to the script has no port, because the
-//! page is inside the binary (PORTING.md, "What the binary carries").
+//! Where the viewer page comes from (`viewer_html.rs`): `XPL_VIEWER_HTML`, else the page inside the binary
+//! (PORTING.md, "What the binary carries").
 
 mod common;
 

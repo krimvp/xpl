@@ -1,6 +1,5 @@
 //! Port of `packages/core/test/health.test.ts` (all 16 tests), and the comparison with TypeScript: the whole
-//! report of every real index (`tests/golden/<name>.health.json`, and `tests/golden/outside/` for the
-//! repositories `regenerate.sh` indexes on this machine), and made-up lines for the secret patterns
+//! report of every real index (`tests/golden/<name>.health.json`), and made-up lines for the secret patterns
 //! (`tests/golden/health.cases.json`).
 
 mod common;
@@ -786,7 +785,7 @@ fn orders_findings_by_severity_then_file_and_line_and_counts_the_files_it_read()
 
 // ─── The comparison with TypeScript ─────────────────────────────────────────────────────────────
 
-/// A finding as golden.mts writes it for a made-up line: without its place, with a hash for its prose.
+/// A finding as the TypeScript recorder writes it for a made-up line: without its place, with a hash for its prose.
 fn brief_finding(f: &HealthFinding) -> Value {
     let prose = xpl_core::hash_text(&format!("{}\n{}", f.explanation, f.fix));
     json!([
@@ -946,7 +945,7 @@ fn same_report(differences: &mut Differences, what: &str, actual: &HealthReport,
     );
 }
 
-/// The reports golden.mts wrote for one index: with the texts, without them, and for the variants of the
+/// The reports the TypeScript recorder wrote for one index: with the texts, without them, and for the variants of the
 /// index `xpl health` can meet (pruned, without references, without recorded analysis).
 fn same_reports(
     differences: &mut Differences,
@@ -1014,7 +1013,7 @@ fn reports_about_the_real_indexes_what_typescript_reports() {
     let mut seen = 0;
     for source in golden_sources() {
         let path = golden_dir().join(format!("{}.health.json", source.name));
-        // xpl's own report is there only after `regenerate.sh` ran on this machine
+        // xpl's own report is there only where the TypeScript recorder ran
         let Ok(text) = std::fs::read_to_string(&path) else {
             assert_eq!(source.name, "xpl", "{} is committed", path.display());
             continue;
@@ -1030,46 +1029,5 @@ fn reports_about_the_real_indexes_what_typescript_reports() {
         seen += 1;
     }
     assert!(seen >= 7, "the reports of the fixtures are committed");
-    differences.finish();
-}
-
-/// Other repositories of this machine: `regenerate.sh` indexes them into `tests/golden/outside/`, which git
-/// ignores. Nothing is compared where it did not run.
-#[test]
-fn reports_about_other_repositories_what_typescript_reports() {
-    let dir = golden_dir().join("outside");
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        eprintln!(
-            "no tests/golden/outside: run tests/golden/regenerate.sh to compare other repositories"
-        );
-        return;
-    };
-    let mut names: Vec<String> = entries
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter_map(|name| name.strip_suffix(".health.json").map(str::to_string))
-        .collect();
-    names.sort();
-    if names.is_empty() {
-        return;
-    }
-    let read = |file: String| -> Value {
-        let path = dir.join(file);
-        let text =
-            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-    };
-    let mut differences = Differences::default();
-    for name in names {
-        let index: xpl_core::SymbolIndex =
-            serde_json::from_value(read(format!("{name}.index.json"))).expect("an index");
-        let texts = read(format!("{name}.texts.json"));
-        same_reports(
-            &mut differences,
-            &name,
-            &index,
-            &|file| text_in(&texts, file),
-            &read(format!("{name}.health.json")),
-        );
-    }
     differences.finish();
 }

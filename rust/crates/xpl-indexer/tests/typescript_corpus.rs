@@ -2,9 +2,9 @@
 //!
 //! For every file of a corpus the test compares, as JSON:
 //!
-//! - `extract` with what TypeScript's pack extracted (`tests/golden/facts.mts`);
+//! - `extract` with what TypeScript's pack extracted (the TypeScript recorder);
 //! - `classify_site` at the start of every site of those facts (the same file), and at the start of every
-//!   word and quote and a few positions outside the text (`tests/golden/typescript-answers.mts`);
+//!   word and quote and a few positions outside the text (the TypeScript recorder);
 //! - `resolve_module` for every module the file imports or exports from, and a few no file names (the same
 //!   file), over a repository view of the corpus;
 //! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives, in the table of a
@@ -14,19 +14,17 @@
 //!
 //! `tests/golden/ts-modules-cases.json` holds inputs no repository has (odd JSON with comments, odd
 //! specifiers, configuration files written to reach every branch) next to TypeScript's answers
-//! (`tests/golden/ts-modules-cases.mts`); one test compares those.
+//! (the TypeScript recorder); one test compares those.
 //!
 //! Two corpora are committed: `tests/golden/typescript-sample.tree.json` (the cases a real repository rarely
-//! has) and the `ts-jobrunner` fixture. `tests/golden/typescript-corpus.sh` writes the same for whole
-//! repositories into `rust/target/typescript-corpus/`; the last test here compares them and skips when they
-//! are not there.
+//! has) and the `ts-jobrunner` fixture.
 
 mod common;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 
 use indexmap::IndexSet;
@@ -96,11 +94,6 @@ fn doubles(value: &Value) -> Value {
     }
 }
 
-fn read_json(path: &Path) -> Value {
-    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
 /// Where two JSON values first differ, as a path and the two values there.
 fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> {
     if ours == theirs {
@@ -138,7 +131,7 @@ fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> 
     }
 }
 
-/// The positions `typescript-answers.mts` asks at: the start of every word and every quote, and a few
+/// The positions the TypeScript recorder asks at: the start of every word and every quote, and a few
 /// outside the text. Columns count UTF-16 code units.
 fn positions_of(lines: &[&str]) -> Vec<(i64, i64)> {
     let word = |code: u16| {
@@ -253,8 +246,8 @@ fn compare(dir: &Path, facts: &Value, answers: &Value) -> Outcome {
         assert_eq!(
             common::short_sha(&bytes),
             row["sha"].as_str().unwrap(),
-            "{path} is not the file TypeScript read: write the golden files again \
-             (tests/golden/typescript-corpus.sh)"
+            "{path} is not the file the golden was recorded from: update the golden \
+             (rust/PORTING.md, \"Tests\")"
         );
         let source = read_utf8(&bytes);
         let language: FileLanguage = serde_json::from_value(row["language"].clone()).unwrap();
@@ -457,57 +450,5 @@ fn the_module_cases_give_what_typescript_gives() {
         "{} answers differ from TypeScript:\n{}",
         differences.len(),
         differences.join("\n")
-    );
-}
-
-/// Where `tests/golden/typescript-corpus.sh` writes: XPL_TS_CORPUS, or `rust/target/typescript-corpus`.
-fn corpus_dir() -> PathBuf {
-    match std::env::var("XPL_TS_CORPUS") {
-        Ok(dir) => PathBuf::from(dir),
-        Err(_) => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/typescript-corpus"),
-    }
-}
-
-#[test]
-fn whole_repositories_give_what_typescript_gives() {
-    let dir = corpus_dir();
-    let mut names: Vec<String> = fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter_map(|name| name.strip_suffix(".facts.json").map(str::to_string))
-        .collect();
-    names.sort();
-    if names.is_empty() {
-        eprintln!(
-            "skipped: no corpus in {}. Write one with \
-             rust/crates/xpl-indexer/tests/golden/typescript-corpus.sh",
-            dir.display()
-        );
-        return;
-    }
-    let mut failed = Vec::new();
-    for name in names {
-        let outcome = compare(
-            &dir.join(&name),
-            &read_json(&dir.join(format!("{name}.facts.json"))),
-            &read_json(&dir.join(format!("{name}.answers.json"))),
-        );
-        eprintln!(
-            "{name}: {} files compared, {} equal; {} positions classified, {} modules resolved, {} parents checked, {} configurations read",
-            outcome.files, outcome.equal, outcome.positions, outcome.modules, outcome.nodes, outcome.configs
-        );
-        failed.extend(
-            outcome
-                .differences
-                .into_iter()
-                .map(|d| format!("{name}/{d}")),
-        );
-    }
-    assert!(
-        failed.is_empty(),
-        "{} files differ from TypeScript:\n{}",
-        failed.len(),
-        failed.join("\n")
     );
 }

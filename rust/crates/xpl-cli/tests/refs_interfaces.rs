@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/refs-interfaces.test.ts`.
-//!
 //! `xpl refs` sees through interfaces: `impl` lines under calls of interface methods.
 
 mod common;

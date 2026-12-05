@@ -1,5 +1,5 @@
 //! `validate_explainer` compared with TypeScript (`tests/golden/validate.cases.json` and
-//! `<name>.validate.json`, written by golden.mts): every call the unit tests of core make, the committed
+//! `<name>.validate.json`, written by the TypeScript recorder): every call the unit tests of core make, the committed
 //! explainers read in three ways and over the other fixtures' indexes, and all of them changed one field at a
 //! time.
 
@@ -9,7 +9,7 @@ use common::{changed, golden_validations, validate_answer, validate_calls, Diffe
 use serde_json::Value;
 use xpl_core::{TextCache, ValidateMode};
 
-/// Strict and lenient issues against what golden.mts carries: `0` for lenient means the same as strict.
+/// Strict and lenient issues against what the TypeScript recorder carries: `0` for lenient means the same as strict.
 fn both_modes<'a>(
     found: &mut Differences,
     what: &dyn Fn() -> String,

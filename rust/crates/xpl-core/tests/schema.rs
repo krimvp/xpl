@@ -79,22 +79,6 @@ fn a_fixture_index_read_and_written_back_is_the_same_file_byte_for_byte() {
     }
 }
 
-/// The repository's own index (22 MB, every language pack, 43 analysis reports). Git ignores the file:
-/// `tests/golden/regenerate.sh` writes it. Without it this test checks nothing.
-#[test]
-fn the_index_of_the_repository_read_and_written_back_is_the_same_file_byte_for_byte() {
-    let indexes = common::golden_indexes();
-    let Some((_, text)) = indexes.iter().find(|(name, _)| name == "xpl") else {
-        eprintln!(
-            "skipped: tests/golden/xpl.index.json is not there (run tests/golden/regenerate.sh)"
-        );
-        return;
-    };
-    let index: SymbolIndex = serde_json::from_str(text).expect("an index");
-    let written = serde_json::to_string(&index).expect("JSON") + "\n";
-    assert!(written == *text, "xpl.index.json changed");
-}
-
 // ─── The typed structs fit real explainers ──────────────────────────────────────────────────────
 
 #[test]

@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/snapshot.test.ts`: `capture_index_inputs`, `index_inputs_changed`, and
+//! `capture_index_inputs`, `index_inputs_changed`, and
 //! `build_index` from a captured snapshot.
 
 mod common;

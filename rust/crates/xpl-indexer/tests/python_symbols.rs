@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/python-symbols.test.ts`.
-//!
 //! TypeScript reads the symbols of these tests from an index (`indexFiles`); here they come from
 //! `assemble_symbols` on the facts of the one file, which is what `buildIndex` stores for it.
 

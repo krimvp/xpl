@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/guides.test.ts`.
-
 mod common;
 
 use common::{indexed_copy, make_temp_dir, read_file, write_file, xpl, xpl_json};

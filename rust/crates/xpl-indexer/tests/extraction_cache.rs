@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/extraction-cache.test.ts`. The first part tests the cache at its own seam
+//! The first part tests the cache at its own seam
 //! (`ExtractionCache::extract`), the directory scenarios TypeScript answered (`cacheScenarios` in
 //! `tests/golden/cases.json`), and the rule that the two implementations never read each other's entries
 //! (PORTING.md, Decisions 13). "falls back from missing, damaged, wrong-key and interrupted entries" and
@@ -824,15 +824,15 @@ fn reuses_existing_cache_entries_isolated_outside_the_source_tree() {
     assert_eq!(names_in(&format!("{redirected}/extraction-v1")), entries);
 }
 
-/// TypeScript runs this on the repository it is in (and on `XPL_CACHE_EQUIVALENCE_ROOT`). Here it runs on a
-/// copy of the TypeScript indexer's sources, so that the build writes its cache outside the work tree.
+/// Runs on a copy of the viewer's sources (about 100 TypeScript and TSX files), so that the build writes its
+/// cache outside the work tree, and on `XPL_CACHE_EQUIVALENCE_ROOT` when it is set.
 #[test]
 fn the_whole_cached_index_and_warnings_match_a_clean_build() {
     let copy = empty_dir();
     copy_dir(
-        &repo_root().join("packages/indexer"),
+        &repo_root().join("packages/viewer/src"),
         Path::new(copy.path()),
-        &|path| path.ends_with("node_modules"),
+        &|_| false,
     );
     let mut roots = vec![copy.path().to_string()];
     if let Ok(root) = std::env::var("XPL_CACHE_EQUIVALENCE_ROOT") {

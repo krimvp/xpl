@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/other-languages.test.ts`.
-//!
 //! These source-selection examples omit story text; HTML uses explicit draft preview.
 //! The commands are language-agnostic: the same workflow works on the Python and Go fixtures. Nothing
 //! here asserts on their symbols (the language packs are the indexer's business), only that files,

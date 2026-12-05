@@ -309,7 +309,7 @@ fn thrown(answer: &Value) -> Option<&str> {
     answer.as_object()?.get("throws")?.as_str()
 }
 
-/// `Math.max(0, (view.steps?.length ?? 1) - 1)`, as `golden.mts` asks `frameArms`.
+/// `Math.max(0, (view.steps?.length ?? 1) - 1)`, as the TypeScript recorder asks `frameArms`.
 fn last_step(view: &Value) -> usize {
     let length = match view.get("steps") {
         Some(Value::Array(steps)) => steps.len(),

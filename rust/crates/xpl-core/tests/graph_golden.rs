@@ -1,6 +1,6 @@
 //! graph.rs compared with TypeScript: `tests/golden/graph.cases.json` (small worlds, and what a file edited
-//! by hand can hold) and `<name>.graph.json` (the real indexes with the committed explainers). `golden.mts`
-//! says what is in them.
+//! by hand can hold) and `<name>.graph.json` (the real indexes with the committed explainers). The TypeScript recorder
+//! said what is in them.
 //!
 //! Three known differences, which the comparison leaves out or reads the typed way:
 //!
@@ -55,7 +55,7 @@ fn graph_json(view: &Value, m: &ExplainerModel<'_>, opts: &DeriveOptions<'_>) ->
     }
 }
 
-/// Runs the calls of `deriveGraph` that golden.mts made for one view, and compares each graph. A call that
+/// Runs the calls of `deriveGraph` that the TypeScript recorder made for one view, and compares each graph. A call that
 /// read a file which is not the same here is skipped. Returns how many were skipped.
 fn check_runs(
     d: &mut Differences,
@@ -128,7 +128,7 @@ fn check_runs(
     skipped
 }
 
-/// The other exports of graph.ts, as `graphAnswers()` of golden.mts asked them.
+/// The other exports of graph.ts, as `graphAnswers()` of the TypeScript recorder asked them.
 fn check_answers(
     d: &mut Differences,
     name: &str,

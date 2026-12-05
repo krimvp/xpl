@@ -2,18 +2,15 @@
 //!
 //! A corpus is a directory of source files and two golden files TypeScript wrote for it:
 //!
-//! - `<name>.facts.json` (`tests/golden/facts.mts`): per file what `extract` returned and what
+//! - `<name>.facts.json` (the TypeScript recorder): per file what `extract` returned and what
 //!   `classifySite` answered at the start of every site;
-//! - `<name>.extras.json` (`tests/golden/go-java/extras.mts`): `offByDefault`, `packageName` and
+//! - `<name>.extras.json` (the TypeScript recorder): `offByDefault`, `packageName` and
 //!   `resolveModule` per file, the symbols `buildIndex` assembled from the drafts, and what the Go pack's
 //!   `inferRefs` was given and returned.
 //!
 //! Every file must come out equal, as JSON. The committed corpora are `tests/golden/go-java/edge.tree.json`
 //! (written for this test: non-ASCII and astral text before code, CRLF, BOM, duplicate names, syntax errors,
 //! every shape the packs name) and the `go-jobrunner` and `java-jobrunner` fixtures.
-//! `tests/golden/go-java/corpus.sh` builds the big ones (part of the Go standard library, three Java
-//! libraries, damaged copies of the committed files and of a few real ones, any checkout it is given) below
-//! `rust/target/go-java-corpus/`; the last test compares them and says so when they are not there.
 
 mod common;
 
@@ -331,7 +328,7 @@ fn the_edge_files_come_out_as_in_typescript() {
     let corpus = committed("edge", tree.root.clone());
     let tally = common::on_big_stack(move || compare(&corpus));
     assert_equal(&tally, "edge");
-    // These files are this test's own: a changed one needs a new golden (corpus.sh --committed).
+    // These files are this test's own: a changed one needs a new golden (rust/PORTING.md, "Tests").
     assert_eq!(
         tally.compared, tally.rows,
         "an edge file changed since its golden was written"
@@ -355,7 +352,7 @@ fn the_go_fixture_comes_out_as_in_typescript() {
     assert_equal(&tally, "go-jobrunner");
     assert!(
         tally.compared > 0,
-        "every file of the fixture changed: run corpus.sh --committed"
+        "every file of the fixture changed: update the golden (rust/PORTING.md, \"Tests\")"
     );
 }
 
@@ -369,48 +366,6 @@ fn the_java_fixture_comes_out_as_in_typescript() {
     assert_equal(&tally, "java-jobrunner");
     assert!(
         tally.compared > 0,
-        "every file of the fixture changed: run corpus.sh --committed"
+        "every file of the fixture changed: update the golden (rust/PORTING.md, \"Tests\")"
     );
-}
-
-/// The corpora `tests/golden/go-java/corpus.sh` builds (XPL_GO_JAVA_CORPUS, or `rust/target/go-java-corpus`):
-/// one directory each, with `src/`, `facts.json` and `extras.json`. They are too big to commit.
-#[test]
-fn real_go_and_java_code_comes_out_as_in_typescript() {
-    let dir = std::env::var("XPL_GO_JAVA_CORPUS").map_or_else(
-        |_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/go-java-corpus"),
-        PathBuf::from,
-    );
-    let mut corpora: Vec<Corpus> = fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            let corpus = Corpus {
-                name: path.file_name()?.to_str()?.to_string(),
-                root: path.join("src"),
-                facts: path.join("facts.json"),
-                extras: path.join("extras.json"),
-            };
-            (corpus.facts.is_file() && corpus.extras.is_file()).then_some(corpus)
-        })
-        .collect();
-    if corpora.is_empty() {
-        eprintln!(
-            "skipped: no corpus in {}. Build them with rust/crates/xpl-indexer/tests/golden/go-java/corpus.sh",
-            dir.display()
-        );
-        return;
-    }
-    corpora.sort_by(|a, b| a.name.cmp(&b.name));
-    let tallies = common::on_big_stack(move || {
-        corpora
-            .iter()
-            .map(|corpus| (corpus.name.clone(), compare(corpus)))
-            .collect::<Vec<_>>()
-    });
-    for (name, tally) in &tallies {
-        assert_equal(tally, name);
-        assert!(tally.compared > 0, "{name}: nothing compared");
-    }
 }

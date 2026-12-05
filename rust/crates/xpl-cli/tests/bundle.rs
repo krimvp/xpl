@@ -1,8 +1,5 @@
-//! Port of `packages/cli/test/bundle.test.ts`, except its `describe("xpl ready")`, which is in `ready.rs`.
-//!
-//! Not ported: "says to run
-//! npm run build when there is no viewer build" tests `findViewerHtml` and `viewerHtmlCandidates`, which have no
-//! port (PORTING.md, Decision 12; `viewer_html.rs` tests the Rust message).
+//! `xpl bundle`. `xpl ready` is tested in `ready.rs`, and the message for a build without the viewer page in
+//! `viewer_html.rs` (PORTING.md, Decision 12).
 
 mod common;
 

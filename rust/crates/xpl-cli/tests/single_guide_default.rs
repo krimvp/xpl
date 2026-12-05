@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/single-guide-default.test.ts`.
-
 mod common;
 
 use common::{

@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/framework.test.ts`: spans, the span index, symbol assembly and lookup.
+//! Spans, the span index, symbol assembly and lookup.
 //!
 //! Not ported: "handles many spans quickly", a clock in a test.
 

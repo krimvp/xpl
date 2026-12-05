@@ -1,5 +1,3 @@
-//! Port of `packages/core/test/properties.test.ts`.
-//!
 //! Seeded randomised tests of the anchor invariants: text that did not change is never reported
 //! drifted, and whatever range is reported holds exactly the anchored text.
 

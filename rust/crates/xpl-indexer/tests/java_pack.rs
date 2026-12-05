@@ -1,5 +1,5 @@
-//! Port of `packages/indexer/test/java-pack.test.ts`. What the pack extracts is also compared with
-//! TypeScript file by file in tests/go_java_facts.rs.
+//! The Java pack. What it extracts is also compared with the recorded facts, file by file, in
+//! tests/go_java_facts.rs.
 
 mod common;
 

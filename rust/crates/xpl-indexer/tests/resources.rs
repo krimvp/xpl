@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/resources.test.ts`.
-
 mod common;
 
 use common::{index_files, Indexed};

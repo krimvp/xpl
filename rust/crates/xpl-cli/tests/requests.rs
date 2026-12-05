@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/requests.test.ts`.
-
 mod common;
 
 use std::fs;

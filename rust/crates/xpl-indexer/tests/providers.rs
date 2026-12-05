@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/providers.test.ts`, for what needs only `providers.rs`.
+//! The providers, for what needs only `providers.rs`.
 //!
 //! Two tests there start from what the syntax provider (`TreeSitterProvider`) finds; here they start from the
 //! facts TypeScript's syntax provider found, recorded in `tests/golden/cases.json` (`previous` of a case).

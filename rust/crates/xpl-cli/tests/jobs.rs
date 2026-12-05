@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/jobs.test.ts`: durable job lifecycle (controlled runner only).
+//! Durable job lifecycle (controlled runner only).
 //!
 //! A TypeScript runner is an async function the test resolves later (`deferred`). Here a runner runs on the job
 //! worker's thread and blocks on a [`Deferred`] or a channel the test fills. A `progress` callback is borrowed for

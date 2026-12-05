@@ -2,7 +2,7 @@
 //! (`Node.sketch`), and an arrow between two of them is drawn.
 //!
 //! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainer comes from `tests/golden/graph.cases.json` ("applied"), where `golden.mts` stores what
+//! explainer comes from `tests/golden/graph.cases.json` ("applied"), where the TypeScript recorder stores what
 //! `applyPatch` made of the same patch.
 //!
 //! Left for the ports of apply.ts and validate.ts: that the patch and the explainer have no issues (the

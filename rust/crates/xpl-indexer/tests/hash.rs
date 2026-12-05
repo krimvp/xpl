@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/hash.test.ts`.
-//!
 //! Not ported: the `loneSurrogate` text (a Rust `&str` cannot hold a lone surrogate; text read from a file
 //! never has one, in either implementation) and the timing test (a clock in a test fails on a busy machine,
 //! and `FileHasher` has no slow path to fall into).

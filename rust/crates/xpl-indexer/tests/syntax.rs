@@ -1,9 +1,7 @@
 //! The syntax layer against web-tree-sitter (PORTING.md, Decisions 9): every node of every sample and
-//! fixture file must come out of `src/syntax.rs` as TypeScript sees it. `golden/syntax-dump.mts` wrote, per
+//! fixture file must come out of `src/syntax.rs` as TypeScript saw it. The TypeScript recorder wrote, per
 //! file, the number of nodes and a hash of the dump; `common::syntax_dump` writes the same dump here.
-//!
-//! To find a difference: `golden/regenerate.sh --syntax-diff <directory> <file>` prints the first lines
-//! that differ.
+
 
 mod common;
 
@@ -34,7 +32,7 @@ fn compare(list: &Value, root: &Path, strict: bool) -> (usize, usize) {
         if source != record["source"] {
             assert!(
                 !strict,
-                "{path} changed since the golden was written: run tests/golden/regenerate.sh"
+                "{path} changed since the golden was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             continue;
         }
@@ -83,25 +81,8 @@ fn every_node_of_the_fixtures_is_what_web_tree_sitter_gives() {
     assert!(files > 50, "{files} files");
 }
 
-/// The whole repository, about 900 files and 3 million nodes: over a minute in a debug build, so it runs only
-/// when asked for (`cargo test -p xpl-indexer --test syntax -- --ignored --nocapture`). `regenerate.sh` writes
-/// the list from the HEAD commit of its checkout and git ignores it. The files are read from this checkout,
-/// or from the directory `XPL_SYNTAX_ROOT` names; a file that changed since the list was written is skipped.
-#[test]
-#[ignore = "compares with web-tree-sitter on every file of this repository: needs tests/golden/syntax-xpl.json, which regenerate.sh writes with Node (git-ignored)"]
-fn every_node_of_this_repository_is_what_web_tree_sitter_gives() {
-    let list = expected("syntax-xpl.json");
-    let root = std::env::var("XPL_SYNTAX_ROOT").map_or_else(|_| repo_root(), Into::into);
-    let (files, nodes) = compare(&list, &root, false);
-    println!(
-        "compared {files} of {} files, {nodes} nodes of the repository",
-        list.as_array().map_or(0, Vec::len)
-    );
-}
-
 #[test]
 fn positions_count_utf16_code_units() {
-    // packages/indexer/test/wasm.test.ts, "positions are UTF-16 code unit offsets"
     let source = "const s = \"😀é\"; const target = 1;";
     let mut parser = create_parser(GrammarId::Typescript);
     let tree = SyntaxTree::parse(&mut parser, source).unwrap();
@@ -116,7 +97,7 @@ fn positions_count_utf16_code_units() {
 
 #[test]
 fn every_grammar_parses_its_language() {
-    // packages/indexer/test/wasm.test.ts: one sample per grammar, its root type and a node it must contain
+    // one sample per grammar, its root type and a node it must contain
     let samples: [(GrammarId, &str, &str, &str); 11] = [
         (
             GrammarId::Typescript,

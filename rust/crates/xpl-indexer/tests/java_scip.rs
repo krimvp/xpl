@@ -1,5 +1,4 @@
-//! Port of `packages/indexer/test/java-scip.test.ts`: fixtures/java-jobrunner built with the recorded
-//! scip-java artifact of `packages/indexer/test/data/java-jobrunner/`.
+//! fixtures/java-jobrunner built with the recorded scip-java artifact of `tests/data/java-jobrunner/`.
 
 mod common;
 
@@ -15,8 +14,8 @@ use xpl_indexer::providers::IndexProvider;
 use xpl_indexer::scip::artifact::{scip_artifact_provider, ScipArtifactOptions};
 
 fn data(file: &str) -> std::path::PathBuf {
-    repo_root()
-        .join("packages/indexer/test/data/java-jobrunner")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data/java-jobrunner")
         .join(file)
 }
 

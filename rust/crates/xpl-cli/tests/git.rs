@@ -1,5 +1,4 @@
-//! Port of the `git parsing` tests of `packages/cli/test/change.test.ts` that are about `git.ts`. The third
-//! one ("parses ranges and prints line lists") is about `commands/change.ts` and comes with that command.
+//! Parsing git output (`git.rs`). Ranges and line lists are tested with `xpl change` in `change.rs`.
 
 use xpl_cli::git::{parse_name_status, parse_patch, unquote_path, NameStatus, PatchSection};
 use xpl_core::{ChangeHunk, ChangeStatus};

@@ -3,7 +3,7 @@
 //! malformed entries.
 //!
 //! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainers come from `tests/golden/model.cases.json` ("applied"), where `golden.mts` stores what
+//! explainers come from `tests/golden/model.cases.json` ("applied"), where the TypeScript recorder stores what
 //! `applyPatch` made of the same patch. The two tests that derive a graph are in `architecture.rs`; the
 //! other five need `applyPatch` or `validateExplainer` for what they assert.
 
@@ -131,7 +131,7 @@ fn levels_json(levels: &[ZoomLevel<'_>]) -> Value {
 }
 
 /// `levels`: for every view its parent level, its trail, and the view with every box opened in place
-/// (`null` when it comes back as it was). `every_box` is the set `golden.mts` opened; `any_type` says that
+/// (`null` when it comes back as it was). `every_box` is the set the TypeScript recorder opened; `any_type` says that
 /// it opened the boxes of views that are not graphs too.
 fn check_levels(
     m: &ExplainerModel<'_>,
@@ -173,7 +173,7 @@ fn the_levels_of_the_committed_explainers_are_the_ones_typescript_finds() {
     // only xpl's own explainer has levels; the fixtures check that nothing is found where there is none
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
-        // `golden.mts` opens every node among the ids it asked about
+        // the TypeScript recorder opens every node among the ids it asked about
         let every_box: IndexSet<String> = golden.answers["ids"]
             .as_array()
             .expect("ids")
@@ -216,7 +216,7 @@ fn levels_over_malformed_entries_are_the_ones_typescript_finds() {
         let explainer = Explainer::from_value(case["explainer"].clone()).expect("an object");
         let m = ExplainerModel::new(&explainer, &index);
         let looping: HashSet<&str> = m.looping_groups().iter().copied().collect();
-        // `golden.mts` opens every id it asked about, and here it opens views of any type
+        // the TypeScript recorder opens every id it asked about, and here it opens views of any type
         let all: IndexSet<String> = case["ids"]
             .as_array()
             .expect("ids")

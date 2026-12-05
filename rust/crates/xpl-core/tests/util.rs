@@ -1,5 +1,5 @@
 //! `util.rs` against Node: every expected value in `tests/golden/cases.json` ("util") was computed by
-//! JavaScript (`golden.mts`), on ASCII, accented, CJK and astral strings. TypeScript has no test file for
+//! JavaScript (the TypeScript recorder), on ASCII, accented, CJK and astral strings. TypeScript has no test file for
 //! `util.ts`.
 
 mod common;
@@ -246,7 +246,7 @@ fn fields_are_set_and_deleted_as_javascript_does_it() {
 #[test]
 fn js_integer_is_number_is_integer_and_keeps_the_value() {
     use xpl_core::util::js_integer;
-    // `[value, Number.isInteger(value)]`, written by golden.mts
+    // `[value, Number.isInteger(value)]`, written by the TypeScript recorder
     let cases = common::golden_list("source.cases.json", "integers").remove(0);
     let cases = cases.as_array().expect("a list");
     assert!(cases.len() >= 17);

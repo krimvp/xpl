@@ -713,7 +713,7 @@ fn golden_regular_expressions_made_from_a_grammar_answer_as_v8_does() {
 
 // ─── Compared with TypeScript's `query`: tests/golden/source.cases.json and <name>.source.json ───
 
-/// `query` with the options golden.mts wrote (their JavaScript names), as the JSON TypeScript answers, or
+/// `query` with the options the TypeScript recorder wrote (their JavaScript names), as the JSON TypeScript answers, or
 /// `{ "throws": message }`.
 fn answer(
     ask: &Value,
@@ -831,7 +831,7 @@ fn golden_query_answers_as_typescript_does_on_the_real_indexes() {
         for case in source.list("queries") {
             let reader = case[1].as_str().expect("a reader");
             let mut expected = case[2].clone();
-            // golden.mts keeps the scope once for each reader where it is the same for every ask
+            // the TypeScript recorder keeps the scope once for each reader where it is the same for every ask
             if expected["scope"].is_string() {
                 expected["scope"] = scopes[reader].clone();
             }

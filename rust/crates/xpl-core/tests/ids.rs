@@ -442,7 +442,7 @@ fn every_shape_of_id_parses_as_typescript_parses_it() {
 fn symbol_ids_split_and_map_to_element_ids_as_in_typescript() {
     let cases = common::cases("ids");
     let parts = |parts: SymbolIdParts<'_>| json!({ "file": parts.file, "path": parts.path });
-    // the `hasFile` of golden.mts: it knows two files
+    // the `hasFile` of the TypeScript recorder: it knows two files
     let has_file = |path: &str| path == "a#b.ts" || path == "src/a.ts";
     for case in cases["symbolIds"].as_array().expect("symbolIds") {
         let id = case[0].as_str().expect("an id");
@@ -530,7 +530,7 @@ fn loose_input_is_normalized_against_a_real_index_with_the_errors_and_candidates
     for (name, text) in common::golden_indexes() {
         let expected = common::expected(&name);
         let Some(cases) = expected["normalize"].as_array() else {
-            continue; // an index that only gets the short questions (golden.mts, FULL)
+            continue; // an index that only gets the short questions (the TypeScript recorder, FULL)
         };
         let model = IndexModel::new(common::read_index(&text));
         for case in cases {

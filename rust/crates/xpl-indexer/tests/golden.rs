@@ -1,7 +1,7 @@
 //! The Rust indexer against what the TypeScript indexer answered for the same inputs.
 //!
-//! `tests/golden/golden.mts` wrote `tests/golden/cases.json` (run `tests/golden/regenerate.sh --cases`); each
-//! test here reads one section of it. The comment above a section's function in `golden.mts` says what was
+//! The TypeScript recorder wrote `tests/golden/cases.json`; each test here reads one section of it. The
+//! recorder's function for a section said what was
 //! recorded.
 
 mod common;
@@ -166,7 +166,7 @@ struct Indexed {
     commit: String,
 }
 
-/// What `indexedFiles` of `golden.mts` does: discovery, reading, hashing, the commit id.
+/// What `indexedFiles` of the TypeScript recorder does: discovery, reading, hashing, the commit id.
 fn index_of(root: &str, options: DiscoverOptions, git: Option<&GitInfo>) -> Indexed {
     let discovery = discover_files(root, &options).expect("discovery");
     let files: Vec<IndexedFile> = discovery
@@ -646,7 +646,7 @@ fn pairs<V: serde::Serialize>(map: &indexmap::IndexMap<String, V>) -> Value {
     map.iter().map(|(key, value)| json!([key, value])).collect()
 }
 
-/// A normalized provider as `golden.mts` writes one. Entries compare without their key order (it is not
+/// A normalized provider as the TypeScript recorder writes one. Entries compare without their key order (it is not
 /// part of the index); references and reports are compared as text below.
 fn normalized_json(n: &NormalizedProvider) -> Value {
     json!({
@@ -726,7 +726,7 @@ fn provider_facts_normalize_and_merge_as_in_typescript() {
     assert!(merges >= 12, "{merges} merges");
 }
 
-/// The lines `golden.mts` hashes for a fixture: an entry with sorted keys, a reference as written.
+/// The lines the TypeScript recorder hashes for a fixture: an entry with sorted keys, a reference as written.
 fn fixture_lines(
     normalized: &NormalizedProvider,
     merged: &MergedFacts,
@@ -831,12 +831,10 @@ fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_in_typescript() {
                 let file = dir.join(format!("{name}.{list_name}.rust.txt"));
                 fs::write(&file, &lines).unwrap();
                 panic!(
-                    "{name}: the {list_name} differ from TypeScript's ({count} lines, {} there). \
-                     Rust's lines are in {}; for TypeScript's, run regenerate.sh --cases with \
-                     XPL_GOLDEN_LINES={} and diff the two files",
+                    "{name}: the {list_name} differ from the recorded ones ({count} lines, {} recorded). \
+                     The lines are in {}",
                     want["counts"][list_name],
-                    file.display(),
-                    dir.display()
+                    file.display()
                 );
             }
         }
@@ -852,12 +850,12 @@ fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_in_typescript() {
 
 // ─── the facts of a pack ────────────────────────────────────────────────────────────────────────
 
-/// `tests/golden/facts.json` holds what the TypeScript packs extracted (`facts.mts`). No pack is ported
+/// `tests/golden/facts.json` holds what the TypeScript packs extracted (the TypeScript recorder). No pack is ported
 /// in this layer, so this compares no pack: it checks that `FileFacts` and `ClassifiedSite` can hold what
 /// TypeScript's packs produce, and write it back unchanged. A field the Rust types lack would be dropped
 /// on the way in and missed on the way out.
 ///
-/// XPL_FACTS_DIR names a directory with more such files (`regenerate.sh --facts <dir> <out.json>`).
+/// XPL_FACTS_DIR names a directory with more such files.
 #[test]
 fn the_fact_types_hold_everything_the_typescript_packs_extract() {
     let mut files = vec![golden_dir().join("facts.json")];

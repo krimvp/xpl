@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/anchors.test.ts`.
-
 mod common;
 
 use std::sync::LazyLock;

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/index.test.ts`.
-//!
 //! The test that cancels a running semantic tool runs the binary as a child process with its own `PATH`, and
 //! stops it with SIGINT: TypeScript aborts the `signal` of `run`, and the indexer reads `PATH` and
 //! `XPL_SCIP_TIMEOUT_MS` from the environment of the process.

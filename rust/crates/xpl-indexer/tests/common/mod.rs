@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/helpers.ts`: what the test files share. Use it with `mod common;`.
+//! What the test files share. Use it with `mod common;`.
 //!
 //! - **Directories and git.** [`make_dir`] and [`make_repo`] write files into a fresh temporary directory
 //!   (removed when the returned [`TempDir`] is dropped); [`git`] runs git with a fixed identity.
@@ -7,15 +7,15 @@
 //! - **One file through its pack.** [`extract`] parses a source snippet as if it were the file `path` and runs
 //!   the language pack on it; [`with_tree`] hands the parsed file to a closure (to call `classify_site`);
 //!   [`symbols_of`] turns the drafts into the symbols the index would hold. [`ts_facts`] reads what the
-//!   TypeScript pack returned for a file (`tests/golden/facts.mts` writes it), in the shape
+//!   TypeScript pack returned for a file (the TypeScript recorder writes it), in the shape
 //!   `serde_json::to_value(&facts)` has, so the two compare with `assert_eq!`.
 //! - **A provider's input.** [`InputData`] holds the plain fields of a `ProviderInput` (it reads the JSON
-//!   `tests/golden/golden.mts` writes for one) and [`InputData::run`] lends the input to a closure.
+//!   the TypeScript recorder writes for one) and [`InputData::run`] lends the input to a closure.
 //!   [`TestPack`] is a language pack that only has an id, languages and capabilities.
 //! - **Golden files.** [`repo_root`], [`golden_dir`], [`golden`], [`expected`]; [`pinned_checkout`] gives the
 //!   files of the commit `cases.json` was made from; [`unpack_tree`] writes out a packed source tree.
 //! - **The syntax layer.** [`syntax_dump`] writes every node of a file as text, the same text
-//!   `tests/golden/syntax-dump.mts` writes with web-tree-sitter.
+//!   the TypeScript recorder writes with web-tree-sitter.
 //! - **Deep input.** [`on_big_stack`] runs a test body on a thread as big as the one the CLI works on.
 //! - **A whole index.** [`index_files`] runs `build_index` (`precise: "off"`) on files in a fresh directory;
 //!   the [`Indexed`] it returns reads as the index and has `refTriples`, `hasRef`, `symbolLines` and `symbol`.
@@ -221,7 +221,7 @@ pub fn symbol_lines(symbols: &[IndexedSymbol]) -> Vec<String> {
         .collect()
 }
 
-/// What a TypeScript pack returned from `extract`, as `tests/golden/facts.mts` wrote it, in the shape
+/// What a TypeScript pack returned from `extract`, as the TypeScript recorder wrote it, in the shape
 /// `serde_json::to_value(&facts)` gives for the Rust facts: keys TypeScript writes and Rust leaves out are
 /// taken away (`exports: []`, `warnings: []`, a flag that is `false`, a value that is `null`).
 pub fn ts_facts(mut value: Value) -> Value {
@@ -410,11 +410,12 @@ pub fn golden(name: &str) -> Option<Value> {
 
 /// The JSON of `tests/golden/<name>`, which must be there.
 pub fn expected(name: &str) -> Value {
-    golden(name)
-        .unwrap_or_else(|| panic!("tests/golden/{name} is missing: run tests/golden/regenerate.sh"))
+    golden(name).unwrap_or_else(|| {
+        panic!("tests/golden/{name} is missing: update the golden (rust/PORTING.md, \"Tests\")")
+    })
 }
 
-/// A source tree of `tests/golden/<name>.tree.json` (`tests/golden/tree.mts` packs one), written out to a
+/// A source tree of `tests/golden/<name>.tree.json` (the TypeScript recorder packs one), written out to a
 /// fresh temporary directory. Removed when dropped.
 pub struct Tree {
     _dir: TempDir,
@@ -447,7 +448,7 @@ pub fn unpack_tree(name: &str) -> Tree {
 }
 
 /// The files of the commit `tests/golden/cases.json` was made from (`git archive` of its `commit`), in a
-/// fresh temporary directory: what `regenerate.sh` gave TypeScript. `None`, with a note on stderr, when this
+/// fresh temporary directory: what the TypeScript recorder read. `None`, with a note on stderr, when this
 /// clone does not hold that commit (a shallow clone); a test then has nothing to compare and returns.
 pub fn pinned_checkout() -> Option<TempDir> {
     let commit = expected("cases.json")["commit"]
@@ -493,7 +494,7 @@ pub fn short_sha(bytes: &[u8]) -> String {
 
 // ─── The syntax layer ───────────────────────────────────────────────────────────────────────────
 
-/// The grammar `syntax-dump.mts` parses a file with: its language, and tsx for JavaScript.
+/// The grammar the TypeScript recorder parses a file with: its language, and tsx for JavaScript.
 pub fn dump_grammar(path: &str) -> Option<GrammarId> {
     match language_for_path(path) {
         FileLanguage::Text => None,
@@ -524,7 +525,7 @@ fn node_id(node: Option<Node<'_>>) -> String {
 }
 
 /// Every node of `source` parsed with `grammar`, one line per node: the text `dumpFile` of
-/// `tests/golden/syntax-dump.mts` writes. Returns the number of nodes and the text.
+/// the TypeScript recorder writes. Returns the number of nodes and the text.
 pub fn syntax_dump(grammar: GrammarId, source: &str) -> (usize, String) {
     let mut parser = create_parser(grammar);
     let tree = SyntaxTree::parse(&mut parser, source).expect("a tree");
@@ -629,7 +630,7 @@ pub fn syntax_dump(grammar: GrammarId, source: &str) -> (usize, String) {
         i += 1;
     }
     if matches!(grammar, GrammarId::Rust | GrammarId::Ruby | GrammarId::Php) {
-        let scm = repo_root().join(format!("packages/indexer/src/tags/{grammar}.scm"));
+        let scm = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("src/tags/{grammar}.scm"));
         let text = fs::read_to_string(scm).expect("the tags query");
         let query = Query::new(grammar, &text).expect("the tags query compiles");
         for m in query.matches(root) {
@@ -666,7 +667,7 @@ pub fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
 
 // ─── Added with the Python pack (port/ipy) ──────────────────────────────────────────────────────
 
-/// `classify_site` at the start of each site of `facts`: the `classified` rows `tests/golden/facts.mts`
+/// `classify_site` at the start of each site of `facts`: the `classified` rows the TypeScript recorder
 /// writes, `[line, col, <ClassifiedSite or null>]`.
 pub fn classified_at_sites(
     ctx: &FileContext<'_>,
@@ -685,7 +686,7 @@ pub fn classified_at_sites(
 }
 
 /// `classify_site` at every column of every line, from 1 to one past the end: the `classified` rows
-/// `tests/golden/python/extra.mts` writes. A row is a run of columns of one line with the same answer,
+/// the TypeScript recorder writes. A row is a run of columns of one line with the same answer,
 /// `[line, fromCol, toCol, kind, startLine, startCol, endLine, endCol, bare]`; positions without a site have
 /// no row.
 pub fn classified_everywhere(ctx: &FileContext<'_>, pack: &dyn LanguagePack) -> Vec<Value> {
@@ -902,7 +903,7 @@ pub mod go_java {
 
 // ─── The seam of the resolver, the HTTP pass and the resource pass ──────────────────────────────
 // Added with the port of `resolve/heuristic.rs`, `http.rs` and `resources.rs`: `tests/seam.rs` runs those three
-// on what TypeScript handed its own (`tests/golden/seam-wrap.mts` says what a recording holds).
+// on what TypeScript handed its own (the TypeScript recorder says what a recording holds).
 
 use std::collections::HashMap;
 
@@ -1393,7 +1394,7 @@ pub fn src(lines: &[&str]) -> String {
     lines.join("\n") + "\n"
 }
 
-/// One file of a resolver input written by hand: `FileSpec` of `packages/indexer/test/resolver-packs.test.ts`.
+/// One file of a resolver input written by hand.
 #[derive(Clone, Default)]
 pub struct FileSpec {
     /// Number of lines the file has (positions of sites must lie inside symbols' line ranges). Default 30.
@@ -1513,8 +1514,8 @@ pub fn triples(refs: &[Reference]) -> Vec<String> {
 //
 // Everything below is for the tests of `src/scip/`: one block, in a module of its own.
 
-/// Ports of `packages/indexer/test/scip-encode.ts` and `scip-dsl.ts` (a protobuf writer, encoders for the SCIP
-/// messages, `⟦x⟧` markers), and what replays a case recorded from TypeScript by `tests/golden/scip/record.ts`.
+/// A protobuf writer, encoders for the SCIP messages, `⟦x⟧` markers, and what replays a SCIP case recorded
+/// from TypeScript (`tests/golden/scip/`).
 pub mod scip {
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -2107,7 +2108,7 @@ pub mod scip {
 
 // ─── port/icfg: the config packs and the tags providers against TypeScript ──────────────────────
 //
-// `tests/golden/config-facts.mts` and `provider-facts.mts` write what TypeScript gives for the files below a
+// The TypeScript recorder wrote what TypeScript gave for the files below a
 // directory; the two functions here run the Rust code on the same files and compare, file by file.
 
 use std::cell::RefCell;
@@ -2162,7 +2163,7 @@ pub fn first_difference(expected: &Value, actual: &Value) -> Option<String> {
     walk("", expected, actual)
 }
 
-/// Run the Rust pack of every file `golden` names (the output of `config-facts.mts` for `dir`) and compare:
+/// Run the Rust pack of every file `golden` names (the output of the TypeScript recorder for `dir`) and compare:
 /// the pack, its facts or its error, and the lines of the syntax errors that count.
 pub fn compare_config_facts(dir: &Path, golden: &Value) -> Compared {
     let pool = ParserPool::new();
@@ -2211,7 +2212,7 @@ pub fn compare_config_facts(dir: &Path, golden: &Value) -> Compared {
     out
 }
 
-/// Run the Rust tags providers on every project `golden` names (the output of `provider-facts.mts` for
+/// Run the Rust tags providers on every project `golden` names (the output of the TypeScript recorder for
 /// `dir`) and compare: the output or the error of each provider, and its warnings. The analysis reports are
 /// compared as text, because the order of their keys goes into the index.
 ///

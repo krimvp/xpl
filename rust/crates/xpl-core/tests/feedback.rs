@@ -291,7 +291,7 @@ fn refuses_reusing_one_portable_answer_id_for_another_request() {
 
 // ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
 
-/// `{ "ok": result }` or `{ "error": message }`, as `golden.mts` writes what a call did.
+/// `{ "ok": result }` or `{ "error": message }`, as the TypeScript recorder writes what a call did.
 fn tried<T: Serialize>(result: Result<T, Error>) -> Value {
     match result {
         Ok(value) => json!({ "ok": value }),

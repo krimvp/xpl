@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/show.test.ts`.
-
 mod common;
 
 use std::sync::LazyLock;

@@ -1,18 +1,16 @@
 //! The SCIP cases recorded from the TypeScript tests, replayed on the Rust port.
 //!
-//! `packages/indexer/test/scip-map.test.ts`, `scip-artifact.test.ts`, `java-scip.test.ts` and the block
-//! "buildIndex with the SCIP resolvers" of `scip-run.test.ts` build a repository with `buildIndex` and the
-//! real language packs, then assert on the index. This crate has neither yet, so each `it(...)` is one test
-//! here that replays what the TypeScript test gave `mapScip` or a provider (`tests/golden/scip/record.ts`
-//! wrote it down while the vitest file ran) and compares everything that came back: the whole result as JSON,
+//! The TypeScript tests `scip-map.test.ts`, `scip-artifact.test.ts`, `java-scip.test.ts` and the block
+//! "buildIndex with the SCIP resolvers" of `scip-run.test.ts` built a repository with `buildIndex` and the
+//! real language packs, then asserted on the index. Each `it(...)` is one test here that replays what the
+//! TypeScript test gave `mapScip` or a provider (recorded while the test ran) and compares everything that
+//! came back: the whole result as JSON,
 //! the warnings, the `classify` and `readText` calls, and for a tool run the command, its arguments, working
 //! directory, environment and the files written for it. That covers the literals of the TypeScript
 //! assertions that are about `mapScip` and the providers. What `java-scip.test.ts` and the `buildIndex`
 //! block of `scip-run.test.ts` assert about the built index is tested on `build_index` in tests/java_scip.rs
 //! and tests/scip_run.rs. What `scip-map.test.ts` and `scip-artifact.test.ts` assert about the built index
 //! is not ported yet.
-//!
-//! `tests/golden/scip/regenerate.sh` rewrites the recorded cases.
 
 mod common;
 
@@ -166,7 +164,7 @@ fn compare_call(
     }
 }
 
-/// What the environment `env` adds to `base`, the way `record.ts` writes it: changed and new variables with
+/// What the environment `env` adds to `base`, the way the TypeScript recorder wrote it: changed and new variables with
 /// their value, removed ones with `null`.
 fn env_delta(env: &Env, base: &Env, ignore: &[&str]) -> Value {
     let mut delta = serde_json::Map::new();
@@ -183,7 +181,7 @@ fn env_delta(env: &Env, base: &Env, ignore: &[&str]) -> Value {
     Value::Object(delta)
 }
 
-/// The files below `dir` the way `record.ts` lists them.
+/// The files below `dir` the way the TypeScript recorder listed them.
 fn tree(dir: &str, prefix: &str, rename: &dyn Fn(String) -> String, rows: &mut Vec<Value>) {
     let mut names: Vec<String> = fs::read_dir(dir)
         .map(|entries| {
@@ -404,7 +402,7 @@ fn replay_resolver(record: &Value) -> usize {
     1
 }
 
-// ─── packages/indexer/test/scip-map.test.ts ───
+// ─── scip-map.test.ts ───
 
 #[test]
 fn map_maps_calls_imports_and_type_references_with_innermost_from_to_symbols() {
@@ -731,7 +729,7 @@ fn map_document_path_rejects_paths_that_leave_the_root() {
     assert_eq!(document_path("", "C:\\Users\\x.go"), None);
 }
 
-// ─── packages/indexer/test/scip-artifact.test.ts ───
+// ─── scip-artifact.test.ts ───
 
 #[test]
 fn artifact_a_partial_duplicate_declaration_updates_only_its_source_matched_canonical_symbol() {
@@ -935,7 +933,7 @@ fn artifact_omits_unchecked_parents_while_keeping_independently_checked_nesting_
     assert!(replay("scip-artifact", "omits unchecked parents while keeping independently checked nesting and honest unknown kinds") > 0);
 }
 
-// ─── packages/indexer/test/java-scip.test.ts ───
+// ─── java-scip.test.ts ───
 //
 // Its `beforeAll` builds the index of fixtures/java-jobrunner with the recorded scip-java artifact; three of
 // the four tests then assert on that index (tests/java_scip.rs). Here the provider call of `beforeAll` is
@@ -953,7 +951,7 @@ fn java_leaves_an_uncompiled_java_file_at_file_anchors_and_reports_incomplete_ar
     assert!(replay("java-scip", "leaves an uncompiled Java file at file anchors and reports incomplete artifact coverage") > 0);
 }
 
-// ─── packages/indexer/test/scip-run.test.ts, "buildIndex with the SCIP resolvers" ───
+// ─── scip-run.test.ts, "buildIndex with the SCIP resolvers" ───
 
 #[test]
 fn resolvers_auto_a_failing_tool_becomes_a_warning_and_the_language_keeps_its_heuristic_references()
@@ -1015,7 +1013,7 @@ fn resolvers_passes_the_configured_timeout_to_the_tools() {
 // ─── The real indexers (tests/golden/scip/real.json) ───
 //
 // scip-typescript 0.4.0, scip-python 0.6.6 and scip-go v0.2.7 ran on copies of the jobrunner fixtures through
-// the TypeScript providers (`regenerate.sh --tools`). The record holds the bytes each tool wrote; here the
+// the TypeScript providers. The record holds the bytes each tool wrote; here the
 // Rust provider gets them from a runner that checks the command line and plays the tool.
 
 #[test]

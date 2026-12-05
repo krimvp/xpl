@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/config-formats.test.ts`: one test per `it(...)`, same literals.
+//! The configuration formats: YAML, JSON and TOML files as symbols.
 //!
 //! TypeScript builds an index for every case. Where a case reads only the symbols of one file, here the pack
 //! runs on the file and `symbols_of` assembles its symbols, which is what the index holds for that file.

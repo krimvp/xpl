@@ -1,4 +1,4 @@
-//! The cases of `packages/cli/test/draft.test.ts`, `draft-path.test.ts` and `draft-architecture.test.ts` that run
+//! The tests that run
 //! `xpl draft` (and `xpl apply`, `xpl lint` on its patch). The direct calls are in `tests/draft.rs` and
 //! `tests/outside.rs`.
 
@@ -117,7 +117,7 @@ fn check_shape(patch: &Value) {
     }
 }
 
-/// `packages/cli/test/draft.test.ts`
+/// `xpl draft` of a guide.
 mod draft {
     use super::*;
 
@@ -941,7 +941,7 @@ def test_jitter():
     }
 }
 
-/// The `lint todo-left` cases of `packages/cli/test/draft.test.ts`.
+/// The `lint todo-left` cases of a draft.
 mod lint_todo_left {
     use super::*;
 
@@ -1042,7 +1042,7 @@ mod lint_todo_left {
     }
 }
 
-/// `packages/cli/test/draft-path.test.ts`
+/// `xpl draft path`.
 mod draft_path {
     use super::*;
     use xpl_core::graph::{derive_graph, DeriveOptions};
@@ -2194,7 +2194,7 @@ func report(c *Command) {
     }
 }
 
-/// `packages/cli/test/draft-architecture.test.ts`
+/// `xpl draft repo`: the architecture of a whole repository.
 mod draft_architecture {
     use super::*;
 

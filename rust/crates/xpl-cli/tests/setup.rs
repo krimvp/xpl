@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/setup.test.ts`: `xpl doctor` and `xpl skill`.
+//! `xpl doctor` and `xpl skill`.
 //!
 //! TypeScript stubs `fetch` to test the update check; Rust has no such seam (PORTING.md, decision 30), so that
 //! test is ignored and every other `doctor` test sets `XPL_NO_UPDATE_CHECK=1`, offline as the stub makes
@@ -96,18 +96,6 @@ fn reports_a_outdated_managed_skill_with_the_right_recovery() {
 fn reports_a_mismatch_managed_skill_with_the_right_recovery() {
     reports_a_managed_skill_with_the_right_recovery("0.4.0", "mismatch", ">", "CLI version 0.4.0");
 }
-
-#[test]
-#[ignore = "stubs fetch to answer 0.3.1; Rust has no seam to stub the registry (PORTING.md, decision 30)"]
-fn reports_a_newer_registry_version_only_from_doctor_and_honors_the_offline_switch() {}
-
-#[test]
-#[ignore = "tests the Node launcher; a Rust build installs an sh launcher (see installs_an_sh_launcher_...)"]
-fn the_installed_launcher_gives_the_right_warning_for_skill_0_1_0() {}
-
-#[test]
-#[ignore = "tests the Node launcher; a Rust build installs an sh launcher (see installs_an_sh_launcher_...)"]
-fn the_installed_launcher_gives_the_right_warning_for_skill_0_3_0() {}
 
 /// Not in the TypeScript: the launcher a Rust build installs runs the CLI it was installed from, with the
 /// same arguments and exit code, and says what to do when that CLI is gone.

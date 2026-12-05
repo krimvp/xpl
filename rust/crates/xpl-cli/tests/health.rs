@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/health.test.ts`.
-
 mod common;
 
 use std::sync::LazyLock;

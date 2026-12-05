@@ -1,4 +1,4 @@
-//! `node_path.rs` against `node:path` of Node 22 (POSIX): the paths of `tests/golden/generate.mts`, with
+//! `node_path.rs` against `node:path` of Node 22 (POSIX): the recorded paths, with
 //! Node's answers in `tests/golden/node_path.json`.
 
 mod common;

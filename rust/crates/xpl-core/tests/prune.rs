@@ -930,12 +930,12 @@ fn is_deterministic() {
 
 // ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
 
-/// `digest()` of golden.mts: the hash of the JSON text.
+/// `digest()` of the TypeScript recorder: the hash of the JSON text.
 fn digest(value: &Value) -> String {
     xpl_core::hash_text(&value.to_string())
 }
 
-/// What golden.mts records of a synthetic index: digests of its files, symbols and references, and the counts.
+/// What the TypeScript recorder records of a synthetic index: digests of its files, symbols and references, and the counts.
 fn shape(index: &SymbolIndex) -> Value {
     let files: Vec<Value> = index
         .files

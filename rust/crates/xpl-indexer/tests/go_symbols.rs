@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-symbols.test.ts`.
-//!
 //! TypeScript builds an index of the file (`indexFiles`) and reads its symbols. Here the symbols are the
 //! drafts of the pack, assembled as the build assembles them (`common::symbols_of`): the same ids, ranges,
 //! parents and hashes, without the build.

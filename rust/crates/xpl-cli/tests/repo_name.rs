@@ -1,6 +1,5 @@
-//! `repo_name.rs` against the TypeScript `repo-name.ts`: the `remoteBaseName` cases of
-//! `packages/cli/test/new-repo.test.ts`, and the repositories of `tests/golden/generate.mts` with the name
-//! TypeScript found for each in `tests/golden/repo_name.json`.
+//! `repo_name.rs`: the `remote_base_name` cases, and the recorded repositories with the name TypeScript found
+//! for each in `tests/golden/repo_name.json`.
 
 mod common;
 

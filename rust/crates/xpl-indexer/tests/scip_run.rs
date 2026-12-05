@@ -1,12 +1,12 @@
 //! Running the SCIP tools (src/scip/run.rs): arguments, temp files, timeouts and failures.
 //!
-//! The first part is `packages/indexer/test/scip-run.test.ts`, its block "buildIndex with the SCIP resolvers"
-//! included, one test per `it(...)` with the same literals (tests/scip_replay.rs also replays what that
+//! The first part is the port of the TypeScript `scip-run.test.ts`, its block "buildIndex with the SCIP
+//! resolvers" included, one test per `it(...)` with the same literals (tests/scip_replay.rs also replays what that
 //! block gave the providers). The tools are faked;
 //! `run_command` runs real processes. TypeScript starts `node -e` there; these tests start `sh -c` with a
 //! script that does the same, so that they need no Node.
 //!
-//! The second part asks the port what `tests/golden/scip/tools.mts` recorded from TypeScript: `runCommand`
+//! The second part asks the port what TypeScript answered, as recorded in `tests/golden/scip/`: `runCommand`
 //! on shell commands, and the three runners with a fake `npx` or `go` first on `PATH`.
 
 #![cfg(unix)]
@@ -1802,7 +1802,7 @@ fn passes_the_configured_timeout_to_the_tools() {
     assert!(calls_of(&calls).iter().all(|c| c.timeout_ms == 4242.0));
 }
 
-// ─── What TypeScript does with made-up tools on PATH (tests/golden/scip/tools.mts) ────────────────
+// ─── What TypeScript does with made-up tools on PATH (the TypeScript recorder) ────────────────
 
 fn recorded() -> Value {
     let path = golden_dir().join("scip").join("tools.json");

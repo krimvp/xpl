@@ -1,6 +1,6 @@
-//! Port of `packages/cli/test/scip-import.test.ts`: `xpl index --scip` with an artifact made by hand.
+//! `xpl index --scip` with an artifact made by hand.
 //!
-//! `encode_index` is a port of the part of `packages/indexer/test/scip-encode.ts` these tests use.
+//! `encode_index` writes the protobuf of a SCIP index, the part of it these tests use.
 
 mod common;
 

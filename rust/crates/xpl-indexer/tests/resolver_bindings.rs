@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/resolver-bindings.test.ts`.
-//!
 //! The resolver's handling of import bindings across files (src/resolve/heuristic.rs), with the facts the real
 //! language packs of TypeScript gave:
 //!

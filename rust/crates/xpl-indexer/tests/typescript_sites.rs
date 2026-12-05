@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/typescript-sites.test.ts`: the sites, imports, exports and type facts the
+//! The sites, imports, exports and type facts the
 //! TypeScript pack extracts, `classify_site`, and `resolve_module` for relative specifiers.
 
 mod common;

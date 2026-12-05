@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/php-tags.test.ts`, one test per `it`.
+//! The PHP tags provider: the declarations of a PHP file.
 
 mod common;
 

@@ -1,5 +1,5 @@
-//! `args.rs` against the TypeScript `args.ts` (`node:util` `parseArgs` under it): the cases of
-//! `tests/golden/generate.mts`, with what TypeScript parsed or the error it raised in `tests/golden/args.json`.
+//! `args.rs` against the TypeScript `args.ts` (`node:util` `parseArgs` under it): the recorded cases,
+//! with what TypeScript parsed or the error it raised in `tests/golden/args.json`.
 
 mod common;
 

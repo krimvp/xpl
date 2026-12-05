@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-implements.test.ts`.
-//!
 //! Implicit interface satisfaction: `LanguagePack::infer_refs` of the Go pack. A named type T implements an
 //! interface I when T's method set (methods on T or *T in any file of its package, plus promoted ones) has every
 //! method name of I.

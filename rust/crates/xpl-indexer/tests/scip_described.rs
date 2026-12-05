@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/scip-described.test.ts`.
-//!
 //! The per-file replacement rule of `build_index` (`RelationshipResult.described_files`): precise references
 //! replace the heuristic ones only in the files the precise tool described. Files it did not describe
 //! (build-tagged Go files, files a Python project's pyright configuration excludes, ...) keep their heuristic

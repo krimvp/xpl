@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/bundle-boundary.test.ts` and `bundle-prune.test.ts`: the files and the index a
+//! The files and the index a
 //! bundle embeds (`bundle_data.rs`).
 //!
 //! `expectSameViewer` and `syntheticRepo` come from xpl-core's tests (`prune_common`, with the world helpers it

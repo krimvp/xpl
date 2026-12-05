@@ -192,7 +192,7 @@ fn candidate(entry: &Value) -> StubCandidate {
 /// Plans every run of the views of one golden entry and compares it. A view holds the candidates
 /// `deriveGraph` hands to `planStubs` and the ids it calls covered, and the plan for six policies with five
 /// sets of hidden ids. With nothing hidden and the view's own policy, that plan is the stubs and ghosts of
-/// the view as `deriveGraph` returns them (`golden.mts` checks that). Returns the kinds of the ghosts.
+/// the view as `deriveGraph` returns them (the TypeScript recorder checks that). Returns the kinds of the ghosts.
 fn check_runs(m: &ExplainerModel<'_>, views: &Value, name: &str) -> Vec<GhostKind> {
     let mut kinds = Vec::new();
     for view in views.as_array().expect("views") {

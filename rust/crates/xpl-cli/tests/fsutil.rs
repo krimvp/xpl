@@ -1,6 +1,5 @@
-//! Port of `packages/cli/test/fsutil.test.ts`, and the answers of the TypeScript `fsutil.ts` for the inputs
-//! of `tests/golden/generate.mts` (`parseJson` with Node's `JSON.parse` messages, `readTextFile`,
-//! `displayPath`, `toPosix`, `jsonFile`).
+//! `fsutil.rs`, and the answers the TypeScript `fsutil.ts` recorded in the goldens (`parseJson` with Node's
+//! `JSON.parse` messages, `readTextFile`, `displayPath`, `toPosix`, `jsonFile`).
 
 mod common;
 

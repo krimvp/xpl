@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/files.test.ts`.
-
 mod common;
 
 use std::fs;

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/revise.test.ts`.
-//!
 //! The three tests that make `fs.promises.rename` fail with a spy are ignored: Rust has no such spy.
 
 mod common;
@@ -10,7 +8,7 @@ use std::sync::LazyLock;
 
 use common::{
     apply_stdin, build_index, clone_dir, edit_file, git, indexed_copy, invoke, is_match,
-    make_temp_dir, read_json, repo_root, write_file, xpl, xpl_json, InvokeOptions, JsonInvocation,
+    make_temp_dir, read_json, write_file, xpl, xpl_json, InvokeOptions, JsonInvocation,
 };
 use serde_json::{json, Value};
 use xpl_cli::requests::{append_request, import_requests, read_requests, Appended};
@@ -20,8 +18,8 @@ const EXPLAINER: &str = ".explainer/demo.explainer.json";
 
 fn proposal() -> String {
     format!(
-        "{}/packages/cli/test/fixtures/revision-proposal.json",
-        repo_root()
+        "{}/tests/data/revision-proposal.json",
+        env!("CARGO_MANIFEST_DIR")
     )
 }
 
@@ -827,18 +825,6 @@ fn accepts_a_source_location_only_move_with_an_empty_patch_and_byte_identical_pr
     assert_eq!(start(&next), start(&before) + 2);
     assert_eq!(xpl(&root, &["ready", "demo"]).code, 0);
 }
-
-#[test]
-#[ignore = "makes fs.promises.rename fail at the artifact with a spy; Rust has no such spy"]
-fn recovers_interruption_at_artifact_publication_without_applying_or_recording_twice() {}
-
-#[test]
-#[ignore = "makes fs.promises.rename fail at the outcomes with a spy; Rust has no such spy"]
-fn recovers_interruption_at_outcomes_publication_without_applying_or_recording_twice() {}
-
-#[test]
-#[ignore = "makes fs.promises.rename fail at the receipt with a spy; Rust has no such spy"]
-fn recovers_interruption_at_receipt_publication_without_applying_or_recording_twice() {}
 
 fn keeps_missing_anchors_pending_until_an_explicit_author_decision(action: &str) {
     let root = clone_dir(&DEMO);

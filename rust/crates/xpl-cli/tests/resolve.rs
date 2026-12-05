@@ -1,5 +1,5 @@
-//! Port of the `xpl resolve` tests of `packages/cli/test/status-resolve.test.ts`, and of the ones that mix
-//! `status`, `apply` and `resolve`. The tests there that check `xpl status` alone are in `status_resolve.rs`.
+//! `xpl resolve`, alone and mixed with `status` and `apply`. The tests of `xpl status` alone are in
+//! `status_resolve.rs`.
 
 mod common;
 

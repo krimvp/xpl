@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/stage.test.ts`. `run` with an `out` hook is `run_on_big_stack` with an `Io` whose
+//! `xpl stage`. `run` with an `out` hook is `run_on_big_stack` with an `Io` whose
 //! `out` does the same.
 
 mod common;
