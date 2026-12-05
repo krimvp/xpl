@@ -5,51 +5,51 @@
   },
   "nodes": [
     {
-      "id": "sym:packages/cli/src/commands/apply.ts#applyCommand",
+      "id": "sym:rust/crates/xpl-cli/src/commands/apply.rs#run",
       "kind": "symbol",
-      "label": "applyCommand",
+      "label": "xpl apply",
       "summary": "Reads the named guide and patch, then asks core to check the merge. Saves changes only when the result is valid and dry-run is off.",
-      "parent": "file:packages/cli/src/commands/apply.ts",
+      "parent": "file:rust/crates/xpl-cli/src/commands/apply.rs",
       "anchors": []
     },
     {
-      "id": "sym:packages/cli/src/repo.ts#resolveExplainerPath",
+      "id": "sym:rust/crates/xpl-cli/src/repo.rs#resolve_explainer_path",
       "kind": "symbol",
-      "label": "resolveExplainerPath",
+      "label": "resolve_explainer_path",
       "summary": "Checks the guide name and locates its file under `.explainer`.",
-      "parent": "file:packages/cli/src/repo.ts",
+      "parent": "file:rust/crates/xpl-cli/src/repo.rs",
       "anchors": []
     },
     {
-      "id": "sym:packages/cli/src/commands/apply.ts#readPatch",
+      "id": "sym:rust/crates/xpl-cli/src/commands/apply.rs#read_patch",
       "kind": "symbol",
-      "label": "readPatch",
+      "label": "read_patch",
       "summary": "Reads patch JSON from a file or standard input and parses it.",
-      "parent": "file:packages/cli/src/commands/apply.ts",
+      "parent": "file:rust/crates/xpl-cli/src/commands/apply.rs",
       "anchors": []
     },
     {
-      "id": "sym:packages/cli/src/commands/apply.ts#withLockedExplainer",
+      "id": "sym:rust/crates/xpl-cli/src/commands/apply.rs#with_locked_explainer",
       "kind": "symbol",
-      "label": "withLockedExplainer",
+      "label": "with_locked_explainer",
       "summary": "Locks the guide file while loading it and provides an atomic save function.",
-      "parent": "file:packages/cli/src/commands/apply.ts",
+      "parent": "file:rust/crates/xpl-cli/src/commands/apply.rs",
       "anchors": []
     },
     {
-      "id": "sym:packages/cli/src/repo.ts#openWorkspace",
+      "id": "sym:rust/crates/xpl-cli/src/repo.rs#open_workspace",
       "kind": "symbol",
-      "label": "openWorkspace",
+      "label": "open_workspace",
       "summary": "Loads the selected index and source reader needed to check the patch against current code.",
-      "parent": "file:packages/cli/src/repo.ts",
+      "parent": "file:rust/crates/xpl-cli/src/repo.rs",
       "anchors": []
     },
     {
-      "id": "sym:packages/core/src/apply.ts#applyPatch",
+      "id": "sym:rust/crates/xpl-core/src/apply.rs#apply_patch",
       "kind": "symbol",
-      "label": "applyPatch",
+      "label": "apply_patch",
       "summary": "Checks patch fields and source anchors, merges permitted edits, and returns the original guide if any error occurs.",
-      "parent": "file:packages/core/src/apply.ts",
+      "parent": "file:rust/crates/xpl-core/src/apply.rs",
       "anchors": []
     }
   ],
@@ -63,37 +63,34 @@
         "depth": 2,
         "question": "Source links and patch fields are checked.",
         "entryPoints": [
-          "packages/cli/src/commands/apply.ts#applyCommand"
+          "rust/crates/xpl-cli/src/commands/apply.rs#run"
         ]
       },
       "participants": [
-        "sym:packages/cli/src/commands/apply.ts#applyCommand",
-        "sym:packages/cli/src/repo.ts#resolveExplainerPath",
-        "sym:packages/cli/src/commands/apply.ts#readPatch",
-        "sym:packages/cli/src/commands/apply.ts#withLockedExplainer",
-        "sym:packages/cli/src/repo.ts#openWorkspace",
-        "sym:packages/core/src/apply.ts#applyPatch"
+        "sym:rust/crates/xpl-cli/src/commands/apply.rs#run",
+        "sym:rust/crates/xpl-cli/src/repo.rs#resolve_explainer_path",
+        "sym:rust/crates/xpl-cli/src/commands/apply.rs#read_patch",
+        "sym:rust/crates/xpl-cli/src/commands/apply.rs#with_locked_explainer",
+        "sym:rust/crates/xpl-cli/src/repo.rs#open_workspace",
+        "sym:rust/crates/xpl-core/src/apply.rs#apply_patch"
       ],
       "steps": [
         {
           "id": "apply-command:1",
-          "from": "sym:packages/cli/src/commands/apply.ts#applyCommand",
-          "to": "sym:packages/cli/src/repo.ts#resolveExplainerPath",
+          "from": "sym:rust/crates/xpl-cli/src/commands/apply.rs#run",
+          "to": "sym:rust/crates/xpl-cli/src/repo.rs#resolve_explainer_path",
           "label": "find the guide file",
           "kind": "call",
           "anchors": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 3,
-                "to": 3
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "resolve_explainer_path(ctx, name)?;",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/repo.ts",
-              "symbol": "resolveExplainerPath",
+              "file": "rust/crates/xpl-cli/src/repo.rs",
+              "symbol": "resolve_explainer_path",
               "role": "definition"
             }
           ],
@@ -101,23 +98,20 @@
         },
         {
           "id": "apply-command:2",
-          "from": "sym:packages/cli/src/commands/apply.ts#applyCommand",
-          "to": "sym:packages/cli/src/commands/apply.ts#readPatch",
+          "from": "sym:rust/crates/xpl-cli/src/commands/apply.rs#run",
+          "to": "sym:rust/crates/xpl-cli/src/commands/apply.rs#read_patch",
           "label": "read the patch",
           "kind": "call",
           "anchors": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 4,
-                "to": 4
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let ReadPatch { patch, label } = read_patch(ctx, args.positional(1).unwrap_or_default(), \"-\")?;",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "readPatch",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "read_patch",
               "role": "definition"
             }
           ],
@@ -125,23 +119,20 @@
         },
         {
           "id": "apply-command:3",
-          "from": "sym:packages/cli/src/commands/apply.ts#applyCommand",
-          "to": "sym:packages/cli/src/commands/apply.ts#withLockedExplainer",
+          "from": "sym:rust/crates/xpl-cli/src/commands/apply.rs#run",
+          "to": "sym:rust/crates/xpl-cli/src/commands/apply.rs#with_locked_explainer",
           "label": "lock the guide file",
           "kind": "call",
           "anchors": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 5,
-                "to": 5
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "with_locked_explainer(ctx, name, |loaded, save| {",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "withLockedExplainer",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "with_locked_explainer",
               "role": "definition"
             }
           ],
@@ -149,23 +140,20 @@
         },
         {
           "id": "apply-command:4",
-          "from": "sym:packages/cli/src/commands/apply.ts#withLockedExplainer",
-          "to": "sym:packages/cli/src/repo.ts#openWorkspace",
+          "from": "sym:rust/crates/xpl-cli/src/commands/apply.rs#with_locked_explainer",
+          "to": "sym:rust/crates/xpl-cli/src/repo.rs#open_workspace",
           "label": "open the index",
           "kind": "call",
           "anchors": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 6,
-                "to": 6
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let ws = open_workspace(",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/repo.ts",
-              "symbol": "openWorkspace",
+              "file": "rust/crates/xpl-cli/src/repo.rs",
+              "symbol": "open_workspace",
               "role": "definition"
             }
           ],
@@ -173,23 +161,20 @@
         },
         {
           "id": "apply-command:5",
-          "from": "sym:packages/cli/src/commands/apply.ts#withLockedExplainer",
-          "to": "sym:packages/core/src/apply.ts#applyPatch",
+          "from": "sym:rust/crates/xpl-cli/src/commands/apply.rs#with_locked_explainer",
+          "to": "sym:rust/crates/xpl-core/src/apply.rs#apply_patch",
           "label": "check and merge",
           "kind": "call",
           "anchors": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 7,
-                "to": 9
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let result = apply_patch(\n            &loaded.explainer,\n            &patch,\n            &ws.model,\n            ws.texts(),\n            &ApplyOptions { actor },\n        )?;",
               "role": "call-site"
             },
             {
-              "file": "packages/core/src/apply.ts",
-              "symbol": "applyPatch",
+              "file": "rust/crates/xpl-core/src/apply.rs",
+              "symbol": "apply_patch",
               "role": "definition"
             }
           ],
@@ -208,18 +193,18 @@
           "id": "t1",
           "view": "view:apply-command",
           "focus": [
-            "sym:packages/cli/src/commands/apply.ts#applyCommand"
+            "sym:rust/crates/xpl-cli/src/commands/apply.rs#run"
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
               "role": "definition"
             }
           ],
           "note": "### A patch changes the guide only after checks\n\nThe command reads one patch and one saved guide. The core returns either a checked replacement or the original guide with issues.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
@@ -230,23 +215,20 @@
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 3,
-                "to": 3
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "resolve_explainer_path(ctx, name)?;",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/repo.ts",
-              "symbol": "resolveExplainerPath",
+              "file": "rust/crates/xpl-cli/src/repo.rs",
+              "symbol": "resolve_explainer_path",
               "role": "definition"
             }
           ],
           "note": "### The command first locates the saved guide\n\nA guide name resolves to a file under `.explainer`. Invalid names fail before the command reads the patch.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
@@ -257,23 +239,20 @@
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 4,
-                "to": 4
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let ReadPatch { patch, label } = read_patch(ctx, args.positional(1).unwrap_or_default(), \"-\")?;",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "readPatch",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "read_patch",
               "role": "definition"
             }
           ],
           "note": "### xpl parses the patch as JSON\n\nThe author may pass a file path or pipe JSON through standard input. A parse failure stops the command before merging.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
@@ -284,23 +263,20 @@
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 5,
-                "to": 5
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "with_locked_explainer(ctx, name, |loaded, save| {",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "withLockedExplainer",
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "with_locked_explainer",
               "role": "definition"
             }
           ],
           "note": "### A lock covers the read, the check and the write\n\nThe command loads the guide while it holds a file lock, and runs the rest of its work in a callback under that lock. Its save function writes the replacement atomically.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
@@ -311,23 +287,20 @@
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 6,
-                "to": 6
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let ws = open_workspace(",
               "role": "call-site"
             },
             {
-              "file": "packages/cli/src/repo.ts",
-              "symbol": "openWorkspace",
+              "file": "rust/crates/xpl-cli/src/repo.rs",
+              "symbol": "open_workspace",
               "role": "definition"
             }
           ],
-          "note": "### The workspace supplies code for checking\n\nThe callback that `withLockedExplainer` runs opens the guide's index and a source text reader. Core uses both to resolve new code links.",
+          "note": "### The workspace supplies code for checking\n\nThe callback that `with_locked_explainer` runs opens the guide's index and a source text reader. Core uses both to resolve new code links.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
@@ -338,99 +311,87 @@
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 7,
-                "to": 9
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let result = apply_patch(\n            &loaded.explainer,\n            &patch,\n            &ws.model,\n            ws.texts(),\n            &ApplyOptions { actor },\n        )?;",
               "role": "call-site"
             },
             {
-              "file": "packages/core/src/apply.ts",
-              "symbol": "applyPatch",
+              "file": "rust/crates/xpl-core/src/apply.rs",
+              "symbol": "apply_patch",
               "role": "definition"
             }
           ],
           "note": "### Core decides whether the patch is safe\n\nThe merge checks fields, source locations, and ownership. An error returns the input guide and the command reports rejection.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         },
         {
           "id": "t6a",
           "view": "view:apply-command",
           "focus": [
-            "sym:packages/core/src/apply.ts#applyPatch"
+            "sym:rust/crates/xpl-core/src/apply.rs#apply_patch"
           ],
           "code": [
             {
-              "file": "packages/core/src/apply.ts",
-              "symbol": "Applier.anchors",
-              "span": {
-                "from": 7,
-                "to": 17
-              },
+              "file": "rust/crates/xpl-core/src/apply.rs",
+              "symbol": "impl Applier<'a, 't>.anchors",
+              "find": "let made = make_anchor(input, self.index, self.texts, &self.anchor_options());",
               "role": "usage"
             },
             {
-              "file": "packages/core/src/anchors.ts",
-              "symbol": "makeAnchor",
+              "file": "rust/crates/xpl-core/src/anchors.rs",
+              "symbol": "make_anchor",
               "role": "definition"
             }
           ],
           "note": "### Source links must resolve against the index\n\nCore turns each proposed source link into a checked code link. A failed lookup records an error tied to that patch field.",
           "editor": {
-            "primary": "packages/core/src/apply.ts"
+            "primary": "rust/crates/xpl-core/src/apply.rs"
           }
         },
         {
           "id": "t6b",
           "view": "view:apply-command",
           "focus": [
-            "sym:packages/core/src/apply.ts#applyPatch"
+            "sym:rust/crates/xpl-core/src/apply.rs#apply_patch"
           ],
           "code": [
             {
-              "file": "packages/core/src/apply.ts",
-              "symbol": "Applier.skipUserOwned",
+              "file": "rust/crates/xpl-core/src/apply.rs",
+              "symbol": "impl Applier<'a, 't>.skip_user_owned",
               "role": "definition"
             },
             {
-              "file": "packages/core/src/apply.ts",
-              "symbol": "Applier.convertFields",
-              "span": {
-                "from": 16,
-                "to": 24
-              },
+              "file": "rust/crates/xpl-core/src/apply.rs",
+              "symbol": "impl Applier<'a, 't>.merge_existing",
+              "find": ".and_then(|p| p.get(\"userFields\"))",
               "role": "usage"
             }
           ],
           "note": "### The user's edits stay theirs\n\nA model patch skips an element the user wrote and the fields the user changed. The merge records those skips as protected warnings.",
           "editor": {
-            "primary": "packages/core/src/apply.ts"
+            "primary": "rust/crates/xpl-core/src/apply.rs"
           }
         },
         {
           "id": "t7",
           "view": "view:apply-command",
           "focus": [
-            "sym:packages/cli/src/commands/apply.ts#applyCommand"
+            "sym:rust/crates/xpl-cli/src/commands/apply.rs#run"
           ],
           "code": [
             {
-              "file": "packages/cli/src/commands/apply.ts",
-              "symbol": "applyCommand.run",
-              "span": {
-                "from": 72,
-                "to": 82
-              },
+              "file": "rust/crates/xpl-cli/src/commands/apply.rs",
+              "symbol": "run",
+              "find": "let write = result.ok && !dry_run && !result.changed.is_empty();\n        if write {\n            save(&result.explainer)?;\n        }",
               "role": "usage"
             }
           ],
           "note": "### The CLI saves only a valid change\n\nThe write condition requires a successful merge, a normal run, and at least one change. Dry runs and rejected patches leave the guide file as it was.",
           "editor": {
-            "primary": "packages/cli/src/commands/apply.ts"
+            "primary": "rust/crates/xpl-cli/src/commands/apply.rs"
           }
         }
       ]
