@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/tags/ruby.ts`.
-//!
 //! Ruby declarations through the syntax-only tags provider. Dynamic dispatch is not resolved.
 
 use xpl_core::{Error, FileLanguage, SymbolKind};
@@ -113,7 +111,7 @@ pub fn provider() -> TagsProvider {
         language: FileLanguage::Ruby,
         grammar: GrammarId::Ruby,
         version: "tree-sitter-ruby@0.23.1/query-v5",
-        query: || include_str!("../../../../../packages/indexer/src/tags/ruby.scm"),
+        query: || include_str!("ruby.scm"),
         kinds: &[("module", SymbolKind::Other)],
         method_parents: &[],
         label: |tag, name, context| match context {

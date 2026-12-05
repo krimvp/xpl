@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/tags.ts`.
-//!
 //! Standard @name/@definition.* captures become source-backed declarations, with optional bounded call
 //! analysis.
 //!

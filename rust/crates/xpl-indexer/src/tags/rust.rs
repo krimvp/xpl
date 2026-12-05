@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/tags/rust.ts`.
-//!
 //! Rust syntax tags and bounded heuristic calls; no macro expansion or precise dispatch.
 //!
 //! The walks here recurse once per level of the tree, as TypeScript's do. Each function that parses a file
@@ -63,7 +61,7 @@ pub fn provider() -> TagsProvider {
         language: FileLanguage::Rust,
         grammar: GrammarId::Rust,
         version: "tree-sitter-rust@0.24.0/query-v6",
-        query: || include_str!("../../../../../packages/indexer/src/tags/rust.scm"),
+        query: || include_str!("rust.scm"),
         kinds: &[
             ("module", SymbolKind::Other),
             ("macro", SymbolKind::Other),

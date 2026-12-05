@@ -1,6 +1,6 @@
 [package]
 name = "xpl-indexer"
-description = "xpl indexer: file discovery, tree-sitter language packs, reference resolution, SCIP import. Port of @xpl/indexer."
+description = "xpl indexer: file discovery, tree-sitter language packs, reference resolution, SCIP import."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,9 +14,9 @@ indexmap.workspace = true
 sha2.workspace = true
 regex.workspace = true
 fancy-regex.workspace = true
-# Grammar versions repeat packages/indexer/package.json exactly: both implementations must parse alike.
-# The runtime is the one web-tree-sitter 0.27.0 is built from: a later patch release already answers differently
-# (`has_error` of an ERROR leaf).
+# Grammar versions are pinned exactly: the index names them, and a new version can parse differently.
+# The runtime is the one web-tree-sitter 0.27.0 is built from (the index names `web-tree-sitter@0.27.0`): a later
+# patch release already answers differently (`has_error` of an ERROR leaf).
 tree-sitter = "=0.27.0"
 tree-sitter-typescript = "=0.23.2"
 tree-sitter-python = "=0.25.0"
