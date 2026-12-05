@@ -4,7 +4,7 @@ Turns "how does X work?", "give me an overview of this repo", "explain this PR" 
 
 ## Install
 
-1. Install the CLI from npm (Node 22.12 or newer), and check it:
+1. Install the CLI from npm, and check it. npm installs a native binary for Linux or macOS:
 
    ```sh
    npm install --global @krimvp/xpl
@@ -20,8 +20,9 @@ Turns "how does X work?", "give me an overview of this repo", "explain this PR" 
 3. Check the launcher with `<skill-dir>/bin/xpl --version`.
 
 Claude Code is the default agent. [Create a guide](reference/create.md#install) lists the other agents, their
-skill directories and invocations, updates, and the install from source. `XPL_CLI=<path to xpl.mjs>` overrides
-the launcher binding. In a source checkout, `bin/xpl` finds `packages/cli/dist/xpl.mjs` on its own.
+skill directories and invocations, updates, and the install without npm or from source.
+`XPL_CLI=<path to the xpl binary>` overrides the launcher binding. In a source checkout, `bin/xpl` runs
+`rust/target/release/xpl` on its own.
 
 ## Use
 
