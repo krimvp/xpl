@@ -3,8 +3,8 @@
 #
 #   scripts/pr-screenshots.sh <base-ref> [out-dir] [--self] [--publish] [-- <pr-shots.ts shoot options>]
 #
-# Checks <base-ref> out in a temporary worktree (npm ci there), builds the viewer and its fixture bundles in
-# both trees, photographs both with this tree's packages/viewer/scripts/pr-shots.ts and writes:
+# Checks <base-ref> out in a temporary worktree (npm ci there), builds the viewer, the CLI and the fixture
+# bundles in both trees, photographs both with this tree's packages/viewer/scripts/pr-shots.ts and writes:
 #   <out>/before/*.png  <out>/after/*.png  <out>/compare/*.png (side by side, changed only)  <out>/compare/index.md
 # --self also bundles xpl's own explainer (.explainer/xpl.explainer.json) in both trees as the bundle `self`,
 # for changes to the levels of a map: pass e.g. -- --shot self-map=self?perspective=map
@@ -42,13 +42,18 @@ shots="$head/packages/viewer/scripts/pr-shots.ts"
 for side in before after; do
   tree="$head"
   [[ "$side" == before ]] && tree="$wt"
+  # Each side indexes with its own CLI, which embeds its own viewer. The base builds in the head's cargo target
+  # directory, where the dependencies are built already, and keeps its binary apart.
+  (cd "$tree" && npm run build -w @xpl/viewer --silent >/dev/null)
+  bin="$head/rust/target/release/xpl"
+  CARGO_TARGET_DIR="$head/rust/target" cargo build --release --quiet --manifest-path "$tree/rust/Cargo.toml"
+  if [[ "$side" == before ]]; then cp "$bin" "$out/xpl-before" && bin="$out/xpl-before"; fi
   if [[ $self == 1 ]]; then
-    (cd "$tree" && npm run build --silent \
-      && node packages/cli/dist/xpl.mjs index --precise off >/dev/null \
+    (cd "$tree" && "$bin" index --precise off >/dev/null \
       && mkdir -p packages/viewer/dist/bundles \
-      && node packages/cli/dist/xpl.mjs bundle xpl -o packages/viewer/dist/bundles/self.html --allow-drift)
+      && "$bin" bundle xpl -o packages/viewer/dist/bundles/self.html --allow-drift)
   fi
-  (cd "$head/packages/viewer" && npx tsx "$shots" shoot "$out/$side" --viewer-dir "$tree/packages/viewer" --build "$@")
+  (cd "$head/packages/viewer" && XPL_BIN="$bin" npx tsx "$shots" shoot "$out/$side" --viewer-dir "$tree/packages/viewer" --build "$@")
 done
 (cd "$head/packages/viewer" && npx tsx "$shots" compare "$out/before" "$out/after" "$out/compare")
 if [[ $publish == 1 ]]; then
