@@ -10,8 +10,9 @@ xpl skill install
 xpl doctor --agent claude
 ```
 
-npm installs one native binary for your platform: Linux (x64 and arm64, glibc 2.34 or newer) and macOS (x64
-and arm64). For Windows, see the release notes. xpl itself does not run on Node; npm only installs it.
+npm installs one native binary for your platform: Linux (x64 and arm64, glibc 2.34 or newer), macOS (x64
+and arm64) or Windows (x64). The Windows build is new and tested under Wine, not yet on Windows itself. xpl
+itself does not run on Node; npm only installs it.
 
 Claude Code is the default target. For another agent, pass `--agent codex`, `pi`, `droid` or `devin` to both
 commands. `--dir <path>` sets another destination.
@@ -50,7 +51,7 @@ CLI versions.
 Set `XPL_NO_UPDATE_CHECK=1` to skip its request to the npm registry.
 
 **Platforms.** The full install test runs on Linux x64. CI also checks the packed install, the local service and
-offline reading on macOS.
+offline reading on macOS and Windows.
 
 Use the installed skill's `bin/xpl` launcher for the commands below. Run it from the repository root, or pass
 `--root /absolute/path/to/repo`. The agent reads the code and writes the JSON patch; the user gives the intent.

@@ -340,16 +340,16 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
 Tests run commands in-process, on parallel threads (`tests/common/mod.rs`, `invoke`). So nothing below
 `cli::run` may read or change what the whole process shares.
 
-| State             | Rule                                                                                                                                                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Working directory | `ctx.cwd`. Never `std::env::current_dir` or `set_current_dir`. A child process gets `.current_dir(..)`.                                                                                                               |
+| State             | Rule                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Working directory | `ctx.cwd`. Never `std::env::current_dir` or `set_current_dir`. A child process gets `.current_dir(..)`.                                                                                                              |
 | Environment       | `ctx.env` (an `IndexMap`). Never `std::env::var` or `set_var`. A child process gets its variables from `ctx.env`. Two places read the real environment because TypeScript did: `repo_name.rs` (git) and `XPL_DEBUG`. |
-| Output            | `ctx.out`, `ctx.warn`, `ctx.emit`, `ctx.io.err`. Never `println!` or `eprintln!`.                                                                                                                                     |
-| Exit code         | `run` returns it. Never `std::process::exit`. `main` exits with what `cli::run` returned.                                                                                                                             |
-| Standard input    | `ctx.io.read_stdin` when set (tests), else the stdin of the process, read by `apply`.                                                                                                                                 |
-| Terminal          | `ctx.io.is_tty` (is stderr a terminal). Progress stays off without it.                                                                                                                                                |
-| Colours           | None. The CLI prints no colour codes, in TypeScript or here.                                                                                                                                                          |
-| Signals           | `let watch = ctx.io.watch_signals();` then ask `watch.signal().aborted()`, or sleep in `wait_timeout`.                                                                                                                |
+| Output            | `ctx.out`, `ctx.warn`, `ctx.emit`, `ctx.io.err`. Never `println!` or `eprintln!`.                                                                                                                                    |
+| Exit code         | `run` returns it. Never `std::process::exit`. `main` exits with what `cli::run` returned.                                                                                                                            |
+| Standard input    | `ctx.io.read_stdin` when set (tests), else the stdin of the process, read by `apply`.                                                                                                                                |
+| Terminal          | `ctx.io.is_tty` (is stderr a terminal). Progress stays off without it.                                                                                                                                               |
+| Colours           | None. The CLI prints no colour codes, in TypeScript or here.                                                                                                                                                         |
+| Signals           | `let watch = ctx.io.watch_signals();` then ask `watch.signal().aborted()`, or sleep in `wait_timeout`.                                                                                                               |
 
 `AbortSignal` is a flag, not an event source: `AbortController::abort` sets it, `AbortSignal::any` joins
 several. `watch_signals` is `process.once("SIGINT", stop)` and `process.once("SIGTERM", stop)`: only the
@@ -410,8 +410,10 @@ viewer page. Set XPL_VIEWER_HTML=<file>, or run npm run build in the xpl reposit
   surrogate escape (`"\ud800"`) and a number beyond a double (`1e999`) are errors in Rust and values in Node,
   and nesting deeper than 128 is an error in Rust. Half of a surrogate pair inside the text V8 quotes prints
   as U+FFFD.
-- **Windows.** `node_path.rs` is the POSIX flavour, and the signal handlers are Unix only. A Windows build
-  needs both.
+- **Windows.** Inside xpl every path is a `/` string. On Windows the path functions
+  (`xpl_indexer::scip::node::path`, which `node_path.rs` re-exports) also read `\` and a drive root (`C:/`)
+  and write `/`; UNC paths are not handled. Ctrl+C is caught with `SetConsoleCtrlHandler`. The Claude
+  runner refuses on Windows, as on macOS, because it reads `/proc`.
 
 ### 13. The big-stack thread
 
@@ -485,9 +487,9 @@ every ts, py, go and java fixture file (72 files, 2,193 sites; `XPL_FACTS_DIR` a
 
 To add a pack:
 
-1. In the pack's module, declare its type and static (`pub struct GoPack; pub static GO_PACK: GoPack =
-   GoPack;`), implement `ConfigurationReader` (empty unless the pack reads project configuration) and
-   `LanguagePack` for it, and list it in `languages/mod.rs`.
+1. In the pack's module, declare its type and static, as in
+   `pub struct GoPack; pub static GO_PACK: GoPack = GoPack;`. Implement `ConfigurationReader` (empty unless
+   the pack reads project configuration) and `LanguagePack` for it, and list it in `languages/mod.rs`.
 2. Walk the tree from `ctx.tree.root_node()` with `Node`: `kind()`, `text()`, `children()`,
    `named_children()`, `child_for_field_name("name")`, `descendants_of_type(&["call_expression"])`.
 3. A symbol is `SymbolDraft::new(path, kind, node_span(node, ctx.lines))` with the optional fields set

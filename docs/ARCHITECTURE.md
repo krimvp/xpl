@@ -1796,14 +1796,14 @@ and the SHA-256 of each (`embedded.rs`); the grammars and the Rust, Ruby and PHP
 **npm packages** (`npm/`). npm rejected `xpl` as too similar to an existing name; `@krimvp/xpl` is the
 published name. It holds only a Node launcher (`npm/xpl/bin/xpl.js`) and lists one platform package per
 target as an optional dependency: `@krimvp/xpl-linux-x64`, `-linux-arm64` (glibc), `-darwin-x64`,
-`-darwin-arm64` and `-win32-x64`, each with the binary as `bin/xpl` and npm's `os`/`cpu` fields, so npm
-installs only the one for the machine. The launcher finds that package, spawns its binary with the same
-arguments and stdio, passes SIGTERM and SIGHUP on to it (Ctrl+C reaches the binary from the terminal), and
-exits with the binary's code or signal. Without the platform package it says how to reinstall and names the
-releases page. `npm/packages.mjs` holds the version (read from `rust/Cargo.toml`) and the target table;
-`node npm/pack.mjs <out> [<target>=<binary> ...]` writes `<out>/xpl/` and one `<out>/xpl-<os>-<cpu>/` per
-binary given (none: this machine's target and `rust/target/release/xpl`). `npm run pack -- <out>` builds
-first. To install a local build, `npm pack` both folders and run
+`-darwin-arm64` and `-win32-x64`, each with the binary as `bin/xpl` (`bin/xpl.exe` on Windows) and npm's
+`os`/`cpu` fields, so npm installs only the one for the machine. The launcher finds that package, spawns its
+binary with the same arguments and stdio, passes SIGTERM and SIGHUP on to it (Ctrl+C reaches the binary from
+the terminal), and exits with the binary's code or signal. Without the platform package it says how to
+reinstall and names the releases page. `npm/packages.mjs` holds the version (read from `rust/Cargo.toml`)
+and the target table; `node npm/pack.mjs <out> [<target>=<binary> ...]` writes `<out>/xpl/` and one
+`<out>/xpl-<os>-<cpu>/` per binary given (none: this machine's target and `rust/target/release/xpl`).
+`npm run pack -- <out>` builds first. To install a local build, `npm pack` both folders and run
 `npm install --global --offline --ignore-scripts <both tarballs>`. Users with Rust can also
 `cargo install --git https://github.com/krimvp/xpl xpl-cli`, with `XPL_BUILD_VIEWER_HTML` naming a built viewer
 page. Nothing is published by build, pack, diagnosis or skill installation.
@@ -1815,8 +1815,10 @@ macOS on Intel and Apple silicon, Windows x64), smoke-tests each binary, and arc
 `xpl-<version>-<target>.tar.gz` (`.zip` on Windows). The publish job writes the packages with `npm/pack.mjs`,
 publishes the platform packages first and then `@krimvp/xpl`, through npm trusted publishing with
 provenance, and creates the GitHub release with the archives. npm must trust `release.yml` for each of the six
-packages before a tag is created. A Windows build failure does not stop the release; that release then has
-no `win32-x64` package. Pages builds the public site from the same tag.
+packages before a tag is created. The Windows code is checked by an `x86_64-pc-windows-gnu` cross-build run
+under Wine, not yet on Windows itself; the release builds it with MSVC for the first time. Until a release
+proves that entry, a Windows build failure does not stop the release, which then has no `win32-x64` package.
+Pages builds the public site from the same tag.
 
 `doctor` checks the SHA-256 of every embedded file against the inventory compiled with it and loads every
 grammar. Hashes detect damage, not publisher identity. Its `node` row keeps its place and reads
@@ -1841,8 +1843,9 @@ unavailable-runner submission. It checks refusal before writing unfinished ready
 labels and disconnected ready exports, and the packed file lists of both packages. The separate
 `npm run test:install:platform` job (`platform-install.yml`, on release tags and by hand) checks packed
 installation, the npm and skill launchers, TS indexing, a backend-none service, ready export and offline
-Chromium reading on macOS and Windows. It does not invoke the `xpl view` OS browser opener or run
-Claude-backed jobs.
+Chromium reading on macOS and Windows. Until a release proves the MSVC build, the Windows job reports a
+failure without failing the run. It does not invoke the `xpl view` OS browser opener or run Claude-backed
+jobs.
 
 **Exit codes.** 0 ok (warnings allowed); 1 rejected or failed: unknown id, no index, a rejected patch, a patch
 that changed nothing because the user owns everything it touched, validation errors, `resolve --write` on a
@@ -4322,10 +4325,13 @@ identities to syntax ranges. This is a proposed contract revision, not a change 
 - `xpl lint` is mechanical: it catches slogans, absolute words, long sentences, code titles and order
   problems, not wrong claims. `repeats-summary` finds near-verbatim repeats only.
 - xpl ships as one binary with its viewer, grammars and skill (§5): npm packages for Linux and macOS on
-  x64 and arm64, and archives on the GitHub release. The full install test runs on Linux x64; platform CI
-  checks the packed install, the local service and offline reading on macOS. The Rust code does not build
-  for Windows yet. The OS browser opener and Claude-backed jobs are outside those platform checks. This
-  source tree builds `@krimvp/xpl` 0.3.0 under MIT; a `v*` tag starts publication.
+  x64 and arm64 and for Windows x64, and archives on the GitHub release. The full install test runs on Linux
+  x64; platform CI checks the packed install, the local service and offline reading on macOS and Windows
+  (where a failure does not yet fail the run). The Windows build is new: it is checked as a GNU cross-build
+  under Wine, where its output on a fixture matches Linux, not yet on Windows itself or with MSVC. UNC paths
+  are not handled, and Claude-backed jobs refuse on Windows (they read `/proc`). The OS browser opener and
+  Claude-backed jobs are outside those platform checks. This source tree builds `@krimvp/xpl` 0.3.0 under
+  MIT; a `v*` tag starts publication.
 
 **Next steps, roughly by value** (the review in `docs/review-2026-10-01.md` has the roadmap): an independent
 accuracy pass for change explainers; editable step titles and code in

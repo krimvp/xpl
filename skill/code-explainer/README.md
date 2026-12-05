@@ -4,7 +4,7 @@ Turns "how does X work?", "give me an overview of this repo", "explain this PR" 
 
 ## Install
 
-1. Install the CLI from npm, and check it. npm installs a native binary for Linux or macOS:
+1. Install the CLI from npm, and check it. npm installs a native binary for Linux, macOS or Windows (x64):
 
    ```sh
    npm install --global @krimvp/xpl

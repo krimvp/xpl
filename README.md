@@ -21,9 +21,10 @@ npm install --global @krimvp/xpl
 xpl skill install
 ```
 
-The CLI is one native binary. npm installs the binary for your platform: Linux and macOS, on x64 and arm64
-(Linux needs glibc 2.34 or newer). For Windows, see the release notes. xpl runs without Node; npm installs
-it, and precise indexing of TypeScript and Python runs its tools with `npx`. The
+The CLI is one native binary. npm installs the binary for your platform: Linux (x64 and arm64, glibc 2.34
+or newer), macOS (x64 and arm64) or Windows (x64). The Windows build is new: it is tested under Wine, not
+yet on Windows itself, so please [report problems](https://github.com/krimvp/xpl/issues). xpl runs without
+Node; npm installs it, and precise indexing of TypeScript and Python runs its tools with `npx`. The
 [GitHub releases](https://github.com/krimvp/xpl/releases) also hold the binaries as archives, and
 [Building from source](#building-from-source) installs xpl with Cargo.
 
