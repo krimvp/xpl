@@ -3,8 +3,8 @@
  *
  *   npx tsx scripts/make-bundle.ts <root> --patch <patch.json> [--user-patch <patch.json>] [options]
  *
- * 1. `xpl index --precise off` indexes a temporary copy of <root>, since it writes into .explainer: the
- *    Rust CLI at rust/target/release/xpl when it is built, else `xpl` on PATH.
+ * 1. `xpl index --precise off` indexes a temporary copy of <root>, since it writes into .explainer: the CLI
+ *    of scripts/xpl-bin.ts ($XPL_BIN, else rust/target/release/xpl, else `xpl` on PATH).
  * 2. `createExplainer` + `applyPatch` build the explainer, exactly like `xpl new` + `xpl apply`:
  *    a. --patch       applied as actor `llm`: what Claude writes (groups, overlays with summaries, llm
  *                     edges with evidence at both ends, views, tours).
@@ -65,9 +65,9 @@ import {
   type SymbolIndex,
   type ViewerBundle,
 } from "@xpl/core";
+import { xplBin } from "./xpl-bin.js";
 
 const viewerDir = resolve(import.meta.dirname, "..");
-const repoDir = resolve(viewerDir, "..", "..");
 
 const USAGE = `usage: tsx scripts/make-bundle.ts <root> --patch <patch.json> [--user-patch <patch.json>] [options]
 
@@ -271,10 +271,9 @@ async function main(): Promise<void> {
   let index: SymbolIndex;
   try {
     cpSync(root, copy, { recursive: true });
-    const binary = join(repoDir, "rust", "target", "release", "xpl");
     const report = JSON.parse(
       execFileSync(
-        existsSync(binary) ? binary : "xpl",
+        xplBin(),
         ["index", "--precise", "off", "--no-cache", "--json", "--root", copy].concat(
           values.commit ? ["--commit", values.commit] : [],
         ),

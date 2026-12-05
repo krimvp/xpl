@@ -2,10 +2,9 @@ import { readFileSync, writeFileSync, rmSync, cpSync, mkdtempSync } from "node:f
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
-import { startViewServer } from "../../cli/src/server.js";
-import { run } from "../../cli/src/cli.js";
 import { expect, test } from "@playwright/test";
 import { openBundle, openEditMenu, downloadJson, CHANGE_BUNDLE } from "./helpers.js";
+import { EXAMPLE_PATCH, serve, xpl } from "./cli.js";
 
 // Selection goes through the read-only CodeMirror pane, not a store-only test hook.
 test("selected source previews checked evidence, saves with undo, and reopens in offline HTML", async ({
@@ -89,16 +88,8 @@ test("a base-pane selection is previewed and saved against the change base, neve
 });
 
 async function command(root: string, args: string[], patch?: unknown) {
-  let error = "";
-  const code = await run([...args, "--root", root], {
-    cwd: root,
-    out() {},
-    err: (s) => {
-      error += s;
-    },
-    readStdin: async () => JSON.stringify(patch),
-  });
-  expect(code, error).toBe(0);
+  const { code, err } = await xpl(root, args, { stdin: patch });
+  expect(code, err).toBe(0);
 }
 
 test("live repair rejects incomplete and stale evidence, persists explicit repair/removal and protects later LLM revisions", async ({
@@ -108,13 +99,7 @@ test("live repair rejects incomplete and stale evidence, persists explicit repai
   cpSync(new URL("../../../fixtures/ts-jobrunner", import.meta.url), root, { recursive: true });
   await command(root, ["index", "--precise", "off"]);
   await command(root, ["new", "demo"]);
-  await command(root, [
-    "apply",
-    "demo",
-    new URL("../../cli/test/fixtures/ts-example.patch.json", import.meta.url).pathname,
-    "--actor",
-    "llm",
-  ]);
+  await command(root, ["apply", "demo", EXAMPLE_PATCH, "--actor", "llm"]);
   const path = join(root, ".explainer/demo.explainer.json");
   const original = readFileSync(path, "utf8");
   const sourcePath = join(root, "src/runner.ts");
@@ -127,13 +112,7 @@ test("live repair rejects incomplete and stale evidence, persists explicit repai
   );
   rmSync(join(root, "test/retry.test.ts"));
   await command(root, ["index", "--precise", "off"]);
-  const server = await startViewServer({
-    env: { root, cwd: root, env: process.env, indexOption: undefined, warn() {} },
-    explainerPath: path,
-    host: "127.0.0.1",
-    port: 0,
-    viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-  });
+  const server = await serve(root, ["view", "demo", "--port", "0", "--no-open"]);
   let writes = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/api/edits")) writes++;

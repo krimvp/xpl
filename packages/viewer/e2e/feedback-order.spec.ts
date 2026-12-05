@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { execFile, spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { EXAMPLE_PATCH, serve, xpl as run, type Served } from "./cli.js";
 
 test("a delayed disk refresh cannot replace a newer outcome in the panel, browser or exports", async ({
   page,
@@ -14,34 +12,19 @@ test("a delayed disk refresh cannot replace a newer outcome in the panel, browse
   const repo = fileURLToPath(new URL("../../..", import.meta.url));
   const root = mkdtempSync(join(tmpdir(), "xpl-feedback-order-"));
   cpSync(join(repo, "fixtures/ts-jobrunner"), root, { recursive: true });
-  const loader = createRequire(import.meta.url).resolve("tsx");
-  const cli = join(repo, "packages/cli/src/main.ts");
-  const env = { ...process.env, XPL_VIEWER_HTML: join(repo, "packages/viewer/dist/index.html") };
-  const execute = promisify(execFile);
-  const xpl = async (args: string[]) =>
-    (await execute(process.execPath, ["--import", loader, cli, ...args], { cwd: root, env }))
-      .stdout;
-  let server: ReturnType<typeof spawn> | undefined;
+  const xpl = async (args: string[]) => {
+    const { code, out, err } = await run(root, args);
+    expect(code, err).toBe(0);
+    return out;
+  };
+  let server: Served | undefined;
   let release = () => {};
   try {
     await xpl(["index", "--precise", "off"]);
     await xpl(["new", "demo", "--title", "Job runner"]);
-    await xpl(["apply", "demo", join(repo, "packages/cli/test/fixtures/ts-example.patch.json")]);
-    server = spawn(
-      process.execPath,
-      ["--import", loader, cli, "view", "demo", "--port", "0", "--no-open"],
-      { cwd: root, env },
-    );
-    const url = await new Promise<string>((resolve, reject) => {
-      let output = "";
-      server!.stdout!.on("data", (chunk) => {
-        output += chunk;
-        const match = /http:\/\/127\.0\.0\.1:\d+/.exec(output);
-        if (match) resolve(match[0]);
-      });
-      server!.once("error", reject);
-      server!.once("exit", (code) => reject(new Error(`viewer exited ${code}`)));
-    });
+    await xpl(["apply", "demo", EXAMPLE_PATCH]);
+    server = await serve(root, ["view", "demo", "--port", "0", "--no-open"]);
+    const url = server.url;
     // Observe completion of the real response body, without replacing its data or our modules.
     await page.addInitScript(() => {
       const json = Response.prototype.json;
@@ -133,11 +116,7 @@ test("a delayed disk refresh cannot replace a newer outcome in the panel, browse
     }
   } finally {
     release();
-    if (server && server.exitCode === null && server.signalCode === null) {
-      const exited = new Promise<void>((resolve) => server!.once("exit", () => resolve()));
-      server.kill("SIGTERM");
-      await exited;
-    }
+    await server?.close();
     rmSync(root, { recursive: true, force: true });
   }
 });
