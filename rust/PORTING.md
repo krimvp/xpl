@@ -395,8 +395,9 @@ command, `--version` (`0.3.0`) and every error text of the shell were the same b
   Node trusts its own list and `NODE_EXTRA_CA_CERTS` (decision 30).
 - **`xpl doctor --help`** no longer says it checks Node.
 - **`xpl skill install`.** The TypeScript CLI installed a `bin/xpl` that was a Node script importing
-  `xpl.mjs`. It cannot start a binary. A Rust build writes an `sh` launcher there that runs the binary recorded as `cli` in
-  `xpl-install.json` (the running binary), or `XPL_CLI`. `doctor` runs that launcher directly, not with Node.
+  `xpl.mjs`, which cannot start a binary. A Rust build writes an `sh` launcher there that runs the binary
+  recorded as `cli` in `xpl-install.json` (the running binary), or `XPL_CLI`. `doctor` runs that launcher
+  directly, not with Node.
 - **`xpl __smoke`.** The first line is `wasm dir: (built in)`.
 - **No viewer page.** A build without one says `the viewer is unavailable: this xpl was built without the
 viewer page. Set XPL_VIEWER_HTML=<file>, or run npm run build in the xpl repository and build xpl again`
@@ -591,8 +592,9 @@ An index names what made it (`tool`, the versions of providers). The Rust indexe
 TypeScript writes, so an index does not differ by who built it: `wasm_files::INDEXER_VERSION`,
 `package_version("web-tree-sitter")`, `grammar_wasm(id)` and `RUNTIME_WASM` repeat what the TypeScript
 indexer's `package.json` said (the npm package, its version, the `.wasm` file name). `tests/build.rs` checks
-the versions in the `tool` string. Keep these strings as they are: an index records them. `grammar_crate(id)` and `RUNTIME_CRATE` name the
-Rust crates and are used only in the extraction cache key (Decision 18).
+the versions in the `tool` string. Keep these strings as they are: an index records them.
+`grammar_crate(id)` and `RUNTIME_CRATE` name the Rust crates and are used only in the extraction cache key
+(Decision 18).
 
 `resolvePackageWasm`, `setWasmDir`, `getWasmDir`, `resolveWasmFile`, `initParser` and `loadedWasmMatches`
 have no port: the grammars are linked into the binary, so there is no file to find or to check.
@@ -798,8 +800,8 @@ the server) and `user_edits.rs` need to know:
   `util::json_stringify_pretty(&result.explainer.into_value())` followed by `"\n"`: TypeScript's
   `jsonFile`, byte for byte, keys in the order TypeScript creates them.
 - **Comparison with TypeScript.** `tests/golden/apply.cases.json` records every call of `applyPatch` and
-  `applyUserEdits` that the unit tests of core made and a sample of those of the CLI and the viewer, each with the explainer, the input, the index, the actor
-  and the texts it read, and the result; `<name>.apply.json` holds patches of every kind on the committed
+  `applyUserEdits` that the unit tests of core made and a sample of those of the CLI and the viewer, each
+  with the explainer, the input, the index, the actor and the texts it read, and the result; `<name>.apply.json` holds patches of every kind on the committed
   explainers. A port of a CLI test that applies a patch can replay its calls with `recorded_applies` and
   `apply_answer` (tests/common).
 
