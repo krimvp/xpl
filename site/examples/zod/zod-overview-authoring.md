@@ -6,17 +6,17 @@ applied through xpl against that commit; it does not depend on an older publishe
 The index was built with `--precise off`, so TypeScript relationships are heuristic.
 
 From a clean checkout of the pinned Zod commit, set `XPL` to the absolute path of a current
-`packages/cli/dist/xpl.mjs` and `GUIDE` to this directory. Use Node 22 or 24.
+build of xpl (`rust/target/release/xpl` after `npm run build`) and `GUIDE` to this directory.
 
 ```sh
-node "$XPL" index --precise off
-node "$XPL" new zod-overview --title "How Zod validates data with schemas" --repo zod
-node "$XPL" lint zod-overview --patch "$GUIDE/zod-overview.patch.json"
-node "$XPL" apply zod-overview "$GUIDE/zod-overview.patch.json"
-node "$XPL" validate zod-overview
-node "$XPL" status zod-overview
-node "$XPL" lint zod-overview
-node "$XPL" ready zod-overview
+"$XPL" index --precise off
+"$XPL" new zod-overview --title "How Zod validates data with schemas" --repo zod
+"$XPL" lint zod-overview --patch "$GUIDE/zod-overview.patch.json"
+"$XPL" apply zod-overview "$GUIDE/zod-overview.patch.json"
+"$XPL" validate zod-overview
+"$XPL" status zod-overview
+"$XPL" lint zod-overview
+"$XPL" ready zod-overview
 ```
 
 `validate` is strict by default. Make a portable copy of the generated index outside the
@@ -30,7 +30,7 @@ index = json.loads(Path('.explainer/index-0b216ef.json').read_text())
 index['root'] = '.'
 Path('/tmp/zod-overview-index.json').write_text(json.dumps(index, separators=(',', ':')))
 PY
-node "$XPL" --index /tmp/zod-overview-index.json bundle zod-overview -o /tmp/zod-overview.html
+"$XPL" --index /tmp/zod-overview-index.json bundle zod-overview -o /tmp/zod-overview.html
 ```
 
 From the xpl checkout, prefix the bundle with [`LICENSE.txt`](LICENSE.txt):

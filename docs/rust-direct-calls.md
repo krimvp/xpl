@@ -48,11 +48,12 @@ range evidence, not target correctness by themselves. For the four cross-file ba
 declares `Attributes.update`; the field type rules it out for those four calls. This checks those targets
 against source, but not semantic precision or completeness. Bat was not compiled.
 
-Repeat after `npm run build` with a checkout or fixture copy outside this repository:
+Repeat with `xpl` on the PATH (installed, or `rust/target/release/xpl` after `npm run build`) and a
+checkout or fixture copy outside this repository:
 
 ```sh
-node packages/cli/dist/xpl.mjs index --root /tmp/bat --precise off --no-cache
-node packages/cli/dist/xpl.mjs refs --root /tmp/bat 'sym:src/assets.rs#from_binary' --out
+xpl index --root /tmp/bat --precise off --no-cache
+xpl refs --root /tmp/bat 'sym:src/assets.rs#from_binary' --out
 ```
 
 The older [tags experiment](rust-tags.md) records declaration-only coverage. Its zero-reference

@@ -14,12 +14,18 @@ in your browser, or read the [documentation](https://krimvp.github.io/xpl/docs/)
 
 ## Quick start
 
-Install the CLI and the skill (Node 22.12 or newer; Claude Code is the default agent):
+Install the CLI and the skill (Claude Code is the default agent):
 
 ```sh
 npm install --global @krimvp/xpl
 xpl skill install
 ```
+
+The CLI is one native binary. npm installs the binary for your platform: Linux and macOS, on x64 and arm64
+(Linux needs glibc 2.34 or newer). For Windows, see the release notes. xpl runs without Node; npm installs
+it, and precise indexing of TypeScript and Python runs its tools with `npx`. The
+[GitHub releases](https://github.com/krimvp/xpl/releases) also hold the binaries as archives, and
+[Building from source](#building-from-source) installs xpl with Cargo.
 
 In Claude Code, in your repository, ask a question and name the reader:
 
@@ -141,53 +147,50 @@ the [CLI reference](skill/code-explainer/reference/cli.md).
 
 ## Repository layout
 
-- `packages/core`: schema, anchors, validation and graph logic.
-- `packages/indexer`: file discovery and language analysis.
-- `packages/cli`: the `xpl` command.
-- `packages/viewer`: interactive diagrams and source view.
+- `rust/`: the `xpl` command, a Cargo workspace with three crates. `xpl-core` holds the schema, anchors,
+  validation, graph logic and patches; `xpl-indexer` finds files and analyses each language; `xpl-cli` is the
+  binary.
+- `packages/viewer`: interactive diagrams and source view, the page that `xpl view` serves and `xpl bundle`
+  writes.
+- `packages/core`: the TypeScript library the viewer uses: the schema and the graph logic it shares with
+  `xpl-core`.
+- `npm/`: the npm packages that install the binary.
 - `skill/code-explainer`: the installable authoring skill.
-- `rust/`: a port of core, indexer and CLI to Rust (see [Rust CLI](#rust-cli)).
 - `docs/`: architecture and project notes.
 
 ## Development
 
-Use Node 22.12 or newer. From the repository root:
+Use Node 22.12 or newer and Rust 1.85 or newer. From the repository root:
 
 ```sh
 npm install
-npm run build
+npm run build          # the viewer page, then the CLI: rust/target/release/xpl
 npm run typecheck
-npm test
+npm test               # the viewer and its library
 npm run format:check
+(cd rust && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test)
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance.
+The binary carries the viewer page, so `npm run build` builds the page first. A release build fails without
+it. `XPL_BUILD_VIEWER_HTML=<file>` names a page built elsewhere. `npm run test:e2e` runs the viewer in a
+browser against the built binary (`XPL_BIN` names another one).
 
-## Rust CLI
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance, and
+[docs/rust-benchmark-2026-12.md](docs/rust-benchmark-2026-12.md) for timings.
 
-`rust/` holds a port of the CLI to Rust: the same commands, the same output and the same files, from one
-native binary that needs no Node. The TypeScript CLI remains the published one, and the reference: where the
-two differ, the TypeScript is right, unless [rust/PORTING.md](rust/PORTING.md) records the difference.
+### Building from source
 
-The binary carries the viewer page, so build the page first. From the repository root:
+With Rust and Node installed, build the viewer page, then let Cargo build and install the binary:
 
 ```sh
-npm run build -w @xpl/viewer          # writes packages/viewer/dist/index.html
-(cd rust && cargo build --release)    # writes rust/target/release/xpl
+git clone https://github.com/krimvp/xpl && cd xpl
+npm install && npm run build -w @xpl/viewer
+XPL_BUILD_VIEWER_HTML="$PWD/packages/viewer/dist/index.html" \
+  cargo install --git https://github.com/krimvp/xpl xpl-cli
 ```
 
-A release build fails without the page. `XPL_BUILD_VIEWER_HTML=<file>` names a page built elsewhere.
-
-Tests:
-
-```sh
-(cd rust && cargo test)               # the Rust tests; need neither Node nor the TypeScript CLI
-rust/scripts/diff.sh                  # run both CLIs and compare what they print and write; most of an hour
-```
-
-`diff.sh` runs `npm run build` first when the TypeScript CLI or the viewer page is missing.
-
-Speed: see [docs/rust-benchmark-2026-12.md](docs/rust-benchmark-2026-12.md)
+`cargo install --path rust/crates/xpl-cli` installs the binary of the checkout instead. Then run
+`xpl skill install`.
 
 ## Docs
 

@@ -9,7 +9,8 @@ The original authoring patch is [`vite-hmr-baseline.patch.json`](vite-hmr-baseli
 The correction is [`vite-hmr-repair.patch.json`](vite-hmr-repair.patch.json). To
 rebuild the published page from the xpl repository root:
 
-1. Build xpl with Node 22 or 24: `npm ci && npm run build`.
+Build xpl with Node 22.12 or newer and Rust 1.85 or newer: `npm ci && npm run build`. The CLI is then
+   `rust/target/release/xpl`.
 2. Check out the pinned Vite commit in a separate directory. Run the remaining
    commands there, using the absolute xpl CLI path for `xpl`.
 3. Run `xpl index --precise off` and `xpl new vite-hmr --title "How Vite updates the browser after a file change"`.

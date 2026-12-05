@@ -1,7 +1,7 @@
 # Rust tags experiment
 
-Rust files index through a generic `TagsProvider`, using `tree-sitter-rust@0.24.0` and its compatible WASM
-ABI 14 with `web-tree-sitter@0.27.0`. No Cargo or Rust compiler runs. The additional provider's `mode` is
+Rust files index through a generic `TagsProvider`, using the `tree-sitter-rust` 0.24.0 grammar that xpl
+compiles in. No Cargo or Rust compiler runs on the indexed code. The additional provider's `mode` is
 `syntax`, so `xpl index --precise off` still produces named symbols, declaration ranges and lexical nesting.
 All three capabilities are partial. Every relationship kind is unavailable. `--precise require` fails for
 Rust until a semantic provider supplies precise relationships. CLI and viewer show these limits from the
@@ -27,7 +27,7 @@ physical impl block; they are not attached to a struct elsewhere in a file or re
 
 ## Query corrections and limits
 
-`packages/indexer/src/tags/rust.scm` is a small correction of the grammar's stock `queries/tags.scm`:
+`rust/crates/xpl-indexer/src/tags/rust.scm` is a small correction of the grammar's stock `queries/tags.scm`:
 
 - Capture each function once. Stock tags duplicate impl methods as function/method and mark module
   functions as methods. Tagged impl/trait parents classify methods; external function signatures stay functions.
@@ -45,7 +45,7 @@ Syntax recovery retains checked declarations where possible and records the inco
 Whitespace in multiline impl receivers is collapsed in their path; the full original declaration is hashed.
 Impl identity records source syntax, not semantic equivalence between differently written types.
 
-Literal fixture expectations in `packages/indexer/test/rust-tags.test.ts` include:
+Literal fixture expectations in `rust/crates/xpl-indexer/tests/rust_tags.rs` include:
 
 | Source ID | Full lines | Parent |
 |---|---:|---|
@@ -68,13 +68,14 @@ validate/bundle; the browser selects trait and module symbols and checks their h
 
 ## Measured coverage and cost
 
-Measured sequentially on 2026-10-04, Linux x86_64, Node 22.23.1. The real repository is
-[bat v0.25.0](https://github.com/sharkdp/bat/tree/25f4f96ea3afb6fe44552f3b38ed8b1540ffa1b3), pinned at
-`25f4f96ea3afb6fe44552f3b38ed8b1540ffa1b3`. `buildIndex` uses `precise: "off", languages: ["rust"]`.
-The process measurement includes npx/tsx startup, source discovery, parsing, provider normalization,
-hashing, commit resolution and writing the JSON artifacts, but excludes installation and cloning.
-The build time measures the `buildIndex` call itself. `/usr/bin/time -v` supplies process peak RSS.
-One run per corpus is a bounded measurement, not a stable performance benchmark.
+Measured sequentially on 2026-10-04 with the TypeScript indexer of that time, Linux x86_64, Node 22.23.1. The
+real repository is [bat
+v0.25.0](https://github.com/sharkdp/bat/tree/25f4f96ea3afb6fe44552f3b38ed8b1540ffa1b3), pinned at
+`25f4f96ea3afb6fe44552f3b38ed8b1540ffa1b3`. `buildIndex` uses `precise: "off", languages: ["rust"]`. The
+process measurement includes npx/tsx startup, source discovery, parsing, provider normalization, hashing,
+commit resolution and writing the JSON artifacts, but excludes installation and cloning. The build time
+measures the `buildIndex` call itself. `/usr/bin/time -v` supplies process peak RSS. One run per corpus is a
+bounded measurement, not a stable performance benchmark.
 
 | Corpus | Rust files | Physical lines | UTF-8 snapshot bytes | Symbols | Edges | Build ms | Process s | Peak RSS KiB |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -107,19 +108,17 @@ the highlighted sample has invalid bytes, so decoded snapshot bytes differ from 
 
 ## Repeat the workflow
 
-Build xpl first. Keep patches and outputs outside the indexed repository. Copy the fixture so xpl does not
-write into the committed fixture. These commands need Node, npm and git, with no Rust toolchain:
+Run these from an xpl checkout with `xpl` on the PATH (installed, or `rust/target/release/xpl` after
+`npm run build`) and git. Keep patches and outputs outside the indexed repository. Copy the fixture so xpl
+does not write into the committed fixture.
 
 ```sh
-npm ci --ignore-scripts
-npm run build
-xpl_cli="$PWD/packages/cli/dist/xpl.mjs"
 rust_work="$(mktemp -d /tmp/xpl-rust-tags.XXXXXX)"
 cp -a fixtures/rs-jobrunner "$rust_work/fixture"
-node "$xpl_cli" index --root "$rust_work/fixture" --precise off
-node "$xpl_cli" outline --root "$rust_work/fixture" --under src/runner.rs --depth 3
-node "$xpl_cli" show --root "$rust_work/fixture" 'sym:src/runner.rs#impl Runner<Q>.dispatch'
-node "$xpl_cli" new rust --root "$rust_work/fixture"
+xpl index --root "$rust_work/fixture" --precise off
+xpl outline --root "$rust_work/fixture" --under src/runner.rs --depth 3
+xpl show --root "$rust_work/fixture" 'sym:src/runner.rs#impl Runner<Q>.dispatch'
+xpl new rust --root "$rust_work/fixture"
 cat > "$rust_work/rust.patch.json" <<'PATCH'
 {
   "concepts": [{
@@ -133,38 +132,31 @@ cat > "$rust_work/rust.patch.json" <<'PATCH'
   }]
 }
 PATCH
-node "$xpl_cli" apply rust "$rust_work/rust.patch.json" --root "$rust_work/fixture"
-node "$xpl_cli" anchors rust concept:dispatch --root "$rust_work/fixture"
-node "$xpl_cli" validate rust --root "$rust_work/fixture"
-node "$xpl_cli" bundle rust --root "$rust_work/fixture" -o "$rust_work/rust.html"
+xpl apply rust "$rust_work/rust.patch.json" --root "$rust_work/fixture"
+xpl anchors rust concept:dispatch --root "$rust_work/fixture"
+xpl validate rust --root "$rust_work/fixture"
+xpl bundle rust --root "$rust_work/fixture" -o "$rust_work/rust.html" --draft  # the box has no summary yet
 # Open rust.html: select the symbol and expand Analysis coverage.
 git clone --branch v0.25.0 --depth 1 https://github.com/sharkdp/bat.git "$rust_work/bat"
 git -C "$rust_work/bat" checkout --detach 25f4f96ea3afb6fe44552f3b38ed8b1540ffa1b3
-/usr/bin/time -v node "$xpl_cli" index --root "$rust_work/bat" --precise off
-node "$xpl_cli" outline --root "$rust_work/bat" --under src/controller.rs --depth 2
-node "$xpl_cli" show --root "$rust_work/bat" "sym:src/controller.rs#impl Controller<'b>.run"
+/usr/bin/time -v xpl index --root "$rust_work/bat" --precise off
+xpl outline --root "$rust_work/bat" --under src/controller.rs --depth 2
+xpl show --root "$rust_work/bat" "sym:src/controller.rs#impl Controller<'b>.run"
 ```
 
-The CLI indexes all discovered languages; the Rust-only measurement above uses this API driver:
-
-```ts
-import { buildIndex } from "@xpl/indexer";
-const start = performance.now();
-const { index, warnings } = await buildIndex({ root: process.argv[2]!, precise: "off", languages: ["rust"] });
-console.log(JSON.stringify({ ms: performance.now() - start, files: index.files.length,
-  symbols: index.symbols.length, refs: index.refs.length, warnings }));
-```
-
-Run a scratch driver with `npx tsx` and `/usr/bin/time -v`; import the checkout's indexer source by absolute
-path if the driver is outside the workspace. Physical line counts include blanks/comments but omit the final
-empty split after a trailing newline. Query coverage can be repeated by parsing the same discovered `.rs`
-files, counting the named AST nodes in the table and the query's `definition.*` captures.
+The CLI indexes all discovered languages. The Rust-only measurement above called the TypeScript indexer's
+`buildIndex` with `languages: ["rust"]` from a scratch script; the CLI has no such option, so `xpl index`
+timings include the other languages of a repository. Physical line counts include blanks/comments but omit the
+final empty split after a trailing newline. Query coverage can be repeated by parsing the same discovered
+`.rs` files, counting the named AST nodes in the table and the query's `definition.*` captures.
 
 ## Adapter effort and next steps
 
-Rust-specific production code is 22 query lines and 33 profile lines. The generic adapter is 172 lines.
-Counts include comments and blank lines. The remaining integration adds the
-closed language union, extension/WASM registration, bundled query copy and plain-text viewer case. The tags
+When it was added, in the TypeScript indexer, Rust-specific production code was 22 query lines and 33
+profile lines. The generic adapter was 172 lines.
+Counts include comments and blank lines. The remaining integration added the
+closed language union, extension and grammar registration, a copy of the query in the package and a
+plain-text viewer case. The tags
 adapter is generic; source validation, identity assignment, hashing, anchors, queries, bundles and capability
 presentation reuse existing code. No handwritten Rust scope/module resolver was added.
 
