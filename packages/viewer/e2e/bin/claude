@@ -1,0 +1,16 @@
+#!/bin/sh
+# Stands in for Claude Code in the e2e specs (e2e/cli.ts, stubClaude). $XPL_E2E_CLAUDE is a folder the spec
+# controls: `calls` counts the runs, `run-<n>` says what run n does (`fail <message>` or `wait <file>`), and
+# `reply.json` is what a run writes to the output file that xpl's prompt names.
+set -eu
+dir=${XPL_E2E_CLAUDE:?}
+n=$(($(cat "$dir/calls" 2>/dev/null || echo 0) + 1))
+echo "$n" >"$dir/calls"
+out=$(sed -n 's/^Output: "\(.*\)"$/\1/p' | head -n 1)
+step=$(cat "$dir/run-$n" 2>/dev/null || true)
+case $step in
+  fail\ *) echo "${step#fail }" >&2; exit 1 ;;
+  wait\ *) while [ ! -e "$dir/${step#wait }" ]; do sleep 0.05; done ;;
+esac
+cp "$dir/reply.json" "$out"
+echo '{"result":"stub reply written"}'

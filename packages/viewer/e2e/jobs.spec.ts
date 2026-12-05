@@ -1,43 +1,64 @@
-/** Controlled runner at the production service seam. No real agent or provider calls. */
-import { randomUUID } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+/** A stand-in for Claude Code behind a real `xpl service start --backend claude` (e2e/bin/claude). No agent runs. */
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test, expect } from "@playwright/test";
-import { run } from "../../cli/src/cli.js";
-import { createCtx } from "../../cli/src/context.js";
-import { openJobs } from "../../cli/src/jobs.js";
-import { startViewServer } from "../../cli/src/server.js";
-import { appendRequest, readRequests } from "../../cli/src/requests.js";
-import { loadExplainer, openWorkspace } from "../../cli/src/repo.js";
-import { artifactIdentity } from "@xpl/core";
+import { artifactIdentity, type ViewerBundle } from "@xpl/core";
 import { watchProblems } from "./helpers.js";
+import { requestsOf, serve, stubClaude, xpl, type Served } from "./cli.js";
 
 for (const width of [1440, 390])
   test(`readable job review and search/map controls coexist at ${width}px`, async ({ page }) => {
     const root = mkdtempSync(join(tmpdir(), "xpl-jobs-browser-"));
-    const errors: string[] = [];
-    const io = { out() {}, err: (s: string) => errors.push(s), cwd: root, env: {} };
-    const cmd = (...args: string[]) => run(args, io);
+    const cmd = (...args: string[]) => xpl(root, args);
     cpSync(resolve("../../fixtures/ts-jobrunner"), root, {
       recursive: true,
       filter: (p) => !/[\\/](\.explainer|node_modules)([\\/]|$)/.test(p),
     });
-    let release!: () => void;
-    const held = new Promise<void>((r) => (release = r));
-    let attempts = 0;
-    let jobs: Awaited<ReturnType<typeof openJobs>> | undefined;
-    let server: Awaited<ReturnType<typeof startViewServer>> | undefined;
+    const elementId = "file:src/queue.ts";
+    const proposal = (summary: string) => ({
+      nodes: [
+        {
+          id: elementId,
+          label: "Dispatch queue",
+          summary,
+          detail: "The **queue** stores jobs until dispatch.",
+          anchors: [
+            {
+              file: "src/queue.ts",
+              symbol: "Queue",
+              span: { from: 0, to: 8 },
+              role: "definition",
+            },
+          ],
+        },
+      ],
+    });
+    // Run 1 fails as a rate limit, run 2 waits for `release`, run 3 runs until it is cancelled.
+    const claude = stubClaude([
+      {
+        id: "original",
+        patch: proposal("The queue holds pending jobs until the runner takes them."),
+      },
+      { id: "reject-me", patch: proposal("The queue sends each job to the runner.") },
+    ]);
+    claude.plan(1, "fail Claude Code is rate limited. Wait and retry.");
+    claude.plan(2, "wait release");
+    claude.plan(3, "wait never");
+    const release = () => claude.release("release");
+    const skill = mkdtempSync(join(tmpdir(), "xpl-jobs-skill-"));
+    let server: Served | undefined;
     try {
-      expect(await cmd("index", "--precise", "off"), errors.join("\n")).toBe(0);
-      expect(await cmd("new", "demo")).toBe(0);
+      const indexed = await cmd("index", "--precise", "off");
+      expect(indexed.code, indexed.err).toBe(0);
+      expect((await cmd("new", "demo")).code).toBe(0);
       const patch = join(root, ".explainer", "initial-patch.json");
       writeFileSync(
         patch,
         JSON.stringify({
           nodes: [
             {
-              id: "file:src/queue.ts",
+              id: elementId,
               label: "Pending queue",
               summary: "Queue holds pending jobs.",
               detail: "The **queue** stores jobs before dispatch.",
@@ -56,89 +77,63 @@ for (const width of [1440, 390])
               id: "view:queue",
               type: "graph",
               title: "Queue",
-              include: ["file:src/queue.ts"],
+              include: [elementId],
               edgeKinds: [],
             },
           ],
         }),
       );
-      expect(await cmd("apply", "demo", patch)).toBe(0);
-      const ctx = createCtx(io, { root, cwd: root, env: {}, json: true, indexOption: undefined });
-      const loaded = loadExplainer(ctx, "demo");
-      const ws = await openWorkspace(ctx, { explainer: loaded });
-      const request = (
-        await appendRequest(root, {
-          id: "original",
-          elementId: "file:src/queue.ts",
-          kind: "correct",
-          note: "Explain the queued job",
-          explainer: "demo",
-          context: artifactIdentity(loaded.explainer, ws.index),
-        })
-      ).request;
-      await appendRequest(root, {
-        ...request,
-        id: "reject-me",
-        note: "Use a different explanation",
-      });
-      const instanceId = randomUUID();
-      mkdirSync(join(root, ".explainer/service"), { recursive: true });
-      writeFileSync(
-        join(root, ".explainer/service/instance.json"),
-        JSON.stringify({ schema: "xpl-service-instance@1", root, instanceId, state: "running" }),
+      expect((await cmd("apply", "demo", patch)).code).toBe(0);
+      expect((await cmd("skill", "install", "--dir", join(skill, "code-explainer"))).code).toBe(0);
+      server = await serve(
+        root,
+        [
+          "service",
+          "start",
+          "demo",
+          "--port",
+          "0",
+          "--backend",
+          "claude",
+          "--skill-dir",
+          join(skill, "code-explainer"),
+        ],
+        claude.env,
       );
-      jobs = await openJobs(ctx, instanceId, async (job, signal, progress) => {
-        attempts++;
-        if (attempts === 1) throw new Error("Claude Code is rate limited. Wait and retry.");
-        await progress("Reading selected source and feedback");
-        if (attempts >= 3) {
-          signal.throwIfAborted();
-          await new Promise<void>((_resolve, reject) =>
-            signal.addEventListener(
-              "abort",
-              () => reject(new Error("Cancelled controlled runner")),
-              { once: true },
-            ),
-          );
-        }
-        await held;
-        signal.throwIfAborted();
-        return {
-          revisionRunId: job.input.revisionRunId,
-          proposals: job.selectedRequestIds.map((id, index) => ({
-            id,
-            patch: {
-              nodes: [
-                {
-                  id: request.elementId,
-                  label: "Dispatch queue",
-                  summary:
-                    index === 0
-                      ? "The queue holds pending jobs until the runner takes them."
-                      : "The queue sends each job to the runner.",
-                  detail: "The **queue** stores jobs until dispatch.",
-                  anchors: [
-                    {
-                      file: "src/queue.ts",
-                      symbol: "Queue",
-                      span: { from: 0, to: 8 },
-                      role: "definition",
-                    },
-                  ],
-                },
-              ],
-            },
-          })),
-        };
-      });
-      server = await startViewServer({
-        env: ctx,
-        explainerPath: loaded.abs,
-        port: 0,
-        host: "127.0.0.1",
-        viewerHtml: () => readFileSync(resolve("dist/index.html"), "utf8"),
-        control: { token: "test-token", instanceId, root, backend: "claude", jobs, stop() {} },
-      });
+      const api = (path: string, body?: unknown) =>
+        fetch(new URL(`api/${path}`, server!.url), {
+          ...(body === undefined
+            ? {}
+            : {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body),
+              }),
+        });
+      // Feedback as the page sends it: bound to the guide and the source the page shows.
+      const bundle = (await (await api("bundle")).json()) as ViewerBundle;
+      const request = {
+        id: "original",
+        elementId,
+        kind: "correct",
+        note: "Explain the queued job",
+        explainer: "demo",
+        at: new Date().toISOString(),
+        context: artifactIdentity(bundle.explainer, bundle.index),
+        outcome: {
+          revision: 0,
+          status: "pending",
+          reason: "Awaiting an explicit revision pass.",
+          at: new Date().toISOString(),
+        },
+      };
+      const appendRequest = async (sent: typeof request) => {
+        const response = await api("requests", sent);
+        expect(response.status).toBe(201);
+        expect((await response.json()).contextStatus).toBe("current");
+      };
+      await appendRequest(request);
+      await appendRequest({ ...request, id: "reject-me", note: "Use a different explanation" });
       const problems = watchProblems(page);
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.goto(server.url + "?mode=explore&perspective=explore&view=view:queue");
@@ -153,12 +148,10 @@ for (const width of [1440, 390])
       await panel.getByRole("button", { name: "Start selected job" }).click();
       await expect(panel).toContainText("rate limited");
       await panel.getByRole("button", { name: "Retry job" }).click();
-      await expect(panel).toContainText("Reading selected source and feedback");
-      await appendRequest(root, {
-        ...request,
-        id: "new-feedback",
-        note: "Keep this feedback for later",
-      });
+      await expect(panel.locator('[data-job-state="running"]')).toContainText(
+        "Starting configured Claude Code",
+      );
+      await appendRequest({ ...request, id: "new-feedback", note: "Keep this feedback for later" });
       release();
       await panel.getByRole("button", { name: "Review proposal" }).click();
       const modal = page.getByRole("dialog", { name: "Review job proposal" });
@@ -200,14 +193,18 @@ for (const width of [1440, 390])
       await expect(modal.getByRole("button", { name: "Accept reviewed revision" })).toBeDisabled();
       await modal.getByRole("button", { name: "Review decisions" }).click();
       await expect(modal.getByRole("button", { name: "Accept reviewed revision" })).toBeEnabled();
-      const completed = (await jobs.list("demo")).find((job) => job.state === "completed")!;
-      await jobs.review("demo", completed.id, {
-        attemptId: completed.owner!.attemptId,
+      // The same review, decided in another view.
+      const completed = (await (await api("jobs")).json()).jobs.find(
+        (job: { state: string }) => job.state === "completed",
+      );
+      const reviewed = await api(`jobs/${completed.id}/review`, {
+        attemptId: completed.owner.attemptId,
         decisions: [
           { id: "original", status: "addressed", reason: "Checked source in another view" },
           { id: "reject-me", status: "rejected", reason: "Keep the original meaning" },
         ],
       });
+      expect(reviewed.status).toBe(200);
       const staleResponse = page.waitForResponse((response) => response.url().endsWith("/accept"));
       await modal.getByRole("button", { name: "Accept reviewed revision" }).click();
       expect((await staleResponse).status()).toBe(409);
@@ -223,7 +220,7 @@ for (const width of [1440, 390])
       await modal.getByRole("button", { name: "Accept reviewed revision" }).click();
       await expect(panel).toContainText("Accepted");
       expect(
-        readRequests(root).requests.map((r) => [r.id, r.outcome.status, r.outcome.revision]),
+        (await requestsOf(root, "demo")).map((r) => [r.id, r.outcome.status, r.outcome.revision]),
       ).toEqual([
         ["original", "addressed", 1],
         ["reject-me", "rejected", 1],
@@ -249,7 +246,7 @@ for (const width of [1440, 390])
       await panel.getByLabel("Keep this feedback for later").check();
       await panel.getByRole("button", { name: "Start selected job" }).click();
       await expect(panel.locator('[data-job-state="running"]')).toContainText(
-        "Reading selected source and feedback",
+        "Starting configured Claude Code",
       );
       await panel.getByRole("button", { name: "Cancel job" }).click();
       await expect(panel).toContainText("Canceled");
@@ -260,7 +257,7 @@ for (const width of [1440, 390])
       expect(readFileSync(join(root, ".explainer/demo.explainer.json"), "utf8")).toBe(
         acceptedBytes,
       );
-      expect(readRequests(root).requests.map((r) => r.outcome.status)).toEqual([
+      expect((await requestsOf(root, "demo")).map((r) => r.outcome.status)).toEqual([
         "addressed",
         "rejected",
         "pending",
@@ -268,10 +265,10 @@ for (const width of [1440, 390])
       expect(problems).toEqual([
         "console.error: Failed to load resource: the server responded with a status of 409 (Conflict)",
       ]);
+      expect(claude.calls()).toBe(3);
     } finally {
-      release?.();
+      release();
       await server?.close();
-      await jobs?.close();
-      rmSync(root, { recursive: true, force: true });
+      for (const dir of [root, skill, claude.dir]) rmSync(dir, { recursive: true, force: true });
     }
   });

@@ -18,8 +18,12 @@ while IFS= read -r f; do
     packages/core/src/graph.ts|packages/core/src/stubs.ts|packages/core/src/levels.ts|packages/core/src/focus.ts|\
     packages/core/src/flow.ts|packages/core/src/sequence.ts|packages/core/src/bundle.ts|packages/core/src/prune.ts|\
     packages/core/src/related-files.ts|packages/core/src/model.ts|packages/core/src/constants.ts|\
-    packages/cli/src/draft.ts|packages/cli/src/outside.ts|packages/cli/src/bundle-data.ts|\
-    packages/cli/src/commands/draft.ts|packages/cli/src/commands/bundle.ts)
+    rust/crates/xpl-core/src/graph.rs|rust/crates/xpl-core/src/stubs.rs|rust/crates/xpl-core/src/levels.rs|\
+    rust/crates/xpl-core/src/focus.rs|rust/crates/xpl-core/src/flow.rs|rust/crates/xpl-core/src/sequence.rs|\
+    rust/crates/xpl-core/src/bundle.rs|rust/crates/xpl-core/src/prune.rs|rust/crates/xpl-core/src/related_files.rs|\
+    rust/crates/xpl-core/src/model.rs|rust/crates/xpl-core/src/constants.rs|\
+    rust/crates/xpl-cli/src/draft.rs|rust/crates/xpl-cli/src/outside.rs|rust/crates/xpl-cli/src/bundle_data.rs|\
+    rust/crates/xpl-cli/src/commands/draft.rs|rust/crates/xpl-cli/src/commands/bundle.rs)
       reasons+=("abstraction levels: $f") ;;
     packages/*/package.json)
       # Only a change in which @xpl package depends on which moves a boundary.

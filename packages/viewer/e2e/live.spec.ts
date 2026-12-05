@@ -1,5 +1,5 @@
 /**
- * The live page against a real `xpl live` (in-process, `cli.ts` `run`) on a temporary git copy of the TS fixture
+ * The live page against a real `xpl live` (the CLI as a process) on a temporary git copy of the TS fixture
  * with a folder `src/store` (so the parts map has a level of files below it) and a change in progress: a file
  * edited deep in that folder, one added, one deleted, and a top-level file edited.
  */
@@ -16,8 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { run } from "../../cli/src/cli.js";
-import type { ViewServer } from "../../cli/src/server.js";
+import { serve, xpl } from "./cli.js";
 import { byId, readEmbeddedBundle, watchProblems, withBundle } from "./helpers.js";
 
 interface Live {
@@ -57,34 +56,13 @@ async function startLive(edit: (root: string) => void): Promise<Live> {
   git(root, "add", "-A");
   git(root, "commit", "-qm", "start");
   edit(root);
-  const abort = new AbortController();
-  const errors: string[] = [];
-  const io = {
-    out() {},
-    err: (s: string) => errors.push(s),
-    cwd: root,
-    env: {},
-    signal: abort.signal,
-  };
-  let serving!: (server: ViewServer) => void;
-  const listening = new Promise<ViewServer>((r) => (serving = r));
-  const done = run(["live", "--no-open", "--port", "0", "--precise", "off"], {
-    ...io,
-    onServer: (server) => serving(server),
-  });
-  const server = await Promise.race([
-    listening,
-    done.then((code) => {
-      throw new Error(`xpl live exited with ${code}: ${errors.join("\n")}`);
-    }),
-  ]);
+  const server = await serve(root, ["live", "--no-open", "--port", "0", "--precise", "off"]);
   return {
     root,
     url: server.url,
-    cmd: (...args) => run(args, { ...io, signal: undefined }),
+    cmd: async (...args) => (await xpl(root, args)).code,
     async stop() {
-      abort.abort();
-      await done;
+      await server.close();
       rmSync(root, { recursive: true, force: true });
     },
   };

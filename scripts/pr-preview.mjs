@@ -53,7 +53,7 @@ try {
   const publisherEnv = { ...sourceEnv, GH_TOKEN: publishToken };
   const command = (args, env = sourceEnv) =>
     JSON.parse(
-      execFileSync(process.execPath, [cli, ...args, "--json"], {
+      execFileSync(cli, [...args, "--json"], {
         env,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],

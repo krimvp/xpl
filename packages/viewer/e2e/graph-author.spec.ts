@@ -3,8 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { expect, test, type Page } from "@playwright/test";
-import { startViewServer } from "../../cli/src/server.js";
-import { run } from "../../cli/src/cli.js";
+import { EXAMPLE_PATCH, serve, xpl, type Served } from "./cli.js";
 import { openBundle, openEditMenu, byId, focusOf, selectionOf, stateOf } from "./helpers.js";
 
 const MEMBERS = ["file:src/worker.ts", "file:src/metrics.ts"];
@@ -32,26 +31,13 @@ test("live graph edits persist, reload with undo, and keep linked source and exa
 }) => {
   const dir = mkdtempSync(join(tmpdir(), "xpl-graph-e2e-"));
   cpSync(new URL("../../../fixtures/ts-jobrunner", import.meta.url), dir, { recursive: true });
-  const command = (args: string[]) =>
-    run([...args, "--root", dir], { cwd: dir, out() {}, err() {} });
+  const command = async (args: string[]) => (await xpl(dir, args)).code;
   expect(await command(["index", "--precise", "off"])).toBe(0);
   expect(await command(["new", "demo"])).toBe(0);
-  expect(
-    await command([
-      "apply",
-      "demo",
-      new URL("../../cli/test/fixtures/ts-example.patch.json", import.meta.url).pathname,
-    ]),
-  ).toBe(0);
+  expect(await command(["apply", "demo", EXAMPLE_PATCH])).toBe(0);
   const path = join(dir, ".explainer/demo.explainer.json");
   const initial = JSON.parse(readFileSync(path, "utf8"));
-  const server = await startViewServer({
-    env: { root: dir, cwd: dir, env: process.env, indexOption: undefined, warn() {} },
-    explainerPath: path,
-    host: "127.0.0.1",
-    port: 0,
-    viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-  });
+  const server = await serve(dir, ["view", "demo", "--port", "0", "--no-open"]);
   try {
     await page.goto(server.url + "?mode=explore&view=view:overview");
     await page.waitForFunction(() => !!window.__xpl);
@@ -245,16 +231,15 @@ interface PinsFixture {
   patchPath: string;
   saved: () => any;
   command: (args: string[]) => Promise<number>;
-  server: Awaited<ReturnType<typeof startViewServer>>;
+  server: Served;
 }
 const pinsTest = test.extend<{ pins: PinsFixture }>({
   pins: async ({}, use) => {
-    let server: Awaited<ReturnType<typeof startViewServer>> | undefined;
+    let server: Served | undefined;
     const dir = mkdtempSync(join(tmpdir(), "xpl-pins-e2e-"));
     try {
       cpSync(new URL("../../../fixtures/py-jobrunner", import.meta.url), dir, { recursive: true });
-      const command = (args: string[]) =>
-        run([...args, "--root", dir], { cwd: dir, out() {}, err() {} });
+      const command = async (args: string[]) => (await xpl(dir, args)).code;
       expect(await command(["index", "--precise", "off"])).toBe(0);
       expect(await command(["new", "demo"])).toBe(0);
       expect(
@@ -295,13 +280,7 @@ const pinsTest = test.extend<{ pins: PinsFixture }>({
       expect(await command(["apply", "demo", patchPath])).toBe(0);
       const path = join(dir, ".explainer/demo.explainer.json");
       const saved = () => JSON.parse(readFileSync(path, "utf8"));
-      server = await startViewServer({
-        env: { root: dir, cwd: dir, env: process.env, indexOption: undefined, warn() {} },
-        explainerPath: path,
-        host: "127.0.0.1",
-        port: 0,
-        viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-      });
+      server = await serve(dir, ["view", "demo", "--port", "0", "--no-open"]);
       await use({ dir, path, patchPath, saved, command, server });
     } finally {
       await server?.close();
