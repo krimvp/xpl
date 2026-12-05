@@ -58,11 +58,12 @@ fn field_is(field: Option<&String>, n: i64) -> bool {
     field.is_some_and(|field| field.parse::<i64>() == Ok(n))
 }
 
+pub const OWNERSHIP_NEEDS_LINUX: &str =
+    "Verified Claude process ownership requires Linux /proc. Use manual xpl revise on this platform.";
+
 pub fn read_job_process(group_id: i64) -> CliResult<Option<JobProcess>> {
     if !cfg!(target_os = "linux") {
-        return Err(CliError::new(
-            "Verified Claude process ownership requires Linux /proc. Use manual xpl revise on this platform.",
-        ));
+        return Err(CliError::new(OWNERSHIP_NEEDS_LINUX));
     }
     let Some(fields) = process_fields(group_id)? else {
         return Ok(None);
@@ -88,16 +89,16 @@ pub fn read_job_process(group_id: i64) -> CliResult<Option<JobProcess>> {
     }))
 }
 
-extern "C" {
-    // `int kill(pid_t pid, int sig)`; std has no API to signal a process group.
-    fn kill(pid: i32, sig: i32) -> i32;
-}
-
-const SIGKILL: i32 = 9;
 const ESRCH: i32 = 3;
 
 /// `process.kill(-groupId, "SIGKILL")`.
+#[cfg(unix)]
 fn kill_group(group_id: i64) -> std::io::Result<()> {
+    extern "C" {
+        // `int kill(pid_t pid, int sig)`; std has no API to signal a process group.
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
+    const SIGKILL: i32 = 9;
     let pid = i32::try_from(group_id).map_err(|_| std::io::Error::from_raw_os_error(ESRCH))?;
     // SAFETY: `kill` only sends a signal; a wrong group id is an error, not undefined behaviour.
     if unsafe { kill(-pid, SIGKILL) } == 0 {
@@ -105,6 +106,12 @@ fn kill_group(group_id: i64) -> std::io::Result<()> {
     } else {
         Err(std::io::Error::last_os_error())
     }
+}
+
+/// Windows has no process group to signal. Nothing calls this there: `read_job_process` refuses first.
+#[cfg(windows)]
+fn kill_group(_group_id: i64) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 /// Is the child still running (`child.exitCode === null && child.signalCode === null`)?

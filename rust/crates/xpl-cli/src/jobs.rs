@@ -128,7 +128,7 @@ fn local(value: Option<&Value>) -> bool {
     };
     !value.is_empty()
         && utf16_len(value) < 4096
-        && !value.starts_with('/')
+        && !crate::node_path::is_absolute(value)
         && !value.contains('\\')
         && !value.contains('\0')
         && !value

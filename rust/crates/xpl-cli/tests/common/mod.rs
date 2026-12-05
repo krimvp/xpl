@@ -86,7 +86,7 @@ pub fn make_temp_dir_named(prefix: &str) -> String {
     );
     // the real path: on macOS the temp directory is behind a symlink, and the CLI prints real paths
     let base = fs::canonicalize(std::env::temp_dir()).expect("a temp directory");
-    let dir = join(&[&base.to_string_lossy(), &name]);
+    let dir = join(&[&xpl_indexer::files::path_text(&base), &name]);
     fs::create_dir(&dir).expect("a new temp directory");
     TEMP_DIRS.lock().expect("the list").push(dir.clone());
     dir
@@ -104,9 +104,7 @@ fn copy_dir(from: &Path, to: &Path, keep: &dyn Fn(&Path) -> bool) {
         if kind.is_dir() {
             copy_dir(&source, &target, keep);
         } else if kind.is_symlink() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(fs::read_link(&source).expect("a link"), &target)
-                .expect("a copied link");
+            symlink(fs::read_link(&source).expect("a link"), &target).expect("a copied link");
         } else {
             fs::copy(&source, &target).expect("a copied file");
         }
@@ -210,10 +208,7 @@ pub fn invoke(argv: &[&str], opts: InvokeOptions) -> Invocation {
     };
     let mut io = Io::new(sink(&out), sink(&err));
     io.cwd = Some(opts.cwd.unwrap_or_else(|| {
-        std::env::current_dir()
-            .expect("a working directory")
-            .to_string_lossy()
-            .into_owned()
+        xpl_indexer::files::path_text(&std::env::current_dir().expect("a working directory"))
     }));
     let mut env = process_env();
     for (name, value) in opts.env {
@@ -460,3 +455,25 @@ pub fn bundle_script(html: &str) -> Option<&str> {
 }
 
 // ─── End of what was added with ready, guides and bundle-data ───────────────────────────────────
+
+/// `fs.symlink(target, link)`.
+#[cfg(unix)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+/// Windows asks whether the target is a folder. A relative target is read from the link's folder.
+#[cfg(windows)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    let (target, link) = (target.as_ref(), link.as_ref());
+    if link
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(target)
+        .is_dir()
+    {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    }
+}

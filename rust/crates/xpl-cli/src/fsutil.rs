@@ -109,11 +109,16 @@ pub fn fs_error(error: &io::Error, syscall: &str, path: &str) -> FsError {
 /// of the path that is not there.
 pub fn realpath(path: &str) -> Result<String, FsError> {
     match fs::canonicalize(path) {
-        Ok(real) => Ok(real.to_string_lossy().into_owned()),
+        Ok(real) => Ok(xpl_indexer::files::path_text(&real)),
         Err(error) => {
             let absolute = crate::node_path::resolve("", path);
-            let mut walked = String::new();
-            for part in absolute.split('/').filter(|part| !part.is_empty()) {
+            // `C:` on Windows
+            let root = xpl_indexer::scip::node::path::root(&absolute);
+            let mut walked = root.trim_end_matches('/').to_string();
+            for part in absolute[root.len()..]
+                .split('/')
+                .filter(|part| !part.is_empty())
+            {
                 walked.push('/');
                 walked.push_str(part);
                 if let Err(inner) = fs::symlink_metadata(&walked) {

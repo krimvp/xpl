@@ -62,8 +62,9 @@ agent authentication or provider access. Required failures exit 1; JSON includes
 ## `xpl skill install [--agent claude|codex|pi|droid|devin] [--dir <path>]`
 
 Copies the bundled code-explainer skill to the selected agent's default skill directory, or the chosen
-directory, and binds `bin/xpl` to this installed CLI. `claude` is the default and installs to
-`~/.claude/skills/code-explainer`; `codex`, `pi` and `droid` install to `~/.agents/skills/code-explainer`;
+directory, and binds `bin/xpl` (and `bin/xpl.cmd`, for `cmd` and PowerShell on Windows) to this installed
+CLI. `claude` is the default and installs to `~/.claude/skills/code-explainer`; `codex`, `pi` and `droid`
+install to `~/.agents/skills/code-explainer`;
 `devin` installs to the current project's `.agents/skills/code-explainer`.
 Rerun after updating or moving the CLI. Refuses symlinks,
 unmanaged directories, added files and locally edited skill files; move them aside first to preserve them.

@@ -181,7 +181,7 @@ pub fn detect_git(root: &str, options: Option<&GitOptions>) -> Option<GitInfo> {
 }
 
 fn real_path(path: &str) -> Option<String> {
-    Some(fs::canonicalize(path).ok()?.to_string_lossy().into_owned())
+    Some(path_text(&fs::canonicalize(path).ok()?))
 }
 
 /// A file that passed every filter. `abs` is where to read it.
@@ -607,48 +607,59 @@ pub fn node_join(base: &str, parts: &[&str]) -> String {
 
 /// `path.posix.normalize(path)`.
 pub fn posix_normalize(path: &str) -> String {
-    if path.is_empty() {
-        return ".".to_string();
+    crate::scip::node::path::normalize(path)
+}
+
+/// The `errno` of a failed file operation.
+#[cfg(unix)]
+pub fn errno(error: &io::Error) -> Option<i32> {
+    error.raw_os_error()
+}
+
+/// Windows reports its own error codes. The kind of the error gives the errno that Node reports for it
+/// (libuv maps "access denied" to `EPERM`).
+#[cfg(windows)]
+pub fn errno(error: &io::Error) -> Option<i32> {
+    match error.kind() {
+        io::ErrorKind::NotFound => Some(2),
+        io::ErrorKind::PermissionDenied => Some(1),
+        io::ErrorKind::AlreadyExists => Some(17),
+        io::ErrorKind::NotADirectory => Some(20),
+        io::ErrorKind::IsADirectory => Some(21),
+        _ => None,
     }
-    let absolute = path.starts_with('/');
-    let trailing = path.ends_with('/');
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                if parts.last().is_some_and(|last| *last != "..") {
-                    parts.pop();
-                } else if !absolute {
-                    parts.push("..");
-                }
-            }
-            _ => parts.push(part),
-        }
-    }
-    let mut out = parts.join("/");
-    if out.is_empty() {
-        return if absolute {
-            "/".to_string()
-        } else if trailing {
-            "./".to_string()
-        } else {
-            ".".to_string()
-        };
-    }
-    if trailing {
-        out.push('/');
-    }
-    if absolute {
-        out.insert(0, '/');
-    }
-    out
+}
+
+/// `${dev}:${ino}:${size}:${mtimeNs}:${ctimeNs}` of a `stat` with `bigint: true`. It changes when the file does.
+#[cfg(unix)]
+pub fn stat_version(s: &fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    format!(
+        "{}:{}:{}:{}:{}",
+        s.dev(),
+        s.ino(),
+        s.size(),
+        i128::from(s.mtime()) * 1_000_000_000 + i128::from(s.mtime_nsec()),
+        i128::from(s.ctime()) * 1_000_000_000 + i128::from(s.ctime_nsec()),
+    )
+}
+
+/// Windows: std gives no inode and no change time, so the size, the last write and the creation time.
+#[cfg(windows)]
+pub fn stat_version(s: &fs::Metadata) -> String {
+    use std::os::windows::fs::MetadataExt;
+    format!(
+        "{}:{}:{}",
+        s.file_size(),
+        s.last_write_time(),
+        s.creation_time()
+    )
 }
 
 /// The `message` of the error Node throws for a failed file operation:
 /// `ENOENT: no such file or directory, open '/x/a.ts'`.
 pub fn node_fs_error(error: &io::Error, syscall: &str, path: &str) -> String {
-    let (code, text) = match error.raw_os_error() {
+    let (code, text) = match errno(error) {
         Some(1) => ("EPERM", "operation not permitted"),
         Some(2) => ("ENOENT", "no such file or directory"),
         Some(5) => ("EIO", "i/o error"),
@@ -666,6 +677,16 @@ pub fn node_fs_error(error: &io::Error, syscall: &str, path: &str) -> String {
 }
 
 /// A path as the `&str` the functions of this module take. Paths that are not UTF-8 lose the bytes that are not.
+#[cfg(unix)]
 pub fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// Windows: with `/` between the parts, and without the `\\?\` that `canonicalize` puts before a drive.
+#[cfg(windows)]
+pub fn path_text(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.strip_prefix(r"\\?\")
+        .unwrap_or(&text)
+        .replace('\\', "/")
 }

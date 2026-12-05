@@ -83,8 +83,7 @@ fn reports_unreadable_malformed_and_escaping_guides_separately_from_an_empty_lib
         ".explainer/wrong.explainer.json",
         r#"{"schema":"other","title":42}"#,
     );
-    std::os::unix::fs::symlink(&secret, format!("{dir}/.explainer/escape.explainer.json"))
-        .expect("a link");
+    common::symlink(&secret, format!("{dir}/.explainer/escape.explainer.json")).expect("a link");
     let result = xpl_json(&dir, &["guides"]);
     assert_eq!(result.code, 1);
     assert_eq!(
@@ -164,7 +163,7 @@ fn does_not_enumerate_an_escaping_or_dangling_guide_directory() {
     write_file(&outside, "outside-title.explainer.json", "{}");
     for target in [outside.clone(), format!("{outside}/missing")] {
         let dir = make_temp_dir();
-        std::os::unix::fs::symlink(&target, format!("{dir}/.explainer")).expect("a link");
+        common::symlink(&target, format!("{dir}/.explainer")).expect("a link");
         let result = xpl(&dir, &["guides"]);
         assert_eq!(result.code, 1);
         assert!(

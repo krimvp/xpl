@@ -183,11 +183,39 @@ mod process_signals {
         }
     }
 
-    // Elsewhere there is no handler: Ctrl+C ends the process, and `xpl view` and `xpl index` stop that way.
-    #[cfg(not(unix))]
+    // Windows sends Ctrl+C and Ctrl+Break to a console handler, on a thread of its own. The first sets the
+    // flag, as on Unix; a second, or closing the console, goes on to the default handler, which ends the process.
+    #[cfg(windows)]
     mod os {
-        pub fn install() {}
-        pub fn remove() {}
+        use super::SIGNALLED;
+        use std::sync::atomic::Ordering;
+
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetConsoleCtrlHandler(
+                handler: Option<extern "system" fn(u32) -> i32>,
+                add: i32,
+            ) -> i32;
+        }
+
+        extern "system" fn on_ctrl(event: u32) -> i32 {
+            const CTRL_BREAK_EVENT: u32 = 1;
+            i32::from(event <= CTRL_BREAK_EVENT && !SIGNALLED.swap(true, Ordering::SeqCst))
+        }
+
+        pub fn install() {
+            // SAFETY: the handler only touches an atomic.
+            unsafe {
+                SetConsoleCtrlHandler(Some(on_ctrl), 1);
+            }
+        }
+
+        pub fn remove() {
+            // SAFETY: removes the handler `install` added.
+            unsafe {
+                SetConsoleCtrlHandler(Some(on_ctrl), 0);
+            }
+        }
     }
 
     pub fn watch() {

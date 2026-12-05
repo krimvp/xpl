@@ -12,9 +12,9 @@
 
 mod common;
 
+use common::symlink;
 use std::cell::Cell;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use common::{

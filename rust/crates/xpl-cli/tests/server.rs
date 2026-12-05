@@ -373,8 +373,7 @@ fn refuses_review_writes_when_a_live_guide_is_replaced_by_an_external_symlink() 
     let before = read_file(&outside, guide);
     // A valid clear would normally write this guide; the repository fence must run first.
     std::fs::remove_file(format!("{dir}/{guide}")).expect("removed");
-    std::os::unix::fs::symlink(format!("{outside}/{guide}"), format!("{dir}/{guide}"))
-        .expect("a link");
+    common::symlink(format!("{outside}/{guide}"), format!("{dir}/{guide}")).expect("a link");
     let response = send(
         &format!("{}/api/review", view.base()),
         "PUT",
@@ -692,7 +691,7 @@ fn does_not_follow_a_symlink_out_of_the_repository() {
     let outside = format!("{dir}/../outside-{stamp}.txt");
     std::fs::write(&outside, "secret").expect("written");
     std::fs::remove_file(format!("{dir}/README.md")).expect("removed");
-    std::os::unix::fs::symlink(&outside, format!("{dir}/README.md")).expect("a link");
+    common::symlink(&outside, format!("{dir}/README.md")).expect("a link");
     let mut view = serve_view(&dir, &[]);
     let res = get(&format!("{}/api/file?path=README.md", view.base()));
     let _ = std::fs::remove_file(&outside);

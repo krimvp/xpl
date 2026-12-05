@@ -224,8 +224,7 @@ fn write_tree(root: &str, rows: &Value) {
             fs::create_dir_all(parent).expect("a directory");
         }
         if let Some(link) = row["link"].as_str() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(link, &path).expect("a link");
+            common::symlink(link, &path).expect("a link");
         } else if let Some(text) = row["text"].as_str() {
             fs::write(&path, text).expect("a file");
         } else {

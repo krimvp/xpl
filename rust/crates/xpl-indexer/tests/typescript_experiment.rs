@@ -300,7 +300,7 @@ fn uses_full_resolution_when_extraction_identity_is(mode: &str) {
         // Point the cache parent at a source directory. No semantic identity may survive the bypass.
         let cache = dir.join(".explainer/cache");
         std::fs::remove_dir_all(&cache).unwrap();
-        std::os::unix::fs::symlink(dir.join("shared"), &cache).unwrap();
+        common::symlink(dir.join("shared"), &cache).unwrap();
     }
     let fresh = build_experiment(root, Some(&mut experiment), mode != "disabled");
     assert_eq!(

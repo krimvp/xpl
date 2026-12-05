@@ -13,7 +13,6 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::os::unix::fs::MetadataExt;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -22,8 +21,8 @@ use xpl_core::util::{cmp, js_slice, js_trim};
 use xpl_core::{Error, IndexedFile};
 
 use crate::files::{
-    is_index_input_file, is_index_input_path, node_fs_error, node_join, run_git, GitInfo,
-    GitOptions,
+    is_index_input_file, is_index_input_path, node_fs_error, node_join, run_git, stat_version,
+    GitInfo, GitOptions,
 };
 
 /// Characters a commit id may contain: it becomes part of a file name (`index-<commit>.json`).
@@ -102,14 +101,7 @@ fn status_input(path: &str, cache: Option<&mut StatusFileCache>) -> Result<Optio
     let mut version = "missing".to_string();
     match fs::symlink_metadata(path) {
         Ok(s) => {
-            version = format!(
-                "{}:{}:{}:{}:{}",
-                s.dev(),
-                s.ino(),
-                s.size(),
-                i128::from(s.mtime()) * 1_000_000_000 + i128::from(s.mtime_nsec()),
-                i128::from(s.ctime()) * 1_000_000_000 + i128::from(s.ctime_nsec()),
-            );
+            version = stat_version(&s);
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(Error::new(node_fs_error(&error, "lstat", path))),

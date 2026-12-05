@@ -6,7 +6,6 @@
 
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -568,10 +567,14 @@ pub(crate) fn is_version_name(text: &str) -> bool {
 
 /// `writeFile(path, text, { flag: "wx", mode: 0o444 })`.
 fn write_new(path: &str, text: &str) -> CliResult<()> {
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o444)
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o444);
+    // Node on Windows: a mode without the write bit makes the file read-only
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::attributes(&mut options, 0x1);
+    let mut file = options
         .open(path)
         .map_err(|error| CliError::other(fs_error(&error, "open", path).message))?;
     file.write_all(text.as_bytes())
@@ -579,7 +582,18 @@ fn write_new(path: &str, text: &str) -> CliResult<()> {
 }
 
 pub(crate) fn chmod(path: &str, mode: u32) -> CliResult<()> {
-    fs::set_permissions(path, fs::Permissions::from_mode(mode))
+    #[cfg(unix)]
+    let permissions = <fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(mode);
+    // Node on Windows: the owner's write bit sets or clears the read-only attribute, nothing else
+    #[cfg(windows)]
+    let permissions = {
+        let mut permissions = fs::metadata(path)
+            .map_err(|error| CliError::other(fs_error(&error, "chmod", path).message))?
+            .permissions();
+        permissions.set_readonly(mode & 0o200 == 0);
+        permissions
+    };
+    fs::set_permissions(path, permissions)
         .map_err(|error| CliError::other(fs_error(&error, "chmod", path).message))
 }
 
@@ -738,8 +752,11 @@ fn stage_attempt(
     write_new(&join(&[directory, "index.html"]), &html)?;
     write_new(&join(&[directory, "manifest.json"]), &json_file(&manifest))?;
     chmod(directory, 0o555)?;
-    std::os::unix::fs::symlink(&version, pointer)
-        .map_err(|error| CliError::other(fs_error(&error, "symlink", pointer).message))?;
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(&version, pointer);
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_dir(&version, pointer);
+    linked.map_err(|error| CliError::other(fs_error(&error, "symlink", pointer).message))?;
     if !ctx.json {
         ctx.out(&format!(
             "Staged {version}; rechecking readiness before promotion."

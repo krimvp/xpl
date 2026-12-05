@@ -4,6 +4,7 @@
 mod common;
 
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex};
 
@@ -22,6 +23,7 @@ struct Guide {
 }
 
 /// `afterEach`: the version folders are read-only; make them removable again.
+#[cfg(unix)]
 impl Drop for Guide {
     fn drop(&mut self) {
         if let Ok(entries) = fs::read_dir(&self.dir) {
@@ -191,11 +193,10 @@ fn previews_the_included_source_without_creating_storage_then_stages_an_immutabl
         json!({ "app.ts": "export function app() { return 1; }\n" })
     );
     let version = output["version"].as_str().unwrap();
-    let mode = fs::metadata(format!("{}/{version}/manifest.json", f.dir))
+    assert!(fs::metadata(format!("{}/{version}/manifest.json", f.dir))
         .expect("a manifest")
         .permissions()
-        .mode();
-    assert_eq!(mode & 0o222, 0);
+        .readonly());
 }
 
 #[test]
@@ -410,11 +411,12 @@ fn reports_a_completed_promotion_with_a_warning_if_releasing_its_lock_fails() {
     fs::remove_dir_all(format!("{}/current.lock", f.dir)).expect("the lock goes");
 }
 
+#[cfg(unix)]
 #[test]
 fn refuses_direct_and_symlinked_storage_inside_the_source_checkout_before_writing() {
     let f = guide();
     let alias = format!("{}/alias", make_temp_dir());
-    std::os::unix::fs::symlink(&f.root, &alias).expect("a link");
+    common::symlink(&f.root, &alias).expect("a link");
     for dir in [format!("{}/staged", f.root), format!("{alias}/staged")] {
         let result = invoke(
             &["stage", "demo", "--dir", &dir, "--json"],

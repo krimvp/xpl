@@ -43,9 +43,9 @@ jobs:
     needs: check
     name: build ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
-    # The Rust code does not compile for Windows yet: xpl-cli and xpl-indexer use std::os::unix outside
-    # cfg(unix) (repo.rs, stage.rs, service.rs, claude_runner.rs, snapshot.rs, commit.rs, extraction_cache.rs).
-    # Until it does, this entry fails without stopping the release, and the release has no win32-x64 package.
+    # The Windows build is checked for x86_64-pc-windows-gnu and run under Wine, not yet built with MSVC. Until
+    # a release proves this entry, a failure here does not stop the release; the release then has no win32-x64
+    # package.
     continue-on-error: ${{ matrix.target == 'x86_64-pc-windows-msvc' }}
     strategy:
       fail-fast: false

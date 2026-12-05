@@ -170,7 +170,7 @@ enum Outcome {
 }
 
 #[cfg(unix)]
-fn terminate(child: &std::process::Child) {
+fn terminate(child: &mut std::process::Child) {
     extern "C" {
         fn kill(pid: i32, signal: i32) -> i32;
     }
@@ -180,9 +180,10 @@ fn terminate(child: &std::process::Child) {
     }
 }
 
-#[cfg(not(unix))]
-fn terminate(child: &std::process::Child) {
-    let _ = child;
+/// Node's `kill("SIGTERM")` on Windows is `TerminateProcess`.
+#[cfg(windows)]
+fn terminate(child: &mut std::process::Child) {
+    let _ = child.kill();
 }
 
 /// A real process boundary: no shell, no prompts, bounded time and output.
@@ -265,12 +266,12 @@ pub fn pr_process(
             Err(_) => break Outcome::Exited(false),
         }
         if signal.is_some_and(AbortSignal::aborted) {
-            terminate(&child);
+            terminate(&mut child);
             let _ = child.wait();
             break Outcome::Aborted;
         }
         if started.elapsed() >= TIMEOUT {
-            terminate(&child);
+            terminate(&mut child);
             let _ = child.wait();
             break Outcome::TimedOut;
         }

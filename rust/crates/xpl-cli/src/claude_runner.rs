@@ -6,7 +6,11 @@
 //! arguments and the same environment, reports Claude's exit code on fd 3 as `{"code":N}`, and kills its process
 //! group when fd 3 ends. Claude sees exactly the argv and environment the TypeScript gives it.
 
+// Windows starts no Claude (see the Windows `run_claude`): most of this module is unused there.
+#![cfg_attr(windows, allow(dead_code, unused_imports))]
+
 use std::io::{Read, Write};
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -19,6 +23,8 @@ use xpl_core::util::{js_number_to_string, js_slice, js_string, js_trim, json_quo
 use crate::commands::update::{mkdtemp, tmpdir};
 use crate::context::{AbortSignal, Ctx};
 use crate::errors::{CliError, CliResult};
+#[cfg(windows)]
+use crate::job_process::OWNERSHIP_NEEDS_LINUX;
 use crate::job_process::{read_job_process, terminate_job_process, JobCleanup, JobProcess};
 use crate::jobs::{JobRunner, Progress, Started};
 use crate::live::{LiveAgent, LiveRun};
@@ -261,6 +267,7 @@ struct ClaudeRun<'a> {
     timeout_advice: &'a str,
 }
 
+#[cfg(unix)]
 extern "C" {
     // `int dup2(int oldfd, int newfd)` and `int fcntl(int fd, int cmd, ...)`; std has no API for fd 3 of a child.
     fn dup2(oldfd: i32, newfd: i32) -> i32;
@@ -269,7 +276,9 @@ extern "C" {
     fn setsid() -> i32;
 }
 
+#[cfg(unix)]
 const F_SETFD: i32 = 2;
+#[cfg(unix)]
 const FD_CLOEXEC: i32 = 1;
 
 /// What ends the wait for Claude.
@@ -282,6 +291,7 @@ enum Ended {
 /// `skillDir` and write `output` only (no shell, no MCP, no hooks). Returns the JSON in `output` and Claude's last
 /// message. Throws a `CliError` with a plain cause (not installed, not logged in, rate limited, timed out, no or
 /// bad output). Shared by the service's jobs and `xpl live`'s agent.
+#[cfg(unix)]
 fn run_claude(ctx: &Ctx, run: &ClaudeRun<'_>) -> CliResult<(Value, Option<String>)> {
     use std::os::fd::AsRawFd;
     use std::os::unix::process::CommandExt;
@@ -565,6 +575,13 @@ fn run_claude(ctx: &Ctx, run: &ClaudeRun<'_>) -> CliResult<(Value, Option<String
     Ok((proposals, said))
 }
 
+/// Windows: xpl cannot verify which processes are Claude's there (`read_job_process`), so it starts none.
+#[cfg(windows)]
+fn run_claude(_ctx: &Ctx, run: &ClaudeRun<'_>) -> CliResult<(Value, Option<String>)> {
+    throw_if_aborted(run.signal)?;
+    Err(CliError::new(OWNERSHIP_NEEDS_LINUX))
+}
+
 pub fn claude_runner(ctx: &Ctx, options: RunnerOptions) -> JobRunner {
     runner(ctx, options)
 }
@@ -690,6 +707,7 @@ pub fn claude_live_agent(ctx: &Ctx, options: RunnerOptions) -> LiveAgent {
 /// The launcher: `xpl --xpl-claude-launcher -- <claude arguments>` (main.rs calls this when the first argument
 /// is [`LAUNCHER_FLAG`]). It retains group identity and reports Claude's exit on fd 3. Service teardown drains the
 /// group; EOF is the service-death guard.
+#[cfg(unix)]
 pub fn launcher_main(args: &[String]) -> i32 {
     use std::os::fd::FromRawFd;
 
@@ -763,7 +781,15 @@ pub fn launcher_main(args: &[String]) -> i32 {
     }
 }
 
+/// Windows starts no launcher (see the Windows `run_claude`).
+#[cfg(windows)]
+pub fn launcher_main(_args: &[String]) -> i32 {
+    eprintln!("{OWNERSHIP_NEEDS_LINUX}");
+    1
+}
+
 /// `code ?? 1` of the `exit` event.
+#[cfg(unix)]
 fn wait_code(child: &mut Child) -> i32 {
     child
         .wait()

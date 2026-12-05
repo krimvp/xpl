@@ -170,7 +170,7 @@ fn posix_resolve(path: &str) -> String {
         path.to_string()
     } else {
         let cwd = std::env::current_dir()
-            .map(|dir| dir.to_string_lossy().into_owned())
+            .map(|dir| crate::files::path_text(&dir))
             .unwrap_or_else(|_| "/".to_string());
         format!("{cwd}/{path}")
     };

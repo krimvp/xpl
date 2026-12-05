@@ -352,21 +352,7 @@ impl Server {
         for path in &paths {
             hash.update(path.as_bytes());
             match std::fs::metadata(path) {
-                Ok(stat) => {
-                    use std::os::unix::fs::MetadataExt;
-                    let ns =
-                        |sec: i64, nsec: i64| i128::from(sec) * 1_000_000_000 + i128::from(nsec);
-                    hash.update(
-                        format!(
-                            "{}:{}:{}:{}",
-                            ns(stat.mtime(), stat.mtime_nsec()),
-                            ns(stat.ctime(), stat.ctime_nsec()),
-                            stat.size(),
-                            stat.ino()
-                        )
-                        .as_bytes(),
-                    );
-                }
+                Ok(stat) => hash.update(xpl_indexer::files::stat_version(&stat).as_bytes()),
                 Err(_) => hash.update(b"missing"),
             }
             hash.update(b"\0");
