@@ -13,36 +13,39 @@ infer behaviour from file names.
 Say in one line what you take the question to mean, then explore. Do not ask for clarification unless two
 readings lead to different subsystems. Classify it:
 
-- **Simple**: one module or function (`how does find matching work in anchors.ts`). Explore and answer yourself.
+- **Simple**: one module or function (`how does find matching work in anchors.rs`). Explore and answer yourself.
 - **Complex**: a flow across packages (`what happens between xpl apply and the viewer showing a box`). Split
   it into 2-4 slices and give each to a read-only `Explore` subagent in one message, then reconcile.
 
-Good slices follow the package boundaries: indexer (files → `SymbolIndex`), core (anchors, graph
-derivation, validation, patches), CLI (commands, git, server, bundle), viewer (store, derive, layout,
-components).
+Good slices follow the crate and package boundaries: indexer (`xpl-indexer`, files → `SymbolIndex`), core
+(`xpl-core`, anchors, graph derivation, validation, patches), CLI (`xpl-cli`, commands, git, server, bundle),
+viewer (`packages/viewer` and its `@xpl/core`: store, derive, layout, components).
 
 ## 2. Start from the contracts
 
 1. `docs/ARCHITECTURE.md`: find the section first (`grep -n '^##' docs/ARCHITECTURE.md`). It states the
    algorithms and invariants; the code is the truth where they disagree (then tell the user, and see
    `docs-sync`).
-2. `packages/core/src/schema.ts` and `patch.ts` for the data shapes.
+2. `rust/crates/xpl-core/src/schema.rs` and `patch.rs` for the data shapes (`packages/core/src/schema.ts`
+   holds the same types for the viewer).
 3. Then the code, following calls.
 
 ## 3. Use xpl on itself
 
-The repo has its own explainer and xpl reads TypeScript. From the repo root, after `npm run build`:
+The repo has its own explainer. From the repo root, after `npm run build`:
 
 ```sh
-alias xpl="node $PWD/packages/cli/dist/xpl.mjs"
-xpl index --precise off                       # a few seconds; precise takes ~40 s
-xpl outline --under packages/core/src --depth 2
-xpl search applyPatch --code
-xpl show packages/core/src/apply.ts#applyPatch --refs
-xpl refs packages/core/src/anchors.ts#resolveAnchor --in --depth 2
+alias xpl="$PWD/rust/target/release/xpl"
+xpl index --precise off                       # about 15 s
+xpl outline --under rust/crates/xpl-core/src --depth 1
+xpl search apply_patch --code                 # the callers, as text matches
+xpl show 'rust/crates/xpl-core/src/apply.rs#apply_patch'
+xpl refs packages/core/src/graph.ts#deriveGraph --in --depth 2
 ```
 
-`refs` with `heuristic` resolution are hints: confirm a call with `show` before you state it. The committed
+xpl reads only the declarations of Rust files (no references), so `refs` on Rust code is empty: find the
+callers with `search --code`. TypeScript (the viewer and `@xpl/core`) has references. `refs` with
+`heuristic` resolution are hints: confirm a call with `show` before you state it. The committed
 explainer `.explainer/xpl.explainer.json` (`xpl view xpl`) already explains the main flows; its summaries are a
 fast map, but check them against the code.
 

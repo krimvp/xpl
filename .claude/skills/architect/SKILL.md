@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Design a change before coding it - types, signatures, module placement - then implement against the sketch. Use for changes that cross a package boundary, add or change a schema or patch field, add a CLI command or language pack, change graph derivation or the levels of a map, or whenever jumping to code would lock in the wrong shape.
+description: Design a change before coding it - types, signatures, module placement - then implement against the sketch. Use for changes that cross a crate or package boundary, add or change a schema or patch field, add a CLI command or language pack, change graph derivation or the levels of a map, or whenever jumping to code would lock in the wrong shape.
 ---
 
 # Architect
@@ -11,7 +11,7 @@ Sketch the shape first. Fill in code against the sketch. Throw the sketch out wh
 
 Use these words exactly (from Ousterhout and Feathers, via Matt Pocock's `codebase-design`):
 
-- **Module**: anything with an interface and an implementation: a function, a file, a package.
+- **Module**: anything with an interface and an implementation: a function, a file, a crate or package.
 - **Interface**: everything a caller must know: the types, plus invariants, ordering, error modes, cost.
 - **Depth**: behaviour per unit of interface. Deep = small interface, a lot behind it. Prefer deep.
 - **Seam**: where behaviour can change without editing there; where tests attach.
@@ -24,7 +24,8 @@ may write), `ViewerBundle` (all the viewer knows), `window.__xpl` test hooks.
 ## 1. Ground
 
 Run the `how` skill on every subsystem the change touches, and read the matching `docs/ARCHITECTURE.md`
-section. Note the invariants you must keep: core stays browser-safe and pure; references keep their
+section. Note the invariants you must keep: `xpl-core` stays pure and `@xpl/core` browser-safe, and the two
+agree on every rule they share; references keep their
 `precise`/`heuristic` label; user provenance wins over `llm` patches; one index at the head of a change; agents
 change the explainer file only through `xpl apply` and `xpl change`, and never hand-edit it.
 
@@ -32,11 +33,12 @@ change the explainer file only through `xpl apply` and `xpl change`, and never h
 
 Write the caller's usage first, then the types it implies:
 
-- Which types in `schema.ts` / `patch.ts` change? Which readers (validation, apply, derive, viewer, lint,
-  draft) must learn about them?
-- Which package owns the new logic? The lowest one that can: core if it is pure, indexer if it reads source,
-  CLI if it needs the filesystem, git or a server, viewer only for presentation.
-- What does the patch format allow, and what does `validateExplainer` reject?
+- Which types in `schema.rs` / `patch.rs` change (and `schema.ts`, when the viewer reads them)? Which readers
+  (validation, apply, derive, viewer, lint, draft) must learn about them?
+- Which crate owns the new logic? The lowest one that can: `xpl-core` if it is pure, `xpl-indexer` if it reads
+  source, `xpl-cli` if it needs the filesystem, git or a server, the viewer only for presentation. Logic the
+  viewer runs too (derivation, levels, focus) goes in both cores.
+- What does the patch format allow, and what does `validate_explainer` reject?
 - What does the abstraction level look like to a reader? If the change affects what a map shows at a level
   (system, inside a service, code), grouping, `opens`, stubs, lifted edges or derived edge kinds, say what each
   level shows before and after.
@@ -63,7 +65,7 @@ been there from day one, subtract before adding, sketch again.
 
 - Update the `docs/ARCHITECTURE.md` section in the same change (`docs-sync`), and the product skill
   reference if the patch format or a command changed.
-- If the change moves the levels of a map or the package boundaries, the PR carries before/after screenshots
+- If the change moves the levels of a map or the crate and package boundaries, the PR carries before/after screenshots
   (`pr-screenshots`, with `--self` for xpl's own map).
 
 Adapted from poteto's `architect` (cursor/plugins pstack, MIT, © 2026 Lauren Tan) and Matt Pocock's

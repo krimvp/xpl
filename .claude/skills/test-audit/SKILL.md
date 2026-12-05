@@ -34,9 +34,10 @@ covers the bug; do not replay it in core, CLI and e2e.
 - no assertion, or an assertion that cannot fail (`toBeDefined` on a value that is always defined);
 - expected values computed by the code under test, or the same way it computes them;
 - a snapshot nobody reads (large `toMatchSnapshot`/inline JSON of a whole index or explainer) where one
-  literal field would do;
+  literal field would do; a golden updated to make a test pass without reading why it failed;
 - copied lists (exports, rule names, flags) that only restate the source;
-- the same contract tested in several packages with nothing new at each layer;
+- the same contract tested in several crates or packages with nothing new at each layer (a rule both cores
+  implement is the exception: each side needs its test, or one e2e test covers the pair);
 - mocks of our own modules, or a mock that implements the behaviour being asserted;
 - a test name that promises more than its input exercises;
 - negative tests that pass for an unrelated reason (a different validation error than the one named);
@@ -49,30 +50,33 @@ covers the bug; do not replay it in core, CLI and e2e.
 - e2e: a one-shot read after an action (`expect((await stateOf(page)).x)`, `document.activeElement`) instead
   of a retrying `expect.poll` or web-first assertion (`toBeFocused`, `toHaveText`), or a fixed
   `waitForTimeout` (only to give a "nothing else happens" check time to fail);
-- dead production code whose only callers are tests. `packages/cli/test/dead-exports.test.ts` fails on an
-  export no production source uses; a deliberate test seam goes in its `TEST_SEAMS` with the reason.
+- dead production code whose only callers are tests. `packages/core/test/dead-exports.test.ts` fails on an
+  export of `@xpl/core` or the viewer that no production source uses; a deliberate test seam goes in its
+  `TEST_SEAMS` with the reason. In Rust, look for a `pub` item that only `tests/` uses (`cargo clippy` warns
+  only about private dead code).
 
 ## What to keep
 
 Keep a test that independently guards a contract users rely on: the schema and patch format, CLI output and
 exit codes, the bundle format, provenance protection, anchor resolution, `precise`/`heuristic` labelling,
-fixture acceptance tests, the self-explainer check, the skill examples check. Keep observable ordering, and
-regressions with a credible failure mode. Slow is not a reason to delete; move it behind an opt-in like
-`XPL_TEST_SCIP` only when it needs the network.
+fixture acceptance tests, the self-explainer check, the patch schema check, the goldens. Keep observable
+ordering, and regressions with a credible failure mode. Slow is not a reason to delete; move it behind an
+opt-in like `XPL_TEST_SCIP_PYTHON` or `#[ignore]` only when it needs the network or a tool CI lacks.
 
 ## Audit mode
 
-1. Pick one package or one area (`packages/indexer/test/python-*`). Read root `AGENTS.md` first.
+1. Pick one crate or one area (`rust/crates/xpl-indexer/tests/python_*`). Read root `AGENTS.md` first.
 2. Read-only discovery: for each candidate, read the whole test, the production code it covers, its callers,
    and overlapping tests. Record: the test name and location, what failure it can detect, the stronger test
    that remains, the history (`git log -L` or `git log --follow`), what deletion it unlocks, and the command
    that validates the change. A candidate missing a field is not ready.
 3. Edit one coherent batch: delete, merge into a table, or move to the owning seam. Delete test-only exports
    and dead production paths with them.
-4. Validate: the touched test files, then `npm test`, `npm run typecheck`, `npm run format:check`,
+4. Validate: the touched test files, then `cargo test`, `cargo clippy --all-targets -- -D warnings` and
+   `cargo fmt --all --check` in `rust/`, `npm test`, `npm run typecheck`, `npm run format:check`,
    `git diff --check`. Report production and test line counts separately (`git diff --numstat`).
 5. Report removed categories, what you kept that looked like junk and why, and the proof you ran.
 
-Never edit tests while a vitest watch run is going in the same checkout.
+Never edit tests while a vitest or cargo watch run is going in the same checkout.
 
 Adapted from OpenClaw's `test-audit` (MIT, © 2026 OpenClaw Foundation); see `../THIRD_PARTY.md`.
