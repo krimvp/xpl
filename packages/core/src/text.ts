@@ -1,5 +1,5 @@
 /**
- * Text helpers shared by the indexer, the anchor resolver and the viewer (ARCHITECTURE.md §4.1).
+ * Text helpers shared by the anchor resolver and the viewer (ARCHITECTURE.md §4.1).
  * Everything that hashes code goes through `hashText`, so drift detection is consistent everywhere.
  */
 import { sha256 } from "@noble/hashes/sha2.js";
@@ -41,9 +41,4 @@ export function hashText(text: string): Hash {
 /** Hash of source text already canonicalized to LF. Never trim source before hashing. */
 export function hashNormalized(normalized: string): Hash {
   return "sha256-v2:" + bytesToHex(sha256(utf8ToBytes(normalized))).slice(0, 12);
-}
-
-/** Hash of lines `range` of `text` (full lines). */
-export function hashRange(text: string, range: Range): Hash {
-  return hashText(sliceLines(text, range));
 }
