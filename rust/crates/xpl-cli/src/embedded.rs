@@ -7,7 +7,7 @@
 //!
 //! The grammars and the tags queries are linked and embedded by `xpl-indexer`.
 
-/// The version of the workspace `Cargo.toml` when the binary was built.
+/// The workspace version in `rust/Cargo.toml` when the binary was built.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One file of the artifact, with the path it is served at (`viewer.html`,

@@ -227,22 +227,6 @@ export function mergeFeedbackRequests(requests: readonly FeedbackRequest[]): Fee
   return [...merged.values()];
 }
 
-/**
- * A pending request that asks the same thing as `request` under another id: the same guide, element, kind,
- * note and code range, from the same snapshot. A reader who clicks "Save" twice saves one request.
- */
-export function duplicateRequest(
-  requests: readonly FeedbackRequest[],
-  request: FeedbackRequest,
-): FeedbackRequest | undefined {
-  const key = (r: FeedbackRequest) =>
-    JSON.stringify([r.explainer, r.elementId, r.kind, r.note?.trim(), r.range, r.context]);
-  const wanted = key(request);
-  return requests.find(
-    (r) => r.id !== request.id && r.outcome.status === "pending" && key(r) === wanted,
-  );
-}
-
 /** Why a request whose page did not record what the reader saw is outdated. */
 export const FEEDBACK_NOT_RECORDED =
   "The page did not record what the reader saw: check the request against the current text before you answer it.";

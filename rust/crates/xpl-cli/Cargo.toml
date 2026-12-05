@@ -24,5 +24,4 @@ fancy-regex.workspace = true
 ureq.workspace = true
 
 [build-dependencies]
-# build.rs hashes the files it embeds
 sha2.workspace = true

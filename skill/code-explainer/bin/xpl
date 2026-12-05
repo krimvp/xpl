@@ -1,69 +1,20 @@
-#!/usr/bin/env node
-// Launcher for the installed CLI, with a source-development fallback.
-//
-// xpl skill install writes xpl-install.json with the CLI path. Updates replace the binding too.
-// XPL_CLI overrides it. Importing runs with the same argv, stdio, signals and exit code.
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-const self = realpathSync(fileURLToPath(import.meta.url)); // <repo>/skill/code-explainer/bin/xpl
-const repo = resolve(dirname(self), "../../..");
-const binding = resolve(dirname(self), "../xpl-install.json");
-const installation = existsSync(binding) ? JSON.parse(readFileSync(binding, "utf8")) : undefined;
-const installedCli = installation?.cli;
-const sourceCli = resolve(repo, "packages/cli/dist/xpl.mjs");
-const cli = process.env.XPL_CLI ? resolve(process.env.XPL_CLI) : (installedCli ?? sourceCli);
-
-function compareVersions(left, right) {
-  const parse = (value) =>
-    /^\d+\.\d+\.\d+$/.test(value) ? value.split(".").map(Number) : undefined;
-  const a = parse(left);
-  const b = parse(right);
-  if (!a || !b) return undefined;
-  for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return a[i] - b[i];
-  }
-  return 0;
-}
-
-if (!existsSync(cli)) {
-  console.error(`xpl: the CLI is unavailable: ${cli} does not exist.`);
-  if (process.env.XPL_CLI) {
-    console.error("XPL_CLI is set; point it at a built xpl.mjs or unset it.");
-  } else if (installedCli) {
-    console.error(
-      "Reinstall xpl from npm or a local tarball in this environment, then run `xpl skill install` to update this launcher.",
-    );
-  } else {
-    console.error(
-      `Build it once from the repository root:\n  cd ${repo} && npm install && npm run build`,
-    );
-    console.error(
-      "(If this skill directory was copied out of the repo, symlink it instead, or set XPL_CLI.)",
-    );
-  }
-  process.exit(1);
-}
-
-if (typeof installation?.version === "string") {
-  try {
-    const cliVersion = JSON.parse(
-      readFileSync(resolve(dirname(cli), "package.json"), "utf8"),
-    ).version;
-    if (typeof cliVersion === "string" && cliVersion !== installation.version) {
-      const order = compareVersions(installation.version, cliVersion);
-      console.error(
-        order !== undefined && order > 0
-          ? `xpl: installed skill ${installation.version} is newer than CLI ${cliVersion}; update the CLI to ${installation.version} or newer.`
-          : order !== undefined && order < 0
-            ? `xpl: installed skill ${installation.version} differs from CLI ${cliVersion}; run \`xpl skill install\`.`
-            : `xpl: installed skill ${installation.version} differs from CLI ${cliVersion}; use matching versions.`,
-      );
-    }
-  } catch {
-    // A custom XPL_CLI may have no package metadata beside it.
-  }
-}
-
-await import(pathToFileURL(cli).href);
+#!/bin/sh
+# Launcher for the xpl CLI, in a source checkout.
+#
+# `xpl skill install` replaces this file with one that runs the xpl binary it was installed from. This copy
+# runs where the skill is used from the repository (or a symlink to it): XPL_CLI when set, else the binary
+# that `npm run build` makes. It runs the CLI with the same arguments, stdio and exit code.
+repo=$(cd -P "$(dirname "$0")/../../.." && pwd)
+cli=${XPL_CLI:-$repo/rust/target/release/xpl}
+if [ ! -f "$cli" ]; then
+  echo "xpl: the CLI is unavailable: $cli does not exist." >&2
+  if [ -n "$XPL_CLI" ]; then
+    echo "XPL_CLI is set; point it at an xpl binary or unset it." >&2
+  else
+    echo "Build it once from the repository root:" >&2
+    echo "  cd $repo && npm install && npm run build" >&2
+    echo "(If this skill folder was copied out of the repository, symlink it instead, or set XPL_CLI.)" >&2
+  fi
+  exit 1
+fi
+exec "$cli" "$@"

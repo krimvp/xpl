@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { query, guideCatalog, pruneIndex, type Explainer } from "../src/index.js";
+import { query, guideCatalog, type Explainer } from "../src/index.js";
 import { makeWorld } from "./helpers.js";
 
 const guide: Explainer = {
@@ -109,7 +109,12 @@ describe("query", () => {
 
   it("searches only supplied indexed text and reports pruned analysis independently from no matches", () => {
     const w = world();
-    const index = pruneIndex(w.index, { files: ["src/queue.ts"] }).index;
+    // Cut down to one file's symbols, as `xpl bundle` embeds it.
+    const index = {
+      ...w.index,
+      symbols: w.index.symbols.filter((s) => s.file === "src/queue.ts"),
+      pruned: { files: 4, symbols: 2, refs: 0 },
+    };
     const result = query(index, (f) => (f === "src/queue.ts" ? w.texts[f] : undefined), {
       pattern: "hidden",
       kinds: ["source", "symbol"],
