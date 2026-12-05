@@ -123,7 +123,7 @@ fn check_flow(view: &Value, answer: &Value, what: &str) {
 }
 
 #[test]
-fn views_of_every_shape_become_the_flow_typescript_makes() {
+fn views_of_every_shape_become_the_recorded_flow() {
     let views = common::model_cases("views");
     let mut stages = 0;
     let mut thrown_for_null = 0;
@@ -142,7 +142,7 @@ fn views_of_every_shape_become_the_flow_typescript_makes() {
 /// A sequence view has no links: its flow is its steps in order (`projected`). Each fixture explainer has
 /// one.
 #[test]
-fn the_views_of_the_committed_explainers_become_the_flow_typescript_makes() {
+fn the_views_of_the_committed_explainers_become_the_recorded_flow() {
     let mut projected = 0;
     for golden in common::golden_models() {
         let model = ExplainerModel::new(&golden.explainer, &golden.index);

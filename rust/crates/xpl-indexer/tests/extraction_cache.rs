@@ -395,7 +395,7 @@ fn it_falls_back_from_missing_damaged_wrong_key_and_interrupted_entries() {
 }
 
 #[test]
-fn the_report_is_written_as_typescript_writes_it() {
+fn the_report_is_written_as_recorded() {
     let root = empty_dir();
     let cache = ExtractionCache::new(root.path(), true);
     let mut report = serde_json::to_value(cache.report()).unwrap();
@@ -410,7 +410,7 @@ fn the_report_is_written_as_typescript_writes_it() {
 // ─── entries of the Node implementation in the same directory ───────────────────────────────────
 
 #[test]
-fn an_entry_typescript_wrote_is_ignored_not_misread_and_not_destroyed() {
+fn an_entry_of_the_node_implementation_is_ignored_not_misread_and_not_destroyed() {
     let golden = expected("cases.json");
     let recorded = &golden["cache"];
     let source = ProviderSource::deserialize(&recorded["source"]).unwrap();
@@ -517,7 +517,7 @@ fn relative(from: &str, to: &str) -> String {
 }
 
 #[test]
-fn a_cache_directory_that_is_a_link_or_is_linked_to_is_treated_as_typescript_treats_it() {
+fn a_cache_directory_that_is_a_link_or_is_linked_to_is_treated_as_recorded() {
     let golden = expected("cases.json");
     let recorded = &golden["cacheScenarios"];
     let source = ProviderSource::deserialize(&recorded["source"]).unwrap();

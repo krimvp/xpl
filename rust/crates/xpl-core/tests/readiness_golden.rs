@@ -83,7 +83,7 @@ fn same_parse(diff: &mut Differences, what: impl Fn() -> String, text: &str, exp
 }
 
 #[test]
-fn every_recorded_call_answers_as_typescript_does() {
+fn every_recorded_call_gives_the_recorded_answer() {
     let cases = readiness_cases();
     let calls = cases["calls"].as_array().expect("calls");
     let mut diff = Differences::default();
@@ -162,7 +162,7 @@ fn every_recorded_call_answers_as_typescript_does() {
 }
 
 #[test]
-fn the_live_guides_answer_as_typescript_does() {
+fn the_live_guides_answer_as_recorded() {
     let cases = readiness_cases();
     let mut diff = Differences::default();
     let mut files: std::collections::HashMap<String, Value> = Default::default();
@@ -209,7 +209,7 @@ fn the_live_guides_answer_as_typescript_does() {
 }
 
 #[test]
-fn pages_a_hand_can_make_are_read_as_typescript_reads_them() {
+fn pages_a_hand_can_make_are_read_as_recorded() {
     let cases = readiness_cases();
     let mut diff = Differences::default();
     for case in cases["parse"].as_array().expect("parse") {
@@ -259,7 +259,7 @@ fn created_at_is_a_time_where_date_parse_reads_one() {
 }
 
 #[test]
-fn the_committed_explainers_answer_as_typescript_does() {
+fn the_committed_explainers_answer_as_recorded() {
     let mut diff = Differences::default();
     for golden in golden_readiness() {
         let name = &golden.name;

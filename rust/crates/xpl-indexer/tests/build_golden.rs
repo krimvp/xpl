@@ -203,47 +203,47 @@ fn ts_jobrunner_with_scip_typescript_builds_the_index_typescript_builds() {
 }
 
 #[test]
-fn py_jobrunner_with_scip_python_builds_the_index_typescript_builds() {
+fn py_jobrunner_with_scip_python_builds_the_recorded_index() {
     check_fixture_with_scip("py-jobrunner");
 }
 
 #[test]
-fn go_jobrunner_with_scip_go_builds_the_index_typescript_builds() {
+fn go_jobrunner_with_scip_go_builds_the_recorded_index() {
     check_fixture_with_scip("go-jobrunner");
 }
 
 #[test]
-fn go_jobrunner_builds_the_index_typescript_builds() {
+fn go_jobrunner_builds_the_recorded_index() {
     check_fixture("go-jobrunner");
 }
 
 #[test]
-fn java_jobrunner_builds_the_index_typescript_builds() {
+fn java_jobrunner_builds_the_recorded_index() {
     check_fixture("java-jobrunner");
 }
 
 #[test]
-fn php_jobrunner_builds_the_index_typescript_builds() {
+fn php_jobrunner_builds_the_recorded_index() {
     check_fixture("php-jobrunner");
 }
 
 #[test]
-fn py_jobrunner_builds_the_index_typescript_builds() {
+fn py_jobrunner_builds_the_recorded_index() {
     check_fixture("py-jobrunner");
 }
 
 #[test]
-fn rb_jobrunner_builds_the_index_typescript_builds() {
+fn rb_jobrunner_builds_the_recorded_index() {
     check_fixture("rb-jobrunner");
 }
 
 #[test]
-fn rs_jobrunner_builds_the_index_typescript_builds() {
+fn rs_jobrunner_builds_the_recorded_index() {
     check_fixture("rs-jobrunner");
 }
 
 #[test]
-fn ts_jobrunner_builds_the_index_typescript_builds() {
+fn ts_jobrunner_builds_the_recorded_index() {
     check_fixture("ts-jobrunner");
 }
 

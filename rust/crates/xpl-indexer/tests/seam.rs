@@ -25,7 +25,7 @@ fn check_all(recordings: &Value) -> (usize, SeamCounts) {
 }
 
 #[test]
-fn the_fixtures_and_the_edge_repository_give_what_typescript_gives() {
+fn the_fixtures_and_the_edge_repository_give_the_recorded_answers() {
     let (repositories, total) = on_big_stack(|| check_all(&expected("seam-sample.json")));
     println!("{repositories} repositories: {total:?}");
     assert_eq!(repositories, 8);

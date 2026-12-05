@@ -942,7 +942,7 @@ fn artifact_omits_unchecked_parents_while_keeping_independently_checked_nesting_
 // replayed once.
 
 #[test]
-fn java_the_recorded_scip_java_artifact_gives_the_provider_output_typescript_gives() {
+fn java_the_recorded_scip_java_artifact_gives_the_recorded_provider_output() {
     assert!(replay("java-scip", "") > 0);
 }
 

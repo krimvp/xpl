@@ -480,7 +480,7 @@ fn a_provider_that_covers_declarations_but_not_nesting_cannot_remove_an_existing
 // ─── sourceLines, the registry ──────────────────────────────────────────────────────────────────
 
 #[test]
-fn source_lines_splits_a_source_on_first_use_and_fails_as_typescript_does_for_an_unknown_path() {
+fn source_lines_splits_a_source_on_first_use_and_fails_with_v8s_type_error_for_an_unknown_path() {
     let sources = [ProviderSource {
         path: "a.ts".to_string(),
         language: FileLanguage::Typescript,

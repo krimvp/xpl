@@ -304,7 +304,7 @@ fn id_or_null(symbol: Option<&IndexedSymbol>) -> Value {
 }
 
 #[test]
-fn the_lists_and_directories_of_a_real_index_are_those_of_the_typescript_model() {
+fn the_lists_and_directories_of_a_real_index_are_the_recorded_ones() {
     for (name, m, expected) in golden_models() {
         let model = &expected["model"][0];
         assert_eq!(m.commit(), model["commit"], "{name}");
@@ -357,7 +357,7 @@ fn the_lists_and_directories_of_a_real_index_are_those_of_the_typescript_model()
 }
 
 #[test]
-fn the_symbols_and_references_of_a_real_index_are_found_as_the_typescript_model_finds_them() {
+fn the_symbols_and_references_of_a_real_index_are_found_as_recorded() {
     let mut full = 0;
     for (name, m, expected) in golden_models() {
         let (Some(files), Some(symbols)) =
@@ -468,7 +468,7 @@ fn the_symbols_and_references_of_a_real_index_are_found_as_the_typescript_model_
 /// Typos, wrong case, another file, a rename with the old size, a move with the old hash: the candidates
 /// and their order are the recorded ones. The scores are fractions, so this also holds the arithmetic in place.
 #[test]
-fn suggestions_for_missing_symbols_and_files_are_those_of_the_typescript_model_in_the_same_order() {
+fn suggestions_for_missing_symbols_and_files_are_the_recorded_ones_in_the_same_order() {
     let mut asked = 0;
     for (name, m, expected) in golden_models() {
         let (Some(symbols), Some(files)) = (
@@ -519,7 +519,7 @@ fn suggestions_for_missing_symbols_and_files_are_those_of_the_typescript_model_i
 }
 
 #[test]
-fn test_files_are_told_from_production_code_as_in_typescript() {
+fn test_files_are_told_from_production_code_as_recorded() {
     let cases = common::cases("glob");
     for case in cases["isTestFile"].as_array().expect("isTestFile") {
         let path = case[0].as_str().expect("path");

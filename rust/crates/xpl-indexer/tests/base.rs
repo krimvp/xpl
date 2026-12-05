@@ -119,7 +119,7 @@ fn a_file_without_a_pack_is_not_parsed() {
 }
 
 #[test]
-fn a_tree_deeper_than_the_pack_takes_is_the_stack_overflow_typescript_reports() {
+fn a_tree_deeper_than_the_pack_takes_is_the_stack_overflow_error() {
     let pool = ParserPool::new();
     let nested = |depth: usize| format!("{}1{}", "[".repeat(depth), "]".repeat(depth));
     let shallow = nested(MAX_TREE_DEPTH - 10);
@@ -183,7 +183,7 @@ fn a_file_with_a_hundred_errors_reports_the_first_sixty_four() {
 // ─── the registry of packs ──────────────────────────────────────────────────────────────────────
 
 #[test]
-fn the_registry_lists_the_seven_packs_in_the_order_of_typescript() {
+fn the_registry_lists_the_seven_packs_in_their_fixed_order() {
     let ids: Vec<&str> = language_packs().iter().map(|pack| pack.id()).collect();
     assert_eq!(
         ids,

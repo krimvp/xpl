@@ -152,7 +152,7 @@ fn a_json_error_is_a_cli_error_with_exit_code_1() {
 }
 
 #[test]
-fn read_text_file_display_path_to_posix_and_json_file_answer_like_typescript() {
+fn read_text_file_display_path_to_posix_and_json_file_give_the_recorded_answers() {
     let cases = golden("fsutil.json");
     let temp = make_temp_dir();
     for (name, content) in cases["files"].as_object().expect("the files") {

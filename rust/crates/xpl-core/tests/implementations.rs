@@ -358,7 +358,7 @@ fn leaves_out_constructors_go_embedding_is_not_overriding_and_what_is_not_a_meth
 // ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
-fn golden_the_four_lookups_answer_as_typescript_does_on_the_real_indexes() {
+fn golden_the_four_lookups_answer_as_recorded_on_the_real_indexes() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         for case in source.list("implementations") {

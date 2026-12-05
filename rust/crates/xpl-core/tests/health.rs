@@ -804,7 +804,7 @@ fn joined(pieces: &Value) -> String {
 }
 
 #[test]
-fn finds_in_made_up_lines_what_typescript_finds() {
+fn finds_in_made_up_lines_the_recorded_findings() {
     let files = golden_list("health.cases.json", "files");
     let lines = golden_list("health.cases.json", "lines");
     let text = lines
@@ -857,7 +857,7 @@ fn finds_in_made_up_lines_what_typescript_finds() {
 }
 
 #[test]
-fn finds_in_made_up_env_files_what_typescript_finds() {
+fn finds_in_made_up_env_files_the_recorded_findings() {
     let envs = golden_list("health.cases.json", "envs");
     let world = make_world(WorldDecl {
         files: envs
@@ -895,7 +895,7 @@ fn finds_in_made_up_env_files_what_typescript_finds() {
 }
 
 #[test]
-fn reports_about_small_worlds_what_typescript_reports() {
+fn reports_about_small_worlds_what_was_recorded() {
     let mut differences = Differences::default();
     for (n, world) in golden_list("health.cases.json", "worlds")
         .iter()
@@ -1008,7 +1008,7 @@ fn same_reports(
 }
 
 #[test]
-fn reports_about_the_real_indexes_what_typescript_reports() {
+fn reports_about_the_real_indexes_what_was_recorded() {
     let mut differences = Differences::default();
     let mut seen = 0;
     for source in golden_sources() {

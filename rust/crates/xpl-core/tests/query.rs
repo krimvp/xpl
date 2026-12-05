@@ -752,7 +752,7 @@ fn answer(
 }
 
 #[test]
-fn golden_query_and_guide_catalog_answer_as_typescript_does_on_a_small_world() {
+fn golden_query_and_guide_catalog_answer_as_recorded_on_a_small_world() {
     let one = |section: &str| golden_list("source.cases.json", section).remove(0);
     let texts = one("query.texts");
     let indexes = [
@@ -810,7 +810,7 @@ fn golden_query_and_guide_catalog_answer_as_typescript_does_on_a_small_world() {
 }
 
 #[test]
-fn golden_query_answers_as_typescript_does_on_the_real_indexes() {
+fn golden_query_answers_as_recorded_on_the_real_indexes() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         let name = &source.name;

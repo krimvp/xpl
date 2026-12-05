@@ -168,7 +168,7 @@ fn check_levels(
 }
 
 #[test]
-fn the_levels_of_the_committed_explainers_are_the_ones_typescript_finds() {
+fn the_levels_of_the_committed_explainers_are_the_recorded_ones() {
     // only xpl's own explainer has levels; the fixtures check that nothing is found where there is none
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
@@ -207,7 +207,7 @@ fn the_levels_of_the_committed_explainers_are_the_ones_typescript_finds() {
 }
 
 #[test]
-fn levels_over_malformed_entries_are_the_ones_typescript_finds() {
+fn levels_over_malformed_entries_are_the_recorded_ones() {
     let index = common::small_index();
     let mut found = 0;
     for case in common::model_cases("models") {

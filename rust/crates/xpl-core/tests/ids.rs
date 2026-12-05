@@ -416,7 +416,7 @@ fn parsed_json(parsed: ParsedId<'_>) -> Value {
 }
 
 #[test]
-fn every_shape_of_id_parses_as_typescript_parses_it() {
+fn every_shape_of_id_parses_as_recorded() {
     let cases = common::cases("ids");
     let parse = cases["parse"].as_array().expect("parse");
     assert!(parse.len() > 75);
@@ -439,7 +439,7 @@ fn every_shape_of_id_parses_as_typescript_parses_it() {
 }
 
 #[test]
-fn symbol_ids_split_and_map_to_element_ids_as_in_typescript() {
+fn symbol_ids_split_and_map_to_element_ids_as_recorded() {
     let cases = common::cases("ids");
     let parts = |parts: SymbolIdParts<'_>| json!({ "file": parts.file, "path": parts.path });
     // the `hasFile` the answers were recorded with: it knows two files
@@ -477,7 +477,7 @@ fn symbol_ids_split_and_map_to_element_ids_as_in_typescript() {
 }
 
 #[test]
-fn suggestions_lists_and_candidates_read_as_typescript_writes_them() {
+fn suggestions_lists_and_candidates_read_as_recorded() {
     let cases = common::cases("ids");
     let known = common::strings(&cases["known"][0]);
     let suggest = cases["suggest"].as_array().expect("suggest");
@@ -525,7 +525,7 @@ fn suggestions_lists_and_candidates_read_as_typescript_writes_them() {
 /// What a person types, against real indexes: exact ids, loose forms, typos, wrong case, files given as
 /// directories. The answer, the error text and the candidates must be the recorded ones.
 #[test]
-fn loose_input_is_normalized_against_a_real_index_with_the_errors_and_candidates_of_typescript() {
+fn loose_input_is_normalized_against_a_real_index_with_the_recorded_errors_and_candidates() {
     let mut asked = 0;
     for (name, text) in common::golden_indexes() {
         let expected = common::expected(&name);

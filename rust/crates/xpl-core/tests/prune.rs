@@ -984,7 +984,7 @@ fn ref_positions(full: &SymbolIndex, kept: &SymbolIndex) -> Vec<usize> {
 }
 
 #[test]
-fn the_synthetic_repository_and_what_prune_index_keeps_of_it_are_typescripts() {
+fn the_synthetic_repository_and_what_prune_index_keeps_of_it_are_the_recorded_ones() {
     let expected = &common::golden_list("focus.cases.json", "synthetic")[0];
     let SyntheticRepo {
         world,

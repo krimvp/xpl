@@ -17,7 +17,7 @@ fn packed_json(index: &SymbolIndex) -> String {
 
 /// The text is compared whole for the small indexes and by length and hash for the others.
 #[test]
-fn a_packed_real_index_is_the_json_typescript_writes() {
+fn a_packed_real_index_is_the_recorded_json() {
     for (name, text) in common::golden_indexes() {
         let index = common::read_index(&text);
         let expected = common::expected(&name);

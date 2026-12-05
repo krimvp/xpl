@@ -54,7 +54,7 @@ fn replay_calls(name: &str) -> Option<usize> {
 }
 
 #[test]
-fn every_recorded_call_of_the_unit_tests_answers_as_in_typescript() {
+fn every_recorded_call_of_the_unit_tests_gives_the_recorded_answer() {
     assert!(
         replay_calls("apply.cases.json").is_some(),
         "apply.cases.json is committed"
@@ -66,7 +66,7 @@ fn actor_of(value: &Value) -> Actor {
 }
 
 #[test]
-fn patches_on_the_committed_explainers_answer_as_in_typescript() {
+fn patches_on_the_committed_explainers_give_the_recorded_answers() {
     for golden in golden_applies() {
         let mut found = Differences::default();
         let name = &golden.name;
@@ -171,7 +171,7 @@ fn replay_user_edits(name: &str) -> Option<usize> {
 }
 
 #[test]
-fn every_recorded_call_of_apply_user_edits_answers_as_in_typescript() {
+fn every_recorded_call_of_apply_user_edits_gives_the_recorded_answer() {
     assert!(
         replay_user_edits("apply.cases.json").is_some_and(|n| n > 0),
         "apply.cases.json is committed"
@@ -251,7 +251,7 @@ fn graph_edit_of(action: &Value) -> xpl_core::GraphEdit {
 }
 
 #[test]
-fn user_edits_on_the_committed_explainers_answer_as_in_typescript() {
+fn user_edits_on_the_committed_explainers_give_the_recorded_answers() {
     let cases = golden_list("user-edits.cases.json", "fixtures");
     for golden in golden_applies() {
         let name = &golden.name;

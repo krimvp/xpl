@@ -1555,7 +1555,7 @@ fn made_json(made: Result<Anchor, String>) -> Value {
 }
 
 #[test]
-fn golden_make_anchor_answers_as_typescript_does() {
+fn golden_make_anchor_answers_as_recorded() {
     let g = golden();
     let base = "a".repeat(40);
     let mut differences = Differences::default();
@@ -1594,7 +1594,7 @@ fn golden_make_anchor_answers_as_typescript_does() {
 }
 
 #[test]
-fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() {
+fn golden_resolve_with_answers_as_recorded_on_stored_and_loose_anchors() {
     let g = golden();
     let base = "a".repeat(40);
     let other = "c".repeat(40);
@@ -1711,7 +1711,7 @@ fn golden_resolve_with_answers_as_typescript_does_on_stored_and_loose_anchors() 
 }
 
 #[test]
-fn golden_collect_anchors_and_reresolve_explainer_answer_as_typescript_does_on_odd_explainers() {
+fn golden_collect_anchors_and_reresolve_explainer_answer_as_recorded_on_odd_explainers() {
     let g = golden();
     let base = "a".repeat(40);
     let mut differences = Differences::default();
@@ -1852,7 +1852,7 @@ fn golden_a_stored_hint_steers_the_candidates_of_a_symbol_that_is_gone() {
 // ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
-fn golden_make_anchor_answers_as_typescript_does_on_the_real_indexes() {
+fn golden_make_anchor_answers_as_recorded_on_the_real_indexes() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         let (real, none) = (source.texts("real"), source.texts("none"));
@@ -1876,7 +1876,7 @@ fn golden_make_anchor_answers_as_typescript_does_on_the_real_indexes() {
 }
 
 #[test]
-fn golden_every_anchor_of_the_committed_explainers_resolves_as_in_typescript() {
+fn golden_every_anchor_of_the_committed_explainers_resolves_as_recorded() {
     const READERS: [&str; 3] = ["real", "none", "shifted"];
     let mut differences = Differences::default();
     let mut explainers = 0;

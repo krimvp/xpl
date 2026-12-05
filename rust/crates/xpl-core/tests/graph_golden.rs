@@ -242,7 +242,7 @@ fn check_answers(
 }
 
 #[test]
-fn derives_the_graphs_of_small_worlds_as_typescript_does() {
+fn derives_the_graphs_of_small_worlds_as_recorded() {
     let mut d = Differences::default();
     let worlds = common::golden_list("graph.cases.json", "worlds");
     assert!(worlds.len() >= 8);
@@ -324,7 +324,7 @@ fn typed(graph: &Value) -> Value {
 }
 
 #[test]
-fn derives_views_that_validation_rejects_as_typescript_does_and_throws_what_it_throws() {
+fn derives_views_that_validation_rejects_as_recorded_with_the_recorded_errors() {
     let mut d = Differences::default();
     let index = common::model_of(&common::golden_list("graph.cases.json", "index")[0]);
     let shell = common::golden_list("graph.cases.json", "shell").remove(0);
@@ -363,7 +363,7 @@ fn derives_views_that_validation_rejects_as_typescript_does_and_throws_what_it_t
 }
 
 #[test]
-fn derives_the_graphs_of_the_committed_explainers_as_typescript_does() {
+fn derives_the_graphs_of_the_committed_explainers_as_recorded() {
     let mut d = Differences::default();
     for golden in common::golden_graphs() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);

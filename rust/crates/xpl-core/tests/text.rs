@@ -36,7 +36,7 @@ fn slices_1_based_inclusive_full_lines() {
 // ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
 #[test]
-fn lines_slices_and_hashes_match_typescript_on_every_line_ending_and_on_non_ascii_text() {
+fn lines_slices_and_hashes_are_the_recorded_ones_on_every_line_ending_and_on_non_ascii_text() {
     let cases = common::cases("text");
     let texts = cases["texts"].as_array().expect("texts");
     assert!(texts.len() > 10);

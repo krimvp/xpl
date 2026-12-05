@@ -1893,7 +1893,7 @@ fn timeout_of(value: &Value) -> f64 {
 }
 
 #[test]
-fn run_command_gives_what_typescript_gives_for_the_same_shell_commands() {
+fn run_command_gives_the_recorded_answers_for_the_same_shell_commands() {
     let recorded = recorded();
     let cases = rows(&recorded, "commands");
     assert!(cases.len() > 35);
@@ -1965,7 +1965,7 @@ fn tree_of(dir: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_runners_call_a_fake_tool_on_path_as_typescript_calls_it() {
+fn the_runners_call_a_fake_tool_on_path_with_the_recorded_arguments() {
     let recorded = recorded();
     let cases = rows(&recorded, "tools");
     assert!(cases.len() >= 30);

@@ -1798,7 +1798,7 @@ mod inputs_that_are_an_error {
     }
 
     #[test]
-    fn a_chain_of_groups_deeper_than_typescripts_stack_is_checked() {
+    fn a_chain_of_fifty_thousand_nested_groups_is_checked() {
         let mut ex = baseline(&jobrunner());
         let deep = 50_000;
         for n in 0..deep {

@@ -327,7 +327,7 @@ fn print_counts(what: &str, counts: &Counts) {
 }
 
 #[test]
-fn has_the_constants_of_typescript() {
+fn has_the_recorded_constants() {
     let expected = &golden("lint.cases.json")["constants"][0];
     let rules: serde_json::Map<String, Value> = LINT_RULES
         .iter()
@@ -391,7 +391,7 @@ fn has_the_constants_of_typescript() {
 }
 
 #[test]
-fn lints_the_committed_explainers_and_the_live_guides_as_typescript_does() {
+fn lints_the_committed_explainers_and_the_live_guides_as_recorded() {
     let cases = golden("lint.cases.json");
     let (mut differ, mut counts, mut bases) =
         (Differences::default(), Counts::default(), Bases::new());
@@ -417,7 +417,7 @@ fn lints_the_committed_explainers_and_the_live_guides_as_typescript_does() {
 }
 
 #[test]
-fn lints_seeded_variants_of_them_as_typescript_does() {
+fn lints_seeded_variants_of_them_as_recorded() {
     let cases = golden("lint.cases.json");
     let (mut differ, mut counts, mut bases) =
         (Differences::default(), Counts::default(), Bases::new());
@@ -455,7 +455,7 @@ fn lints_seeded_variants_of_them_as_typescript_does() {
 }
 
 #[test]
-fn lints_explainers_with_malformed_entries_as_typescript_does() {
+fn lints_explainers_with_malformed_entries_as_recorded() {
     let cases = golden("lint.cases.json");
     let live_cases = golden("live.cases.json");
     let small = small_index();
@@ -491,7 +491,7 @@ fn lints_explainers_with_malformed_entries_as_typescript_does() {
 }
 
 #[test]
-fn reads_texts_as_typescript_does() {
+fn reads_texts_as_recorded() {
     let cases = golden("lint.cases.json");
     let mut differ = Differences::default();
     for case in list(&cases, "texts") {
@@ -510,7 +510,7 @@ fn reads_texts_as_typescript_does() {
 }
 
 #[test]
-fn answers_every_call_of_the_cli_lint_test_as_typescript_does() {
+fn answers_every_recorded_call_of_the_cli_lint_test() {
     let cases = golden("lint.cases.json");
     let captured = &list(&cases, "captured")[0];
     let indexes: Vec<IndexModel> = list(captured, "indexes").iter().map(index_of).collect();

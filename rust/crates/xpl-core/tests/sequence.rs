@@ -361,7 +361,7 @@ fn check_view(view: &Value, model: &ExplainerModel<'_>, answer: &Value, what: &s
 }
 
 #[test]
-fn views_of_every_shape_resolve_as_typescript_resolves_them() {
+fn views_of_every_shape_resolve_as_recorded() {
     let index = common::small_index();
     let explainer = Explainer::from_value(common::model_cases("viewsExplainer").remove(0)).unwrap();
     let model = ExplainerModel::new(&explainer, &index);
@@ -383,7 +383,7 @@ fn views_of_every_shape_resolve_as_typescript_resolves_them() {
 }
 
 #[test]
-fn a_null_frame_is_the_type_error_of_typescript() {
+fn a_null_frame_is_v8s_type_error() {
     let v = with_frames(json!([frame("ok", "v:1", "v:2"), null]));
     assert_eq!(
         resolve_frames(&v).unwrap_err().message,
@@ -392,7 +392,7 @@ fn a_null_frame_is_the_type_error_of_typescript() {
 }
 
 #[test]
-fn the_sequence_views_of_the_committed_explainers_resolve_as_typescript_resolves_them() {
+fn the_sequence_views_of_the_committed_explainers_resolve_as_recorded() {
     let mut seen = 0;
     for golden in common::golden_models() {
         let model = ExplainerModel::new(&golden.explainer, &golden.index);

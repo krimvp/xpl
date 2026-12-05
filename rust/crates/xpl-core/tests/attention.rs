@@ -5,7 +5,7 @@ use serde_json::json;
 use xpl_core::{WatchAttention, WatchAttentionStatus, WatchState};
 
 #[test]
-fn watch_attention_reads_and_writes_the_json_of_the_typescript_interface() {
+fn watch_attention_reads_and_writes_the_json_the_viewer_reads() {
     let value = json!({
         "enabled": true,
         "instanceId": "i-1",

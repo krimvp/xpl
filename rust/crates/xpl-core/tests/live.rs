@@ -2,7 +2,7 @@
 //! guides `xpl live` drafted (`tests/golden/live/`) and on explainers with malformed entries
 //! (`tests/golden/live.cases.json`).
 //!
-//! The lint tests of the design level are at the end. `says_about_real_live_guides_what_typescript_says` also
+//! The lint tests of the design level are at the end. `says_about_real_live_guides_what_was_recorded` also
 //! compares what lint builds from `liveSummary`, `designFiles`, `liftChange` and `unassignedFiles` alone.
 
 mod common;
@@ -909,7 +909,7 @@ fn same_guides(
 }
 
 #[test]
-fn slugs_step_ids_and_words_are_what_typescript_makes() {
+fn slugs_step_ids_and_words_are_the_recorded_ones() {
     let mut differ = Differences::default();
     for case in common::golden_list("live.cases.json", "slugs") {
         let path = case[0].as_str().expect("a path");
@@ -944,7 +944,7 @@ fn slugs_step_ids_and_words_are_what_typescript_makes() {
 }
 
 #[test]
-fn reads_malformed_guides_as_typescript_does() {
+fn reads_malformed_guides_as_recorded() {
     let index = common::model_of(&common::golden_list("live.cases.json", "index")[0]);
     let texts = common::golden_list("live.cases.json", "texts").remove(0);
     let guides = common::golden_list("live.cases.json", "guides");
@@ -984,7 +984,7 @@ fn live_guides() -> Vec<(String, Value)> {
 }
 
 #[test]
-fn says_about_real_live_guides_what_typescript_says() {
+fn says_about_real_live_guides_what_was_recorded() {
     let mut differ = Differences::default();
     let guides = live_guides();
     assert_eq!(guides.len(), 3, "the live guides of three fixtures");
@@ -1025,7 +1025,7 @@ fn says_about_real_live_guides_what_typescript_says() {
 }
 
 #[test]
-fn writes_the_status_of_xpl_live_as_typescript_does() {
+fn writes_the_status_of_xpl_live_as_recorded() {
     let mut differ = Differences::default();
     for (name, golden) in &live_guides() {
         let status: LiveStatus =

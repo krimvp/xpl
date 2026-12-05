@@ -249,7 +249,7 @@ fn python_files_below(dir: &Path) -> usize {
 }
 
 #[test]
-fn the_fixture_gives_what_typescript_gives() {
+fn the_fixture_gives_the_recorded_facts() {
     let outcome = compare(
         "fixture",
         read_below(repo_root().join("fixtures/py-jobrunner")),
@@ -260,7 +260,7 @@ fn the_fixture_gives_what_typescript_gives() {
 }
 
 #[test]
-fn the_edge_files_give_what_typescript_gives() {
+fn the_edge_files_give_the_recorded_facts() {
     let tree = unpack_tree("python/edge");
     let outcome = compare("edge", read_below(tree.root.clone()), false);
     // the edge tree and its goldens are committed together: every file has a golden, and no golden is stale

@@ -33,7 +33,7 @@ fn assert_equal(name: &str, dir: &Path, golden: serde_json::Value, whole: bool) 
 }
 
 #[test]
-fn the_tags_sample_gives_what_typescript_gives() {
+fn the_tags_sample_gives_the_recorded_tags() {
     let tree = unpack_tree("tags-sample");
     assert_equal(
         "tags-sample",
@@ -44,7 +44,7 @@ fn the_tags_sample_gives_what_typescript_gives() {
 }
 
 #[test]
-fn the_fixtures_give_what_typescript_gives() {
+fn the_fixtures_give_the_recorded_tags() {
     assert_equal(
         "tags-fixtures",
         &repo_root().join("fixtures"),

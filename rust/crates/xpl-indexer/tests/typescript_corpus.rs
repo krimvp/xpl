@@ -350,7 +350,7 @@ fn assert_equal(name: &str, outcome: &Outcome) {
 }
 
 #[test]
-fn the_edge_sample_gives_what_typescript_gives() {
+fn the_edge_sample_gives_the_recorded_facts() {
     let tree = common::unpack_tree("typescript-sample");
     let outcome = compare(
         &tree.root,
@@ -362,7 +362,7 @@ fn the_edge_sample_gives_what_typescript_gives() {
 }
 
 #[test]
-fn the_jobrunner_fixture_gives_what_typescript_gives() {
+fn the_jobrunner_fixture_gives_the_recorded_facts() {
     let outcome = compare(
         &common::repo_root().join("fixtures/ts-jobrunner"),
         &common::expected("typescript-jobrunner.facts.json"),
@@ -384,7 +384,7 @@ fn memory_repo(root: &str, files: &Value) -> common::MemoryRepo {
 }
 
 #[test]
-fn the_module_cases_give_what_typescript_gives() {
+fn the_module_cases_give_the_recorded_answers() {
     let cases = common::expected("ts-modules-cases.json");
     let mut differences: Vec<String> = Vec::new();
 

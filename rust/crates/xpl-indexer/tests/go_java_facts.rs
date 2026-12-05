@@ -323,7 +323,7 @@ fn committed(name: &str, root: PathBuf) -> Corpus {
 }
 
 #[test]
-fn the_edge_files_come_out_as_in_typescript() {
+fn the_edge_files_come_out_as_recorded() {
     let tree = common::unpack_tree("go-java/edge");
     let corpus = committed("edge", tree.root.clone());
     let tally = common::on_big_stack(move || compare(&corpus));
@@ -343,7 +343,7 @@ fn the_edge_files_come_out_as_in_typescript() {
 
 /// A fixture file that changed since the golden was written is left out, and said so on stderr.
 #[test]
-fn the_go_fixture_comes_out_as_in_typescript() {
+fn the_go_fixture_comes_out_as_recorded() {
     let corpus = committed(
         "go-jobrunner",
         common::repo_root().join("fixtures/go-jobrunner"),
@@ -357,7 +357,7 @@ fn the_go_fixture_comes_out_as_in_typescript() {
 }
 
 #[test]
-fn the_java_fixture_comes_out_as_in_typescript() {
+fn the_java_fixture_comes_out_as_recorded() {
     let corpus = committed(
         "java-jobrunner",
         common::repo_root().join("fixtures/java-jobrunner"),

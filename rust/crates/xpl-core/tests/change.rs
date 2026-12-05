@@ -741,7 +741,7 @@ fn resolve_against_the_record_ok_moved_after_a_new_base_missing_without_a_record
 const CASES: &str = "source.cases.json";
 
 #[test]
-fn golden_short_sha_and_the_constants_are_typescripts() {
+fn golden_short_sha_and_the_constants_are_the_recorded_ones() {
     for case in golden_list(CASES, "change.shas") {
         assert_eq!(
             json!(xpl_core::short_sha(case[0].as_str().expect("a sha"))),
@@ -766,7 +766,7 @@ fn golden_short_sha_and_the_constants_are_typescripts() {
 }
 
 #[test]
-fn golden_change_shape_issues_answers_as_typescript_does_on_loose_values() {
+fn golden_change_shape_issues_answers_as_recorded_on_loose_values() {
     let mut differences = Differences::default();
     for case in golden_list(CASES, "change.shapes") {
         differences.same_text(
@@ -779,7 +779,7 @@ fn golden_change_shape_issues_answers_as_typescript_does_on_loose_values() {
 }
 
 #[test]
-fn golden_the_helpers_that_read_a_record_answer_as_typescript_does() {
+fn golden_the_helpers_that_read_a_record_answer_as_recorded() {
     let mut differences = Differences::default();
     for case in golden_list(CASES, "change.records") {
         let change = Some(&case["change"]).filter(|change| !change.is_null());
@@ -860,7 +860,7 @@ fn ranges_as_typed(value: &Value) -> Value {
 }
 
 #[test]
-fn golden_analyze_change_answers_as_typescript_does() {
+fn golden_analyze_change_answers_as_recorded() {
     let model = model_of(&golden_list(CASES, "change.index").remove(0));
     let texts = golden_list(CASES, "change.texts").remove(0);
     let mut differences = Differences::default();
@@ -891,7 +891,7 @@ fn golden_analyze_change_answers_as_typescript_does() {
 // ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
-fn golden_analyze_change_answers_as_typescript_does_on_the_real_indexes() {
+fn golden_analyze_change_answers_as_recorded_on_the_real_indexes() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         for case in source.list("analyses") {

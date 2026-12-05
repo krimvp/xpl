@@ -906,7 +906,7 @@ fn check_subtree_and_code(m: &ExplainerModel<'_>, answers: &Value, wheres: &[Val
 }
 
 #[test]
-fn a_model_over_malformed_entries_answers_as_typescript_does() {
+fn a_model_over_malformed_entries_answers_as_recorded() {
     let index = common::small_index();
     let wheres = common::model_cases("wheres");
     let models = common::model_cases("models");
@@ -962,7 +962,7 @@ fn groups_in_a_parent_loop_are_looked_up_without_overflow_and_named() {
 }
 
 #[test]
-fn the_models_of_the_committed_explainers_answer_as_typescript_does() {
+fn the_models_of_the_committed_explainers_answer_as_recorded() {
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
         assert!(m.looping_groups().is_empty(), "{}", golden.name);
@@ -1005,7 +1005,7 @@ fn loose_values_convert_as_javascript_converts_them() {
 }
 
 #[test]
-fn default_labels_are_the_ones_typescript_gives() {
+fn default_labels_are_the_recorded_ones() {
     let cases = common::model_cases("loose").remove(0);
     for case in cases["symbolLabel"].as_array().expect("symbolLabel") {
         let kind = SymbolKind::parse(case[1].as_str().unwrap()).expect("a symbol kind");

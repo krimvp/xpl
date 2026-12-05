@@ -35,7 +35,7 @@ fn assert_equal(name: &str, dir: &Path, golden: &serde_json::Value, whole: bool)
 /// `~`, empty and multi-document files, anchors, flow and block styles, inline tables, arrays of tables,
 /// dotted keys, comments and trailing commas in JSON, 20,000 levels of nesting, syntax errors.
 #[test]
-fn the_config_sample_gives_what_typescript_gives() {
+fn the_config_sample_gives_the_recorded_keys() {
     let tree = unpack_tree("config-sample");
     assert_equal(
         "config-sample",
@@ -46,7 +46,7 @@ fn the_config_sample_gives_what_typescript_gives() {
 }
 
 #[test]
-fn the_fixtures_give_what_typescript_gives() {
+fn the_fixtures_give_the_recorded_keys() {
     assert_equal(
         "config-fixtures",
         &repo_root().join("fixtures"),

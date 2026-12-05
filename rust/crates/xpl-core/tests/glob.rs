@@ -181,7 +181,7 @@ fn every_pattern_matches_the_paths_the_javascript_regular_expression_matches() {
 }
 
 #[test]
-fn glob_matcher_takes_the_usable_patterns_of_any_json_value_like_typescript() {
+fn glob_matcher_takes_the_usable_patterns_of_any_json_value() {
     let cases = common::cases("glob");
     let paths = common::strings(&cases["paths"][0]);
     for case in cases["matchers"].as_array().expect("matchers") {

@@ -84,7 +84,7 @@ fn replay(name: &str, calls: &[Value], compare_reports: bool) -> Vec<String> {
 }
 
 #[test]
-fn every_recorded_sequence_of_builds_gives_what_typescript_gives() {
+fn every_recorded_sequence_of_builds_gives_the_recorded_answers() {
     // The experiment asks the TypeScript pack which languages are its own. A pack with none would make it
     // take every source for configuration: its references would be right and its report would not.
     let compare_reports = !TYPESCRIPT_PACK.languages().is_empty();

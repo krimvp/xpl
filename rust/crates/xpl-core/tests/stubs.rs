@@ -142,7 +142,7 @@ fn key_info(info: &GhostKeyInfo<'_>) -> Value {
 }
 
 #[test]
-fn stub_policies_and_ghost_keys_read_as_typescript_reads_them() {
+fn stub_policies_and_ghost_keys_read_as_recorded() {
     let cases = common::model_cases("loose").remove(0);
     for case in cases["stubPolicy"].as_array().expect("stubPolicy") {
         let given = loose(&case[0]);
@@ -232,7 +232,7 @@ fn check_runs(m: &ExplainerModel<'_>, views: &Value, name: &str) -> Vec<GhostKin
 }
 
 #[test]
-fn plan_stubs_plans_the_graph_views_of_the_committed_explainers_as_typescript_does() {
+fn plan_stubs_plans_the_graph_views_of_the_committed_explainers_as_recorded() {
     let mut ghosts = 0;
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
@@ -246,7 +246,7 @@ fn plan_stubs_plans_the_graph_views_of_the_committed_explainers_as_typescript_do
 /// ghosts than fit (the overflow ghosts), equal counts, stored edges that leave the view, groups, hidden
 /// ghosts and stubs.
 #[test]
-fn plan_stubs_folds_and_ranks_ghosts_as_typescript_does() {
+fn plan_stubs_folds_and_ranks_ghosts_as_recorded() {
     let worlds = common::model_cases("stubWorlds");
     assert!(worlds.len() >= 5);
     let mut kinds = Vec::new();

@@ -11,7 +11,7 @@ use xpl_core::{
 };
 
 #[test]
-fn every_constant_has_the_value_typescript_has() {
+fn every_constant_has_its_recorded_value() {
     let ours: Vec<(&str, Value)> = vec![
         ("INDEX_SCHEMA", json!(INDEX_SCHEMA)),
         ("EXCLUSION_REASONS", json!(EXCLUSION_REASONS)),

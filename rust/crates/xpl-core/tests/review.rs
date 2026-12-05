@@ -445,7 +445,7 @@ fn typed_files(answer: &Value) -> Value {
 }
 
 #[test]
-fn golden_review_shape_issues_answers_as_typescript_does() {
+fn golden_review_shape_issues_answers_as_recorded() {
     let mut differences = Differences::default();
     for case in golden_list(CASES, "review.shapes") {
         let stored = case[1].as_bool().expect("a flag");
@@ -459,7 +459,7 @@ fn golden_review_shape_issues_answers_as_typescript_does() {
 }
 
 #[test]
-fn golden_review_source_files_and_fingerprints_answer_as_typescript_does() {
+fn golden_review_source_files_and_fingerprints_answer_as_recorded() {
     let index = model_of(&one("review.index"));
     let (texts, base_texts) = (one("review.texts"), one("review.baseTexts"));
     let base = "a".repeat(40);
@@ -509,7 +509,7 @@ fn golden_review_source_files_and_fingerprints_answer_as_typescript_does() {
 }
 
 #[test]
-fn golden_check_review_answers_as_typescript_does() {
+fn golden_check_review_answers_as_recorded() {
     let index = model_of(&one("review.index"));
     let edited_index = model_of(&one("review.editedIndex"));
     let (texts, edited_texts, base_texts) = (
@@ -585,7 +585,7 @@ fn golden_check_review_answers_as_typescript_does() {
 // ─── Compared with the recorded answers on the real indexes: tests/golden/<name>.source.json ────
 
 #[test]
-fn golden_fingerprints_and_checks_of_the_committed_explainers_answer_as_typescript_does() {
+fn golden_fingerprints_and_checks_of_the_committed_explainers_answer_as_recorded() {
     let mut differences = Differences::default();
     for source in golden_sources() {
         let Some(explainer) = &source.explainer else {

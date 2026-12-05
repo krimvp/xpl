@@ -33,7 +33,7 @@ fn both_modes<'a>(
 }
 
 #[test]
-fn every_call_of_the_typescript_tests_gives_the_same_issues() {
+fn every_recorded_call_of_the_unit_tests_gives_the_recorded_issues() {
     let golden = validate_calls();
     let mut found = Differences::default();
     for (n, call) in golden.calls.iter().enumerate() {

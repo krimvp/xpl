@@ -380,7 +380,7 @@ fn explainer_of(value: &Value) -> Explainer {
 }
 
 #[test]
-fn focus_related_files_source_files_and_pruning_of_small_worlds_are_typescripts() {
+fn focus_related_files_source_files_and_pruning_of_small_worlds_are_the_recorded_ones() {
     let mut d = Differences::default();
     let related = &common::golden_list("focus.cases.json", "related")[0];
     let graph_worlds = common::golden_list("graph.cases.json", "worlds");
@@ -410,7 +410,7 @@ fn focus_related_files_source_files_and_pruning_of_small_worlds_are_typescripts(
 }
 
 #[test]
-fn focus_related_files_source_files_and_pruning_of_explainers_validation_rejects_are_typescripts(
+fn focus_related_files_source_files_and_pruning_of_explainers_validation_rejects_are_the_recorded_ones(
 ) {
     let mut d = Differences::default();
     let index = common::model_of(&common::golden_list("graph.cases.json", "index")[0]);
@@ -538,7 +538,7 @@ fn same_related(
 }
 
 #[test]
-fn related_files_of_stored_edges_with_junk_in_them_are_typescripts() {
+fn related_files_of_stored_edges_with_junk_in_them_are_the_recorded_ones() {
     let mut d = Differences::default();
     let related = &common::golden_list("focus.cases.json", "related")[0];
     let index = common::model_of(&related["index"]);
@@ -581,7 +581,7 @@ fn related_files_of_stored_edges_with_junk_in_them_are_typescripts() {
 }
 
 #[test]
-fn related_files_read_a_concepts_related_as_typescript_iterates_it() {
+fn related_files_read_a_concepts_related_as_javascript_iterates_it() {
     let mut d = Differences::default();
     let related = &common::golden_list("focus.cases.json", "related")[0];
     let index = common::model_of(&related["index"]);
@@ -619,7 +619,7 @@ fn related_files_read_a_concepts_related_as_typescript_iterates_it() {
 }
 
 #[test]
-fn focus_related_files_source_files_and_pruning_of_the_committed_explainers_are_typescripts()
+fn focus_related_files_source_files_and_pruning_of_the_committed_explainers_are_the_recorded_ones()
 {
     let mut d = Differences::default();
     let mut names = Vec::new();
