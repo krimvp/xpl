@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/doctor.ts`.
-//!
 //! Where a Rust build answers differently (PORTING.md, "What the binary carries"): the `node` check says Node
 //! is not needed, the `artifact` check hashes the files inside the binary and names the binary, the
 //! `grammars` check counts the grammars linked in, and the skill's launcher is run directly (it is an `sh`
@@ -38,7 +36,7 @@ pub fn doctor_command() -> CommandSpec {
         run,
     )
     .details([
-        "Checks Node 22.12 or newer, the bundled files and the grammars. A failed check exits 1.",
+        "Checks the bundled files and the grammars. A failed check exits 1.",
         "With --agent, it also checks that agent's skill and command. It does not check sign-in.",
         "It reports the versions of git, npx and Go, and checks npm for a newer xpl (XPL_NO_UPDATE_CHECK=1 skips).",
         "It downloads nothing. Offline, index with `xpl index --precise off`.",
