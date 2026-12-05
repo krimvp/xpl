@@ -1,10 +1,9 @@
 //! One installed Claude Code process writes owned output; the scheduler validates a proposal or answer.
 //!
-//! Rust: TypeScript starts its launcher as `node -e <launcher> -- <claude arguments>`. There is no Node here, so the
-//! launcher is this binary, started as `xpl --xpl-claude-launcher -- <claude arguments>` ([`launcher_main`], called
-//! by main.rs). It does what the Node launcher does: it waits for "start" on fd 3, runs `claude` with the same
+//! The launcher is this binary, started as `xpl --xpl-claude-launcher -- <claude arguments>` ([`launcher_main`],
+//! called by main.rs), so no other runtime is needed. It waits for "start" on fd 3, runs `claude` with the same
 //! arguments and the same environment, reports Claude's exit code on fd 3 as `{"code":N}`, and kills its process
-//! group when fd 3 ends. Claude sees exactly the argv and environment the TypeScript gives it.
+//! group when fd 3 ends. Claude sees exactly the argv and environment the scheduler gives it.
 
 // Windows starts no Claude (see the Windows `run_claude`): most of this module is unused there.
 #![cfg_attr(windows, allow(dead_code, unused_imports))]

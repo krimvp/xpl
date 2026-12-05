@@ -1,8 +1,9 @@
 //! Local ready versions. Readers follow one atomic symlink; failures retain the previous current version.
 //!
-//! Rust: a PR result manifest and a retained version manifest are JSON as the file holds them. What TypeScript
-//! reads from them with `.` and throws on (`Cannot read properties of undefined`) is [`prop`]; its
-//! `isDeepStrictEqual` of parsed JSON is [`deep_equal`]. `pr_link.rs` and `pr_creation.rs` use them too.
+//! A PR result manifest and a retained version manifest are read as JSON as the file holds them, so any field
+//! may be missing or of another type. [`prop`] reads a field and fails with JavaScript's message (`Cannot read
+//! properties of undefined`) on a missing parent; [`deep_equal`] compares parsed JSON. `pr_link.rs` and
+//! `pr_creation.rs` use them too.
 
 use std::fs;
 use std::io::Write;
@@ -39,7 +40,7 @@ pub struct StageOptions<'a> {
     pub files: Option<FilesChoice>,
     pub note: Option<&'a str>,
     pub require_review: bool,
-    /// A path that is not empty (TypeScript tests it for truth).
+    /// A path; an empty one counts as none.
     pub pr_result: Option<&'a str>,
 }
 
@@ -83,7 +84,7 @@ pub struct StagedVersion {
 
 // ─── JavaScript reads of parsed JSON ────────────────────────────────────────────────────────────────
 
-/// `value.key`: TypeScript throws a TypeError when `value` is undefined or null.
+/// `value.key`: an error, with JavaScript's message, when `value` is missing or null.
 pub(crate) fn prop<'a>(value: Option<&'a Value>, key: &str) -> CliResult<Option<&'a Value>> {
     match value {
         None => Err(CliError::other(format!(
@@ -215,7 +216,7 @@ fn regular_bytes(path: &str, root: Option<&str>) -> CliResult<Vec<u8>> {
     fs::read(path).map_err(|error| CliError::other(fs_error(&error, "open", path).message))
 }
 
-/// The explainer and the index of a bundle that TypeScript reads as they are.
+/// The explainer and the index of a bundle, as the bundle holds them.
 fn snapshot_parts(bundle: &ViewerBundle) -> CliResult<(Explainer, IndexModel)> {
     let explainer = match bundle.get("explainer") {
         Some(Value::Object(map)) => Explainer(map.clone()),
@@ -227,8 +228,7 @@ fn snapshot_parts(bundle: &ViewerBundle) -> CliResult<(Explainer, IndexModel)> {
     ))
 }
 
-/// A parsed index as a `SymbolIndex`. Rust: an index that is not one is an error here; TypeScript reads what
-/// is there.
+/// A parsed index as a `SymbolIndex`; an index that is not one is an error.
 pub(crate) fn symbol_index(value: Option<&Value>) -> CliResult<SymbolIndex> {
     serde_json::from_value(value.cloned().unwrap_or(Value::Null))
         .map_err(|error| CliError::other(format!("invalid index: {error}")))
@@ -571,7 +571,7 @@ fn write_new(path: &str, text: &str) -> CliResult<()> {
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o444);
-    // Node on Windows: a mode without the write bit makes the file read-only
+    // Windows has no mode bits: a mode without the write bit is the read-only attribute
     #[cfg(windows)]
     std::os::windows::fs::OpenOptionsExt::attributes(&mut options, 0x1);
     let mut file = options
@@ -584,7 +584,7 @@ fn write_new(path: &str, text: &str) -> CliResult<()> {
 pub(crate) fn chmod(path: &str, mode: u32) -> CliResult<()> {
     #[cfg(unix)]
     let permissions = <fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(mode);
-    // Node on Windows: the owner's write bit sets or clears the read-only attribute, nothing else
+    // Windows has no mode bits: the owner's write bit sets or clears the read-only attribute, nothing else
     #[cfg(windows)]
     let permissions = {
         let mut permissions = fs::metadata(path)
@@ -616,7 +616,7 @@ fn published_fields(old: &Value) -> Value {
 }
 
 /// `previous.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.version.localeCompare(b.version))`.
-/// Rust: a `createdAt` that is not text fails the sort whichever entry holds it.
+/// A `createdAt` that is not text fails the sort, whichever entry holds it.
 fn sort_previous(previous: &mut [Value]) -> CliResult<()> {
     if previous.len() > 1
         && previous

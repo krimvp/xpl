@@ -12,12 +12,12 @@
 //! A single candidate is used as it is. Whatever was chosen is compared with the working tree, and a
 //! warning names the files that changed since it was built.
 //!
-//! What differs from TypeScript (PORTING.md, "How a command gets the repository and the index"):
+//! Two choices of shape (PORTING.md, Decision 23):
 //!
-//! - A [`Workspace`] has no `index` and no `texts` field: `ws.index()` is the index inside `ws.model`, and
-//!   `ws.texts()` is the cache of `ws.tree`. [`load_index_file`] returns the model for the same reason.
-//! - The index is read into typed structs (Decision 1). A file with the right `schema` that lacks a field
-//!   xpl always writes is an error here; TypeScript goes on with `undefined`.
+//! - A [`Workspace`] holds the index once: `ws.index()` is the index inside `ws.model`, and `ws.texts()` is
+//!   the cache of `ws.tree`. [`load_index_file`] returns the model for the same reason.
+//! - The index is read into typed structs (Decision 1), so a file with the right `schema` that lacks a field
+//!   xpl always writes is an error at load, not a wrong answer later.
 
 use std::cell::OnceCell;
 use std::collections::HashSet;
@@ -53,7 +53,8 @@ pub const EXPLAINER_SUFFIX: &str = ".explainer.json";
 
 /// The files on disk: their text (cached) and, when needed, their hashes and commit id.
 ///
-/// What TypeScript keeps as a promise is computed on first use and kept, a failure included (its message).
+/// Git info, the commit id and the hashes are computed on first use and kept, a failure included (its
+/// message), so a command pays for them only when it needs them.
 pub struct WorkingTree {
     pub root: String,
     pub texts: TextCache<'static>,
@@ -249,7 +250,7 @@ pub fn load_index_file(abs: &str) -> CliResult<Arc<IndexModel>> {
             if schema != Some(INDEX_SCHEMA) {
                 return Err(not_an_index());
             }
-            // Rust only: TypeScript reads such a file as it is and fails later, or prints `undefined`
+            // fail here, with the cause, rather than on the first missing field in some command
             return Err(CliError::new(format!(
                 "{abs} is not a complete xpl symbol index ({typed}). Build one with `xpl index`."
             )));
@@ -298,7 +299,7 @@ impl Workspace {
     }
 }
 
-/// `Default` is TypeScript's `{}`.
+/// `Default` is no option set.
 #[derive(Clone, Default)]
 pub struct OpenOptions<'a> {
     /// Strict validation/export must check even when XPL_SKIP_STALE_CHECK is set.

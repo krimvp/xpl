@@ -8,8 +8,8 @@
 //!   the skill carries, which finds the CLI from a checkout. The launcher holds the path it runs, which is
 //!   also the `cli` of `xpl-install.json`; `XPL_CLI` overrides it.
 //!
-//! The errors keep what TypeScript's errors carry: the message, and for a file error Node's `code` and `path`
-//! ([`SetupError`]), because `xpl doctor` prints `no such file: <path>` from them.
+//! An error keeps its message, and for a file error Node's `code` and `path` ([`SetupError`]), because
+//! `xpl doctor` prints `no such file: <path>` from them.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -30,8 +30,8 @@ use crate::node_path::{dirname, is_absolute, join, relative};
 /// `skillAgent`: the agents `xpl skill install` and `xpl doctor` know.
 pub const SKILL_AGENTS: [&str; 5] = ["claude", "codex", "pi", "droid", "devin"];
 
-/// `defaultSkillDir(env, agent, root)`. `agent` is one of [`SKILL_AGENTS`]; TypeScript's defaults are
-/// `"claude"` and the working directory of the process.
+/// Where the skill for `agent`, one of [`SKILL_AGENTS`], goes when the user names no directory. Only Devin's is
+/// inside the repository at `root`; the others are under the home directory.
 pub fn default_skill_dir(env: &Env, agent: &str, root: &str) -> String {
     if agent == "devin" {
         return join(&[root, ".agents/skills/code-explainer"]);
@@ -90,7 +90,7 @@ impl From<FsError> for SetupError {
     }
 }
 
-/// What TypeScript lets through uncaught: a plain error (`error: <message>`).
+/// A setup error reaches the user as a plain error (`error: <message>`).
 impl From<SetupError> for CliError {
     fn from(error: SetupError) -> CliError {
         CliError::other(error.message())

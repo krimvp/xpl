@@ -1,8 +1,7 @@
 //! Source and local configuration captured for a watched build. Recheck revision before publishing.
 //!
-//! Rust: TypeScript keeps what `indexInputsChanged` compares against in a `WeakMap` keyed by the snapshot;
-//! here the snapshot holds it in a private field. A snapshot built by hand has none, and `index_inputs_changed`
-//! answers `true` for it, as TypeScript does for an object it never saw.
+//! The snapshot holds what `index_inputs_changed` compares against in a private field. A snapshot built by
+//! hand has none, and `index_inputs_changed` answers `true` for it: with nothing to compare, assume a change.
 
 use std::collections::HashSet;
 use std::fs;

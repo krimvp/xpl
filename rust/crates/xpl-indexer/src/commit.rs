@@ -38,7 +38,7 @@ pub fn validate_commit_id(commit: &str) -> Result<&str, Error> {
     Ok(commit)
 }
 
-/// Rust only: the two fields of a file that a commit id reads. TypeScript takes any `{ path, hash }`.
+/// The two fields of a file that a commit id reads, so a caller can pass them from any record it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PathHash<'a> {
     pub path: &'a str,
@@ -151,7 +151,7 @@ pub fn work_tree_status(
         let mut paths = vec![js_slice(record, 3, None)];
         // In -z output a rename/copy's destination precedes its original path.
         if js_slice(record, 0, Some(2)).contains(['R', 'C']) {
-            // TypeScript fails on a rename record that is the last one; git never writes that.
+            // git never writes a rename record as the last one; if it did, the original path is skipped
             if let Some(original) = records.get(i) {
                 paths.push(original);
             }

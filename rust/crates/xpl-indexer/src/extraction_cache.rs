@@ -3,12 +3,12 @@
 //! SHA-256 addresses entries; exact stored input comparison handles address collisions. A separate checksum
 //! detects damaged payloads. Missing/invalid entries and failed writes never affect the published index.
 //!
-//! The Rust and the TypeScript indexer share the directory (`.explainer/cache/extraction-v1/`) and never
-//! share an entry (PORTING.md, Decisions 13). An entry is found by the hash of its `input`, and is taken only
-//! when the stored `input` is the one asked for. The `input` of this implementation starts with
-//! `"format":"xpl-extraction-rust@1"` and names the crates that parsed the file; TypeScript's starts with
-//! `"format":"xpl-extraction@1"` and names `.wasm` files with their hashes. So neither can produce the
-//! other's `input`: each sees the other's files as files it did not ask for, and leaves them alone.
+//! The directory (`.explainer/cache/extraction-v1/`) can still hold entries that xpl's Node implementation
+//! wrote; they are never read (PORTING.md, Decision 18). An entry is found by the hash of its `input`, and is
+//! taken only when the stored `input` is the one asked for. This `input` starts with
+//! `"format":"xpl-extraction-rust@1"` and names the crates that parsed the file; an old one starts with
+//! `"format":"xpl-extraction@1"` and names `.wasm` files with their hashes. So no request matches an old
+//! entry, and old entries are left alone.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::fs;
@@ -28,8 +28,8 @@ use crate::files::{errno, node_fs_error, node_join};
 use crate::providers::ProviderSource;
 use crate::wasm_files::{grammar_crate, GrammarId, RUNTIME_CRATE};
 
-/// The revision of the facts the Rust indexer extracts. It counts on its own: an entry TypeScript wrote is
-/// never read (see the module header), so the two numbers need not agree.
+/// The revision of the facts this indexer extracts. It counts on its own: an entry of xpl's Node
+/// implementation is never read (see the module header), so its revision does not matter here.
 const EXTRACTION_REVISION: i64 = 1;
 const CACHE_FORMAT: &str = "xpl-extraction-rust@1";
 
@@ -92,8 +92,8 @@ fn directory_identity(path: &str, _info: &fs::Metadata) -> String {
 /// root), in the order the directories were met.
 pub fn repository_directory_identities(root: &str) -> Result<IndexMap<String, String>, Error> {
     let mut directories: IndexMap<String, String> = IndexMap::new();
-    // A stack instead of recursion; a directory's children are pushed last-first, so they are visited in
-    // the order TypeScript's recursion visits them.
+    // A stack instead of recursion; a directory's children are pushed last-first, so they are visited
+    // depth-first in byte order of their names, the same order on every file system.
     let mut stack = vec![String::new()];
     while let Some(path) = stack.pop() {
         let abs = node_join(root, &[&path]);
@@ -233,8 +233,8 @@ impl ExtractionCache {
         true
     }
 
-    /// What parsed the file: the tree-sitter runtime and the grammar crate, with their versions. TypeScript
-    /// hashes the two `.wasm` files here.
+    /// What parsed the file: the tree-sitter runtime and the grammar crate, with their versions. A new
+    /// version of either changes the input, so its entries are made again.
     fn fingerprint(grammar: GrammarId) -> String {
         let crates: Vec<Value> = [RUNTIME_CRATE, grammar_crate(grammar)]
             .iter()
@@ -244,8 +244,8 @@ impl ExtractionCache {
     }
 
     /// The facts of one file: read from the cache when an entry for exactly this input is there, else made by
-    /// `extract` and stored. `reusable` says whether a value may be stored and read back (TypeScript's
-    /// default: always). `on_identity` is given the exact versioned input when reuse is safe.
+    /// `extract` and stored. `reusable` says whether a value may be stored and read back (a failed
+    /// parse is not). `on_identity` is given the exact versioned input when reuse is safe.
     ///
     /// An `Err` of `extract` is returned as it is, and nothing is stored.
     pub fn extract<T: Serialize + DeserializeOwned>(
