@@ -2,14 +2,14 @@
  * The parity cases. A case is a sequence of steps run in a fresh copy of one corpus (corpora.mjs).
  *
  * A step is one of:
- *   ok(...argv)    a command that the oracle must end with exit code 0
+ *   ok(...argv)    a command that A (the base build) must end with exit code 0
  *   no(...argv)    ... with exit code 1 (rejected or failed)
  *   bad(...argv)   ... with exit code 2 (usage error)
  *   either(...argv) a command whose exit code the case does not name (a repository that moves on)
  *   { ...ok(...), stdin, env, cwd, capture }   the same with input, extra environment, another working
  *                  folder (relative to the sandbox), or a value kept for a later step as ${name}
- *   { ...ok(...), timing: /regex/ }   the part of stdout that matches is decided by timing in the oracle
- *                  itself and is not compared. Say next to it what you saw. The run reports the count.
+ *   { ...ok(...), timing: /regex/ }   the part of stdout that matches is decided by timing in A itself
+ *                  and is not compared. Say next to it what you saw. The run reports the count.
  *   a function     an action of the harness (edit a file, commit): the same on both sides, not compared
  *   serve(argv, during, stop)   a server command: start it, run the steps in `during`, stop it
  *   get(path) / send(method, path, body)   an HTTP request to the running server
@@ -1877,9 +1877,9 @@ add("live/serve", "ts-change", [
   },
 ]);
 
-// What the TypeScript service prints while it changes state depends on how far it got: `service resume`
-// said "watch pending" in one run and "watch paused" in the next, and `service stop` added the line about
-// the lock once in five runs. The steps right after wait for the settled state and compare all of it.
+// What the service prints while it changes state can depend on how far it got: `service resume` said
+// "watch pending" in one run and "watch paused" in the next, and `service stop` added the line about the
+// lock once in five runs. The steps right after wait for the settled state and compare all of it.
 const WATCH_IN_FLIGHT = /^watch (?:pending|paused|current): (?:out of date|checked snapshot)/m;
 const LOCK_IN_FLIGHT =
   /\n(?:Ownership transaction lock remains; inspect its writer before removing it\.\n)?$/;
@@ -2098,7 +2098,7 @@ for (const [corpus, names] of Object.entries(REAL))
     ok("live", "--once", "--precise", "off"),
   ]);
 
-// xpl explains itself: its own committed guide. The repository moves on while the port is written, and
+// xpl explains itself: its own committed guide. The repository moves on, and
 // whether the guide is ready at its HEAD is not the harness's business: these steps name no exit code.
 add("real/xpl-own-guide", "xpl", [
   INDEX,
@@ -2145,7 +2145,7 @@ for (const corpus of ["ts", "py", "go"])
       group: "precise",
       // The caches of the tools the step runs, not of xpl: Node's compile cache (npx, scip-typescript,
       // scip-python) and Go's build cache and telemetry files (scip-go). They hold times and build ids,
-      // and differ between two runs of the TypeScript CLI. Each case line says how many it left out.
+      // and differ between two runs. Each case line says how many it left out.
       toolFiles: /^(?:tmp\/node-compile-cache|home\/\.cache\/go-build|home\/\.config\/go)\//,
     },
   );

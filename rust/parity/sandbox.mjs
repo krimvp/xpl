@@ -1,7 +1,6 @@
 /**
  * The surroundings that every xpl command of the harness and the benchmark runs in: the programs it can
- * find and the environment variables it sees. Both are the same on every machine and for every
- * implementation.
+ * find and the environment variables it sees. Both are the same on every machine and for every build.
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync } from "node:fs";
@@ -24,7 +23,7 @@ export function makeBin(dir) {
   return dir;
 }
 
-/** Every environment variable that the CLI reads, pinned (packages/cli/src and packages/indexer/src). */
+/** Every environment variable that the CLI reads, pinned. */
 export function environment(root, bin) {
   return {
     PATH: bin,
@@ -46,7 +45,7 @@ export function environment(root, bin) {
   };
 }
 
-/** Splits a command prefix like `node "/my path/xpl.mjs"` into its words. */
+/** Splits a command prefix like `"/my path/xpl" --flag` into its words. */
 export function words(command) {
   const out = [];
   for (const match of command.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g))

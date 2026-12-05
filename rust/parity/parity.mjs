@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * Differential parity harness: runs the same xpl commands with two implementations and compares what a
- * user can observe: exit code, stdout, stderr, the files the commands wrote, and HTTP answers.
+ * Regression harness: runs the same xpl commands with two builds of the CLI and compares what a user can
+ * observe: exit code, stdout, stderr, the files the commands wrote, and HTTP answers.
  *
- *   node rust/parity/parity.mjs --a "<command A>" --b "<command B>" [--filter <regex>] [--corpus <name>]
- *                               [--keep] [--json <report file>] [--list] [--show] [--raw] [--no-allowances]
+ *   node rust/parity/parity.mjs --a "<base build>" --b "<head build>" [--filter <regex>] [--corpus <name>]
+ *                               [--keep] [--json <report file>] [--list] [--show] [--raw]
  *                               [--with-precise] [--ignore-files <regex>]
  *
  * --show prints what A printed at each step (for writing cases). --raw switches the normalisation rules
- * off (for finding what a rule hides). --no-allowances switches the allowances off (the documented
- * differences of the port, each tied to a decision in rust/PORTING.md). --with-precise also runs the cases that need the SCIP tools.
+ * off (for finding what a rule hides). --with-precise also runs the cases that need the SCIP tools.
  * --ignore-files leaves written files whose path matches out of the comparison, and says so.
  *
- * A is the oracle. Both sides run in the same absolute folder, one after the other, because the index
- * records its absolute root. The cases are in cases.mjs, the corpora in corpora.mjs.
+ * A is the base: the build whose behaviour is expected. Both sides run in the same absolute folder, one
+ * after the other, because the index records its absolute root. The cases are in cases.mjs, the corpora
+ * in corpora.mjs.
  */
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -40,10 +40,10 @@ import { environment, makeBin, words } from "./sandbox.mjs";
 // ---------------------------------------------------------------------------------------------------
 // Normalisation rules.
 //
-// Each rule replaces one thing that differs between two runs of the SAME implementation. They were found
-// by running the TypeScript CLI against itself. A rule never drops a line or a file: it replaces the
+// Each rule replaces one thing that differs between two runs of the SAME build. They were found by
+// running one build against itself. A rule never drops a line or a file: it replaces the
 // part that moves and keeps the text around it. Add a rule only for a value that the clock, the process
-// table or a random source decides.
+// table, a random source or the path of the binary decides.
 // ---------------------------------------------------------------------------------------------------
 const RULES = [
   {
@@ -120,6 +120,13 @@ const RULES = [
     apply: (text) => text.replace(/("etag": "\\")[0-9a-f]{40}(\\"")/g, "$1<ETAG>$2"),
   },
   {
+    // ok required artifact: 0.3.0, 17 files verified in /tmp/base/xpl     (xpl doctor)
+    // cli=${XPL_CLI:-'/tmp/base/xpl'}                                       (bin/xpl of an installed skill)
+    // The path of the binary this side runs: two builds live at two paths.
+    name: "cli-path",
+    apply: (text, ctx) => (ctx.cli ? text.replaceAll(ctx.cli, "<XPL>") : text),
+  },
+  {
     // "sha256": "5d41…64 hex digits…"   (xpl stage: manifest.json and --json name the hash of index.html)
     // Replaced only when it is the real SHA-256 of a file this side wrote whose text holds a time or a
     // random name (see scanSide). The placeholder names that file, so the link between the two stays.
@@ -132,197 +139,6 @@ const RULES = [
           ),
   },
 ];
-// ---------------------------------------------------------------------------------------------------
-// Allowances.
-//
-// Each one is a difference the port makes on purpose, recorded as a numbered decision in rust/PORTING.md.
-// An allowance covers only the files or the output its pattern names, compares them another way, and
-// says what it still checks. The run lists every allowance it used. An allowance is never a way to make
-// a bug pass: a difference the decision does not name stays a failure.
-// ---------------------------------------------------------------------------------------------------
-const ALLOWANCES = [
-  {
-    // .explainer/cache/extraction-v1/<sha256 of input>.json
-    // Both implementations keep the cache there, and neither reads the other's entries: the `input`
-    // names the format, the revision and the parser (wasm files or Rust crates), and the payload is
-    // each one's own data. So the names and the payloads differ. Still checked: each entry is whole (its
-    // checksum is right), and both sides cached the same source files, with the same path, language,
-    // provider, configuration and text.
-    name: "extraction-cache-entries",
-    decision: 18,
-    covers: (path) => /^repo\/\.explainer\/cache\/extraction-v1\/[0-9a-f]{64}\.json$/.test(path),
-    compare(left, right) {
-      const sources = (entries, side) => {
-        const out = new Map();
-        const problems = [];
-        for (const [path, entry] of entries) {
-          let key;
-          try {
-            const { input, payload, checksum } = JSON.parse(readFileSync(entry.abs, "utf8"));
-            const sha = (text) => createHash("sha256").update(text).digest("hex");
-            if (!path.endsWith(`/${sha(input)}.json`))
-              problems.push(`${side}: ${path} is not named after its input`);
-            if (checksum !== sha(`${input}\0${payload}`))
-              problems.push(`${side}: ${path} has a wrong checksum`);
-            const { provider, configuration, path: file, language, source } = JSON.parse(input);
-            key = JSON.stringify({ file, language, provider, configuration, sha256: sha(source) });
-          } catch (error) {
-            problems.push(`${side}: ${path} cannot be read: ${error.message}`);
-            continue;
-          }
-          out.set(key, (out.get(key) ?? 0) + 1);
-        }
-        return { out, problems };
-      };
-      const a = sources(left, "A");
-      const b = sources(right, "B");
-      const differences = [...a.problems, ...b.problems].map((what) => ({
-        path: "extraction cache",
-        what,
-      }));
-      for (const [key, count] of a.out)
-        if (b.out.get(key) !== count)
-          differences.push({
-            path: "extraction cache",
-            what: `A has ${count} entries for ${key}, B ${b.out.get(key) ?? 0}`,
-          });
-      for (const [key, count] of b.out)
-        if (!a.out.has(key))
-          differences.push({
-            path: "extraction cache",
-            what: `B has ${count} entries for ${key}, A none`,
-          });
-      return differences;
-    },
-  },
-  {
-    // ok required node: 22.23.5                                   (A)
-    // ok required node: not needed (native binary)                (B)
-    // ok required artifact: 0.3.0, 36 files verified in …/dist    (A)
-    // ok required artifact: 0.3.0, 17 files verified in …/xpl     (B)
-    // and in --json the same rows, with their `recovery`, and the `recovery` of the grammars row.
-    // Only these exact values of these three rows of `xpl doctor` are replaced; every other row, the
-    // status of each row, the version and the order are compared.
-    name: "doctor-runtime-rows",
-    decision: 12,
-    commands: ["doctor"],
-    rewrite(text, side) {
-      const own = {
-        a: {
-          node: String.raw`\d+\.\d+\.\d+`,
-          nodeRecovery: "Install Node 22.12 or newer, then reinstall the local xpl tarball.",
-          artifactRecovery:
-            "Reinstall the local xpl tarball. For source development, run npm run build.",
-          grammarsRecovery:
-            "Reinstall the tarball; unset XPL_WASM_DIR if it overrides the bundled grammars.",
-        },
-        b: {
-          node: String.raw`not needed \(native binary\)`,
-          nodeRecovery: "",
-          artifactRecovery: "Reinstall xpl.",
-          grammarsRecovery: "Reinstall xpl.",
-        },
-      }[side];
-      const quote = (value) => JSON.stringify(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const row = (id, rest) =>
-        new RegExp(
-          String.raw`("id": "${id}",\n\s+"required": true,\n\s+"status": "ok",\n\s+"detail": )${rest}`,
-          "g",
-        );
-      return text
-        .replace(new RegExp(String.raw`^(ok required node: )${own.node}$`, "gm"), "$1<RUNTIME>")
-        .replace(
-          /^(ok required artifact: \d+\.\d+\.\d+, )\d+ files verified in \S.*$/gm,
-          "$1<N> files verified in <ARTIFACT>",
-        )
-        .replace(
-          row("node", String.raw`"${own.node}"(,\n\s+"recovery": )${quote(own.nodeRecovery)}`),
-          '$1"<RUNTIME>"$2"<RUNTIME>"',
-        )
-        .replace(
-          row(
-            "artifact",
-            String.raw`"(\d+\.\d+\.\d+), \d+ files verified in [^"]+"(,\n\s+"recovery": )${quote(own.artifactRecovery)}`,
-          ),
-          '$1"$2, <N> files verified in <ARTIFACT>"$3"<ARTIFACT>"',
-        )
-        .replace(
-          row("grammars", String.raw`("[^"]*",\n\s+"recovery": )${quote(own.grammarsRecovery)}`),
-          '$1$2"<ARTIFACT>"',
-        );
-    },
-  },
-  {
-    // <skill folder>/bin/xpl: a Node script in A, an `sh` launcher of the binary in B. And in
-    // xpl-install.json beside it: the `cli` (xpl.mjs or the binary) and the hash of bin/xpl.
-    // Still checked: both sides installed the same skill folders, bin/xpl has the same mode, B's
-    // launcher runs B's binary, and xpl-install.json is byte for byte the same once those two values
-    // are replaced.
-    name: "skill-launcher",
-    decision: 12,
-    covers: (path, entries) => {
-      const folder = path.replace(/(?:bin\/xpl|xpl-install\.json)$/, "");
-      return folder !== path && entries.has(`${folder}xpl-install.json`);
-    },
-    compare(left, right, cli) {
-      const differences = [];
-      const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-      const launcherHead = { a: "#!/usr/bin/env node\n", b: "#!/bin/sh\n" };
-      const binding = (entries, path) => {
-        const text = readFileSync(entries.get(path).abs, "utf8").replace(
-          /("cli": )"[^"]*"/,
-          '$1"<CLI>"',
-        );
-        const launcher = entries.get(path.replace(/xpl-install\.json$/, "bin/xpl"));
-        if (!launcher) return text;
-        const hash = sha(readFileSync(launcher.abs));
-        return text.replace(`"bin/xpl": "${hash}"`, '"bin/xpl": "<SHA256 of bin/xpl>"');
-      };
-      for (const path of new Set([...left.keys(), ...right.keys()])) {
-        const a = left.get(path);
-        const b = right.get(path);
-        if (!a || !b) {
-          differences.push({ path, what: `only ${a ? "A" : "B"} has this file` });
-          continue;
-        }
-        if (a.mode !== b.mode)
-          differences.push({ path, what: `mode ${a.mode} in A, ${b.mode} in B` });
-        if (path.endsWith("bin/xpl")) {
-          for (const [side, entry] of [
-            ["a", a],
-            ["b", b],
-          ])
-            if (!readFileSync(entry.abs, "utf8").startsWith(launcherHead[side]))
-              differences.push({
-                path,
-                what: `${side.toUpperCase()}'s launcher does not start with ${JSON.stringify(launcherHead[side])}`,
-              });
-          if (!readFileSync(b.abs, "utf8").includes(`cli=\${XPL_CLI:-'${cli.b}'}`))
-            differences.push({ path, what: `B's launcher does not run ${cli.b}` });
-          continue;
-        }
-        const x = binding(left, path);
-        const y = binding(right, path);
-        if (x !== y) differences.push({ path, what: "content differs", diff: firstDiff(x, y) });
-      }
-      return differences;
-    },
-  },
-];
-
-/** Applies the output allowances of a step's command to what one side printed. */
-function allowOutput(text, side, command, allowedHere) {
-  if (!allowedHere) return text;
-  let out = text;
-  for (const allowance of ALLOWANCES) {
-    if (!allowance.rewrite || !allowance.commands.includes(command)) continue;
-    const next = allowance.rewrite(out, side);
-    if (next !== out) allowedHere.add(allowance.name);
-    out = next;
-  }
-  return out;
-}
-
 const SERVER_ADDRESS = /http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\//g;
 const RANDOM_NAME = /^(?:xpl-first-guide-|xpl-update-|version-)[A-Za-z0-9]{6}$/;
 
@@ -359,7 +175,6 @@ function parseArgs(argv) {
     show: false,
     raw: false,
     withPrecise: false,
-    allowances: true,
   };
   const value = (i, name) => {
     if (i + 1 >= argv.length) usage(`${name} needs a value`);
@@ -376,20 +191,17 @@ function parseArgs(argv) {
     else if (arg === "--list") opts.list = true;
     else if (arg === "--show") opts.show = true;
     else if (arg === "--raw") opts.raw = true;
-    else if (arg === "--no-allowances") opts.allowances = false;
     else if (arg === "--with-precise") opts.withPrecise = true;
     else if (arg === "--ignore-files") opts.ignoreFiles = new RegExp(value(i++, arg));
     else usage(`unknown option ${arg}`);
   }
   if (!opts.list && (!opts.a || !opts.b)) usage("--a and --b are required");
-  // An allowance tells A's form of a difference from B's: with one implementation on both sides there is none.
-  if (opts.a === opts.b) opts.allowances = false;
   return opts;
 }
 
 function usage(message) {
   console.error(
-    `${message}\nusage: node parity.mjs --a "<command A>" --b "<command B>" [--filter <regex>] [--corpus <name,...>] [--keep] [--json <file>] [--list] [--show] [--raw] [--no-allowances] [--with-precise] [--ignore-files <regex>]`,
+    `${message}\nusage: node parity.mjs --a "<command A>" --b "<command B>" [--filter <regex>] [--corpus <name,...>] [--keep] [--json <file>] [--list] [--show] [--raw] [--with-precise] [--ignore-files <regex>]`,
   );
   process.exit(2);
 }
@@ -835,29 +647,12 @@ function walkTree(root, ctx) {
   return entries;
 }
 
-function compareTrees(a, b, template, ctxA, ctxB, ignore, allowedHere, cli, toolFiles) {
+function compareTrees(a, b, template, ctxA, ctxB, ignore, toolFiles) {
   const left = walkTree(a.dir, ctxA);
   const right = walkTree(b.dir, ctxB);
   const differences = [];
   let written = 0;
-  // The files an allowance covers leave the byte comparison and go to its own.
-  const covered = new Set();
   let toolFilesLeftOut = 0;
-  for (const allowance of allowedHere ? ALLOWANCES : []) {
-    if (!allowance.covers) continue;
-    const take = (entries) =>
-      new Map(
-        [...entries].filter(
-          ([path, entry]) =>
-            entry.type === "file" && !covered.has(path) && allowance.covers(path, entries),
-        ),
-      );
-    const mine = [take(left), take(right)];
-    if (mine[0].size + mine[1].size === 0) continue;
-    allowedHere.add(allowance.name);
-    differences.push(...allowance.compare(...mine, cli));
-    for (const path of [...mine[0].keys(), ...mine[1].keys()]) covered.add(path);
-  }
   const templateStat = (entry, side) => {
     const rel = entry.abs.slice(side.dir.length + 1);
     if (!rel.startsWith("repo/")) return rel.startsWith("patches/") ? "input" : undefined;
@@ -880,7 +675,7 @@ function compareTrees(a, b, template, ctxA, ctxB, ignore, allowedHere, cli, tool
       if (entry.type === "file") toolFilesLeftOut++;
       continue;
     }
-    if (ignore?.test(path) || covered.has(path)) continue;
+    if (ignore?.test(path)) continue;
     const other = right.get(path);
     if (other === undefined) {
       differences.push({ path, what: `only A has this ${entry.type}` });
@@ -927,26 +722,23 @@ function compareTrees(a, b, template, ctxA, ctxB, ignore, allowedHere, cli, tool
     });
   }
   for (const [path, entry] of right)
-    if (!left.has(path) && !ignore?.test(path) && !covered.has(path) && !toolFiles?.test(path))
+    if (!left.has(path) && !ignore?.test(path) && !toolFiles?.test(path))
       differences.push({ path, what: `only B has this ${entry.type}` });
   return { differences, written, toolFilesLeftOut };
 }
 
-/** A JavaScript stack trace, a signal or an exit code outside 0, 1 and 2: the oracle itself broke. */
+/** A panic, a signal or an exit code outside 0, 1 and 2: the base build itself broke. */
 function crashOf(record) {
   if (record.kind !== "command" && record.kind !== "server") return undefined;
   if (typeof record.exit === "string") return record.exit;
-  if (/^\s+at .+(?:\(|\s)(?:file:\/\/|node:)[^\s]*:\d+:\d+\)?$/m.test(record.stderr))
-    return "a JavaScript stack trace on stderr";
-  if (/\b(?:TypeError|ReferenceError|RangeError|SyntaxError): /.test(record.stderr))
-    return "an uncaught JavaScript error on stderr";
+  if (/^thread '.*' panicked at /m.test(record.stderr)) return "a panic on stderr";
   // 130 is Ctrl+C: how a server step is stopped.
   if (![0, 1, 2].includes(record.exit) && !(record.kind === "server" && record.exit === 130))
     return `exit code ${record.exit}`;
   return undefined;
 }
 
-function compareRecords(a, b, ctxA, ctxB, allowedHere) {
+function compareRecords(a, b, ctxA, ctxB) {
   const steps = [];
   for (let i = 0; i < Math.max(a.records.length, b.records.length); i++) {
     const left = a.records[i];
@@ -970,21 +762,19 @@ function compareRecords(a, b, ctxA, ctxB, allowedHere) {
     step.a = {};
     step.b = {};
     for (const field of fields) {
-      const text = (record, ctx, side) => {
+      const text = (record, ctx) => {
         const value = record[field];
         if (value === undefined) return undefined;
-        const out = allowOutput(
-          normalise(typeof value === "string" ? value : JSON.stringify(value, null, 1), ctx),
-          side,
-          record.command,
-          ["stdout", "stderr"].includes(field) ? allowedHere : undefined,
+        const out = normalise(
+          typeof value === "string" ? value : JSON.stringify(value, null, 1),
+          ctx,
         );
-        // A part of stdout that the case marks as decided by timing in the oracle itself. It is cut after
+        // A part of stdout that the case marks as decided by timing in the base build itself. It is cut after
         // the rules ran, so a rule that reads a whole line (`pid: 123`) still sees it.
         return field === "stdout" && left.timing ? out.replace(left.timing, "<TIMING>") : out;
       };
-      const x = text(left, ctxA, "a");
-      const y = text(right, ctxB, "b");
+      const x = text(left, ctxA);
+      const y = text(right, ctxB);
       step.a[field] = x;
       step.b[field] = y;
       if (x === y) continue;
@@ -1002,7 +792,7 @@ function compareRecords(a, b, ctxA, ctxB, allowedHere) {
     }
     if (left.timing) step.timing = String(left.timing);
     const crash = crashOf(left);
-    if (crash) step.oracleCrash = crash;
+    if (crash) step.crash = crash;
     else if (left.expect !== undefined && left.exit !== left.expect)
       step.surprise = `the case expects exit ${left.expect}, A ended with ${left.exit}`;
   }
@@ -1078,12 +868,8 @@ async function main() {
   await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
   run.busyPort = blocker.address().port;
 
-  console.log(`A (oracle): ${opts.a}\nB:          ${opts.b}\nwork folder: ${run.dir}`);
+  console.log(`A (base): ${opts.a}\nB (head): ${opts.b}\nwork folder: ${run.dir}`);
   if (opts.raw) console.log("normalisation is OFF (--raw)");
-  if (!opts.allowances)
-    console.log(
-      `allowances are OFF (${opts.a === opts.b ? "A and B are the same command" : "--no-allowances"})`,
-    );
   if (opts.ignoreFiles) console.log(`written files NOT compared: ${opts.ignoreFiles}`);
   console.log("");
   const skipped = [];
@@ -1099,7 +885,6 @@ async function main() {
   console.log("");
 
   const used = new Map();
-  const allowed = opts.allowances ? new Map() : undefined;
   const results = [];
   const crashes = [];
   const surprises = [];
@@ -1115,10 +900,9 @@ async function main() {
     const sideA = await runSide(a, testCase, run, join(keepDir, "a"));
     const sideB = await runSide(b, testCase, run, join(keepDir, "b"));
     const ctx = { startedAt: run.startedAt, endedAt: Date.now(), used, raw: opts.raw };
-    const ctxA = scanSide(sideA, ctx);
-    const ctxB = scanSide(sideB, ctx);
-    const allowedHere = allowed && new Set();
-    const steps = compareRecords(sideA, sideB, ctxA, ctxB, allowedHere);
+    const ctxA = scanSide(sideA, { ...ctx, cli: a.at(-1) });
+    const ctxB = scanSide(sideB, { ...ctx, cli: b.at(-1) });
+    const steps = compareRecords(sideA, sideB, ctxA, ctxB);
     const tree = compareTrees(
       sideA,
       sideB,
@@ -1126,11 +910,8 @@ async function main() {
       ctxA,
       ctxB,
       opts.ignoreFiles,
-      allowedHere,
-      { a: a.at(-1), b: b.at(-1) },
       testCase.toolFiles,
     );
-    for (const name of allowedHere ?? []) allowed.set(name, (allowed.get(name) ?? 0) + 1);
     comparedSteps += steps.length;
     timingSteps += steps.filter((step) => step.timing).length;
     const failedSteps = steps.filter((step) => step.differences.length > 0);
@@ -1142,11 +923,11 @@ async function main() {
         ? "pass"
         : "fail";
     for (const step of steps) {
-      if (step.oracleCrash)
+      if (step.crash)
         crashes.push({
           case: testCase.name,
           step: step.step,
-          crash: step.oracleCrash,
+          crash: step.crash,
           stderr: short(step.a.stderr ?? "", 600),
         });
       if (step.surprise)
@@ -1208,7 +989,7 @@ async function main() {
   const skippedCases = results.filter((result) => result.status === "skipped").length;
   console.log("");
   if (crashes.length > 0) {
-    console.log(`oracle crashes (${crashes.length}): A itself broke on these steps`);
+    console.log(`crashes of A (${crashes.length}): the base build itself broke on these steps`);
     for (const crash of crashes)
       console.log(
         `  ${crash.case}: \`${short(crash.step, 100)}\`: ${crash.crash}\n${indent(crash.stderr)}`,
@@ -1217,7 +998,7 @@ async function main() {
   }
   if (surprises.length > 0) {
     console.log(
-      `oracle surprises (${surprises.length}): A did not do what the case says, so the case tests something else than it claims. Fix the case.`,
+      `surprises (${surprises.length}): A did not do what the case says, so the case tests something else than it claims. Fix the case.`,
     );
     for (const surprise of surprises)
       console.log(
@@ -1228,19 +1009,8 @@ async function main() {
   console.log(
     `normalisation rules used (and the number of texts each changed): ${[...used].map(([name, count]) => `${name} (${count})`).join(", ") || "none"}`,
   );
-  if (allowed)
-    console.log(
-      `allowances used (PORTING.md decision, and the number of cases each covered): ${
-        ALLOWANCES.filter((allowance) => allowed.has(allowance.name))
-          .map(
-            (allowance) =>
-              `${allowance.name} [${allowance.decision}] (${allowed.get(allowance.name)})`,
-          )
-          .join(", ") || "none"
-      }`,
-    );
   console.log(
-    `${passed} passed, ${failed} failed${skippedCases ? `, ${skippedCases} skipped` : ""} of ${results.length} cases; ${comparedSteps} steps compared${timingSteps ? ` (${timingSteps} with a part marked \`timing\` in cases.mjs and not compared)` : ""}; ${crashes.length} oracle crashes, ${surprises.length} oracle surprises; ${((Date.now() - run.startedAt) / 1000).toFixed(0)} s`,
+    `${passed} passed, ${failed} failed${skippedCases ? `, ${skippedCases} skipped` : ""} of ${results.length} cases; ${comparedSteps} steps compared${timingSteps ? ` (${timingSteps} with a part marked \`timing\` in cases.mjs and not compared)` : ""}; ${crashes.length} crashes of A, ${surprises.length} surprises; ${((Date.now() - run.startedAt) / 1000).toFixed(0)} s`,
   );
   if (opts.json) {
     const report = {
@@ -1249,8 +1019,6 @@ async function main() {
       corpora: Object.fromEntries([...run.corpora].map(([name, corpus]) => [name, corpus.note])),
       rules: RULES.map((rule) => rule.name),
       rulesUsed: Object.fromEntries(used),
-      allowances: ALLOWANCES.map(({ name, decision }) => ({ name, decision })),
-      allowancesUsed: allowed ? Object.fromEntries(allowed) : "off",
       ignoredFiles: opts.ignoreFiles?.source,
       totals: {
         cases: results.length,
@@ -1259,8 +1027,8 @@ async function main() {
         skipped: skippedCases,
         steps: comparedSteps,
       },
-      oracleCrashes: crashes,
-      oracleSurprises: surprises,
+      crashes,
+      surprises,
       cases: results,
     };
     writeFileSync(opts.json, JSON.stringify(report, (key, value) => capped(value), 1) + "\n");
