@@ -1,4 +1,4 @@
-//! The cases of `packages/cli/test/draft.test.ts`, `draft-path.test.ts` and `draft-architecture.test.ts` that run
+//! The tests that run
 //! `xpl draft` (and `xpl apply`, `xpl lint` on its patch). The direct calls are in `tests/draft.rs` and
 //! `tests/outside.rs`.
 
@@ -117,7 +117,7 @@ fn check_shape(patch: &Value) {
     }
 }
 
-/// `packages/cli/test/draft.test.ts`
+/// `xpl draft` of a guide.
 mod draft {
     use super::*;
 
@@ -134,7 +134,7 @@ mod draft {
         ),
     ];
 
-    /// `beforeAll` of `describe.each`: an indexed copy of the fixture with a guide `d`, made once.
+    /// An indexed copy of the fixture with a guide `d`, made once per fixture.
     fn fixture_dir(fixture: &str) -> String {
         static DIRS: LazyLock<Mutex<HashMap<String, String>>> =
             LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -309,7 +309,7 @@ mod draft {
         }
     }
 
-    /// `beforeAll` of "refusals and reuse".
+    /// The directory the "refusals and reuse" tests share.
     fn refusals_dir() -> String {
         static DIR: LazyLock<String> = LazyLock::new(|| {
             let dir = copy_fixture("ts-jobrunner");
@@ -504,7 +504,7 @@ def test_jitter():
 ";
 
     /// Base: runner, helpers, main, a test and an old module. Head: edits, a new function, a deleted and a renamed
-    /// file. The change is recorded (`beforeAll` of "xpl draft change").
+    /// file. The change is recorded, once for the "xpl draft change" tests.
     fn change_repo() -> String {
         static DIR: LazyLock<String> = LazyLock::new(|| {
             let dir = make_temp_dir_named("xpl-draft-change-");
@@ -941,7 +941,7 @@ def test_jitter():
     }
 }
 
-/// The `lint todo-left` cases of `packages/cli/test/draft.test.ts`.
+/// The `lint todo-left` cases of a draft.
 mod lint_todo_left {
     use super::*;
 
@@ -1042,7 +1042,7 @@ mod lint_todo_left {
     }
 }
 
-/// `packages/cli/test/draft-path.test.ts`
+/// `xpl draft path`.
 mod draft_path {
     use super::*;
     use xpl_core::graph::{derive_graph, DeriveOptions};
@@ -2194,7 +2194,7 @@ func report(c *Command) {
     }
 }
 
-/// `packages/cli/test/draft-architecture.test.ts`
+/// `xpl draft repo`: the architecture of a whole repository.
 mod draft_architecture {
     use super::*;
 

@@ -1,11 +1,9 @@
-//! Port of `packages/cli/src/args.ts`.
-//!
 //! Command-line parsing. Every command declares its options; the global ones (`--root`, `--json`,
 //! `--index`, `-h`, `-v`) are added to all of them, so they may appear before or after the command name.
 //!
-//! TypeScript builds on `node:util` `parseArgs`. There is no such thing in Rust, and no `clap` (PORTING.md):
-//! [`parse_args`] below is a hand port of the part of `parseArgs` the CLI uses, token for token, and
-//! [`parse_command_args`] writes xpl's own error texts where TypeScript rewrites Node's.
+//! xpl's command line follows `node:util` `parseArgs`, and its users' scripts depend on that; there is no
+//! `clap` (PORTING.md). [`parse_args`] below does what `parseArgs` does for the part the CLI uses, token for
+//! token, and [`parse_command_args`] writes xpl's own error texts in place of Node's.
 
 use std::sync::LazyLock;
 
@@ -20,12 +18,10 @@ pub enum OptionType {
     String,
 }
 
-/// One option of a command. In TypeScript the name is the key of the `OptionDefs` record; here it is a field
-/// and `OptionDefs` is a list, in the order help prints.
+/// One option of a command. `OptionDefs` is a list, in the order help prints.
 #[derive(Clone, Debug)]
 pub struct OptionDef {
     pub name: String,
-    /// `type` in TypeScript.
     pub kind: OptionType,
     pub short: Option<char>,
     pub multiple: bool,
@@ -150,7 +146,7 @@ pub struct Args {
 
 impl Args {
     /// `new Args({ precise, out: path }, ["map", name])`: the arguments of a command that another command
-    /// runs (`start` and `update` do). Leave out a value that is `undefined` in TypeScript.
+    /// runs (`start` and `update` do). Leave out a value that is not given.
     pub fn new<K, P>(
         values: impl IntoIterator<Item = (K, ArgValue)>,
         positionals: impl IntoIterator<Item = P>,
@@ -267,7 +263,7 @@ impl Args {
 #[derive(Clone, Debug)]
 pub struct PositionalSpec {
     pub name: String,
-    /// `required !== false` in TypeScript: true unless said otherwise.
+    /// True unless said otherwise.
     pub required: bool,
     /// Absorbs every remaining positional.
     pub rest: bool,
@@ -332,19 +328,19 @@ pub fn parse_command_args(
     })
 }
 
-/// The text of a `parseArgs` error as xpl prints it. TypeScript gets there by matching Node's English
-/// message with three regular expressions; this writes the same texts from the parsed error.
+/// The text of a `parseArgs` error as xpl prints it, written from the parsed error. Users and scripts see
+/// these texts, so they stay as they are.
 fn usage_message(error: &ParseArgsError, argv: &[String], all: &[OptionDef]) -> String {
     let def = |name: &str| all.iter().find(|def| def.name == name);
     match error {
         // `--limit -1`: parseArgs takes "-1" for an option, and says so in its own words
         ParseArgsError::Ambiguous { raw_name, .. } if raw_name.starts_with("--") => {
             let flag = raw_name;
-            // `-${short}` of an option without a short form is "-undefined" in TypeScript
+            // an option without a short form prints as "-undefined", as it always has
             let short = def(&flag[2..])
                 .and_then(|def| def.short)
                 .map_or_else(|| "-undefined".to_string(), |short| format!("-{short}"));
-            // the value after the first time the option is given, as TypeScript looks it up
+            // the value after the first time the option is given
             let value = argv
                 .iter()
                 .position(|a| a == flag || *a == short)
@@ -364,7 +360,7 @@ fn usage_message(error: &ParseArgsError, argv: &[String], all: &[OptionDef]) -> 
                 "{flag} needs a value (got \"{value}\"; a value that starts with \"-\" is written {flag}={value})"
             )
         }
-        // a short option before a dashed value (`-o -x`): TypeScript passes Node's three lines on
+        // a short option before a dashed value (`-o -x`): Node's three lines, as xpl has always printed them
         ParseArgsError::Ambiguous { raw_name, name } => format!(
             "Option '{raw_name}' argument is ambiguous.\nDid you forget to specify the option argument for '{raw_name}'?\nTo specify an option argument starting with a dash use '--{name}=-XYZ' or '{raw_name}-XYZ'."
         ),
@@ -397,8 +393,8 @@ fn usage_message(error: &ParseArgsError, argv: &[String], all: &[OptionDef]) -> 
     }
 }
 
-/// Levenshtein distance, for "did you mean" suggestions of commands and options. Counts UTF-16 units, as
-/// the TypeScript does.
+/// Levenshtein distance, for "did you mean" suggestions of commands and options. Counts UTF-16 units, so
+/// the suggestions stay the ones xpl has always made.
 pub fn edit_distance(a: &str, b: &str) -> usize {
     let a: Vec<u16> = a.encode_utf16().collect();
     let b: Vec<u16> = b.encode_utf16().collect();

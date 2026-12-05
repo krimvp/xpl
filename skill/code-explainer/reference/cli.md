@@ -18,7 +18,7 @@ Install the CLI and the skill, and set up each agent: [Create a guide](create.md
 
 **Exit codes:** 0 ok · 1 rejected or failed · 2 usage error. Exit 1 covers a bad id, a rejected patch, `resolve --write` on a stale index, validation errors, `lint` findings and `bundle` with drifted or missing anchors. It also covers a patch that changed nothing because the user owns everything it touches.
 **Streams:** results, issue lists and rejections print on stdout (a rejection also exits 1). Fatal errors (`error: ...`: unknown id, no index, bad JSON, unreadable file) and `warning:` lines go to stderr, so use `2>&1` to capture both. With `--json` there is one object on stdout, errors included (`{"ok": false, "error": ...}`).
-**Environment:** `XPL_CLI` is the path of an `xpl.mjs` that the launcher runs instead of the installed CLI binding or development build. `XPL_NO_UPDATE_CHECK=1` skips doctor's npm registry request. `XPL_VIEWER_HTML` is the viewer page for `view` and `bundle`. `XPL_SKIP_STALE_CHECK=1` skips the advisory freshness checks; strict validation and export still check. `XPL_SCIP_TIMEOUT_MS` is the time limit of each SCIP indexer (default 10 minutes). `XPL_WASM_DIR` is where the tree-sitter `.wasm` files are. `XPL_DEBUG=1` prints stack traces.
+**Environment:** `XPL_CLI` is the path of an xpl binary that the launcher runs instead of the installed CLI binding or development build. `XPL_NO_UPDATE_CHECK=1` skips doctor's npm registry request. `XPL_VIEWER_HTML` is the viewer page for `view` and `bundle`. `XPL_SKIP_STALE_CHECK=1` skips the advisory freshness checks; strict validation and export still check. `XPL_SCIP_TIMEOUT_MS` is the time limit of each SCIP indexer (default 10 minutes). `XPL_DEBUG=1` prints a backtrace with an error.
 
 **Ids** are accepted loosely: `sym:src/a.ts#A.b`, `src/a.ts#A.b`, `file:src/a.ts`, `src/a.ts`, `dir:src`. The outputs always print the exact `sym:`/`file:`/`dir:` form: paste those into patches.
 
@@ -43,8 +43,9 @@ updating xpl so its command and option lists stay current. `--json` returns the 
 
 ## `xpl doctor [--agent none|claude|codex|pi|droid|devin] [--skill-dir <folder>]`
 
-Diagnoses installed setup without downloading tools or starting authoring. Node >=22.12, artifact hashes
-and grammar loading are mandatory. Skill availability is optional by default; selecting an agent requires
+Diagnoses installed setup without downloading tools or starting authoring. The hashes of the files built into
+the binary and grammar loading are mandatory. xpl is a native binary, so the `node` row reads
+`not needed (native binary)`. Skill availability is optional by default; selecting an agent requires
 its managed skill. An older installed skill is marked `outdated` and names `xpl skill install` as recovery.
 A skill newer than the CLI is marked `mismatch`; update the CLI to the skill's version or newer.
 For Claude, Codex, Pi and Droid, diagnosis also checks the local agent command. Devin
@@ -62,21 +63,22 @@ agent authentication or provider access. Required failures exit 1; JSON includes
 ## `xpl skill install [--agent claude|codex|pi|droid|devin] [--dir <path>]`
 
 Copies the bundled code-explainer skill to the selected agent's default skill directory, or the chosen
-directory, and binds `bin/xpl` to this installed CLI. `claude` is the default and installs to
-`~/.claude/skills/code-explainer`; `codex`, `pi` and `droid` install to `~/.agents/skills/code-explainer`;
+directory, and binds `bin/xpl` (and `bin/xpl.cmd`, for `cmd` and PowerShell on Windows) to this installed
+CLI. `claude` is the default and installs to `~/.claude/skills/code-explainer`; `codex`, `pi` and `droid`
+install to `~/.agents/skills/code-explainer`;
 `devin` installs to the current project's `.agents/skills/code-explainer`.
 Rerun after updating or moving the CLI. Refuses symlinks,
 unmanaged directories, added files and locally edited skill files; move them aside first to preserve them.
 The launcher prints one warning when its recorded skill version differs from the CLI package it runs.
 It recommends skill reinstall for an older skill and a CLI update for a newer skill.
-The CLI package bundles the skill and launcher. Install and configure the selected agent separately;
+The xpl binary carries the skill and the launcher. Install and configure the selected agent separately;
 the installer does not verify provider access or live invocation behavior. Invoke the skill as
 `$code-explainer` in Codex, `/skill:code-explainer` in Pi, `/code-explainer` in Factory Droid, or
 `@skills:code-explainer` in Devin. Devin cloud discovery and authentication are not verified by xpl.
 In Devin, run `xpl skill install --agent devin` inside the connected remote environment and target repo
-before using the launcher. Install Node >=22.12 and xpl there first. This writes the absolute CLI binding;
+before using the launcher. Install xpl there first. This writes the absolute CLI binding;
 there is no PATH fallback. A local install does not provision xpl in Devin's remote environment.
-Local reading, `index --precise off`, viewing and HTML export use bundled assets after setup.
+Local reading, `index --precise off`, viewing and HTML export use what the binary carries after setup.
 Precise tools/dependencies and agent authoring can have separate network requirements.
 
 ## `xpl index [--precise auto|off|require] [--commit <c>] [--no-cache] [--scip <artifact|manifest.json>] [--verbose]`
@@ -106,7 +108,7 @@ yaml        1 file     16 symbols    refs: none
 Repeated builds reuse file-local tree-sitter pack, Rust, Ruby and PHP tags facts from `.explainer/cache`. Source discovery,
 hashes, heuristic resolution, resource resolution and semantic providers still run in full. `--no-cache`
 reads and writes no cached facts. Changed paths/languages, exact source content, provider/profile revisions,
-options and actual grammar/runtime bytes change the key. Syntax recovery diagnostics are reused; failed
+options and the grammar and runtime versions change the key. Syntax recovery diagnostics are reused; failed
 extraction is retried. Repository configuration is read fresh by resolution/tools, so a cached caller can
 resolve differently after a declaration, re-export or alias change. Missing/corrupt entries fall back safely.
 Keep scratch files and artifacts outside the indexed repository; `.explainer/cache` is excluded automatically.
@@ -171,36 +173,26 @@ Keep artifacts and manifests outside the indexed repository. Capture the source 
 and preserve it before another indexing run can overwrite it:
 
 ```sh
-mkdir -p /tmp/xpl-scip-run
-xpl index --precise off --json > /tmp/xpl-scip-run/before.json
-node --input-type=module -e '
-  import { readFileSync, copyFileSync } from "node:fs";
-  const result = JSON.parse(readFileSync("/tmp/xpl-scip-run/before.json", "utf8"));
-  copyFileSync(result.absolutePath, "/tmp/xpl-scip-run/sources.json");
-'
+run=/tmp/xpl-scip-run
+mkdir -p "$run"
+cp "$(xpl index --precise off --json | jq -r .absolutePath)" "$run/sources.json"
 ```
 
 Run your pinned producer successfully with a **fresh output path** `/tmp/xpl-scip-run/index.scip`. Its build
 configuration must describe the intended source files. Then check that the source snapshot did not change
-and bind that snapshot to the artifact:
+and bind that snapshot to the artifact (with `jq` and `sha256sum`):
 
 ```sh
-xpl index --precise off --json > /tmp/xpl-scip-run/after.json
-node --input-type=module -e '
-  import { readFileSync, writeFileSync } from "node:fs";
-  import { createHash } from "node:crypto";
-  const dir = "/tmp/xpl-scip-run/";
-  const before = JSON.parse(readFileSync(dir + "sources.json", "utf8"));
-  const result = JSON.parse(readFileSync(dir + "after.json", "utf8"));
-  const after = JSON.parse(readFileSync(result.absolutePath, "utf8"));
-  const hashes = index => Object.fromEntries(index.files.map(f => [f.path, f.hash]));
-  const sourceHashes = hashes(before);
-  if (JSON.stringify(sourceHashes) !== JSON.stringify(hashes(after)))
-    throw new Error("Sources changed during generation; regenerate in a stable tree");
-  const artifactSha256 = createHash("sha256").update(readFileSync(dir + "index.scip")).digest("hex");
-  writeFileSync(dir + "manifest.json", JSON.stringify({ artifact: "index.scip", artifactSha256, sourceHashes }));
-'
-xpl index --scip /tmp/xpl-scip-run/manifest.json --precise require
+hashes() { jq -S '[.files[] | {(.path): .hash}] | add' "$1"; }
+after=$(xpl index --precise off --json | jq -r .absolutePath)
+if [ "$(hashes "$run/sources.json")" = "$(hashes "$after")" ]; then
+  jq -n --argjson sourceHashes "$(hashes "$run/sources.json")" \
+    --arg artifactSha256 "$(sha256sum "$run/index.scip" | cut -d' ' -f1)" \
+    '{artifact: "index.scip", $artifactSha256, $sourceHashes}' > "$run/manifest.json"
+  xpl index --scip "$run/manifest.json" --precise require
+else
+  echo "Sources changed during generation; regenerate in a stable tree" >&2
+fi
 ```
 
 The manifest attests to a successful run against that snapshot. Hashes cannot prove compilation success or

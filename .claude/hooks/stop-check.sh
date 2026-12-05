@@ -12,7 +12,7 @@ cd "$root" 2>/dev/null || exit 0
 
 base="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)"
 changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u)"
-code="$(printf '%s\n' "$changed" | grep -E '^(packages|fixtures|skill|scripts)/|^docs/ARCHITECTURE\.md$' || true)"
+code="$(printf '%s\n' "$changed" | grep -E '^(packages|rust|fixtures|skill|scripts)/|^docs/ARCHITECTURE\.md$' || true)"
 [ -z "$code" ] && exit 0
 
 # Once per state of the change: the same diff does not trigger twice in a session.
@@ -21,7 +21,8 @@ marker="${TMPDIR:-/tmp}/xpl-stop-check-$(field session_id)-$state"
 [ -e "$marker" ] && exit 0
 touch "$marker"
 
-tests="$(printf '%s\n' "$code" | grep -E '(^packages/[^/]+/test/|^packages/viewer/e2e/|\.test\.tsx?$|\.spec\.ts$)' || true)"
+tests="$(printf '%s\n' "$code" | grep -E '(^packages/[^/]+/test/|^packages/viewer/e2e/|^rust/crates/[^/]+/tests/|\.test\.tsx?$|\.spec\.ts$)' || true)"
+rust="$(printf '%s\n' "$code" | grep -E '^rust/' || true)"
 viewer="$(printf '%s\n' "$code" | grep -E '^packages/(viewer|core)/' || true)"
 {
   echo "Before you call this finished (AGENTS.md, \"Done\"), check each item, or say in your reply why it does not apply:"
@@ -35,9 +36,12 @@ viewer="$(printf '%s\n' "$code" | grep -E '^packages/(viewer|core)/' || true)"
   else
     echo "   No test file changed: is the new behaviour covered at its owning seam (tdd skill)?"
   fi
-  echo "2. Checks: npm run typecheck && npm test && npm run format:check$([ -n "$viewer" ] && echo ' && npm run test:e2e')"
+  echo "2. Checks: npm run typecheck && npm test && npm run format:check$([ -n "$viewer$rust" ] && echo ' && npm run test:e2e')"
+  if [ -n "$rust" ]; then
+    echo "   and in rust/: cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test"
+  fi
   echo "3. Docs (docs-sync skill): ARCHITECTURE, --help text, the product skill and .explainer/xpl.explainer.json"
-  echo "   match the code (npm test runs self-explainer.test.ts)."
+  echo "   match the code."
   if reasons="$(scripts/needs-screenshots.sh "$base" 2>/dev/null)"; then
     echo "4. Screenshots are required for this change:"
     printf '%s\n' "$reasons" | sed 1d | sed 's/^/   /'

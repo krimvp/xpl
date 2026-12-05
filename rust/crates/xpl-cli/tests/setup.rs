@@ -1,9 +1,8 @@
-//! Port of `packages/cli/test/setup.test.ts`: `xpl doctor` and `xpl skill`.
+//! `xpl doctor` and `xpl skill`.
 //!
-//! TypeScript stubs `fetch` to test the update check; Rust has no such seam (PORTING.md, decision 30), so that
-//! test is ignored and every other `doctor` test sets `XPL_NO_UPDATE_CHECK=1`, offline as the stub makes
-//! TypeScript's. A Rust build installs an `sh` launcher, not the Node one: the tests of the Node launcher are
-//! ignored, and the launcher a Rust build installs gets a test of its own.
+//! The update check has no seam to stub `fetch` (PORTING.md, decision 30), so it is not tested here, and every
+//! `doctor` test sets `XPL_NO_UPDATE_CHECK=1` to stay offline. `xpl setup` installs an `sh` launcher, which
+//! gets a test of its own.
 
 mod common;
 
@@ -97,22 +96,10 @@ fn reports_a_mismatch_managed_skill_with_the_right_recovery() {
     reports_a_managed_skill_with_the_right_recovery("0.4.0", "mismatch", ">", "CLI version 0.4.0");
 }
 
-#[test]
-#[ignore = "stubs fetch to answer 0.3.1; Rust has no seam to stub the registry (PORTING.md, decision 30)"]
-fn reports_a_newer_registry_version_only_from_doctor_and_honors_the_offline_switch() {}
-
-#[test]
-#[ignore = "tests the Node launcher; a Rust build installs an sh launcher (see installs_an_sh_launcher_...)"]
-fn the_installed_launcher_gives_the_right_warning_for_skill_0_1_0() {}
-
-#[test]
-#[ignore = "tests the Node launcher; a Rust build installs an sh launcher (see installs_an_sh_launcher_...)"]
-fn the_installed_launcher_gives_the_right_warning_for_skill_0_3_0() {}
-
-/// Not in the TypeScript: the launcher a Rust build installs runs the CLI it was installed from, with the
+/// The launcher `xpl setup` installs runs the CLI it was installed from, with the
 /// same arguments and exit code, and says what to do when that CLI is gone.
 #[test]
-fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
+fn installs_a_launcher_that_runs_the_cli_it_was_installed_from() {
     let root = make_temp_dir();
     let skill = format!("{root}/skill");
     let installed = invoke(
@@ -120,7 +107,8 @@ fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
         InvokeOptions::default(),
     );
     assert_eq!(installed.code, 0, "{}", installed.err);
-    let launcher = format!("{skill}/bin/xpl");
+    // `sh` runs bin/xpl; cmd and PowerShell on Windows run bin/xpl.cmd
+    let launcher = format!("{skill}/bin/xpl{}", if cfg!(windows) { ".cmd" } else { "" });
     let cli = read_json(&skill, "xpl-install.json")["cli"]
         .as_str()
         .expect("the cli")
@@ -140,10 +128,12 @@ fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
     assert!(Path::new(&cli).is_file());
     let gone = run(&[("XPL_CLI", "/nonexistent/xpl")]);
     assert_eq!(gone.status.code(), Some(1));
-    assert_eq!(
-        String::from_utf8_lossy(&gone.stderr),
+    let said = if cfg!(windows) {
+        "xpl: the CLI is unavailable: \"/nonexistent/xpl\" does not exist. Reinstall xpl, then run `xpl skill install`.\r\n"
+    } else {
         "xpl: the CLI is unavailable: /nonexistent/xpl does not exist.\nXPL_CLI is set; point it at an xpl binary or unset it.\n"
-    );
+    };
+    assert_eq!(String::from_utf8_lossy(&gone.stderr), said);
 }
 
 #[test]
@@ -177,7 +167,7 @@ fn doctor_reports_installed_tools_without_downloading_a_newer_go_toolchain_or_wr
         .env("XPL_NO_UPDATE_CHECK", "1")
         .output()
         .expect("xpl runs");
-    // 1 only when a required check fails (TypeScript: the artifact, before it is built)
+    // 1 only when a required check fails
     assert!(matches!(output.status.code(), Some(0 | 1)));
     let report: Value = serde_json::from_slice(&output.stdout).expect("a report");
     let go = check(&report, "go").expect("a go check");

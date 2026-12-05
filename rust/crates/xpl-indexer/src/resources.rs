@@ -1,16 +1,11 @@
-//! Port of `packages/indexer/src/resources.ts`.
-//!
 //! Files a piece of code loads or discovers by path (ARCHITECTURE.md §3, Resources). `collect_resource_sites`
 //! reads one parsed file: imports of data files, and calls that read a file or expand a glob, where the path
 //! is built from literals, `__dirname`, `__file__` and joins. `resolve_resources` runs once per build and
 //! keeps the sites whose path names files of the repository.
 //!
-//! How the Rust differs from the TypeScript:
-//!
-//! - `collect_resource_sites` walks the tree with its own stack in place of recursion; the nodes come in the
-//!   same order.
-//! - A double-quoted literal with the escape of half a surrogate pair (`"\ud83d"`) is a string to `JSON.parse`
-//!   and no string here: a Rust string cannot hold it. TypeScript makes a site with a path no file has.
+//! `collect_resource_sites` walks the tree with its own stack in place of recursion; the nodes come in tree
+//! order. A double-quoted literal with the escape of half a surrogate pair (`"\ud83d"`) gives no site: a
+//! Rust string cannot hold it, and no file has such a path anyway.
 
 use std::collections::HashSet;
 

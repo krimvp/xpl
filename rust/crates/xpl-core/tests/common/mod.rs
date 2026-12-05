@@ -1,4 +1,4 @@
-//! Port of `packages/core/test/helpers.ts`: what the test files share. Use it with `mod common;`.
+//! What the test files share. Use it with `mod common;`.
 //!
 //! Two families, and every later test file uses both:
 //!
@@ -7,13 +7,13 @@
 //!   `hash_text` / `slice_lines`, so anchors made against a world resolve exactly like they would against a real
 //!   index. [`jobrunner`] is the world most tests start from.
 //! - **Explainers.** [`empty_explainer`], [`group`], [`concept`], [`edge`], [`graph_view`] and
-//!   [`sequence_view`] build typed parts. TypeScript's `over` argument is struct update syntax:
+//!   [`sequence_view`] build typed parts. Change a part with struct update syntax:
 //!   `Node { summary: Some("...".into()), ..group("grp:a", &["file:a.ts"]) }`. Turn the whole into the stored
 //!   document with `Explainer::from_data(&data)`.
 //!
 //! A third family reads files: [`repo_root`] for fixtures and committed explainers, and [`cases`],
-//! [`golden_indexes`] and [`expected`] for `tests/golden/`, where `regenerate.sh` stores real indexes and what
-//! the TypeScript answers about them.
+//! [`golden_indexes`] and [`expected`] for `tests/golden/`, which holds real indexes and the recorded answers
+//! about them (PORTING.md, "Tests").
 //!
 //! `anchor(world, input)` is in the block of `anchors.rs` at the end of this file.
 //!
@@ -44,7 +44,7 @@ pub struct FileDecl {
     pub language: Option<FileLanguage>,
 }
 
-/// `{ path }`: ten filler lines of TypeScript, unless `text`, `lines` or `language` say otherwise.
+/// `{ path }`: ten filler lines of TypeScript code, unless `text`, `lines` or `language` say otherwise.
 pub fn file(path: &str) -> FileDecl {
     FileDecl {
         path: path.to_string(),
@@ -159,7 +159,7 @@ pub struct World {
 }
 
 impl World {
-    /// TypeScript's `getText`: the text of a file, `None` for a file the world does not have.
+    /// The text of a file, `None` for a file the world does not have.
     pub fn get_text(&self, file: &str) -> Option<&str> {
         self.texts.get(file).map(String::as_str)
     }
@@ -275,7 +275,7 @@ pub fn make_world(decl: WorldDecl) -> World {
 
 // ─── The job runner world (shaped like the handoff example) ─────────────────────────────────────
 
-/// `Runner.dispatch` is lines 42-88 of runner.ts, as in the handoff example. TypeScript's `RUNNER_TEXT`.
+/// `Runner.dispatch` is lines 42-88 of runner.ts, as in the handoff example.
 pub fn runner_text() -> String {
     text_with(
         100,
@@ -307,7 +307,7 @@ pub fn runner_text() -> String {
     )
 }
 
-/// TypeScript's `JOBRUNNER`. To change a part, as `jobrunner({ refs })` does:
+/// The job runner world. To change a part:
 /// `make_world(WorldDecl { refs: vec![...], ..jobrunner_decl() })`.
 pub fn jobrunner_decl() -> WorldDecl {
     let dispatch = "src/runner.ts#Runner.dispatch";
@@ -368,7 +368,7 @@ pub fn jobrunner() -> World {
 
 // ─── Explainer builders ─────────────────────────────────────────────────────────────────────────
 
-/// TypeScript's `LLM`: `{ origin: "llm", commit: "c1" }`.
+/// `{ origin: "llm", commit: "c1" }`.
 pub fn llm() -> Provenance {
     Provenance {
         origin: Origin::Llm,
@@ -377,7 +377,7 @@ pub fn llm() -> Provenance {
     }
 }
 
-/// TypeScript's `USER`: `{ origin: "user" }`.
+/// `{ origin: "user" }`.
 pub fn user() -> Provenance {
     Provenance {
         origin: Origin::User,
@@ -509,7 +509,7 @@ pub fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-/// `tests/golden/`: real indexes and what the TypeScript answers about them (see `regenerate.sh` there).
+/// `tests/golden/`: real indexes and the recorded answers about them.
 pub fn golden_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden")
 }
@@ -527,8 +527,8 @@ pub fn cases(section: &str) -> Value {
 }
 
 /// Every index in `tests/golden/`, as `(name, text of the file)`: `("ts-jobrunner", "{...}\n")`. The seven
-/// fixture indexes are committed. `("xpl", ...)`, the repository's own index, is there only after
-/// `regenerate.sh` ran on this machine (it is about 20 MB and git ignores it).
+/// fixture indexes are committed. `("xpl", ...)`, the repository's own index, is there only on the machine
+/// that recorded it (it is about 20 MB and git ignores it).
 pub fn golden_indexes() -> Vec<(String, String)> {
     let dir = golden_dir();
     let mut names: Vec<String> = fs::read_dir(&dir)
@@ -571,11 +571,11 @@ pub fn strings(value: &Value) -> Vec<&str> {
 
 // ─── Added with model.rs, stubs.rs, levels.rs, sequence.rs and flow.rs ──────────────────────────
 //
-// One block, so that it merges with what other porters add: explainers as the loose JSON the model reads,
-// and `tests/golden/model.cases.json` and `<name>.model.json`.
+// One block: explainers as the loose JSON the model reads, and `tests/golden/model.cases.json` and
+// `<name>.model.json`.
 
-/// TypeScript's `emptyExplainer(over)` as the stored document: [`empty_explainer`] with the keys of `over`
-/// put over it. `Value::Null` in `over` removes the key (TypeScript's `nodes: undefined`).
+/// [`empty_explainer`] as the stored document, with the keys of `over` put over it. `Value::Null` in `over`
+/// removes the key.
 pub fn explainer_with(over: Value) -> xpl_core::Explainer {
     let mut explainer = xpl_core::Explainer::from_data(&empty_explainer());
     if let Value::Object(over) = over {
@@ -607,7 +607,7 @@ pub fn assert_same_json(actual: &Value, expected: &Value, what: &str) {
 
 /// One section of `tests/golden/model.cases.json`: "loose" (JavaScript's conversions of loose JSON, labels,
 /// stub policies and ghost keys), "index" (a small index), "wheres" (places in it), "models" (explainers with
-/// malformed entries over that index, and what the TypeScript model answers) and "views" (sequence and flow
+/// malformed entries over that index, and the recorded answers of the model) and "views" (sequence and flow
 /// views of every shape).
 pub fn model_cases(section: &str) -> Vec<Value> {
     golden_json("model.cases.json")[section]
@@ -623,7 +623,7 @@ pub fn small_index() -> IndexModel {
     IndexModel::new(index)
 }
 
-/// A committed explainer, the golden index it is built over, and what the TypeScript model answers.
+/// A committed explainer, the golden index it is built over, and the recorded answers of the model.
 pub struct GoldenModel {
     pub name: String,
     pub explainer: xpl_core::Explainer,
@@ -632,8 +632,8 @@ pub struct GoldenModel {
     pub answers: Value,
 }
 
-/// The explainers of the ts, py and go fixtures, and xpl's own when `regenerate.sh` built its index and
-/// `xpl.model.json` on this machine (git ignores both).
+/// The explainers of the ts, py and go fixtures, and xpl's own on the machine that recorded its index and
+/// `xpl.model.json` (git ignores both).
 pub fn golden_models() -> Vec<GoldenModel> {
     let dir = golden_dir();
     let mut found = Vec::new();
@@ -648,7 +648,7 @@ pub fn golden_models() -> Vec<GoldenModel> {
         assert_eq!(
             Some(hash_text(&text).as_str()),
             answers["explainer"][1].as_str(),
-            "{path} changed after {name}.model.json was written: run tests/golden/regenerate.sh --cases"
+            "{path} changed after {name}.model.json was written: update the golden (rust/PORTING.md, \"Tests\")"
         );
         let value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
         found.push(GoldenModel {
@@ -676,15 +676,15 @@ pub fn feedback_cases(section: &str) -> Vec<Value> {
 
 // ─── Added with anchors.rs, change.rs, implementations.rs, review.rs and query.rs ───────────────
 //
-// One block, so that it merges with what other porters add: `anchor(world, input)`, text caches over a
-// world, and `tests/golden/regexp.cases.json`, `source.cases.json` and `<name>.source.json`.
+// One block: `anchor(world, input)`, text caches over a world, and
+// `tests/golden/regexp.cases.json`, `source.cases.json` and `<name>.source.json`.
 
-/// A text cache over the current texts of a world: TypeScript's `new TextCache(world.getText)`.
+/// A text cache over the current texts of a world.
 pub fn world_texts(world: &World) -> xpl_core::TextCache<'_> {
     xpl_core::TextCache::new(|file| world.texts.get(file).cloned())
 }
 
-/// TypeScript's `anchor(world, input)`: the anchor `make_anchor` builds, or a panic with its message.
+/// The anchor `make_anchor` builds in `world`, or a panic with its message.
 #[track_caller]
 pub fn anchor(world: &World, input: Value) -> Anchor {
     let texts = world_texts(world);
@@ -712,8 +712,7 @@ pub fn text_in(texts: &Value, file: &str) -> Option<String> {
     texts.get(file).and_then(Value::as_str).map(str::to_string)
 }
 
-/// What TypeScript threw where the golden file expected an answer (`{ "throws": message }`, written by
-/// `safe()` in golden.mts).
+/// The message where the golden file records an error in place of an answer (`{ "throws": message }`).
 pub fn thrown(answer: &Value) -> Option<&str> {
     match answer.as_object() {
         Some(object) if object.len() == 1 => object.get("throws").and_then(Value::as_str),
@@ -757,7 +756,7 @@ impl Differences {
         assert!(self.seen > 0, "nothing was compared");
         assert!(
             self.wrong.is_empty(),
-            "{} of {} answers differ from TypeScript:\n{}",
+            "{} of {} answers differ from the recorded ones:\n{}",
             self.wrong.len(),
             self.seen,
             self.wrong.join("\n")
@@ -765,7 +764,7 @@ impl Differences {
     }
 }
 
-/// A real index with what TypeScript answers about it (`tests/golden/<name>.source.json`), the texts of its
+/// A real index with the recorded answers about it (`tests/golden/<name>.source.json`), the texts of its
 /// files, and the committed explainer of that repository where there is one.
 pub struct GoldenSource {
     pub name: String,
@@ -784,7 +783,7 @@ impl GoldenSource {
             .clone()
     }
 
-    /// What a reader of golden.mts answers for a file: `real` is the text the index was built from, `none`
+    /// What a reader of the golden file answers for a file: `real` is the text the index was built from, `none`
     /// has no text, and `shifted` is the real text one line further down, behind a line that is not ASCII.
     pub fn read(&self, reader: &str, file: &str) -> Option<String> {
         let text = self.texts.get(file);
@@ -802,11 +801,10 @@ impl GoldenSource {
     }
 }
 
-/// The real indexes that have a `<name>.source.json`: the seven fixtures, and xpl's own when `regenerate.sh`
-/// built it on this machine (git ignores it) and the files are still the ones it read.
+/// The real indexes that have a `<name>.source.json`: the seven fixtures, and xpl's own on the machine that
+/// recorded it (git ignores it), while the files are still the ones it read.
 ///
-/// The files are read from this checkout, or from the one `XPL_REPO` names: `regenerate.sh` takes them from
-/// there, so `XPL_REPO=/path/to/checkout cargo test -p xpl-core` right after it compares xpl's own index too.
+/// The files are read from this checkout, or from the one `XPL_REPO` names.
 pub fn golden_sources() -> Vec<GoldenSource> {
     let dir = golden_dir();
     let checkout = std::env::var_os("XPL_REPO").map_or_else(repo_root, PathBuf::from);
@@ -839,7 +837,7 @@ pub fn golden_sources() -> Vec<GoldenSource> {
         let same_files = answers["readable"][0].as_u64() == Some(texts.len() as u64);
         if !same_files || explainer == Some(None) {
             // xpl's own files change with every commit; a fixture changes only together with its index
-            assert_eq!(name, "xpl", "fixtures/{name} changed after {name}.source.json was written: run tests/golden/regenerate.sh");
+            assert_eq!(name, "xpl", "fixtures/{name} changed after {name}.source.json was written: update the golden (rust/PORTING.md, \"Tests\")");
             eprintln!(
                 "xpl.source.json is left out: {} of the {} files it was written from are the same here",
                 texts.len(),
@@ -862,7 +860,7 @@ pub fn golden_sources() -> Vec<GoldenSource> {
         "the source answers of the fixtures are committed"
     );
     eprintln!(
-        "compared with TypeScript on {}",
+        "compared with the recorded answers on {}",
         found
             .iter()
             .map(|source| source.name.as_str())
@@ -874,11 +872,11 @@ pub fn golden_sources() -> Vec<GoldenSource> {
 
 // ─── Added with graph.rs, focus.rs, prune.rs, related_files.rs and source_files.rs ──────────────
 //
-// One block, so that it merges with what other porters add: values a golden file carries as a hash,
-// `tests/golden/graph.cases.json` and `<name>.graph.json`.
+// One block: values a golden file carries as a hash, `tests/golden/graph.cases.json` and
+// `<name>.graph.json`.
 
-/// The hash a golden file carries in place of a long value (`carry()` in golden.mts writes
-/// `{ "digest": [...sizes, hash] }`), or `None` for a value it carries whole.
+/// The hash a golden file carries in place of a long value (`{ "digest": [...sizes, hash] }`), or `None`
+/// for a value it carries whole.
 pub fn carried_digest(expected: &Value) -> Option<&str> {
     match expected.as_object() {
         Some(object) if object.len() == 1 => object.get("digest")?.as_array()?.last()?.as_str(),
@@ -889,7 +887,7 @@ pub fn carried_digest(expected: &Value) -> Option<&str> {
 impl Differences {
     /// The same text as the value a golden file carries: whole, or as the hash of its JSON text.
     ///
-    /// To read a value whose hash differs, set `XPL_GOLDEN_DUMP` to a directory: the Rust value is written
+    /// To read a value whose hash differs, set `XPL_GOLDEN_DUMP` to a directory: the actual value is written
     /// there, under the hash it has.
     pub fn carried(&mut self, what: impl FnOnce() -> String, actual: &Value, expected: &Value) {
         let Some(hash) = carried_digest(expected) else {
@@ -946,7 +944,7 @@ pub fn golden_graphs() -> Vec<GoldenGraphs> {
         if Some(hash_text(&text).as_str()) != answers["explainer"][1].as_str() {
             assert_eq!(
                 name, "xpl",
-                "{path} changed after {name}.graph.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} changed after {name}.graph.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.graph.json is left out: {path} is not the file it was written from");
             continue;
@@ -978,11 +976,11 @@ pub fn golden_graphs() -> Vec<GoldenGraphs> {
     found
 }
 
-// Explainer parts as the JSON a file stores, for the tests that pass TypeScript's `over` argument with keys
-// the typed builders do not have, and `derive()`, the helper most tests of graph.ts start from.
+// Explainer parts as the JSON a file stores, for the tests that put keys over a part that the typed builders
+// do not have, and `derive()`, the helper most tests of graph.rs start from.
 
 /// `{ ...base, ...over }`: the keys of `over` put over `base`. `Value::Null` in `over` removes the key
-/// (TypeScript's `key: undefined`).
+/// (`key: undefined`).
 pub fn with_over(base: Value, over: Value) -> Value {
     let mut out = match base {
         Value::Object(map) => map,
@@ -1000,22 +998,22 @@ pub fn with_over(base: Value, over: Value) -> Value {
     Value::Object(out)
 }
 
-/// TypeScript's `graphView(id, include, over)` as stored JSON.
+/// A graph view with the keys of `over`, as stored JSON.
 pub fn view_json(id: &str, include: &[&str], over: Value) -> Value {
     with_over(stored(&graph_view(id, include)), over)
 }
 
-/// TypeScript's `group(id, members, over)` as stored JSON.
+/// A group with the keys of `over`, as stored JSON.
 pub fn group_json(id: &str, members: &[&str], over: Value) -> Value {
     with_over(stored(&group(id, members)), over)
 }
 
-/// TypeScript's `edge(id, from, to, anchors, over)` as stored JSON.
+/// An edge with the keys of `over`, as stored JSON.
 pub fn edge_json(id: &str, from: &str, to: &str, anchors: Vec<Anchor>, over: Value) -> Value {
     with_over(stored(&edge(id, from, to, anchors)), over)
 }
 
-/// The `id` of every entry of a JSON list: TypeScript's `ids(xs)`.
+/// The `id` of every entry of a JSON list.
 pub fn ids_of(list: &Value) -> Vec<&str> {
     list.as_array()
         .expect("a list")
@@ -1032,7 +1030,7 @@ pub fn by_id<'v>(list: &'v Value, id: &str) -> Option<&'v Value> {
         .find(|entry| entry["id"] == id)
 }
 
-/// `expect(actual).toMatchObject(expected)`: every key of `expected` is in `actual` with a matching value;
+/// Every key of `expected` is in `actual` with a matching value;
 /// lists match entry by entry.
 #[track_caller]
 pub fn assert_match(actual: &Value, expected: &Value) {
@@ -1054,7 +1052,7 @@ pub fn assert_match(actual: &Value, expected: &Value) {
     );
 }
 
-/// What TypeScript's `derive(include, over, ex, world)` returns: the view, the explainer that holds it, and
+/// What [`derive`] returns: the view, the explainer that holds it, and
 /// the graph `derive_graph` made of it, as JSON.
 pub struct Derived {
     pub view: Value,
@@ -1075,7 +1073,7 @@ impl Derived {
     }
 }
 
-/// A graph as JSON: what `JSON.stringify` makes of TypeScript's. Panics with what TypeScript throws.
+/// A graph as the JSON the viewer reads. Panics with the error of `derive_graph`.
 #[track_caller]
 pub fn graph_of(
     view: &Value,
@@ -1088,7 +1086,7 @@ pub fn graph_of(
     }
 }
 
-/// TypeScript's `derive(include, over, ex, world)`: the view `view:v` in an explainer with the parts `ex`.
+/// The view `view:v` of `include` with the keys of `over`, in an explainer with the parts `ex`.
 #[track_caller]
 pub fn derive_in(world: World, include: &[&str], over: Value, ex: Value) -> Derived {
     let view = view_json("view:v", include, over);
@@ -1114,10 +1112,10 @@ pub fn derive(include: &[&str], over: Value, ex: Value) -> Derived {
 
 // ─── Added with validate.rs ─────────────────────────────────────────────────────────────────────
 //
-// One block, so that it merges with what other porters add: `tests/golden/validate.cases.json` (every call of
-// `validateExplainer` the TypeScript tests of core make, and mutations of some) and `<name>.validate.json`.
+// One block: `tests/golden/validate.cases.json` (every call of `validateExplainer` the unit tests of
+// core made, and mutations of some) and `<name>.validate.json`.
 
-/// `value` with the changes of a golden file made (`changed()` in golden.mts): `["s", path, value]` sets,
+/// `value` with the changes of a golden file made: `["s", path, value]` sets,
 /// `["d", path]` deletes (a list item is cut out), `["p", path, items]` appends to a list.
 pub fn changed(value: &Value, ops: &Value) -> Value {
     let mut root = value.clone();
@@ -1164,7 +1162,7 @@ pub fn changed(value: &Value, ops: &Value) -> Value {
     root
 }
 
-/// One call of `validateExplainer` that a TypeScript test made.
+/// One recorded call of `validateExplainer` from a unit test.
 pub struct ValidateCall {
     /// The test file and the name of the test (`describe > it`).
     pub file: String,
@@ -1257,7 +1255,7 @@ pub fn validate_calls() -> ValidateCalls {
     }
 }
 
-/// What `validateExplainer` answers as golden.mts writes it: the issues, or `{ "throws": message }`.
+/// What `validateExplainer` answers as the golden file records it: the issues, or `{ "throws": message }`.
 pub fn validate_answer(
     explainer: &Value,
     index: &IndexModel,
@@ -1286,7 +1284,7 @@ pub struct GoldenValidation {
 }
 
 impl GoldenValidation {
-    /// What a reader of golden.mts answers for a file: `real`, `none` or `shifted`, as [`GoldenSource::read`].
+    /// What a reader of the golden file answers for a file: `real`, `none` or `shifted`, as [`GoldenSource::read`].
     pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
         xpl_core::TextCache::new(move |file| {
             let text = self.texts.get(file);
@@ -1331,7 +1329,7 @@ pub fn golden_validations() -> Vec<GoldenValidation> {
         if !same {
             assert_eq!(
                 name, "xpl",
-                "{path} or its files changed after {name}.validate.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} or its files changed after {name}.validate.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.validate.json is left out: {path} or its files are not the ones it was written from");
             continue;
@@ -1349,18 +1347,18 @@ pub fn golden_validations() -> Vec<GoldenValidation> {
         "the validation answers of the fixtures are committed"
     );
     let names: Vec<&str> = found.iter().map(|source| source.name.as_str()).collect();
-    eprintln!("compared with TypeScript on {}", names.join(", "));
+    eprintln!("compared with the recorded answers on {}", names.join(", "));
     found
 }
 
 // ─── Added with apply.rs and user_edits.rs ──────────────────────────────────────────────────────
 //
-// One block, so that it merges with what other porters add: `tests/golden/apply.cases.json` (every call of
-// `applyPatch` and `applyUserEdits` that the TypeScript tests of core, cli and the viewer make; `apply.all.json`
-// holds them all and is ignored by git, `apply.cases.json` all of core's and a sample of the rest) and
-// `<name>.apply.json` (patches on the committed explainers).
+// One block: `tests/golden/apply.cases.json` (every call of `applyPatch` and `applyUserEdits` that the
+// unit tests of core, cli and the viewer made; `apply.all.json` holds them all and is ignored by git,
+// `apply.cases.json` all of core's and a sample of the rest) and `<name>.apply.json` (patches on the
+// committed explainers).
 
-/// One call of `applyPatch` or `applyUserEdits` that a TypeScript test made.
+/// One recorded call of `applyPatch` or `applyUserEdits` from a unit test.
 pub struct RecordedApply {
     /// The test file and the name of the test (`describe > it`).
     pub file: String,
@@ -1454,7 +1452,7 @@ pub fn recorded_applies(name: &str) -> Option<RecordedApplies> {
     })
 }
 
-/// What `applyPatch` answers as golden.mts writes it: `{ ok, ex, issues, changed }` with the explainer whole
+/// What `applyPatch` answers as the golden file records it: `{ ok, ex, issues, changed }` with the explainer whole
 /// (the caller turns the golden file's changes into a whole explainer to compare), or `{ throws }`.
 pub fn apply_answer(
     explainer: &Value,
@@ -1527,7 +1525,7 @@ pub struct GoldenApply {
 }
 
 impl GoldenApply {
-    /// What a reader of golden.mts answers for a file: `real` or `shifted`.
+    /// What a reader of the golden file answers for a file: `real` or `shifted`.
     pub fn texts<'a>(&'a self, reader: &'a str) -> xpl_core::TextCache<'a> {
         xpl_core::TextCache::new(move |file| {
             let text = self.texts.get(file);
@@ -1570,7 +1568,7 @@ pub fn golden_applies() -> Vec<GoldenApply> {
         if !same {
             assert_eq!(
                 name, "xpl",
-                "{path} or its files changed after {name}.apply.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} or its files changed after {name}.apply.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.apply.json is left out: {path} or its files are not the ones it was written from");
             continue;
@@ -1588,16 +1586,15 @@ pub fn golden_applies() -> Vec<GoldenApply> {
         "the apply answers of the fixtures are committed"
     );
     let names: Vec<&str> = found.iter().map(|source| source.name.as_str()).collect();
-    eprintln!("compared with TypeScript on {}", names.join(", "));
+    eprintln!("compared with the recorded answers on {}", names.join(", "));
     found
 }
 
 // ─── Added with readiness.rs and bundle.rs ──────────────────────────────────────────────────────
 //
-// One block, so that it merges with what other porters add: `tests/golden/readiness.cases.json` and
-// `<name>.readiness.json`.
+// One block: `tests/golden/readiness.cases.json` and `<name>.readiness.json`.
 
-/// `value` with every `{"$v": n}` replaced by `values[n]`, itself expanded (golden.mts, `readyShare`).
+/// `value` with every `{"$v": n}` replaced by `values[n]`, itself expanded (values the golden file shares).
 pub fn unshare(value: &Value, values: &[Value], memo: &mut Vec<Option<Value>>) -> Value {
     match value {
         Value::Object(map) if map.len() == 1 && map.contains_key("$v") => {
@@ -1641,7 +1638,7 @@ pub fn readiness_cases() -> Value {
     Value::Object(out)
 }
 
-/// `ReadinessOptions` as golden.mts passes them (`{ scope, sourceWarning?, decisionNote?, requireReview? }`).
+/// `ReadinessOptions` as the golden file holds them (`{ scope, sourceWarning?, decisionNote?, requireReview? }`).
 pub fn readiness_options(options: &Value) -> xpl_core::ReadinessOptions {
     let text = |key: &str| options.get(key).and_then(Value::as_str).map(str::to_string);
     xpl_core::ReadinessOptions {
@@ -1665,7 +1662,7 @@ pub struct GoldenReadiness {
 }
 
 impl GoldenReadiness {
-    /// What a reader of golden.mts answers for a file: `real`, `none` or `shifted`.
+    /// What a reader of the golden file answers for a file: `real`, `none` or `shifted`.
     pub fn read(&self, reader: &str, file: &str) -> Option<String> {
         let text = self.texts.get(file);
         match reader {
@@ -1708,7 +1705,7 @@ pub fn golden_readiness() -> Vec<GoldenReadiness> {
         if !same {
             assert_eq!(
                 name, "xpl",
-                "{path} or its files changed after {name}.readiness.json was written: run tests/golden/regenerate.sh --cases"
+                "{path} or its files changed after {name}.readiness.json was written: update the golden (rust/PORTING.md, \"Tests\")"
             );
             eprintln!("xpl.readiness.json is left out: {path} or its files are not the ones it was written from");
             continue;
@@ -1727,6 +1724,6 @@ pub fn golden_readiness() -> Vec<GoldenReadiness> {
         "the readiness answers of the fixtures are committed"
     );
     let names: Vec<&str> = found.iter().map(|source| source.name.as_str()).collect();
-    eprintln!("compared with TypeScript on {}", names.join(", "));
+    eprintln!("compared with the recorded answers on {}", names.join(", "));
     found
 }

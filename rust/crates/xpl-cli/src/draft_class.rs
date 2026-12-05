@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft-class.ts`.
-//!
 //! `xpl draft class`: the type hierarchy around one class or interface, from the index's `extends` and
 //! `implements` references. One map (`view:<name>-types`, `edgeKinds: extends, implements`, no stubs): the types
 //! the entry extends or implements, all the way up, then the entry, then the types that extend or implement it,
@@ -7,7 +5,7 @@
 //! implements, what extends it, its methods). A tour: the entry, then each type it extends or implements directly,
 //! then each that extends or implements it directly. Heuristic references are hints: the arrows say so on the map.
 //!
-//! Rust only: the patch is a `serde_json::Value` with TypeScript's key order (PORTING.md Decision 29).
+//! The patch is a `serde_json::Value` with its keys in the printed order (PORTING.md Decision 29).
 
 use std::sync::LazyLock;
 

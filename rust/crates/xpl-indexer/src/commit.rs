@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/commit.ts`.
-//!
 //! Commit id of an index (ARCHITECTURE.md §3, "Commit id").
 //!
 //! 1. An explicit `--commit` wins.
@@ -15,7 +13,6 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::os::unix::fs::MetadataExt;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -24,8 +21,8 @@ use xpl_core::util::{cmp, js_slice, js_trim};
 use xpl_core::{Error, IndexedFile};
 
 use crate::files::{
-    is_index_input_file, is_index_input_path, node_fs_error, node_join, run_git, GitInfo,
-    GitOptions,
+    is_index_input_file, is_index_input_path, node_fs_error, node_join, run_git, stat_version,
+    GitInfo, GitOptions,
 };
 
 /// Characters a commit id may contain: it becomes part of a file name (`index-<commit>.json`).
@@ -41,7 +38,7 @@ pub fn validate_commit_id(commit: &str) -> Result<&str, Error> {
     Ok(commit)
 }
 
-/// Rust only: the two fields of a file that a commit id reads. TypeScript takes any `{ path, hash }`.
+/// The two fields of a file that a commit id reads, so a caller can pass them from any record it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PathHash<'a> {
     pub path: &'a str,
@@ -104,14 +101,7 @@ fn status_input(path: &str, cache: Option<&mut StatusFileCache>) -> Result<Optio
     let mut version = "missing".to_string();
     match fs::symlink_metadata(path) {
         Ok(s) => {
-            version = format!(
-                "{}:{}:{}:{}:{}",
-                s.dev(),
-                s.ino(),
-                s.size(),
-                i128::from(s.mtime()) * 1_000_000_000 + i128::from(s.mtime_nsec()),
-                i128::from(s.ctime()) * 1_000_000_000 + i128::from(s.ctime_nsec()),
-            );
+            version = stat_version(&s);
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
         Err(error) => return Err(Error::new(node_fs_error(&error, "lstat", path))),
@@ -161,7 +151,7 @@ pub fn work_tree_status(
         let mut paths = vec![js_slice(record, 3, None)];
         // In -z output a rename/copy's destination precedes its original path.
         if js_slice(record, 0, Some(2)).contains(['R', 'C']) {
-            // TypeScript fails on a rename record that is the last one; git never writes that.
+            // git never writes a rename record as the last one; if it did, the original path is skipped
             if let Some(original) = records.get(i) {
                 paths.push(original);
             }

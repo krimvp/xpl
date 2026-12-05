@@ -1179,6 +1179,7 @@ name = "xpl-cli"
 version = "0.3.0"
 dependencies = [
  "fancy-regex",
+ "getrandom",
  "indexmap",
  "regex",
  "serde",

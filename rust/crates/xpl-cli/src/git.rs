@@ -1,12 +1,10 @@
-//! Port of `packages/cli/src/git.ts`.
-//!
 //! Git for `xpl change` and base anchors: resolving revisions to full SHAs, the files and hunks of a diff between two
 //! commits (`git diff --name-status -M` and `git diff -U0`), and reading a file at a commit (`git show <sha>:<path>`).
 //! Every path is relative to the xpl root (`--relative`, `./<path>`), so a root below the git top level works.
 //! Read-only: never writes to the repository.
 //!
 //! Git is the `git` on the PATH, started with an argument list and never through a shell. Its environment is
-//! the one of this process (TypeScript reads `process.env` here, not the `env` of the context), or
+//! the one of this process (not the `env` of the context), or
 //! `GitOptions::env` when the caller gives one.
 
 use std::process::{Command, Stdio};
@@ -224,8 +222,8 @@ pub fn parse_name_status(out: &str) -> Vec<NameStatus> {
 
 /// A C-style quoted path from a diff header (`"a/sp\303\251cial"`), unquoted; unquoted paths pass through.
 ///
-/// TypeScript walks the text by UTF-16 unit, so a character outside the BMP between the quotes comes out as
-/// two U+FFFD (each half of the pair is encoded alone). That is reproduced.
+/// A character outside the BMP between the quotes comes out as two U+FFFD (each half of the pair is encoded
+/// alone), as xpl has always unquoted it, so stored change records keep matching.
 pub fn unquote_path(text: &str) -> String {
     if !text.starts_with('"') || !text.ends_with('"') || text.len() < 2 {
         return text.to_string();

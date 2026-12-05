@@ -1,20 +1,20 @@
-//! Port of `packages/indexer/test/extraction-cache.test.ts`. The first part tests the cache at its own seam
-//! (`ExtractionCache::extract`), the directory scenarios TypeScript answered (`cacheScenarios` in
-//! `tests/golden/cases.json`), and the rule that the two implementations never read each other's entries
-//! (PORTING.md, Decisions 13). "falls back from missing, damaged, wrong-key and interrupted entries" and
-//! "keys exact source content" are tested at that seam. The second part builds whole indexes with and
-//! without the cache, as the TypeScript tests do.
+//! The first part tests the cache at its own seam
+//! (`ExtractionCache::extract`), the recorded directory scenarios (`cacheScenarios` in
+//! `tests/golden/cases.json`), and the rule that an entry written by xpl's Node implementation, which may
+//! still be on disk, is never read (PORTING.md, Decisions 13). "falls back from missing, damaged, wrong-key
+//! and interrupted entries" and "keys exact source content" are tested at that seam. The second part builds
+//! whole indexes with and without the cache.
 //!
-//! Not ported: the tests that mock `fs.stat` to imitate a bind mount or a shared inode number (there is no
-//! mount to make without root rights and no mock of the file system; the symlink tests take the same path
-//! through the code), and the tests of changed `.wasm` bytes (a linked grammar has no bytes on disk; the
-//! crate versions in the key stand for them, PORTING.md Decision 20).
+//! Not tested: a bind mount or a shared inode number (there is no mount to make without root rights and no
+//! mock of the file system; the symlink tests take the same path through the code), and changed `.wasm`
+//! bytes (a linked grammar has no bytes on disk; the crate versions in the key stand for them, PORTING.md
+//! Decision 20).
 
 mod common;
 
+use common::symlink;
 use std::cell::Cell;
 use std::fs;
-use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use common::{
@@ -152,7 +152,7 @@ fn file_facts_are_reused_until_the_provider_its_options_the_language_the_path_or
         ..source.clone()
     };
     assert_eq!(read(&edited, &profile), 6);
-    // Rust only: the grammar and the provider are part of the key too
+    // The grammar and the provider are part of the key too
     let grammar = ExtractionProfile {
         grammar: GrammarId::Tsx,
         ..profile.clone()
@@ -199,7 +199,7 @@ fn the_exact_source_is_the_key_even_when_anchor_hashes_normalize_the_edit() {
     assert_eq!(lookup(root.path(), &unix, &profile(), 3), (1, HIT));
 }
 
-/// A value that cannot be written as JSON: what a live object is to TypeScript's cache.
+/// A value that cannot be written as JSON.
 struct Unwritable;
 
 impl Serialize for Unwritable {
@@ -355,7 +355,7 @@ fn it_falls_back_from_missing_damaged_wrong_key_and_interrupted_entries() {
         Some("{}".to_string()),
         Some(damaged.to_string()),
         Some(wrong_key.to_string()),
-        // Rust only: a whole entry whose payload is not the facts asked for
+        // A whole entry whose payload is not the facts asked for
         Some(not_facts.to_string()),
         None,
     ];
@@ -395,7 +395,7 @@ fn it_falls_back_from_missing_damaged_wrong_key_and_interrupted_entries() {
 }
 
 #[test]
-fn the_report_is_written_as_typescript_writes_it() {
+fn the_report_is_written_as_recorded() {
     let root = empty_dir();
     let cache = ExtractionCache::new(root.path(), true);
     let mut report = serde_json::to_value(cache.report()).unwrap();
@@ -407,10 +407,10 @@ fn the_report_is_written_as_typescript_writes_it() {
     assert_eq!(expected("cases.json")["cache"]["scope"], EXTRACTION_SCOPE);
 }
 
-// ─── the two implementations in one directory ───────────────────────────────────────────────────
+// ─── entries of the Node implementation in the same directory ───────────────────────────────────
 
 #[test]
-fn an_entry_typescript_wrote_is_ignored_not_misread_and_not_destroyed() {
+fn an_entry_of_the_node_implementation_is_ignored_not_misread_and_not_destroyed() {
     let golden = expected("cases.json");
     let recorded = &golden["cache"];
     let source = ProviderSource::deserialize(&recorded["source"]).unwrap();
@@ -428,7 +428,7 @@ fn an_entry_typescript_wrote_is_ignored_not_misread_and_not_destroyed() {
     };
     let name = recorded["name"].as_str().unwrap();
     let content = recorded["content"].as_str().unwrap();
-    // TypeScript stored `{"value":1}` for exactly this source and profile
+    // the Node implementation stored `{"value":1}` for exactly this source and profile
     assert!(
         content.contains(r#"\"payload\":\"{\\\"value\\\":1}\""#)
             || content.contains(r#""payload":"{\"value\":1}""#)
@@ -439,22 +439,23 @@ fn an_entry_typescript_wrote_is_ignored_not_misread_and_not_destroyed() {
     fs::create_dir_all(&dir).unwrap();
     fs::write(format!("{dir}/{name}"), content).unwrap();
 
-    // ignored and not misread: Rust extracts, although the entry holds a value of the right shape
+    // ignored and not misread: the pack extracts, although the entry holds a value of the right shape
     assert_eq!(lookup(root.path(), &source, &profile, 2), (2, MISS));
-    // not destroyed: the entry is as TypeScript wrote it, next to the one Rust added
+    // not destroyed: the entry is as it was written, next to the one this indexer added
     let now = entries(&dir);
     assert_eq!(now.len(), 2);
     assert!(now.contains(&(name.to_string(), content.to_string())));
     assert_eq!(lookup(root.path(), &source, &profile, 3), (2, HIT));
     assert_eq!(entries(&dir), now);
 
-    // even at the place Rust looks for its own entry, TypeScript's content is not taken; the name is Rust's
-    // to write, as it is TypeScript's when two inputs share a hash
+    // even at the place this indexer looks for its own entry, the old content is not taken; the name is
+    // this indexer's to write when two inputs share a hash
     let rust_name = &now.iter().find(|(file, _)| file != name).unwrap().0;
     fs::write(format!("{dir}/{rust_name}"), content).unwrap();
     assert_eq!(lookup(root.path(), &source, &profile, 4), (4, MISS));
 
-    // the other way: what Rust writes says in its input that Rust wrote it, which TypeScript compares
+    // the other way: what this indexer writes says in its input which format it is, so the Node
+    // implementation never read it either
     let rust_entry: Value =
         serde_json::from_str(&fs::read_to_string(format!("{dir}/{rust_name}")).unwrap()).unwrap();
     let rust_input = rust_entry["input"].as_str().unwrap();
@@ -516,7 +517,7 @@ fn relative(from: &str, to: &str) -> String {
 }
 
 #[test]
-fn a_cache_directory_that_is_a_link_or_is_linked_to_is_treated_as_typescript_treats_it() {
+fn a_cache_directory_that_is_a_link_or_is_linked_to_is_treated_as_recorded() {
     let golden = expected("cases.json");
     let recorded = &golden["cacheScenarios"];
     let source = ProviderSource::deserialize(&recorded["source"]).unwrap();
@@ -653,7 +654,7 @@ fn clean(root: &str) -> BuildIndexResult {
     build_with(root, |o| BuildIndexOptions { cache: false, ..o })
 }
 
-/// `expect(JSON.stringify(a)).toBe(JSON.stringify(b))`.
+/// The two indexes write the same JSON.
 #[track_caller]
 fn same(a: &SymbolIndex, b: &SymbolIndex) {
     assert_eq!(
@@ -824,15 +825,15 @@ fn reuses_existing_cache_entries_isolated_outside_the_source_tree() {
     assert_eq!(names_in(&format!("{redirected}/extraction-v1")), entries);
 }
 
-/// TypeScript runs this on the repository it is in (and on `XPL_CACHE_EQUIVALENCE_ROOT`). Here it runs on a
-/// copy of the TypeScript indexer's sources, so that the build writes its cache outside the work tree.
+/// Runs on a copy of the viewer's sources (about 100 TypeScript and TSX files), so that the build writes its
+/// cache outside the work tree, and on `XPL_CACHE_EQUIVALENCE_ROOT` when it is set.
 #[test]
 fn the_whole_cached_index_and_warnings_match_a_clean_build() {
     let copy = empty_dir();
     copy_dir(
-        &repo_root().join("packages/indexer"),
+        &repo_root().join("packages/viewer/src"),
         Path::new(copy.path()),
-        &|path| path.ends_with("node_modules"),
+        &|_| false,
     );
     let mut roots = vec![copy.path().to_string()];
     if let Ok(root) = std::env::var("XPL_CACHE_EQUIVALENCE_ROOT") {
@@ -1052,7 +1053,7 @@ fn reruns_semantic_providers_even_when_all_file_local_extractions_hit() {
     let provider: std::sync::Arc<dyn xpl_indexer::providers::IndexProvider> =
         std::sync::Arc::new(provider);
     let mut experiment = TypeScriptResolutionExperiment::new();
-    // `precise` is left to its default, as in TypeScript
+    // `precise` is left to its default
     build_with(root.path(), |o| BuildIndexOptions {
         precise: None,
         providers: Some(vec![provider.clone()]),

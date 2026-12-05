@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/typescript-reads.test.ts`: `read` sites of the TypeScript / JavaScript pack:
+//! `read` sites of the TypeScript / JavaScript pack:
 //! what is a read, which bare names are local, which member accesses can be resolved.
 
 mod common;

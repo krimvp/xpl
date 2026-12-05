@@ -1,10 +1,10 @@
-//! The TypeScript pack against TypeScript's own answers, on whole files.
+//! The TypeScript pack against the recorded answers, on whole files.
 //!
 //! For every file of a corpus the test compares, as JSON:
 //!
-//! - `extract` with what TypeScript's pack extracted (`tests/golden/facts.mts`);
+//! - `extract` with the recorded facts;
 //! - `classify_site` at the start of every site of those facts (the same file), and at the start of every
-//!   word and quote and a few positions outside the text (`tests/golden/typescript-answers.mts`);
+//!   word and quote and a few positions outside the text (recorded too);
 //! - `resolve_module` for every module the file imports or exports from, and a few no file names (the same
 //!   file), over a repository view of the corpus;
 //! - the parent of every node as `ts_scope::Parents` has it with the parent the tree gives, in the table of a
@@ -13,20 +13,18 @@
 //!   which files `read_project_configuration` reads after it, in order.
 //!
 //! `tests/golden/ts-modules-cases.json` holds inputs no repository has (odd JSON with comments, odd
-//! specifiers, configuration files written to reach every branch) next to TypeScript's answers
-//! (`tests/golden/ts-modules-cases.mts`); one test compares those.
+//! specifiers, configuration files written to reach every branch) next to the recorded answers; one test
+//! compares those.
 //!
 //! Two corpora are committed: `tests/golden/typescript-sample.tree.json` (the cases a real repository rarely
-//! has) and the `ts-jobrunner` fixture. `tests/golden/typescript-corpus.sh` writes the same for whole
-//! repositories into `rust/target/typescript-corpus/`; the last test here compares them and skips when they
-//! are not there.
+//! has) and the `ts-jobrunner` fixture.
 
 mod common;
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 
 use indexmap::IndexSet;
@@ -96,11 +94,6 @@ fn doubles(value: &Value) -> Value {
     }
 }
 
-fn read_json(path: &Path) -> Value {
-    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
 /// Where two JSON values first differ, as a path and the two values there.
 fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> {
     if ours == theirs {
@@ -114,7 +107,7 @@ fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> 
                 }
             }
             Some(format!(
-                "{path}: {} items in Rust, {} in TypeScript; the first extra one: {}",
+                "{path}: {} items here, {} recorded; the first extra one: {}",
                 a.len(),
                 b.len(),
                 a.get(b.len()).or(b.get(a.len())).unwrap_or(&Value::Null)
@@ -128,17 +121,17 @@ fn first_difference(path: &str, ours: &Value, theirs: &Value) -> Option<String> 
                             return Some(found);
                         }
                     }
-                    None => return Some(format!("{path}.{key}: only in Rust: {x}")),
+                    None => return Some(format!("{path}.{key}: only here: {x}")),
                 }
             }
             let missing = b.keys().find(|key| !a.contains_key(*key));
-            missing.map(|key| format!("{path}.{key}: only in TypeScript: {}", b[key]))
+            missing.map(|key| format!("{path}.{key}: only recorded: {}", b[key]))
         }
-        _ => Some(format!("{path}: Rust {ours}, TypeScript {theirs}")),
+        _ => Some(format!("{path}: got {ours}, recorded {theirs}")),
     }
 }
 
-/// The positions `typescript-answers.mts` asks at: the start of every word and every quote, and a few
+/// The positions the recorder asked at: the start of every word and every quote, and a few
 /// outside the text. Columns count UTF-16 code units.
 fn positions_of(lines: &[&str]) -> Vec<(i64, i64)> {
     let word = |code: u16| {
@@ -253,8 +246,8 @@ fn compare(dir: &Path, facts: &Value, answers: &Value) -> Outcome {
         assert_eq!(
             common::short_sha(&bytes),
             row["sha"].as_str().unwrap(),
-            "{path} is not the file TypeScript read: write the golden files again \
-             (tests/golden/typescript-corpus.sh)"
+            "{path} is not the file the golden was recorded from: update the golden \
+             (rust/PORTING.md, \"Tests\")"
         );
         let source = read_utf8(&bytes);
         let language: FileLanguage = serde_json::from_value(row["language"].clone()).unwrap();
@@ -310,7 +303,7 @@ fn compare(dir: &Path, facts: &Value, answers: &Value) -> Outcome {
         assert_eq!(
             positions.len() as u64,
             dense_row["positions"].as_u64().unwrap(),
-            "{path}: the positions TypeScript asked at"
+            "{path}: the positions the recorder asked at"
         );
         for (line, col) in positions {
             let theirs = match answers.peek() {
@@ -349,7 +342,7 @@ fn assert_equal(name: &str, outcome: &Outcome) {
     );
     assert!(
         outcome.differences.is_empty(),
-        "{name}: {} of {} files differ from TypeScript:\n{}",
+        "{name}: {} of {} files differ from the recorded answers:\n{}",
         outcome.differences.len(),
         outcome.files,
         outcome.differences.join("\n")
@@ -357,7 +350,7 @@ fn assert_equal(name: &str, outcome: &Outcome) {
 }
 
 #[test]
-fn the_edge_sample_gives_what_typescript_gives() {
+fn the_edge_sample_gives_the_recorded_facts() {
     let tree = common::unpack_tree("typescript-sample");
     let outcome = compare(
         &tree.root,
@@ -369,7 +362,7 @@ fn the_edge_sample_gives_what_typescript_gives() {
 }
 
 #[test]
-fn the_jobrunner_fixture_gives_what_typescript_gives() {
+fn the_jobrunner_fixture_gives_the_recorded_facts() {
     let outcome = compare(
         &common::repo_root().join("fixtures/ts-jobrunner"),
         &common::expected("typescript-jobrunner.facts.json"),
@@ -379,7 +372,7 @@ fn the_jobrunner_fixture_gives_what_typescript_gives() {
     assert_eq!(outcome.files, 8);
 }
 
-/// The files of a case, in the order TypeScript had them.
+/// The files of a case, in their recorded order.
 fn memory_repo(root: &str, files: &Value) -> common::MemoryRepo {
     let files: Vec<(&str, &str)> = files
         .as_object()
@@ -391,7 +384,7 @@ fn memory_repo(root: &str, files: &Value) -> common::MemoryRepo {
 }
 
 #[test]
-fn the_module_cases_give_what_typescript_gives() {
+fn the_module_cases_give_the_recorded_answers() {
     let cases = common::expected("ts-modules-cases.json");
     let mut differences: Vec<String> = Vec::new();
 
@@ -413,7 +406,7 @@ fn the_module_cases_give_what_typescript_gives() {
         .iter()
         .enumerate()
     {
-        // one view for every question of a case, as in TypeScript: what it remembers must not change an answer
+        // one view for every question of a case: what it remembers must not change an answer
         let repo = memory_repo("/repo", &case["files"]);
         for ask in case["asks"].as_array().unwrap() {
             let (spec, from) = (ask[0].as_str().unwrap(), ask[1].as_str().unwrap());
@@ -454,60 +447,8 @@ fn the_module_cases_give_what_typescript_gives() {
     assert!(texts.len() >= 80 && asked >= 5000 && configurations.len() >= 9);
     assert!(
         differences.is_empty(),
-        "{} answers differ from TypeScript:\n{}",
+        "{} answers differ from the recorded ones:\n{}",
         differences.len(),
         differences.join("\n")
-    );
-}
-
-/// Where `tests/golden/typescript-corpus.sh` writes: XPL_TS_CORPUS, or `rust/target/typescript-corpus`.
-fn corpus_dir() -> PathBuf {
-    match std::env::var("XPL_TS_CORPUS") {
-        Ok(dir) => PathBuf::from(dir),
-        Err(_) => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/typescript-corpus"),
-    }
-}
-
-#[test]
-fn whole_repositories_give_what_typescript_gives() {
-    let dir = corpus_dir();
-    let mut names: Vec<String> = fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .filter_map(|name| name.strip_suffix(".facts.json").map(str::to_string))
-        .collect();
-    names.sort();
-    if names.is_empty() {
-        eprintln!(
-            "skipped: no corpus in {}. Write one with \
-             rust/crates/xpl-indexer/tests/golden/typescript-corpus.sh",
-            dir.display()
-        );
-        return;
-    }
-    let mut failed = Vec::new();
-    for name in names {
-        let outcome = compare(
-            &dir.join(&name),
-            &read_json(&dir.join(format!("{name}.facts.json"))),
-            &read_json(&dir.join(format!("{name}.answers.json"))),
-        );
-        eprintln!(
-            "{name}: {} files compared, {} equal; {} positions classified, {} modules resolved, {} parents checked, {} configurations read",
-            outcome.files, outcome.equal, outcome.positions, outcome.modules, outcome.nodes, outcome.configs
-        );
-        failed.extend(
-            outcome
-                .differences
-                .into_iter()
-                .map(|d| format!("{name}/{d}")),
-        );
-    }
-    assert!(
-        failed.is_empty(),
-        "{} files differ from TypeScript:\n{}",
-        failed.len(),
-        failed.join("\n")
     );
 }

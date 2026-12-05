@@ -16,7 +16,7 @@ One line per finding: `<file>:L<line>: <tag> <what>. <replacement>.`
 
 - `delete:` dead code, unused option, speculative feature. Replacement: nothing.
 - `reuse:` duplicates a helper already in the repo. Name the path and function.
-- `native:` hand-rolled thing Node, the browser or TypeScript ships. Name it.
+- `native:` hand-rolled thing the Rust standard library, the browser or TypeScript ships. Name it.
 - `dep:` a new dependency for what a few lines do, or one already covered by an installed package.
 - `yagni:` an abstraction with one implementation, a config nobody sets, a layer with one caller.
 - `shrink:` same logic, fewer lines. Show the shorter form.
@@ -24,8 +24,8 @@ One line per finding: `<file>:L<line>: <tag> <what>. <replacement>.`
 
 Examples:
 
-- `packages/cli/src/commands/foo.ts:L12-30: reuse: hand-written flag parsing. cli/src/args.ts already parses flags.`
-- `packages/core/src/graph.ts:L88: yagni: EdgeSorter interface with one implementation. Inline the function.`
+- `rust/crates/xpl-cli/src/commands/foo.rs:L12-30: reuse: hand-written flag parsing. xpl-cli/src/args.rs already parses flags.`
+- `rust/crates/xpl-core/src/graph.rs:L88: yagni: EdgeSorter trait with one implementation. Inline the function.`
 - `packages/viewer/src/components/X.tsx:L40-52: shrink: manual loop builds a Map. new Map(items.map(...)).`
 
 End with `net: -<N> lines possible.` If there is nothing to cut: `Lean already. Ship.`

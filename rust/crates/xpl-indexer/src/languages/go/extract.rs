@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/extract.ts`.
-//!
 //! The Go extractor: symbols, reference sites, import bindings and type facts of one file.
 //!
 //! Two passes over the syntax tree:

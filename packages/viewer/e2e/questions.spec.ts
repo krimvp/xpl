@@ -1,99 +1,80 @@
 import { expect, test } from "@playwright/test";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { run } from "../../cli/src/cli.js";
-import { createCtx } from "../../cli/src/context.js";
-import { openJobs, type AnswerRunner } from "../../cli/src/jobs.js";
-import { claudeAnswerRunner } from "../../cli/src/claude-runner.js";
-import { startViewServer } from "../../cli/src/server.js";
-import { readRequests } from "../../cli/src/requests.js";
 import { hashText, validateFeedbackAnswer } from "@xpl/core";
 import { byId, openBundle, CHANGE_BUNDLE, readEmbeddedBundle } from "./helpers.js";
+import { EXAMPLE_PATCH, requestsOf, serve, stubClaude, xpl, type Served } from "./cli.js";
 
-async function service(runner?: AnswerRunner, real = false) {
+/** What the stand-in for Claude answers: one line of the recorded queue source. */
+const EVIDENCE = {
+  text: "Queue holds pending jobs.",
+  references: [
+    {
+      file: "src/queue.ts",
+      side: "head",
+      fromLine: 1,
+      toLine: 2,
+      quote: "export interface Job {\n  id: string;",
+    },
+  ],
+};
+
+/**
+ * `xpl service start` on a copy of the TS fixture: with `claude`, its backend is that stand-in for Claude Code;
+ * with `real`, the installed Claude Code (and $XPL_TEST_CLAUDE_SKILL_DIR, else the installed skill); else none.
+ */
+async function service(claude?: ReturnType<typeof stubClaude>, real = false) {
   const root = mkdtempSync(join(tmpdir(), "xpl-questions-browser-"));
+  const skill = mkdtempSync(join(tmpdir(), "xpl-questions-skill-"));
   cpSync(resolve("../../fixtures/ts-jobrunner"), root, {
     recursive: true,
     filter: (path) => !/[\\/](\.explainer|node_modules)([\\/]|$)/.test(path),
   });
-  const io = { out() {}, err() {}, cwd: root, env: real ? process.env : {} };
-  const cmd = (...args: string[]) => run(args, io);
-  let jobs: Awaited<ReturnType<typeof openJobs>> | undefined;
-  let server: Awaited<ReturnType<typeof startViewServer>> | undefined;
+  const cmd = async (...args: string[]) => (await xpl(root, args)).code;
+  let server: Served | undefined;
+  const remove = () => {
+    for (const dir of [root, skill, ...(claude ? [claude.dir] : [])])
+      rmSync(dir, { recursive: true, force: true });
+  };
   try {
     expect(await cmd("index", "--precise", "off")).toBe(0);
     expect(await cmd("new", "demo")).toBe(0);
-    expect(await cmd("apply", "demo", resolve("../cli/test/fixtures/ts-example.patch.json"))).toBe(
-      0,
+    expect(await cmd("apply", "demo", EXAMPLE_PATCH)).toBe(0);
+    const backend: string[] = [];
+    if (claude) {
+      expect(await cmd("skill", "install", "--dir", join(skill, "code-explainer"))).toBe(0);
+      backend.push("--backend", "claude", "--skill-dir", join(skill, "code-explainer"));
+    } else if (real) {
+      backend.push("--backend", "claude", "--job-timeout", "60");
+      if (process.env.XPL_TEST_CLAUDE_SKILL_DIR)
+        backend.push("--skill-dir", process.env.XPL_TEST_CLAUDE_SKILL_DIR);
+    }
+    server = await serve(
+      root,
+      ["service", "start", "demo", "--port", "0", ...backend],
+      claude?.env ?? {},
     );
-    const ctx = createCtx(io, { root, cwd: root, env: io.env, json: true, indexOption: undefined });
-    const instanceId = randomUUID();
-    mkdirSync(join(root, ".explainer/service"), { recursive: true });
-    writeFileSync(
-      join(root, ".explainer/service/instance.json"),
-      JSON.stringify({ schema: "xpl-service-instance@1", root, instanceId, state: "running" }),
-    );
-    jobs = await openJobs(
-      ctx,
-      instanceId,
-      undefined,
-      real
-        ? claudeAnswerRunner(ctx, {
-            timeoutMs: 60_000,
-            skillDir: process.env.XPL_TEST_CLAUDE_SKILL_DIR,
-          })
-        : runner,
-    );
-    server = await startViewServer({
-      env: ctx,
-      explainerPath: join(root, ".explainer/demo.explainer.json"),
-      host: "127.0.0.1",
-      port: 0,
-      viewerHtml: () => readFileSync(resolve("dist/index.html"), "utf8"),
-      control: {
-        root,
-        instanceId,
-        token: "test",
-        backend: real ? "claude" : "none",
-        jobs,
-        stop() {},
-      },
-    });
+    const url = server.url;
     return {
       root,
       cmd,
-      jobs,
       server,
+      /** The question jobs of the guide (GET /api/answers). */
+      async answers(): Promise<unknown[]> {
+        return (await (await fetch(new URL("api/answers", url))).json()).jobs;
+      },
       async close() {
         await server!.close();
-        await jobs!.close();
-        rmSync(root, { recursive: true, force: true });
+        remove();
       },
     };
   } catch (error) {
     await server?.close();
-    await jobs?.close();
-    rmSync(root, { recursive: true, force: true });
+    remove();
     throw error;
   }
-}
-
-function evidence(job: Parameters<AnswerRunner>[0]) {
-  const source = job.input.sources.find((s) => s.file === "src/queue.ts" && s.side === "head")!;
-  return {
-    text: "Queue holds pending jobs.",
-    references: [
-      {
-        file: source.file,
-        side: source.side,
-        fromLine: 1,
-        toLine: 2,
-        quote: "export interface Job {\n  id: string;",
-      },
-    ],
-  };
 }
 
 async function exportFeedback(page: import("@playwright/test").Page) {
@@ -149,16 +130,11 @@ for (const width of [1440, 390])
   test(`live question retry, exact reference, reload and portable history at ${width}px`, async ({
     page,
   }) => {
-    let calls = 0;
-    let finish!: () => void;
-    const app = await service(async (job, _signal, progress) => {
-      if (++calls === 1) throw new Error("Answer backend failed; retry this question.");
-      await progress("Reading the recorded queue source");
-      await new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      return evidence(job);
-    });
+    const claude = stubClaude(EVIDENCE);
+    claude.plan(1, "fail Answer backend failed; retry this question.");
+    claude.plan(2, "wait finish");
+    const finish = () => claude.release("finish");
+    const app = await service(claude);
     try {
       await page.setViewportSize({ width, height: 844 });
       const before = readFileSync(join(app.root, ".explainer/demo.explainer.json"), "utf8");
@@ -175,7 +151,7 @@ for (const width of [1440, 390])
       );
       await panel.getByRole("button", { name: "Retry question" }).click();
       await expect(panel.locator('[data-job-state="running"]')).toContainText(
-        "Reading the recorded queue source",
+        "Starting configured Claude Code with frozen question source",
       );
       finish();
       await expect(panel.getByRole("region", { name: "Answer", exact: true })).toContainText(
@@ -207,14 +183,14 @@ for (const width of [1440, 390])
       await expect(panel.locator(".feedback-list > li")).toHaveCount(1);
       await expect(panel.getByRole("region", { name: "Answer", exact: true })).toHaveCount(1);
       expect(JSON.parse(await exportFeedback(page))).toEqual(JSON.parse(exported));
-      expect(readRequests(app.root).requests[0]?.outcome.status).toBe("pending");
-      expect(calls).toBe(2);
+      expect((await requestsOf(app.root, "demo"))[0]?.outcome.status).toBe("pending");
+      expect(claude.calls()).toBe(2);
       expect(readFileSync(join(app.root, ".explainer/demo.explainer.json"), "utf8")).toBe(before);
       expect(await panel.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
         width,
       );
     } finally {
-      finish?.();
+      finish();
       await app.close();
     }
   });
@@ -222,13 +198,11 @@ for (const width of [1440, 390])
 test("running and queued questions can be cancelled without publishing answers", async ({
   page,
 }) => {
-  const app = await service(async (_job, signal, progress) => {
-    await progress("Waiting for recorded source");
-    await new Promise<void>((_, reject) => {
-      signal.addEventListener("abort", () => reject(new Error("Cancelled")), { once: true });
-      if (signal.aborted) reject(new Error("Cancelled"));
-    });
-  });
+  // Both runs last until they are cancelled.
+  const claude = stubClaude(EVIDENCE);
+  claude.plan(1, "wait never");
+  claude.plan(2, "wait never");
+  const app = await service(claude);
   try {
     await page.goto(app.server.url + "?mode=explore");
     await page.waitForFunction(() => !!window.__xpl);
@@ -253,12 +227,12 @@ test("running and queued questions can be cancelled without publishing answers",
     await page.getByRole("button", { name: /^Feedback/ }).click();
     await expect(panel.locator('[data-job-state="cancelled"]')).toHaveCount(2);
     await expect(panel.getByRole("region", { name: "Answer", exact: true })).toHaveCount(0);
-    expect(readRequests(app.root).requests.map((r) => [r.outcome.status, r.answers ?? []])).toEqual(
-      [
-        ["pending", []],
-        ["pending", []],
-      ],
-    );
+    expect(
+      (await requestsOf(app.root, "demo")).map((r) => [r.outcome.status, r.answers ?? []]),
+    ).toEqual([
+      ["pending", []],
+      ["pending", []],
+    ]);
   } finally {
     await app.close();
   }
@@ -268,13 +242,10 @@ for (const changed of ["source", "guide"] as const)
   test(`a ${changed} change during answering retains the snapshot and warns before source navigation`, async ({
     page,
   }) => {
-    let finish!: () => void;
-    const app = await service(async (job) => {
-      await new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      return evidence(job);
-    });
+    const claude = stubClaude(EVIDENCE);
+    claude.plan(1, "wait finish");
+    const finish = () => claude.release("finish");
+    const app = await service(claude);
     try {
       await page.goto(app.server.url + "?mode=explore");
       await page.waitForFunction(() => !!window.__xpl);
@@ -317,11 +288,11 @@ for (const changed of ["source", "guide"] as const)
         );
         await expect(panel).toContainText("Current source differs");
       }
-      const requests = readRequests(app.root).requests;
+      const requests = await requestsOf(app.root, "demo");
       expect(requests[0]?.answers?.[0]?.context).toEqual(requests[0]?.context);
       expect(requests[0]?.outcome.status).toBe("pending");
     } finally {
-      finish?.();
+      finish();
       await app.close();
     }
   });
@@ -341,20 +312,17 @@ test("an unavailable managed backend saves the question on disk for the explicit
     await panel.getByRole("button", { name: "Ask a question", exact: true }).click();
     await expect(panel.getByRole("status")).toContainText("Saved for later");
     await expect(panel.getByRole("status")).toContainText("/code-explainer feedback");
-    expect(readRequests(app.root).requests).toHaveLength(1);
-    expect(readRequests(app.root).requests[0]?.outcome.status).toBe("pending");
-    expect(await app.jobs.listAnswers("demo")).toEqual([]);
+    expect(await requestsOf(app.root, "demo")).toHaveLength(1);
+    expect((await requestsOf(app.root, "demo"))[0]?.outcome.status).toBe("pending");
+    expect(await app.answers()).toEqual([]);
   } finally {
     await app.close();
   }
 });
 
 test("a connected worker answers live when browser storage refuses writes", async ({ page }) => {
-  let calls = 0;
-  const app = await service(async (job) => {
-    calls++;
-    return evidence(job);
-  });
+  const claude = stubClaude(EVIDENCE);
+  const app = await service(claude);
   try {
     await page.addInitScript(() => {
       Storage.prototype.setItem = () => {
@@ -373,8 +341,8 @@ test("a connected worker answers live when browser storage refuses writes", asyn
     await expect(panel.getByRole("region", { name: "Answer", exact: true })).toContainText(
       "Queue holds pending jobs.",
     );
-    expect(readRequests(app.root).requests[0]?.answers).toHaveLength(1);
-    expect(calls).toBe(1);
+    expect((await requestsOf(app.root, "demo"))[0]?.answers).toHaveLength(1);
+    expect(claude.calls()).toBe(1);
   } finally {
     await app.close();
   }
@@ -383,7 +351,7 @@ test("a connected worker answers live when browser storage refuses writes", asyn
 test("a disconnected service keeps the question in browser feedback through reload", async ({
   page,
 }) => {
-  const app = await service(async (job) => evidence(job));
+  const app = await service(stubClaude(EVIDENCE));
   try {
     await page.goto(app.server.url + "?mode=explore");
     await page.waitForFunction(() => !!window.__xpl);
@@ -403,8 +371,8 @@ test("a disconnected service keeps the question in browser feedback through relo
       note: "What happens while this service is disconnected?",
       outcome: { status: "pending" },
     });
-    expect(readRequests(app.root).requests).toHaveLength(0);
-    expect(await app.jobs.listAnswers("demo")).toEqual([]);
+    expect(await requestsOf(app.root, "demo")).toHaveLength(0);
+    expect(await app.answers()).toEqual([]);
     await page.reload();
     await page.getByRole("button", { name: /^Feedback/ }).click();
     await expect(panel.locator(".feedback-list > li")).toHaveCount(1);
@@ -519,7 +487,7 @@ for (const side of ["head", "base"] as const)
   });
 
 test("an answer shows on the map: the boxes whose code holds its evidence", async ({ page }) => {
-  const app = await service(async (job) => evidence(job));
+  const app = await service(stubClaude(EVIDENCE));
   try {
     await page.goto(app.server.url + "?mode=explore&view=view:overview");
     await page.waitForFunction(() => !!window.__xpl);

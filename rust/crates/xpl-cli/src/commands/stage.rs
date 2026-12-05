@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/stage.ts`.
+//! `xpl stage`.
 
 use serde_json::json;
 

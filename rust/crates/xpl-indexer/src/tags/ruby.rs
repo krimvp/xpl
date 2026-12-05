@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/tags/ruby.ts`.
-//!
 //! Ruby declarations through the syntax-only tags provider. Dynamic dispatch is not resolved.
 
 use xpl_core::{Error, FileLanguage, SymbolKind};
@@ -16,9 +14,8 @@ struct Owner {
     rooted: bool,
 }
 
-/// TypeScript recurses once per `::` of the owner. An owner of some 5,000 to 8,000 names overflows its stack
-/// there, and the provider fails. Here the walk is a loop, and an owner nested deeper than `MAX_TREE_DEPTH`
-/// is that same error (PORTING.md, Decisions 19).
+/// The walk is a loop, one step per `::` of the owner. An owner nested deeper than `MAX_TREE_DEPTH` is the
+/// stack-overflow error, and the provider fails (PORTING.md, Decisions 19).
 fn owner_parts(node: Node<'_>) -> Result<Option<Owner>, Error> {
     // innermost name first
     let mut parts: Vec<String> = Vec::new();
@@ -113,7 +110,7 @@ pub fn provider() -> TagsProvider {
         language: FileLanguage::Ruby,
         grammar: GrammarId::Ruby,
         version: "tree-sitter-ruby@0.23.1/query-v5",
-        query: || include_str!("../../../../../packages/indexer/src/tags/ruby.scm"),
+        query: || include_str!("ruby.scm"),
         kinds: &[("module", SymbolKind::Other)],
         method_parents: &[],
         label: |tag, name, context| match context {

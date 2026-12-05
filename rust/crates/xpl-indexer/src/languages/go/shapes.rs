@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/go/shapes.ts`.
-//!
 //! Syntax helpers of the Go pack that `extract` and `classify_site` share, so both apply exactly the same
 //! rules: what a call / composite literal / type name / assignment site is, and which span it covers.
 //!

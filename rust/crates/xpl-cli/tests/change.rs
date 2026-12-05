@@ -1,7 +1,6 @@
-//! Port of the tests of `packages/cli/test/change.test.ts` that are about `xpl change` ("parses ranges and prints
-//! line lists", "xpl change", "xpl change --worktree", and the first test of "changed files the index leaves
-//! out"). The git parsing tests are in `git.rs`, the `show --at base` ones in `show_at_base.rs`; the tests of
-//! `apply`, `anchors`, `validate`, `bundle`, `draft` and the server come with those commands.
+//! `xpl change`: ranges and line lists, `--worktree`, and changed files the index leaves out. The git parsing
+//! tests are in `git.rs`, the `show --at base` ones in `show_at_base.rs`; the tests of `apply`, `anchors`,
+//! `validate`, `bundle`, `draft` and the server on a change come with those commands.
 
 mod common;
 
@@ -113,7 +112,7 @@ fn make_repo() -> String {
     dir
 }
 
-/// `beforeAll`: the repository, its base and its head.
+/// The repository, its base and its head, made once.
 static REPO: LazyLock<(String, String, String)> = LazyLock::new(|| {
     let repo = make_repo();
     let base = git(&repo, &["rev-parse", "HEAD~1"]);

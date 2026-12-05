@@ -1,14 +1,11 @@
-//! Port of `packages/indexer/src/scip/resolvers.ts`.
-//!
 //! The precise providers: one per SCIP indexer, so a failing tool only costs its own languages their precise
 //! references (`buildIndex` falls back to the heuristic ones for it, or throws in `precise: "require"` mode).
 //!
 //! Each provider: run the tool -> decode `index.scip` -> map to references (`mapScip`).
 //!
-//! Rust: `readConfiguration` cannot fail here (`ConfigurationReader::read_configuration` returns nothing),
-//! but the TypeScript one throws on a quoted go.mod or go.work token that `JSON.parse` rejects. The port
-//! stops reading there and leaves the message in the view's cache as a `ScipConfigurationError`, for the
-//! caller to turn into the failure TypeScript has.
+//! `ConfigurationReader::read_configuration` cannot fail. On a quoted go.mod or go.work token that
+//! `JSON.parse` rejects, it stops reading and leaves the message in the view's cache as a
+//! `ScipConfigurationError`, for the caller to turn into the provider's failure.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -52,7 +49,7 @@ pub struct ScipOptions {
     pub env: Option<Env>,
 }
 
-/// Rust only: the message of the error `readConfiguration` throws in TypeScript, left in `repo.cache()`.
+/// The message of a configuration that cannot be read, left in `repo.cache()`.
 pub struct ScipConfigurationError(pub String);
 
 /// Example files named in the "not indexed" warning.
@@ -210,8 +207,8 @@ fn from_root(repo: &dyn RepoView, target: &str) -> String {
 
 // ─── `new WeakSet<RepoView>()` ────────────────────────────────────────────────────────────────────
 
-/// The provider instances that have read a view's configuration. TypeScript keeps one `WeakSet<RepoView>` in
-/// each provider; here each view keeps the numbers of the providers.
+/// The provider instances that have read a view's configuration: each view keeps the numbers of the
+/// providers that read it.
 #[derive(Default)]
 struct Configured(RefCell<HashSet<usize>>);
 
@@ -611,7 +608,7 @@ impl ScipGoProvider {
             repo.read_text(&path::join(&[dir, "go.sum"]));
             text.map(|text| LocalModules::new(&text, dir, false))
         };
-        // `localModules` and the `readModule` calls under it. Rust: their recursion is a stack here.
+        // `localModules` and the `readModule` calls under it, walked with a stack instead of recursion.
         let walk = |seen: &mut IndexSet<String>,
                     first: Option<LocalModules>|
          -> Result<(), Error> {

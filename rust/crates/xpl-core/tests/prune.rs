@@ -1,13 +1,12 @@
-//! Port of `packages/core/test/prune.test.ts`, one test per `it(...)` with the same literals. The two modules
-//! it reads, `prune-equivalence.ts` and `prune-repo.ts`, are `tests/prune_common/mod.rs`.
+//! `prune_index`. The two shared helpers are in `tests/prune_common/mod.rs`.
 //!
-//! The last test compares with TypeScript itself: the synthetic repository and what `pruneIndex` keeps of it
-//! (`synthetic` in `tests/golden/focus.cases.json`). `tests/focus_golden.rs` compares `prune_index` on the
-//! committed explainers.
+//! The last test compares with the recorded answer: the synthetic repository and what `pruneIndex` keeps of
+//! it (`synthetic` in `tests/golden/focus.cases.json`). `tests/focus_golden.rs` compares `prune_index` on
+//! the committed explainers.
 //!
-//! Differences in the shape of the API: `prune_index` takes an `IndexModel` only (TypeScript also takes a bare
-//! index), so "takes an IndexModel as well" compares two calls on models; "returns the index itself" is
-//! `Cow::Borrowed` of the same object; the checker returns `Err` where TypeScript's `expect` throws.
+//! `prune_index` takes an `IndexModel` only, so "takes an IndexModel as well" compares two calls on models;
+//! "returns the index itself" is `Cow::Borrowed` of the same object; the checker returns `Err` for a
+//! difference.
 
 mod common;
 mod prune_common;
@@ -928,14 +927,14 @@ fn is_deterministic() {
     assert_ne!(other.world.index.refs, repo.world.index.refs);
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `digest()` of golden.mts: the hash of the JSON text.
+/// The digest the golden file holds: the hash of the JSON text.
 fn digest(value: &Value) -> String {
     xpl_core::hash_text(&value.to_string())
 }
 
-/// What golden.mts records of a synthetic index: digests of its files, symbols and references, and the counts.
+/// What the golden file holds of a synthetic index: digests of its files, symbols and references, and the counts.
 fn shape(index: &SymbolIndex) -> Value {
     let files: Vec<Value> = index
         .files
@@ -985,7 +984,7 @@ fn ref_positions(full: &SymbolIndex, kept: &SymbolIndex) -> Vec<usize> {
 }
 
 #[test]
-fn the_synthetic_repository_and_what_prune_index_keeps_of_it_are_typescripts() {
+fn the_synthetic_repository_and_what_prune_index_keeps_of_it_are_the_recorded_ones() {
     let expected = &common::golden_list("focus.cases.json", "synthetic")[0];
     let SyntheticRepo {
         world,

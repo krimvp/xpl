@@ -1,6 +1,6 @@
-//! `util.rs` against Node: every expected value in `tests/golden/cases.json` ("util") was computed by
-//! JavaScript (`golden.mts`), on ASCII, accented, CJK and astral strings. TypeScript has no test file for
-//! `util.ts`.
+//! `util.rs` against JavaScript: every expected value in `tests/golden/cases.json` ("util") was computed by
+//! Node, on ASCII, accented, CJK and astral strings. Positions in indexes and explainers depend on these
+//! helpers counting as JavaScript does.
 
 mod common;
 
@@ -34,7 +34,7 @@ fn string_length_units_trim_lower_case_and_quoting_match_javascript() {
         assert_eq!(js_trim(s), text(&case["trim"]), "trim of {s:?}");
         assert_eq!(js_trim_start(s), text(&case["trimStart"]), "{s:?}");
         assert_eq!(js_trim_end(s), text(&case["trimEnd"]), "{s:?}");
-        // `toLowerCase` is `str::to_lowercase`: the ports rely on it (name_similarity, suggest_files)
+        // `toLowerCase` is `str::to_lowercase`: name_similarity and suggest_files rely on it
         assert_eq!(s.to_lowercase(), text(&case["lower"]), "lower of {s:?}");
         assert_eq!(json_quote(s), text(&case["quote"]), "quote of {s:?}");
     }
@@ -246,7 +246,7 @@ fn fields_are_set_and_deleted_as_javascript_does_it() {
 #[test]
 fn js_integer_is_number_is_integer_and_keeps_the_value() {
     use xpl_core::util::js_integer;
-    // `[value, Number.isInteger(value)]`, written by golden.mts
+    // `[value, Number.isInteger(value)]`, as Node computed it
     let cases = common::golden_list("source.cases.json", "integers").remove(0);
     let cases = cases.as_array().expect("a list");
     assert!(cases.len() >= 17);

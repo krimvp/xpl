@@ -1,12 +1,10 @@
-//! `build_index` against TypeScript's `buildIndex` on whole directories (`tests/golden/build-index.mts`): the
-//! index must be the same bytes `writeIndex` writes, and the warnings, exclusions and extraction reports the
-//! same values, without the extraction cache and with it, cold and warm.
+//! `build_index` against the recorded indexes of whole directories (rust/PORTING.md, "Tests"): the index
+//! must be the recorded bytes, and the warnings, exclusions and extraction reports the recorded values,
+//! without the extraction cache and with it, cold and warm.
 //!
-//! - The fixtures: `tests/golden/build/` (`regenerate.sh --build`), built from `git archive HEAD fixtures`;
-//!   the ts, py and go fixtures also with `precise: "auto"` and the SCIP providers, their tool runs played
-//!   back from `tests/golden/scip/real.json` (what the real tools wrote for those fixtures).
-//! - Bigger repositories: `tests/golden/build-corpus/` (`regenerate.sh --build-corpus <name>=<checkout>`, git
-//!   ignores it). The test builds the directory the golden names, and skips with a note when there is none.
+//! The goldens are in `tests/golden/build/`, built from `git archive HEAD fixtures`; the ts, py and go
+//! fixtures also with `precise: "auto"` and the SCIP providers, their tool runs played back from
+//! `tests/golden/scip/real.json` (what the real tools wrote for those fixtures).
 
 mod common;
 
@@ -34,7 +32,7 @@ fn report(extraction: &xpl_indexer::extraction_cache::ExtractionReport) -> Value
     value
 }
 
-/// `text` with the root TypeScript built in replaced by `root`.
+/// `text` with the root the recording was built in replaced by `root`.
 fn rooted(text: &str, theirs: &str, root: &str) -> String {
     text.replace(theirs, root)
 }
@@ -124,7 +122,7 @@ fn compare(dir: &Path, name: &str, root: &str, scip: Option<&str>) -> Result<(),
     Ok(())
 }
 
-/// The SCIP providers' runner of `build-index.mts --scip`: each run writes the `.scip` file the real tool
+/// The SCIP providers' runner the recorder used: each run writes the `.scip` file the real tool
 /// wrote for the fixture `test` where it is told to write, and returns what the tool returned.
 fn replayed(test: &str) -> CommandRunner {
     let recorded = common::expected("scip/real.json");
@@ -160,7 +158,7 @@ fn replayed(test: &str) -> CommandRunner {
     })
 }
 
-/// `fixtures/<name>` of HEAD in a fresh directory, as `regenerate.sh --build` gave it to TypeScript.
+/// `fixtures/<name>` of HEAD in a fresh directory, as the recorder read it.
 fn fixture(name: &str) -> (common::TempDir, String) {
     let dir = empty_dir();
     let mut archive = Command::new("git")
@@ -187,8 +185,8 @@ fn check_fixture(name: &str) {
     }
 }
 
-/// `check_fixture` with the SCIP runs of the fixture played back, in a directory named `<name>-scip` as for
-/// TypeScript (scip-python takes the name of the directory as the project name).
+/// `check_fixture` with the SCIP runs of the fixture played back, in a directory named `<name>-scip` as in
+/// the recording (scip-python takes the name of the directory as the project name).
 fn check_fixture_with_scip(name: &str) {
     let (dir, root) = fixture(name);
     let scip_root = dir.join(&format!("fixtures/{name}-scip"));
@@ -205,47 +203,47 @@ fn ts_jobrunner_with_scip_typescript_builds_the_index_typescript_builds() {
 }
 
 #[test]
-fn py_jobrunner_with_scip_python_builds_the_index_typescript_builds() {
+fn py_jobrunner_with_scip_python_builds_the_recorded_index() {
     check_fixture_with_scip("py-jobrunner");
 }
 
 #[test]
-fn go_jobrunner_with_scip_go_builds_the_index_typescript_builds() {
+fn go_jobrunner_with_scip_go_builds_the_recorded_index() {
     check_fixture_with_scip("go-jobrunner");
 }
 
 #[test]
-fn go_jobrunner_builds_the_index_typescript_builds() {
+fn go_jobrunner_builds_the_recorded_index() {
     check_fixture("go-jobrunner");
 }
 
 #[test]
-fn java_jobrunner_builds_the_index_typescript_builds() {
+fn java_jobrunner_builds_the_recorded_index() {
     check_fixture("java-jobrunner");
 }
 
 #[test]
-fn php_jobrunner_builds_the_index_typescript_builds() {
+fn php_jobrunner_builds_the_recorded_index() {
     check_fixture("php-jobrunner");
 }
 
 #[test]
-fn py_jobrunner_builds_the_index_typescript_builds() {
+fn py_jobrunner_builds_the_recorded_index() {
     check_fixture("py-jobrunner");
 }
 
 #[test]
-fn rb_jobrunner_builds_the_index_typescript_builds() {
+fn rb_jobrunner_builds_the_recorded_index() {
     check_fixture("rb-jobrunner");
 }
 
 #[test]
-fn rs_jobrunner_builds_the_index_typescript_builds() {
+fn rs_jobrunner_builds_the_recorded_index() {
     check_fixture("rs-jobrunner");
 }
 
 #[test]
-fn ts_jobrunner_builds_the_index_typescript_builds() {
+fn ts_jobrunner_builds_the_recorded_index() {
     check_fixture("ts-jobrunner");
 }
 
@@ -267,47 +265,7 @@ fn every_fixture_has_a_golden() {
             golden_dir()
                 .join(format!("build/{name}.meta.json"))
                 .exists(),
-            "no golden for fixtures/{name}: run tests/golden/regenerate.sh --build"
+            "no golden for fixtures/{name}: update the golden (rust/PORTING.md, \"Tests\")"
         );
     }
-}
-
-/// Every corpus `regenerate.sh --build-corpus` wrote. They are large, so the test runs only when asked:
-/// `cargo test --release -p xpl-indexer --test build_golden -- --ignored`.
-#[test]
-#[ignore = "compares with the index TypeScript builds of large corpora (git-ignored, from regenerate.sh --build-corpus): cargo test --release -p xpl-indexer --test build_golden -- --ignored"]
-fn corpora_build_the_index_typescript_builds() {
-    let dir = golden_dir().join("build-corpus");
-    let mut names: Vec<String> = fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.ok()?.file_name().to_string_lossy().into_owned();
-            name.strip_suffix(".meta.json").map(str::to_string)
-        })
-        .collect();
-    names.sort();
-    if names.is_empty() {
-        eprintln!(
-            "skipped: no tests/golden/build-corpus/*.meta.json (regenerate.sh --build-corpus <name>=<checkout>)"
-        );
-        return;
-    }
-    let mut failures = Vec::new();
-    for name in &names {
-        let meta: Value = serde_json::from_str(
-            &fs::read_to_string(dir.join(format!("{name}.meta.json"))).expect("the meta file"),
-        )
-        .expect("the meta file");
-        let root = meta["root"].as_str().expect("a root").to_string();
-        if !Path::new(&root).is_dir() {
-            eprintln!("skipped {name}: {root} is not there (regenerate.sh --build-corpus)");
-            continue;
-        }
-        match compare(&dir, name, &root, None) {
-            Ok(()) => eprintln!("{name}: equal"),
-            Err(difference) => failures.push(difference),
-        }
-    }
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

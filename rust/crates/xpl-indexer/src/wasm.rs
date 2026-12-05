@@ -1,7 +1,7 @@
-//! Port of `packages/indexer/src/wasm.ts`: the grammars, ready to parse with.
+//! The grammars, ready to parse with.
 //!
-//! TypeScript reads a `.wasm` file per grammar at run time, once per process. Here each grammar is a crate
-//! that is linked in, so there is nothing to initialise and nothing that can be missing:
+//! Each grammar is a crate that is linked in, so there is nothing to initialise and nothing that can be
+//! missing:
 //!
 //! ```ignore
 //! use xpl_indexer::syntax::SyntaxTree;
@@ -16,11 +16,8 @@
 //! `with_parsed_file` hands a pack its tree.
 //!
 //! Node positions (`start_index`, `start_position().column`, ...) are UTF-16 code unit offsets into the
-//! source text, as in TypeScript, matching the schema's column convention. `syntax.rs` sees to that; a
+//! source text, matching the schema's column convention. `syntax.rs` sees to that; a
 //! native `tree_sitter::Tree` got any other way counts bytes and must not reach a pack.
-//!
-//! No port: `initParser` (nothing to initialise), `loadedWasmMatches` (a linked grammar cannot change while
-//! the process runs), and the "wasm file not found" error.
 
 use tree_sitter::{Language, Parser};
 use xpl_core::Error;
@@ -45,7 +42,7 @@ pub fn load_language(id: GrammarId) -> Language {
     }
 }
 
-/// The grammar id a string names. TypeScript's `loadLanguage` rejects any other string with this message.
+/// The grammar id a string names. Any other string is an error with this message.
 pub fn grammar_id(id: &str) -> Result<GrammarId, Error> {
     GrammarId::parse(id).ok_or_else(|| {
         let ids: Vec<&str> = GRAMMAR_IDS.iter().map(|id| id.as_str()).collect();

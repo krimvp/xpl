@@ -1,9 +1,7 @@
-//! Port of `packages/cli/src/pr-checkout.ts`.
-//!
 //! Owned PR staging. Only this repository is fetched or checked out; input.json is published last.
 //!
-//! Rust: what TypeScript throws without catching (a Node file error of `realpath`, `lstat`, `mkdir`) is a
-//! [`CliError::other`] with Node's message, so `xpl pr` prints it as TypeScript does. `verifyPrCheckout` hashes
+//! A file error of `realpath`, `lstat` or `mkdir` is a [`CliError::other`] with Node's message, which `xpl pr`
+//! prints. `verifyPrCheckout` hashes
 //! blobs with SHA-1 for a repository of SHA-1 commits; the workspace has no SHA-1 crate, so [`sha1_hex`] is a
 //! plain implementation here.
 
@@ -111,7 +109,7 @@ fn real(path: &str) -> CliResult<String> {
 /// (`fsutil::realpath` is `realpathSync`, whose error names the first part that is missing).
 pub(crate) fn native_realpath(path: &str) -> Result<String, FsError> {
     std::fs::canonicalize(path)
-        .map(|real| real.to_string_lossy().into_owned())
+        .map(|real| xpl_indexer::files::path_text(&real))
         .map_err(|error| fs_error(&error, "realpath", path))
 }
 
@@ -327,9 +325,11 @@ pub(crate) fn mkdtemp(prefix: &str) -> CliResult<String> {
             .collect();
         let path = format!("{prefix}{suffix}");
         // `mkdtemp(3)` makes the folder 0700
-        match std::os::unix::fs::DirBuilderExt::mode(&mut fs::DirBuilder::new(), 0o700)
-            .create(&path)
-        {
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        match builder.create(&path) {
             Ok(()) => return Ok(path),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => {
@@ -380,7 +380,7 @@ fn has_symlink(dir: &str) -> CliResult<bool> {
         if kind.is_symlink() {
             return Ok(true);
         }
-        if kind.is_dir() && has_symlink(&entry.path().to_string_lossy())? {
+        if kind.is_dir() && has_symlink(&xpl_indexer::files::path_text(&entry.path()))? {
             return Ok(true);
         }
     }
@@ -416,12 +416,7 @@ pub fn prepare_pr(ctx: &Ctx, pr: &ResolvedPr, cache: &str, precise: &str) -> Cli
 
 /// `rm(path, { recursive: true, force })`.
 fn remove_tree(path: &str, force: bool) -> CliResult<()> {
-    let removed = match fs::symlink_metadata(path) {
-        Ok(stat) if stat.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(error) => Err(error),
-    };
-    match removed {
+    match crate::fsutil::remove_tree(path) {
         Ok(()) => Ok(()),
         Err(error) if force && error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(CliError::other(fs_error(&error, "rm", path).message)),

@@ -1,9 +1,7 @@
-//! Port of `packages/core/src/jobs.ts`.
-//!
 //! Portable job history and #30 revision review packets. Filesystem ownership stays in the CLI.
 //!
-//! Types only. The fields are in the order the CLI writes them (`packages/cli/src/jobs.ts`, `submit`;
-//! `revision.ts`, `packet`); a field the CLI sets later (`owner.process`, `cleanup`, `result.accepted`) is
+//! Types only. The fields are in the order the CLI writes them (xpl-cli `jobs.rs`, `submit`;
+//! `revision.rs`, `packet`); a field the CLI sets later (`owner.process`, `cleanup`, `result.accepted`) is
 //! last in its object there too. `RevisionReview` is only written (the CLI builds it and prints it), so it
 //! only serializes: `ResolveReport` has no reader.
 

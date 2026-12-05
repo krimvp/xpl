@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/build.test.ts`: `build_index` and `write_index`, and how precise
+//! `build_index` and `write_index`, and how precise
 //! providers and the modes act on the index.
 //!
 //! The last test there ("resolvers only run when their languages occur, and the registry is honoured by
@@ -159,19 +159,9 @@ fn names_the_indexer_and_the_grammar_versions_in_tool() {
     ] {
         assert!(index.tool.contains(grammar), "{grammar}");
     }
-    let pkg: Value = serde_json::from_str(
-        &fs::read_to_string(common::repo_root().join("packages/indexer/package.json")).unwrap(),
-    )
-    .unwrap();
-    let dependency = |name: &str| pkg["dependencies"][name].as_str().unwrap().to_string();
-    assert!(index.tool.contains(&format!(
-        "tree-sitter-typescript@{}",
-        dependency("tree-sitter-typescript")
-    )));
-    assert!(index.tool.contains(&format!(
-        "web-tree-sitter@{}",
-        dependency("web-tree-sitter")
-    )));
+    // the versions xpl-indexer's Cargo.toml pins the grammar and the runtime to
+    assert!(index.tool.contains("tree-sitter-typescript@0.23.2"));
+    assert!(index.tool.contains("web-tree-sitter@0.27.0"));
 }
 
 #[test]
@@ -300,12 +290,15 @@ fn indexes_an_empty_directory() {
 }
 
 /// `path.relative(process.cwd(), to)` for an absolute `to` (no symbolic links on the way).
+#[cfg(unix)]
 fn relative_to_cwd(to: &str) -> String {
     let cwd = std::env::current_dir().unwrap();
     let ups = cwd.components().count() - 1;
     format!("{}{}", "../".repeat(ups), to.trim_start_matches('/'))
 }
 
+// Unix only: on Windows the temp directory can be on another drive, with no relative path to it
+#[cfg(unix)]
 #[test]
 fn resolves_a_relative_root_against_the_working_directory() {
     let dir = make_dir(&project());
@@ -637,6 +630,8 @@ fn writes_explainer_index_commit_json_as_one_line_of_json_and_a_gitignore_for_in
     );
 }
 
+// Unix only, as `resolves_a_relative_root_against_the_working_directory`
+#[cfg(unix)]
 #[test]
 fn works_for_relative_roots() {
     let dir = make_dir(&project());
@@ -729,7 +724,7 @@ fn the_written_index_does_not_change_what_the_next_build_indexes() {
 type Analyze =
     Box<dyn Fn(&ProviderInput<'_>) -> Result<ProviderOutput, xpl_core::Error> + Send + Sync>;
 
-/// `fake(overrides)`: a TypeScript resolver whose default `analyze` reports one call, and one for a Python
+/// A fake TypeScript resolver whose default `analyze` reports one call, and one for a Python
 /// file that it was not asked for (to be ignored).
 fn fake(id: &str, languages: &[FileLanguage], analyze: Option<Analyze>) -> Arc<dyn IndexProvider> {
     let own = id.to_string();
@@ -940,8 +935,7 @@ fn a_resolver_replaces_the_heuristic_references_of_its_languages_and_marks_them_
 
 #[test]
 fn hands_the_resolver_everything_a_scip_importer_needs() {
-    // TypeScript keeps the input and asserts after the build; here the input borrows from the build, so
-    // `analyze` notes what the assertions read.
+    // The input borrows from the build, so `analyze` notes what the assertions read after it.
     let seen: Arc<Mutex<Option<Value>>> = Arc::new(Mutex::new(None));
     let noted = seen.clone();
     let resolver = fake(

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/go-modules.test.ts`.
-
 mod common;
 
 use common::go_java::MapRepo;

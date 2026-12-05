@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/glob.ts`.
-//!
 //! A small glob matcher for repo-relative POSIX paths (`GraphView.excludeFiles`, test-file detection).
 //!
 //! - a double star matches any run of characters, slashes included; a double star followed by a slash, at the
@@ -10,10 +8,11 @@
 //! - a pattern without a `/` also matches the file name at any depth: `*_test.go` matches `a/b/x_test.go`
 //! - matching is case-sensitive and covers the whole path
 //!
-//! TypeScript turns a pattern into a `RegExp` without the `u` flag. That expression has only five kinds of
-//! pieces, and it counts in UTF-16 code units: `?` is one unit, so it does not match a character above
-//! U+FFFF, and `.` does not match a line terminator. The `regex` crate cannot count that way, so the port
-//! matches the pieces itself (`GlobRegExp::test`) and keeps the expression only as text (`source`).
+//! A pattern stands for a JavaScript `RegExp` without the `u` flag, which the viewer's `@xpl/core` uses to
+//! match the same patterns. That expression has only five kinds of pieces, and it counts in UTF-16 code
+//! units: `?` is one unit, so it does not match a character above U+FFFF, and `.` does not match a line
+//! terminator. The `regex` crate cannot count that way, so this module matches the pieces itself
+//! (`GlobRegExp::test`) and keeps the expression only as text (`source`).
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -35,7 +34,7 @@ enum Piece {
     Literal(u16),
 }
 
-/// The regular expression of a glob pattern: what `globToRegExp` returns in TypeScript.
+/// The regular expression of a glob pattern: what `globToRegExp` returns.
 #[derive(Debug, PartialEq, Eq)]
 pub struct GlobRegExp {
     pieces: Vec<Piece>,
@@ -50,7 +49,7 @@ fn is_line_terminator(unit: u16) -> bool {
 }
 
 impl GlobRegExp {
-    /// The text TypeScript passes to `new RegExp`, e.g. `^(?:.*/)?[^/]*\.test\.[^/]*$`. JavaScript's
+    /// The text of the JavaScript `RegExp`, e.g. `^(?:.*/)?[^/]*\.test\.[^/]*$`. JavaScript's
     /// `regex.source` is that text with `/` written `\/` and a line break written `\n`.
     pub fn source(&self) -> &str {
         &self.source
@@ -125,7 +124,7 @@ pub fn glob_to_reg_exp(pattern: &str) -> Arc<GlobRegExp> {
     if let Some(known) = cache.get(pattern) {
         return Arc::clone(known);
     }
-    // `*`, `?` and `/` are one code unit each, so walking characters finds what TypeScript finds by index
+    // `*`, `?` and `/` are one code unit each, so walking characters finds what a walk by UTF-16 index finds
     let chars: Vec<char> = pattern.chars().collect();
     let mut pieces = Vec::new();
     let mut out = String::new();
@@ -204,7 +203,7 @@ pub fn matches_any_glob<S: AsRef<str>>(path: &str, patterns: &[S]) -> bool {
         .any(|pattern| matches_glob(path, pattern.as_ref()))
 }
 
-/// The predicate `globMatcher` returns in TypeScript: does a path match one of its patterns?
+/// The predicate `globMatcher` returns: does a path match one of its patterns?
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlobMatcher {
     usable: Vec<String>,
@@ -232,7 +231,7 @@ impl GlobMatcher {
 
 /// A predicate for a list of patterns (`None` when the list is empty or has no usable pattern).
 ///
-/// Takes the raw field of a view (`excludeFiles`), as TypeScript does: anything that is not an array counts
+/// Takes the raw field of a view (`excludeFiles`): anything that is not an array counts
 /// as no list, and entries that are not strings are skipped. For a typed list use [`GlobMatcher::new`].
 pub fn glob_matcher(patterns: Option<&Value>) -> Option<GlobMatcher> {
     GlobMatcher::new(crate::util::arr(patterns).iter().filter_map(Value::as_str))

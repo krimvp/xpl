@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/refs-interfaces.test.ts`.
-//!
 //! `xpl refs` sees through interfaces: `impl` lines under calls of interface methods.
 
 mod common;
@@ -226,7 +224,7 @@ fn leaves_everything_else_as_it_was() {
 
 // ─── TypeScript: implements clauses ─────────────────────────────────────────────────────────────
 
-/// `beforeAll`: an interface, its implementation, a user of it and a test double.
+/// An interface, its implementation, a user of it and a test double.
 fn implements_repo() -> String {
     let dir = make_temp_dir_named("xpl-iface-");
     write_file(
@@ -287,8 +285,8 @@ fn implements_repo() -> String {
     dir
 }
 
-/// The tests of this group run in the order of the file in TypeScript, and the third adds a file and
-/// indexes again. Here the first two share a directory and the third takes its own.
+/// The third test of this group adds a file and indexes again, so the first two share a directory and the
+/// third takes its own.
 static IMPLEMENTS: LazyLock<String> = LazyLock::new(implements_repo);
 
 #[test]

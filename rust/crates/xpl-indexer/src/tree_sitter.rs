@@ -1,8 +1,6 @@
-//! Port of `packages/indexer/src/tree-sitter.ts`.
-//!
-//! Rust: `TreeSitterProvider` is not an `IndexProvider`. TypeScript's class keeps what one run found in
-//! fields the build reads afterwards (`usedPacks`, `resourceSites`, ...); here `analyze` takes `&mut self`
-//! for the same purpose, which the shared registry's `&self` cannot give. Only `build_index` runs it.
+//! `TreeSitterProvider` is not an `IndexProvider`: it keeps what one run found in fields the build reads
+//! afterwards (`used_packs`, `resource_sites`, ...), so `analyze` takes `&mut self`, which the shared
+//! registry's `&self` cannot give. Only `build_index` runs it.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -46,14 +44,14 @@ use crate::syntax_errors::{
 };
 use crate::wasm_files::{package_version, INDEXER_VERSION};
 
-/// A pack and one language it was used for: an entry of `TreeSitterProvider.usedPacks`.
+/// A pack and one language it was used for: an entry of `TreeSitterProvider::used_packs`.
 #[derive(Clone, Copy)]
 pub struct UsedPack {
     pub pack: &'static dyn LanguagePack,
     pub language: FileLanguage,
 }
 
-/// `pkg.dependencies["web-tree-sitter"]`.
+/// The web-tree-sitter version the `tool` string names.
 pub(crate) fn web_tree_sitter_version() -> &'static str {
     package_version("web-tree-sitter").unwrap_or("?")
 }
@@ -96,7 +94,6 @@ impl<'e> TreeSitterProvider<'e> {
         capabilities
     }
 
-    /// An `Err` is a rejected promise in TypeScript.
     pub fn analyze(&mut self, input: &ProviderInput<'_>) -> Result<ProviderOutput, Error> {
         let mut warnings: Vec<String> = Vec::new();
         // 2. Read, hash, parse once, extract facts, free the tree.
@@ -333,8 +330,7 @@ struct IndexedSource<'s> {
     extracted: Option<FileExtraction>,
 }
 
-/// `index_file` of every source, in order. TypeScript runs 16 at a time and waits for all of them before it
-/// adds any; the files are added in source order either way.
+/// `index_file` of every source, added in source order.
 fn index_files<'s>(
     sources: &'s [ProviderSource],
     cache: Option<&ExtractionCache>,
@@ -576,7 +572,7 @@ fn is_test_data(path: &str) -> bool {
 
 /// Parsing stays behind the syntax adapter; consumers receive plain classification facts only.
 ///
-/// Rust: the classifier owns its repository view, so a closure that `build_index` lends to the providers
+/// The classifier owns its repository view, so a closure that `build_index` lends to the providers
 /// borrows this value.
 pub struct SyntaxClassifier<'a> {
     pool: &'a ParserPool,

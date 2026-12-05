@@ -1,7 +1,6 @@
-//! `validate_explainer` compared with TypeScript (`tests/golden/validate.cases.json` and
-//! `<name>.validate.json`, written by golden.mts): every call the unit tests of core make, the committed
-//! explainers read in three ways and over the other fixtures' indexes, and all of them changed one field at a
-//! time.
+//! `validate_explainer` against the recorded answers (`tests/golden/validate.cases.json` and
+//! `<name>.validate.json`): every call the unit tests of core made, the committed explainers read in three
+//! ways and over the other fixtures' indexes, and all of them changed one field at a time.
 
 mod common;
 
@@ -9,7 +8,7 @@ use common::{changed, golden_validations, validate_answer, validate_calls, Diffe
 use serde_json::Value;
 use xpl_core::{TextCache, ValidateMode};
 
-/// Strict and lenient issues against what golden.mts carries: `0` for lenient means the same as strict.
+/// Strict and lenient issues against the golden file: `0` for lenient means the same as strict.
 fn both_modes<'a>(
     found: &mut Differences,
     what: &dyn Fn() -> String,
@@ -34,7 +33,7 @@ fn both_modes<'a>(
 }
 
 #[test]
-fn every_call_of_the_typescript_tests_gives_the_same_issues() {
+fn every_recorded_call_of_the_unit_tests_gives_the_recorded_issues() {
     let golden = validate_calls();
     let mut found = Differences::default();
     for (n, call) in golden.calls.iter().enumerate() {

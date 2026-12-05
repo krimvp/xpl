@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft.ts`.
-//!
 //! `xpl draft`: patch skeletons for the three scopes of the skill, built from the index (and, for a change, the change
 //! record) with no LLM. A draft holds the structure the index proves: the boxes of a map, the participants and calls
 //! of a sequence, the tour steps in the order the skill asks for, and anchors copied from the index (symbol ranges,
@@ -30,12 +28,12 @@
 //! The drafts never overwrite: ids already used in the explainer get a suffix (`view:change-map-2`), and nodes the
 //! explainer already stores get no overlay.
 //!
-//! Rust only. A draft's patch is a `serde_json::Value` (`Draft::patch`), built with its keys in the order the
-//! TypeScript object literals write them: `xpl draft` prints the patch, and the typed patch structs of core put some
-//! keys in another order (a tour step's `note` and `code`, an anchor's `span` and `role`). The code reads typed
-//! values where it can: an anchor is an [`AnchorInput`] until it goes into the patch ([`anchor_value`] writes its keys
-//! as the drafts do: `file`, `symbol`, `at`, `span`, `role`). A thrown `Error` is an `Err`; a `TypeError` that
-//! TypeScript throws on a malformed explainer (a `null` view or tour) is an `Err` with V8's message.
+//! A draft's patch is a `serde_json::Value` (`Draft::patch`), built with its keys in the order `xpl draft` has
+//! always printed them (PORTING.md, Decisions 29): the typed patch structs of core put some keys in another order
+//! (a tour step's `note` and `code`, an anchor's `span` and `role`). The code reads typed values where it can: an
+//! anchor is an [`AnchorInput`] until it goes into the patch ([`anchor_value`] writes its keys as the drafts do:
+//! `file`, `symbol`, `at`, `span`, `role`). A malformed explainer (a `null` view or tour) is an `Err` with V8's
+//! `TypeError` message.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -255,7 +253,7 @@ pub struct DraftEntry {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Draft {
     pub kind: DraftKind,
-    /// The `ExplainerPatch`, keys in TypeScript's order.
+    /// The `ExplainerPatch`, keys in the printed order.
     pub patch: Value,
     /// What the person running the command should know: what was left out and why. Plain sentences.
     pub notes: Vec<String>,
@@ -355,7 +353,7 @@ pub struct FreeIds {
 }
 
 impl FreeIds {
-    /// `Err` is the `TypeError` TypeScript throws for a view that is `null`.
+    /// `Err` is the `TypeError` for a view that is `null`.
     pub fn new(explainer: &Explainer) -> Result<FreeIds, Error> {
         let mut taken = HashSet::new();
         let mut add = |items: Option<&Value>| {
@@ -2210,8 +2208,8 @@ fn splice_in(boxes: &mut Vec<usize>, group: &[usize], merged: usize) {
 
 // ─── draft repo ─────────────────────────────────────────────────────────────────────────────────
 
-/// A part of a service map: a folder or a file. Units are compared by identity (`Rc::ptr_eq`), as TypeScript does:
-/// a unit two services share is one object.
+/// A part of a service map: a folder or a file. Units are compared by identity (`Rc::ptr_eq`): a unit two services
+/// share is one object.
 #[derive(Debug)]
 struct Unit {
     id: String,
@@ -2351,7 +2349,7 @@ struct Inside {
 
 /// Number the steps of the draft's new tours after the highest `t<n>` the guide's tours already use, so a step copied
 /// from one tour into another keeps an id of its own (step ids are never reused). A tour the guide holds keeps its ids.
-/// `Err` is the `TypeError` TypeScript throws on a tour or a step that is `null`.
+/// `Err` is the `TypeError` for a tour or a step that is `null`.
 pub fn continue_step_ids(patch: &mut Value, explainer: &Explainer) -> Result<(), Error> {
     let stored = list(explainer.0.get("tours"));
     let mut last: f64 = 0.0;
@@ -2609,7 +2607,7 @@ pub fn draft_repo(input: &DraftInput) -> Result<Draft, Error> {
     ];
 
     // asked about the same few hundred files once per reference, and one answer tries every pattern of
-    // `not_product`: remember it per path (TypeScript's compiled RegExps are fast enough without)
+    // `not_product`: remember it per path
     let not_product_of: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     let outside = |path: &str| -> bool {
         if let Some(&known) = not_product_of.borrow().get(path) {
@@ -5283,7 +5281,7 @@ fn forward_of<'m>(
 /// The entry whose calls a path draws: past the entries that only forward (`Command.Execute`, whose one line calls
 /// `Command.ExecuteC`), at most `FORWARD_HOPS` of them, to the first that does more. A forward back to an entry on
 /// the path stops there, and so does one to a function with no call to draw. `blocks_of` reads the loops and
-/// branches of each function it reaches. `Err` is what TypeScript throws (a malformed explainer).
+/// branches of each function it reaches. `Err` is a malformed explainer.
 pub fn follow_forwards<'m>(
     input: &DraftInput<'m>,
     entry: PathEntry<'m>,

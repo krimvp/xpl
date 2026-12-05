@@ -1,7 +1,6 @@
-//! Port of `packages/cli/test/jobs.test.ts`: durable job lifecycle (controlled runner only).
+//! Durable job lifecycle (controlled runner only).
 //!
-//! A TypeScript runner is an async function the test resolves later (`deferred`). Here a runner runs on the job
-//! worker's thread and blocks on a [`Deferred`] or a channel the test fills. A `progress` callback is borrowed for
+//! A runner runs on the job worker's thread and blocks on a [`Deferred`] or a channel the test fills. A `progress` callback is borrowed for
 //! the call: a test that calls it late does so from inside the call, before it returns.
 
 mod common;
@@ -25,7 +24,7 @@ use xpl_cli::jobs::{open_jobs, JobRunner, Progress, RepositoryJobs, Started};
 use xpl_cli::requests::{record_outcomes, RequestOutcomeUpdate};
 use xpl_cli::server::{start_view_server, ServiceControl, ViewServerOptions};
 use xpl_core::util::JsonMap;
-use xpl_core::{FeedbackRequest, FeedbackStatus, JobProcess};
+use xpl_core::{FeedbackRequest, FeedbackStatus};
 
 static DEMO: LazyLock<String> = LazyLock::new(demo_with_patch);
 
@@ -392,7 +391,7 @@ fn retries_a_failed_invocation_once_with_the_same_job_revision_and_immutable_req
     jobs.retry("demo", id, Some(&json!(1))).expect("a retry");
     jobs.retry("demo", id, Some(&json!(1))).expect("a retry");
     eventually(|| calls.load(Ordering::SeqCst), 2);
-    // TypeScript calls the progress of the failed attempt here; a Rust `progress` cannot outlive its call
+    // the progress of the failed attempt cannot be called now: a `progress` cannot outlive its call
     assert_eq!(
         jobs.get("demo", id).expect("the job")["progress"],
         json!([])
@@ -496,6 +495,7 @@ fn selects_dispatches_and_retries_with_repository_owned_guide_index_paths_from_a
     jobs.close().expect("closed");
 }
 
+#[cfg(unix)]
 #[test]
 fn recovers_without_killing_a_reused_process_id_replaying_completed_jobs_or_publishing_a_late_result(
 ) {
@@ -522,7 +522,7 @@ fn recovers_without_killing_a_reused_process_id_replaying_completed_jobs_or_publ
         &ctx,
         &instance_id,
         runner(move |_, _, _, started| {
-            started(&JobProcess {
+            started(&xpl_core::JobProcess {
                 group_id: pid,
                 start_time: "00000000-0000-0000-0000-000000000000:0".to_string(),
             })?;
@@ -752,7 +752,7 @@ fn rechecks_after_waiting_for_a_writer_lock_without_changing_ledger_bytes(target
     if target == "storage" {
         std::fs::rename(format!("{root}/{path}"), format!("{root}/{path}.held")).expect("moved");
         let foreign_path = write_file(&foreign, path, &original);
-        std::os::unix::fs::symlink(foreign_path, format!("{root}/{path}")).expect("a link");
+        common::symlink(foreign_path, format!("{root}/{path}")).expect("a link");
     } else {
         let mut record = serde_json::from_str::<Value>(&original_instance).expect("JSON");
         record["instanceId"] = json!(uuid());

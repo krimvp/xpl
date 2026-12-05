@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/attention.ts`.
-//!
 //! Project affected-guide inventory into the managed viewer's read-only attention report.
 
 use serde_json::Value;

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python.ts`.
-//!
 //! Python language pack (ARCHITECTURE.md §3). Files: `.py`, `.pyi` (grammar `python`); references are
 //! heuristic (`refs: "heuristic"`) and top-level names are visible per file (`packageScope: "file"`).
 //!

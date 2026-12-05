@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/providers.ts`.
-//!
 //! Source-backed provider facts. No parser or language pack is part of this interface.
 
 use std::cell::{OnceCell, RefCell};
@@ -55,8 +53,8 @@ pub struct ProviderSource {
 pub type ClassifyFn<'a> = dyn Fn(&str, &[ClassificationRequest]) -> Result<Option<Vec<ProviderClassification>>, Error>
     + 'a;
 
-/// What a provider is given. Every field borrows from the build, so the struct is `Copy`: where TypeScript
-/// writes `{ ...input, languages }`, write `ProviderInput { languages, ..*input }`.
+/// What a provider is given. Every field borrows from the build, so the struct is `Copy`: to change one
+/// field, write `ProviderInput { languages, ..*input }`.
 #[derive(Clone, Copy)]
 pub struct ProviderInput<'a> {
     pub signal: Option<&'a AbortSignal>,
@@ -181,7 +179,6 @@ pub trait IndexProvider: ConfigurationReader + Send + Sync {
     fn id(&self) -> &str;
     fn languages(&self) -> &[FileLanguage];
     fn capabilities(&self) -> AnalysisCapabilities;
-    /// An `Err` is a rejected promise in TypeScript.
     fn analyze(&self, input: &ProviderInput<'_>) -> Result<ProviderOutput, Error>;
 }
 
@@ -237,9 +234,9 @@ fn range_with<S: AsRef<str>>(
     Some(points_to_span(sr as usize, start, er as usize, end, lines))
 }
 
-/// One file's lines, with the byte offset of each UTF-16 column of a line measured on its first use.
-/// TypeScript takes a UTF-16 column as it is. Here lines are UTF-8, and a minified JSON file puts 2000 keys
-/// on one 700 KB line: walking that line again for each key was quadratic.
+/// One file's lines, with the byte offset of each UTF-16 column of a line measured on its first use. Lines
+/// are UTF-8, and a minified JSON file puts 2000 keys on one 700 KB line: walking that line again for each
+/// key was quadratic.
 struct LineColumns<'a> {
     lines: &'a [&'a str],
     /// `None` for an ASCII line, where the byte offset is the column.
@@ -300,8 +297,7 @@ impl<'a> LineColumns<'a> {
     }
 }
 
-/// `split_lines` of a source's text by path, split once on first use: what TypeScript's `sourceLines(sources)`
-/// returns as a function.
+/// `split_lines` of a source's text by path, split once on first use.
 pub struct SourceLines<'a> {
     texts: HashMap<&'a str, &'a str>,
     split: RefCell<HashMap<&'a str, Rc<[&'a str]>>>,
@@ -319,8 +315,8 @@ pub fn source_lines(sources: &[ProviderSource]) -> SourceLines<'_> {
 }
 
 impl<'a> SourceLines<'a> {
-    /// The lines of the source at `path`. A path that is not among the sources is the `TypeError` TypeScript
-    /// throws there.
+    /// The lines of the source at `path`. A path that is not among the sources is a `TypeError`, with V8's
+    /// message.
     pub fn get(&self, path: &str) -> Result<Rc<[&'a str]>, Error> {
         if let Some(lines) = self.split.borrow().get(path) {
             return Ok(lines.clone());
@@ -338,7 +334,7 @@ impl<'a> SourceLines<'a> {
 
 /// `lines` = `split_lines` of the file's text.
 ///
-/// Fails, as TypeScript throws, when the range has no end column and its last line is not in `lines`.
+/// Fails when the range has no end column and its last line is not in `lines`.
 pub fn provider_range<S: AsRef<str>>(range: &Range, lines: &[S]) -> Result<ProviderRange, Error> {
     let end_line = range.end_line - 1;
     let line = usize::try_from(end_line)
@@ -379,7 +375,7 @@ pub struct NormalizedProvider {
     pub analysis: Vec<Ordered<AnalysisReport>>,
 }
 
-/// The file of a symbol id, as TypeScript takes it: `id.slice(0, id.indexOf("#"))`. An id without `#` loses
+/// The file of a symbol id, as JavaScript's `id.slice(0, id.indexOf("#"))` gives it: an id without `#` loses
 /// its last character (`slice(0, -1)`).
 pub(crate) fn file_of_id(id: &str) -> &str {
     match id.find('#') {
@@ -783,8 +779,8 @@ pub struct MergedFacts {
 
 /// Only explicitly analyzed capabilities/files replace prior facts; failed/unsupported scopes survive.
 ///
-/// `keep` names references of `previous.refs` by position (TypeScript holds a set of the objects): they
-/// stay even where `next` covers their kind and file.
+/// `keep` names references of `previous.refs` by position: they stay even where `next` covers their kind
+/// and file.
 pub fn merge_provider(
     previous: &PreviousFacts<'_>,
     next: &NormalizedProvider,
@@ -991,10 +987,9 @@ pub struct RelationshipResult {
     pub described_files: Option<Vec<String>>,
 }
 
-/// The registry starts with the providers TypeScript registers when `build.ts` is imported, before any
-/// caller can read or change it: the tags providers (`tags/rust.js`, `tags/ruby.js`, `tags/php.js`), then the
-/// SCIP providers (`scip/index.js`). `register_tags_providers` and `register_scip_providers` register fresh
-/// ones again.
+/// The registry starts with these providers, before any caller can read or change it: the tags providers
+/// (`tags::rust`, `tags::ruby`, `tags::php`), then the SCIP providers (`scip`). `register_tags_providers` and
+/// `register_scip_providers` register fresh ones again.
 static REGISTRY: LazyLock<Mutex<Vec<Arc<dyn IndexProvider>>>> = LazyLock::new(|| {
     let mut providers: Vec<Arc<dyn IndexProvider>> = vec![
         Arc::new(crate::tags::rust::provider()),

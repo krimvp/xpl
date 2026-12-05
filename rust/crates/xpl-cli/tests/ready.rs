@@ -1,5 +1,4 @@
-//! Port of the `xpl ready` tests of `packages/cli/test/bundle.test.ts` (its `describe("xpl ready")`). The other
-//! tests of that file are the bundle command's.
+//! `xpl ready`. The tests of `xpl bundle` are in `bundle.rs`.
 
 mod common;
 
@@ -12,7 +11,7 @@ use common::{
 use serde_json::{json, Value};
 use xpl_core::{review_fingerprint, Explainer, IndexModel, SymbolIndex, TextCache};
 
-/// The `demo` explainer of the fixture, completed so that it is ready (bundle.test.ts's `beforeAll`).
+/// The `demo` explainer of the fixture, completed so that it is ready.
 static DEMO: LazyLock<String> = LazyLock::new(|| {
     let demo = indexed_copy("ts-jobrunner");
     xpl(&demo, &["new", "demo"]);

@@ -1,11 +1,10 @@
-//! Port of `packages/cli/test/claude-runner.test.ts`: the configured Claude adapter, with a stub `claude` (a Node
-//! script, as in TypeScript) and no provider. The tests that run the stub run with `XPL_DIFF=1` only
-//! (`common::node_allowed`).
+//! The configured Claude adapter, with a stub `claude` (an `sh` script, [`stub`]) and no provider.
 //!
-//! The TypeScript launcher is `node -e`; the Rust one is the `xpl` binary (`--xpl-claude-launcher`). These tests
-//! link the crate, so they name the binary with `set_launcher_program`. "bounds attempt cleanup" runs the Rust
-//! service as its own process, as TypeScript runs `src/main.ts`. Three of its cases inject a failure into the
-//! service's reads of `/proc` with a Node `--import` preload; Rust has no such seam, so they are ignored.
+//! The launcher is the `xpl` binary (`--xpl-claude-launcher`). These tests link the crate, so they name the
+//! binary with `set_launcher_program`. "bounds attempt cleanup" runs the service as its own process. Its stub
+//! reads `/proc` and starts a detached process with `setsid`, so those cases need Linux.
+
+#![cfg(unix)]
 
 mod common;
 mod service_common;
@@ -61,14 +60,57 @@ static DEMO: LazyLock<String> = LazyLock::new(|| {
     demo
 });
 
-/// `process.execPath`: the Node that runs the stub.
-static NODE: LazyLock<String> = LazyLock::new(|| {
-    let output = Command::new("node")
-        .args(["-p", "process.execPath"])
-        .output()
-        .expect("node runs");
-    String::from_utf8_lossy(&output.stdout).trim().to_string()
-});
+/// `'text'` for `sh`.
+fn sh_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+/// The stub `claude`: it records what it was given in the folder `$STUB_CAPTURE` ([`capture`] reads it), then
+/// runs `body`, which finds the output file in `$output`.
+fn stub(body: &str) -> String {
+    format!(
+        r#"#!/bin/sh
+PATH={}
+prompt=$(cat)
+output=$(printf '%s\n' "$prompt" | sed -n 's/^Output: "\(.*\)"$/\1/p')
+rm -rf "$STUB_CAPTURE" "$STUB_CAPTURE.tmp"
+mkdir "$STUB_CAPTURE.tmp"
+for arg in "$@"; do printf '%s\0' "$arg"; done >"$STUB_CAPTURE.tmp/args"
+printf '%s' "$prompt" >"$STUB_CAPTURE.tmp/prompt"
+pwd -P >"$STUB_CAPTURE.tmp/cwd"
+printf '%s' "$output" >"$STUB_CAPTURE.tmp/output"
+echo $$ >"$STUB_CAPTURE.tmp/pid"
+mv "$STUB_CAPTURE.tmp" "$STUB_CAPTURE"
+{body}
+"#,
+        sh_quote(&std::env::var("PATH").unwrap_or_default())
+    )
+}
+
+/// What the stub recorded, as JSON: `args`, `prompt`, `cwd`, `output` and `pid`, and `grandchild` and
+/// `overlap` once the stub wrote them. `Null` until the stub has written the folder.
+fn capture(tooling: &str) -> Value {
+    let dir = join(&[tooling, "capture"]);
+    let read = |name: &str| std::fs::read_to_string(join(&[&dir, name])).ok();
+    let Some(pid) = read("pid") else {
+        return Value::Null;
+    };
+    let number = |text: String| json!(text.trim().parse::<i64>().expect("a number"));
+    let mut out = json!({
+        "args": read("args").unwrap_or_default().split_terminator('\0').collect::<Vec<_>>(),
+        "prompt": read("prompt").unwrap_or_default(),
+        "cwd": read("cwd").unwrap_or_default().trim_end(),
+        "output": read("output").unwrap_or_default(),
+        "pid": number(pid),
+    });
+    if let Some(grandchild) = read("grandchild") {
+        out["grandchild"] = number(grandchild);
+    }
+    if let Some(overlap) = read("overlap") {
+        out["overlap"] = json!(overlap.trim() == "true");
+    }
+    out
+}
 
 struct Setup {
     root: String,
@@ -108,24 +150,15 @@ fn setup(body: &str, creation: bool) -> Setup {
     write_file(
         &skill_dir,
         "xpl-install.json",
-        &json!({ "version": "0.0.0", "cli": *NODE, "files": hashes }).to_string(),
+        &json!({ "version": "0.0.0", "cli": env!("CARGO_BIN_EXE_xpl"), "files": hashes })
+            .to_string(),
     );
-    let executable = write_file(
-        &tooling,
-        "claude",
-        &format!(
-            "#!{}\nimport fs from 'node:fs';\nconst args=process.argv.slice(2);\nconst prompt=fs.readFileSync(0,'utf8');\nconst output=JSON.parse(prompt.match(/^Output: (.+)$/m)[1]);\nfs.writeFileSync(process.env.STUB_CAPTURE,JSON.stringify({{args,prompt,cwd:process.cwd(),output,pid:process.pid}}));\n{body}\n",
-            *NODE
-        ),
-    );
+    let executable = write_file(&tooling, "claude", &stub(body));
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     let mut env = process_env();
     env.insert("PATH".to_string(), tooling.clone());
-    env.insert(
-        "STUB_CAPTURE".to_string(),
-        join(&[&tooling, "capture.json"]),
-    );
+    env.insert("STUB_CAPTURE".to_string(), join(&[&tooling, "capture"]));
     let ctx = quiet_ctx(&root, env);
     let request = append(
         &root,
@@ -151,7 +184,8 @@ fn setup(body: &str, creation: bool) -> Setup {
     }
 }
 
-const VALID: &str = "fs.writeFileSync(output,JSON.stringify([{id:'request-original',patch:{nodes:[{id:'file:src/queue.ts',summary:'Stores jobs until a worker claims them.'}]}}]));\nconsole.log(JSON.stringify({type:'result',is_error:false,result:'Proposal written'}));";
+const VALID: &str = r#"printf '%s' '[{"id":"request-original","patch":{"nodes":[{"id":"file:src/queue.ts","summary":"Stores jobs until a worker claims them."}]}}]' >"$output"
+echo '{"type":"result","is_error":false,"result":"Proposal written"}'"#;
 
 fn options(skill_dir: &str, timeout_ms: Option<u64>) -> RunnerOptions {
     RunnerOptions {
@@ -191,37 +225,31 @@ fn kill(signal: &str, target: &str) {
 }
 
 fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
-    if !common::node_allowed() {
-        return;
-    }
-    let mut body = vec![
-        "const {spawn}=await import('node:child_process');".to_string(),
-        "const active=(pid)=>{try{return !/\\) Z /.test(fs.readFileSync('/proc/'+pid+'/stat','utf8'));}catch{return false;}};".to_string(),
-        "if(fs.existsSync(process.env.STUB_RETRY)){".to_string(),
-        "const prior=JSON.parse(fs.readFileSync(process.env.STUB_PRIOR,'utf8'));".to_string(),
-        "const capture=JSON.parse(fs.readFileSync(process.env.STUB_CAPTURE,'utf8'));".to_string(),
-        "fs.writeFileSync(process.env.STUB_CAPTURE,JSON.stringify({...capture,overlap:[prior.pid,prior.grandchild].some(active)}));".to_string(),
-        VALID.to_string(),
-        "}else{".to_string(),
-        format!(
-            "const grandchild=spawn(process.execPath,['-e','setInterval(()=>{{}},1000)'],{{stdio:{}}});",
-            if guard == "detached inherited pipe" {
-                "'inherit',detached:true"
-            } else {
-                "'ignore'"
-            }
-        ),
-        "const capture=JSON.parse(fs.readFileSync(process.env.STUB_CAPTURE,'utf8'));".to_string(),
-        "fs.writeFileSync(process.env.STUB_CAPTURE,JSON.stringify({...capture,grandchild:grandchild.pid}));".to_string(),
-        "grandchild.unref();".to_string(),
-    ];
-    match guard {
-        "normal exit" => body.extend([VALID.to_string(), "process.exit(0);}".to_string()]),
-        "rate-limit exit" => {
-            body.push("console.error('Rate limit 429');process.exit(2);}".to_string());
-        }
-        _ => body.push("setInterval(()=>{},1000);}".to_string()),
-    }
+    // On a retry, `overlap` says whether the first attempt or its grandchild still runs.
+    let first = match guard {
+        "normal exit" => format!("{VALID}\nexit 0"),
+        "rate-limit exit" => "echo 'Rate limit 429' >&2\nexit 2".to_string(),
+        _ => "exec sleep 600".to_string(),
+    };
+    let grandchild = if guard == "detached inherited pipe" {
+        "setsid sleep 600 &"
+    } else {
+        "sleep 600 </dev/null >/dev/null 2>&1 &"
+    };
+    let body = format!(
+        r#"active() {{ [ -r "/proc/$1/stat" ] && ! grep -q ') Z ' "/proc/$1/stat"; }}
+if [ -e "$STUB_RETRY" ]; then
+  read -r pid grandchild <"$STUB_PRIOR"
+  if active "$pid" || active "$grandchild"; then overlap=true; else overlap=false; fi
+  echo "$overlap" >"$STUB_CAPTURE/overlap"
+  {VALID}
+else
+  {grandchild}
+  echo $! >"$STUB_CAPTURE/grandchild.tmp"
+  mv "$STUB_CAPTURE/grandchild.tmp" "$STUB_CAPTURE/grandchild"
+  {first}
+fi"#
+    );
     let Setup {
         root,
         tooling,
@@ -229,7 +257,7 @@ fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
         ctx,
         request,
         ..
-    } = setup(&body.join("\n"), false);
+    } = setup(&body, false);
     std::fs::remove_file(join(&[&root, ".explainer/service/instance.json"])).expect("removed");
     let mut env = ctx.env.clone();
     env.insert(
@@ -237,12 +265,7 @@ fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
         format!("{tooling}:{}", std::env::var("PATH").unwrap_or_default()),
     );
     env.insert("XPL_VIEWER_HTML".to_string(), write_viewer_stub());
-    for (name, file) in [
-        ("STUB_RETRY", "retry"),
-        ("STUB_PRIOR", "prior.json"),
-        ("STUB_LAUNCHER", "launcher.json"),
-        ("STUB_CLEANUP_HANG", "cleanup-hang"),
-    ] {
+    for (name, file) in [("STUB_RETRY", "retry"), ("STUB_PRIOR", "prior")] {
         env.insert(name.to_string(), join(&[&tooling, file]));
     }
     let timeout = if ["timeout", "detached inherited pipe", "cleanup deadline"].contains(&guard) {
@@ -329,7 +352,7 @@ fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
     let first_job = || read_json(&root, ".explainer/service/jobs.json")["jobs"][0].clone();
     let mut service = start(false);
     let mut recovered: Option<Child> = None;
-    let mut capture = Value::Null;
+    let mut recorded = Value::Null;
     let mut group_id: Option<i64> = None;
     let exited = |child: &mut Child| matches!(child.try_wait(), Ok(Some(_)));
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -340,21 +363,15 @@ fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
             &json!({ "id": id, "selectedRequestIds": [request.id] }),
         );
         assert_eq!(response.status, 200);
-        let capture_file = join(&[&tooling, "capture.json"]);
         poll(
             Duration::from_secs(10),
-            || {
-                std::fs::read_to_string(&capture_file)
-                    .ok()
-                    .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-                    .is_some_and(|c| c["grandchild"].is_number())
-            },
+            || capture(&tooling)["grandchild"].is_number(),
             true,
         );
-        capture = read_json(&tooling, "capture.json");
-        write_file(&tooling, "prior.json", &capture.to_string());
-        let pid = capture["pid"].as_i64().expect("a pid");
-        let grandchild = capture["grandchild"].as_i64().expect("a pid");
+        recorded = capture(&tooling);
+        let pid = recorded["pid"].as_i64().expect("a pid");
+        let grandchild = recorded["grandchild"].as_i64().expect("a pid");
+        write_file(&tooling, "prior", &format!("{pid} {grandchild}\n"));
         let attempt = first_job();
         group_id = Some(
             attempt["owner"]["process"]["groupId"]
@@ -470,7 +487,7 @@ fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
             || next()["state"].clone(),
             json!("completed"),
         );
-        assert_eq!(read_json(&tooling, "capture.json")["overlap"], false);
+        assert_eq!(capture(&tooling)["overlap"], false);
         assert_eq!(next()["attempt"], if retryable { 2 } else { 1 });
         assert_eq!(
             read_json(&root, ".explainer/requests.json")[0]["outcome"]["status"],
@@ -492,8 +509,8 @@ fn bounds_attempt_cleanup_and_fences_any_unsafe_retry(guard: &str) {
     // Also clean up the orphan on the red run, including a stopped process.
     let pids = [
         group_id,
-        capture["pid"].as_i64(),
-        capture["grandchild"].as_i64(),
+        recorded["pid"].as_i64(),
+        recorded["grandchild"].as_i64(),
     ];
     for pid in pids.into_iter().flatten() {
         kill("-KILL", &format!("-{pid}"));
@@ -530,25 +547,10 @@ guards! {
     bounds_attempt_cleanup_after_detached_inherited_pipe_and_fences_any_unsafe_retry: "detached inherited pipe";
 }
 
-#[test]
-#[ignore = "needs a seam to fail the service's read of /proc/sys/kernel/random/boot_id: TypeScript preloads a Node module"]
-fn bounds_attempt_cleanup_after_identity_read_failure_and_fences_any_unsafe_retry() {}
-
-#[test]
-#[ignore = "needs a seam to hang the service's read of /proc/sys/kernel/random/boot_id: TypeScript preloads a Node module"]
-fn bounds_attempt_cleanup_after_cleanup_deadline_and_fences_any_unsafe_retry() {}
-
-#[test]
-#[ignore = "needs a seam to hang the service's read of /proc/sys/kernel/random/boot_id: TypeScript preloads a Node module"]
-fn bounds_attempt_cleanup_after_shutdown_cleanup_deadline_and_fences_any_unsafe_retry() {}
-
 // ─── the adapter in-process ─────────────────────────────────────────────────────────────────────
 
 #[test]
 fn writes_a_validated_reviewable_revision_without_changing_the_guide_or_outcomes() {
-    if !common::node_allowed() {
-        return;
-    }
     let Setup {
         root,
         ctx,
@@ -612,7 +614,7 @@ fn writes_a_validated_reviewable_revision_without_changing_the_guide_or_outcomes
         read_json(&root, ".explainer/requests.json")[0]["outcome"]["status"],
         "pending"
     );
-    let capture = read_json(&tooling, "capture.json");
+    let capture = capture(&tooling);
     let args: Vec<&str> = capture["args"]
         .as_array()
         .expect("args")
@@ -642,10 +644,8 @@ fn writes_a_validated_reviewable_revision_without_changing_the_guide_or_outcomes
 
 #[test]
 fn creates_a_guide_proposal_from_an_initialized_empty_guide_through_the_same_revision_journal() {
-    if !common::node_allowed() {
-        return;
-    }
-    let body = "fs.writeFileSync(output,JSON.stringify([{id:'request-original',patch:{nodes:[{id:'file:src/queue.ts',summary:'Stores jobs until a worker claims them.'}],views:[{id:'view:creation',type:'graph',title:'Queue',scope:{root:'repo',depth:1},edgeKinds:[],stubs:{mode:'none'},include:['file:src/queue.ts']}]}}]));console.log(JSON.stringify({is_error:false,result:'Creation proposal written'}));";
+    let body = r#"printf '%s' '[{"id":"request-original","patch":{"nodes":[{"id":"file:src/queue.ts","summary":"Stores jobs until a worker claims them."}],"views":[{"id":"view:creation","type":"graph","title":"Queue","scope":{"root":"repo","depth":1},"edgeKinds":[],"stubs":{"mode":"none"},"include":["file:src/queue.ts"]}]}}]' >"$output"
+echo '{"is_error":false,"result":"Creation proposal written"}'"#;
     let Setup {
         root,
         ctx,
@@ -693,9 +693,6 @@ fn creates_a_guide_proposal_from_an_initialized_empty_guide_through_the_same_rev
 }
 
 fn reports_as_a_failed_job_without_modifying_guide_or_outcomes(body: &str, message: &str) {
-    if !common::node_allowed() {
-        return;
-    }
     let Setup {
         root,
         ctx,
@@ -737,32 +734,29 @@ macro_rules! failures {
 
 failures! {
     reports_plain_authentication_error_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "console.log('Not logged in');", "Claude authentication failed";
+        "echo 'Not logged in'", "Claude authentication failed";
     reports_malformed_output_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "fs.writeFileSync(output,'{invalid');console.log('{}');", "proposal contains invalid JSON";
+        r#"printf '{invalid' >"$output"; echo '{}'"#, "proposal contains invalid JSON";
     reports_authentication_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "console.log(JSON.stringify({is_error:true,result:'Not logged in: 401'}));", "Claude authentication failed";
+        r#"echo '{"is_error":true,"result":"Not logged in: 401"}'"#, "Claude authentication failed";
     reports_rate_limit_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "console.error('Rate limit 429');process.exitCode=1;", "Claude is rate limited";
+        "echo 'Rate limit 429' >&2; exit 1", "Claude is rate limited";
     reports_missing_output_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "console.log(JSON.stringify({is_error:false,result:'Could not write'}));", "produced no proposal file";
+        r#"echo '{"is_error":false,"result":"Could not write"}'"#, "produced no proposal file";
     reports_wrong_selection_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "fs.writeFileSync(output,JSON.stringify([{id:'unselected',patch:{}}]));console.log('{}');", "one proposal per selected request";
+        r#"printf '%s' '[{"id":"unselected","patch":{}}]' >"$output"; echo '{}'"#, "one proposal per selected request";
     reports_invalid_anchor_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "fs.writeFileSync(output,JSON.stringify([{id:'request-original',patch:{nodes:[{id:'file:src/queue.ts',anchors:[{file:'missing.ts',span:{from:1,to:2}}]}]}}]));console.log('{}');", "revision patch rejected";
+        r#"printf '%s' '[{"id":"request-original","patch":{"nodes":[{"id":"file:src/queue.ts","anchors":[{"file":"missing.ts","span":{"from":1,"to":2}}]}]}}]' >"$output"; echo '{}'"#, "revision patch rejected";
     reports_scope_escape_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "fs.writeFileSync(output,JSON.stringify([{id:'request-original',patch:{nodes:[{id:'file:src/worker.ts',summary:'Out of scope.'}]}}]));console.log('{}');", "outside its selected scope";
+        r#"printf '%s' '[{"id":"request-original","patch":{"nodes":[{"id":"file:src/worker.ts","summary":"Out of scope."}]}}]' >"$output"; echo '{}'"#, "outside its selected scope";
     reports_unfinished_output_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "fs.writeFileSync(output,JSON.stringify([{id:'request-original',patch:{nodes:[{id:'file:src/queue.ts',summary:'TODO explain this'}]}}]));console.log('{}');", "not ready for review";
+        r#"printf '%s' '[{"id":"request-original","patch":{"nodes":[{"id":"file:src/queue.ts","summary":"TODO explain this"}]}}]' >"$output"; echo '{}'"#, "not ready for review";
     reports_symlink_output_as_a_failed_job_without_modifying_guide_or_outcomes:
-        "fs.symlinkSync(process.env.STUB_CAPTURE,output);console.log('{}');", "regular owned file";
+        r#"ln -s "$STUB_CAPTURE/pid" "$output"; echo '{}'"#, "regular owned file";
 }
 
 #[test]
 fn fails_when_claude_is_absent_from_path_instead_of_guessing_authentication_from_version() {
-    if !common::node_allowed() {
-        return;
-    }
     let Setup {
         root,
         ctx,
@@ -795,9 +789,6 @@ fn fails_when_claude_is_absent_from_path_instead_of_guessing_authentication_from
 }
 
 fn kills_child_and_never_journals_its_already_written_output(action: &str) {
-    if !common::node_allowed() {
-        return;
-    }
     let Setup {
         root,
         ctx,
@@ -806,7 +797,7 @@ fn kills_child_and_never_journals_its_already_written_output(action: &str) {
         instance_id,
         request,
         ..
-    } = setup(&format!("{VALID}\nsetInterval(()=>{{}},1000);"), false);
+    } = setup(&format!("{VALID}\nexec sleep 600"), false);
     let jobs = open_jobs(
         &ctx,
         &instance_id,
@@ -822,9 +813,8 @@ fn kills_child_and_never_journals_its_already_written_output(action: &str) {
     .expect("jobs");
     let job = submit(&jobs, "demo", &request.id, json!({}));
     let id = id_of(&job);
-    let capture_file = join(&[&tooling, "capture.json"]);
-    eventually(|| Path::new(&capture_file).exists(), true);
-    let capture = read_json(&tooling, "capture.json");
+    eventually(|| capture(&tooling).is_object(), true);
+    let capture = capture(&tooling);
     let output = capture["output"].as_str().expect("an output").to_string();
     eventually(|| Path::new(&output).exists(), true);
     if action == "timeout" {
@@ -876,10 +866,26 @@ fn kills_timeout_child_and_never_journals_its_already_written_output() {
 #[test]
 fn uses_the_installed_claude_process_adapter_for_frozen_source_linked_answers_without_a_revision_journal(
 ) {
-    if !common::node_allowed() {
-        return;
-    }
-    let body = "const input=JSON.parse(fs.readFileSync('input.json','utf8')); const source=input.sources.find(s=>s.file==='src/queue.ts' && s.side==='head'); fs.writeFileSync(output, JSON.stringify({text:'Queue holds pending jobs.',references:[{file:source.file,side:source.side,fromLine:1,toLine:1,quote:source.text.split(/\\r?\\n/)[0]}]})); console.log(JSON.stringify({is_error:false,result:'Answer written'}));";
+    // The stub answers with the first line of the recorded head of src/queue.ts, which it gets in input.json.
+    let first_line = std::fs::read_to_string(join(&[
+        &common::fixtures_dir(),
+        "ts-jobrunner/src/queue.ts",
+    ]))
+    .expect("the fixture")
+    .lines()
+    .next()
+    .expect("a line")
+    .to_string();
+    let answer = json!({
+        "text": "Queue holds pending jobs.",
+        "references": [{ "file": "src/queue.ts", "side": "head", "fromLine": 1, "toLine": 1, "quote": first_line }],
+    });
+    let body = format!(
+        r#"[ -f input.json ] || {{ echo 'no input.json' >&2; exit 3; }}
+printf '%s' {} >"$output"
+echo '{{"is_error":false,"result":"Answer written"}}'"#,
+        sh_quote(&answer.to_string())
+    );
     let Setup {
         root,
         ctx,
@@ -888,7 +894,7 @@ fn uses_the_installed_claude_process_adapter_for_frozen_source_linked_answers_wi
         instance_id,
         request,
         ..
-    } = setup(body, false);
+    } = setup(&body, false);
     let question = append(
         &root,
         spread(&request, json!({ "id": "question-1", "kind": "explain" })),
@@ -917,7 +923,7 @@ fn uses_the_installed_claude_process_adapter_for_frozen_source_linked_answers_wi
         jobs.get_answer("demo", &id).expect("the job")["result"]["text"],
         "Queue holds pending jobs."
     );
-    let capture = read_json(&tooling, "capture.json");
+    let capture = capture(&tooling);
     let prompt = capture["prompt"].as_str().expect("a prompt");
     assert!(prompt.contains("Use only the recorded sources"));
     assert!(prompt.contains("No patches, guide changes or author outcome decisions"));
@@ -971,9 +977,7 @@ fn asks_for_the_design_level_of_a_change_and_names_the_added_files_no_design_box
     assert!(!none.contains("design"));
 }
 
-// Not in the TypeScript file: found by rust/parity (`live --once --backend claude --skill-dir <missing>`).
-// claude-runner.ts calls `realpath` of node:fs/promises, whose error names the whole path as given;
-// `realpathSync` would name the first missing part (`lstat '<dir>'`).
+// The error names the whole path as given (as Node's async `realpath` did), not the first missing part.
 #[test]
 fn names_the_whole_missing_skill_folder_as_the_async_realpath_does() {
     let tooling = make_temp_dir();

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/start.test.ts`.
-
 mod common;
 
 use std::path::Path;

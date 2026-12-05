@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/snapshot.test.ts`: `capture_index_inputs`, `index_inputs_changed`, and
+//! `capture_index_inputs`, `index_inputs_changed`, and
 //! `build_index` from a captured snapshot.
 
 mod common;
@@ -346,7 +346,7 @@ fn observes_a_directory_replaced_by_a_higher_priority_exact_ts_config_file() {
     );
 }
 
-/// Runs only with `XPL_TEST_SCIP_PYTHON` set to a scip-python 0.6.6 executable, as in TypeScript.
+/// Runs only with `XPL_TEST_SCIP_PYTHON` set to a scip-python 0.6.6 executable.
 #[test]
 fn observes_ignored_scip_pyrightconfig_priority_with_the_real_pinned_python_tool() {
     let Ok(executable) = std::env::var("XPL_TEST_SCIP_PYTHON") else {

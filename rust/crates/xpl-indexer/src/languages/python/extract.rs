@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/extract.ts`.
-//!
 //! The Python extractor: symbols (a structural walk over statements), then reference sites, import bindings
 //! and type facts (a flat scan over the node types that matter, like the TypeScript pack).
 

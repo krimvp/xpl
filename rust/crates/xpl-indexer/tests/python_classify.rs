@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/python-classify.test.ts`.
-//!
 //! `classify_site` must classify an identifier exactly like `extract` emits sites: same kind, same span. The
 //! SCIP importer relies on that to turn occurrences into references.
 
@@ -257,7 +255,7 @@ fn agrees_with_extract_on_every_file_of_the_python_fixture() {
     assert!(files.len() >= 9);
     let mut extras: Vec<String> = Vec::new();
     for file in &files {
-        let relative = file.strip_prefix(&root).unwrap().to_str().unwrap();
+        let relative = &xpl_indexer::files::path_text(file.strip_prefix(&root).unwrap());
         let result = compare(&fs::read_to_string(file).unwrap(), relative);
         assert_eq!(result.missing, NONE, "{relative}");
         extras.extend(result.extra_text.iter().map(|t| format!("{relative}: {t}")));
@@ -442,10 +440,10 @@ fn module_variables_written_under_global_are_writes_plain_locals_are_not() {
     );
 }
 
-// ─── Rust only ──────────────────────────────────────────────────────────────────────────────────
+// ─── Positions outside the file ─────────────────────────────────────────────────────────────────
 
 /// A caller may ask about a position before the first line or column (a SCIP occurrence with a broken
-/// range). TypeScript answers `undefined` for each of these; the indexer must not stop on them either.
+/// range). The answer is nothing, and the indexer must not stop on them.
 #[test]
 fn a_position_before_the_first_line_or_column_is_nothing() {
     let source = "x = 1\nfoo(x)\ny = x.z\n";

@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/other-languages.test.ts`.
-//!
 //! These source-selection examples omit story text; HTML uses explicit draft preview.
 //! The commands are language-agnostic: the same workflow works on the Python and Go fixtures. Nothing
 //! here asserts on their symbols (the language packs are the indexer's business), only that files,
@@ -63,7 +61,7 @@ fn bundle(dir: &str, argv: &[&str]) -> Invocation {
     )
 }
 
-// ─── describe.each: py-jobrunner, go-jobrunner, rs-jobrunner ────────────────────────────────────
+// ─── Each of py-jobrunner, go-jobrunner, rs-jobrunner ───────────────────────────────────────────
 
 fn index_outline_show_and_search_work(fixture: &str, language: &str) {
     let dir = copy_fixture(fixture);

@@ -1,13 +1,9 @@
-//! Port of `packages/indexer/src/languages/index.ts`.
-//!
 //! Registry of language packs. One pack per language family; `pack_for(language)` maps an
 //! `IndexedFile.language` to its pack (`None` for "text"), `pack_for_file(path, language)` also finds the pack
 //! of a `text` file by its extension (`LanguagePack::extensions`, for a format that has no language of its own;
 //! none does now). Other text files are indexed without symbols.
 //!
-//! The registry is complete: it lists the `pub static` of every pack module. A module whose pack is not ported
-//! yet holds a [`NotPorted`] value under the final name. To port a pack, replace that one static in the pack's
-//! own module (`pub static GO_PACK: GoPack = GoPack;`); nothing here changes.
+//! The registry is complete: it lists the `pub static` of every pack module.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -52,7 +48,7 @@ pub static LANGUAGE_PACKS: [&dyn LanguagePack; 7] = [
     &TOML_PACK,
 ];
 
-/// All registered packs: TypeScript's `languagePacks`.
+/// All registered packs, in their fixed order.
 pub fn language_packs() -> &'static [&'static dyn LanguagePack] {
     &LANGUAGE_PACKS
 }
@@ -98,7 +94,7 @@ pub fn pack_for_file(path: &str, language: FileLanguage) -> Option<&'static dyn 
         .copied()
 }
 
-/// Rust only: what a pack module holds until its pack is ported. It handles no language, so the files of
+/// What a pack module holds until its pack is ported. It handles no language, so the files of
 /// that language are indexed without symbols, as `text` files are.
 #[derive(Debug)]
 pub struct NotPorted(pub &'static str);

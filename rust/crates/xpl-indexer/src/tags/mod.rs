@@ -1,11 +1,8 @@
-//! Port of `packages/indexer/src/tags.ts`.
-//!
 //! Standard @name/@definition.* captures become source-backed declarations, with optional bounded call
 //! analysis.
 //!
-//! TypeScript registers a provider when its module is imported (`build.ts` imports `tags/rust.js`,
-//! `tags/ruby.js`, `tags/php.js`, in that order). A Rust module has no such moment: the provider registry
-//! starts with them (`providers.rs`, `REGISTRY`). [`register_tags_providers`] registers fresh ones again.
+//! The provider registry starts with the three providers, rust, ruby and php in that order (`providers.rs`,
+//! `REGISTRY`). [`register_tags_providers`] registers fresh ones again.
 
 pub mod php;
 pub mod ruby;
@@ -97,7 +94,7 @@ pub struct TagsProfile {
     pub grammar: GrammarId,
     pub version: &'static str,
     pub query: fn() -> &'static str,
-    /// In the order TypeScript writes the object: the extraction cache key holds it as JSON.
+    /// In a fixed order: the extraction cache key holds it as JSON.
     pub kinds: &'static [(&'static str, SymbolKind)],
     pub method_parents: &'static [&'static str],
     pub label: fn(tag: &str, name: &str, context: Option<&str>) -> String,
@@ -126,14 +123,14 @@ pub(crate) fn range(node: Node<'_>) -> ProviderRange {
     }
 }
 
-/// Rust only. What `await setImmediate(undefined, { signal })` rejects with when the signal has fired. It is
+/// What `await setImmediate(undefined, { signal })` rejects with when the signal has fired. It is
 /// not the message of `signal.throwIfAborted()`.
 const IMMEDIATE_ABORT_MESSAGE: &str = "The operation was aborted";
 
-/// Rust only. `target.push(...items)` passes every item as an argument, and JavaScript keeps arguments on
-/// its stack: above about 124,000 items (measured on Node 22, in this provider) the call throws a
-/// `RangeError`, and the provider fails. The exact number depends on the stack size, as the depth of a
-/// recursion does (PORTING.md, Decisions 19); this one stands for it.
+/// xpl's Node implementation appended with `target.push(...items)`, which passes every item as an argument,
+/// and JavaScript keeps arguments on its stack: above about 124,000 items (measured on Node 22, in this
+/// provider) the call threw a `RangeError`, and the provider failed. The exact number depends on the stack
+/// size, as the depth of a recursion does (PORTING.md, Decisions 19); this one stands for it.
 pub(crate) const MAX_SPREAD_ARGUMENTS: usize = 124_000;
 
 /// `target.push(...items)`.
@@ -145,7 +142,7 @@ fn push_spread<T>(target: &mut Vec<T>, items: Vec<T>) -> Result<(), Error> {
     Ok(())
 }
 
-/// Rust only. What `extract` returns for one file, and what the extraction cache stores.
+/// What `extract` returns for one file, and what the extraction cache stores.
 #[derive(Serialize, Deserialize)]
 struct TagsExtraction {
     declarations: Vec<ProviderDeclaration>,
@@ -179,7 +176,7 @@ impl TagsProvider {
         }
     }
 
-    /// The `extract` closure of TypeScript's `analyze`: the facts of one file.
+    /// The facts of one file.
     fn extract(
         &self,
         source: &ProviderSource,
@@ -555,7 +552,7 @@ impl IndexProvider for TagsProvider {
     }
 }
 
-/// Rust only. Register the three tags providers, in the order TypeScript's imports register them. Registering
+/// Register the three tags providers, rust, ruby and php in that order. Registering
 /// again replaces a provider in its place.
 pub fn register_tags_providers() {
     register_provider(Arc::new(rust::provider()));

@@ -1,4 +1,5 @@
-// Exercise the packed CLI and offline HTML on a fresh native npm prefix.
+// Exercise the packed npm packages and offline HTML on a fresh native npm prefix: the launcher package and
+// this machine's binary package.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -11,9 +12,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, expect } from "@playwright/test";
+import { version } from "../npm/packages.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const base = resolve(process.argv[2] ?? tmpdir());
@@ -29,19 +31,24 @@ function npmCommand(args) {
 function command(file, args, cwd = scratch) {
   return execFileSync(file, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
-const packed = JSON.parse(
-  npmCommand([
-    "pack",
-    join(repo, "packages/cli/dist"),
-    "--json",
-    "--ignore-scripts",
-    "--pack-destination",
-    scratch,
-    "--cache",
-    cache,
-  ]),
-);
-const tarball = join(scratch, packed[0].filename);
+const dirs = command(process.execPath, [join(repo, "npm/pack.mjs"), join(scratch, "packages")])
+  .trim()
+  .split(/\r?\n/);
+const tarballs = dirs.map((dir) => {
+  const packed = JSON.parse(
+    npmCommand([
+      "pack",
+      dir,
+      "--json",
+      "--ignore-scripts",
+      "--pack-destination",
+      scratch,
+      "--cache",
+      cache,
+    ]),
+  );
+  return join(scratch, packed[0].filename);
+});
 const prefix = join(scratch, "installed");
 npmCommand([
   "install",
@@ -54,32 +61,37 @@ npmCommand([
   prefix,
   "--cache",
   cache,
-  tarball,
+  ...tarballs,
 ]);
 const windows = process.platform === "win32";
-const pkg = windows
-  ? join(prefix, "node_modules/@krimvp/xpl")
-  : join(prefix, "lib/node_modules/@krimvp/xpl");
+const modules = windows ? join(prefix, "node_modules") : join(prefix, "lib/node_modules");
 const launcher = windows ? join(prefix, "xpl.cmd") : join(prefix, "bin/xpl");
 assert(existsSync(launcher), `npm launcher missing: ${launcher}`);
-const metadata = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
+const metadata = JSON.parse(readFileSync(join(modules, "@krimvp/xpl/package.json"), "utf8"));
 assert.equal(metadata.name, "@krimvp/xpl");
-assert.equal(metadata.dependencies, undefined);
-const cli = join(pkg, "xpl.mjs");
+assert.equal(metadata.version, version);
+const binary = join(modules, "@krimvp", basename(dirs[0]), windows ? "bin/xpl.exe" : "bin/xpl");
 function xpl(args, cwd = scratch) {
-  return command(process.execPath, [cli, ...args], cwd);
+  return command(binary, args, cwd);
 }
 function installedXpl(args, cwd = scratch) {
   return execFileSync(launcher, args, { cwd, encoding: "utf8", shell: windows });
 }
-assert.equal(installedXpl(["--version"]).trim(), metadata.version);
-assert.equal(xpl(["--version"]).trim(), metadata.version);
+assert.equal(installedXpl(["--version"]).trim(), version);
+assert.equal(xpl(["--version"]).trim(), version);
 assert.match(xpl(["__smoke"]), /ok\s+toml/);
+assert.equal(JSON.parse(installedXpl(["doctor", "--json"])).ok, true);
 const skill = join(scratch, "code-explainer");
 xpl(["skill", "install", "--agent", "codex", "--dir", skill]);
+// Windows: the skill's launcher for cmd and PowerShell is bin/xpl.cmd, which Node runs only through a shell
+const skillLauncher = join(skill, windows ? "bin/xpl.cmd" : "bin/xpl");
 assert.equal(
-  command(process.execPath, [join(skill, "bin/xpl"), "--version"]).trim(),
-  metadata.version,
+  execFileSync(skillLauncher, ["--version"], {
+    cwd: scratch,
+    encoding: "utf8",
+    shell: windows,
+  }).trim(),
+  version,
 );
 const fixture = join(scratch, "ts jobrunner");
 cpSync(join(repo, "fixtures/ts-jobrunner"), fixture, {
@@ -146,7 +158,9 @@ assert.equal(
   JSON.parse(xpl(["bundle", "demo", "-o", output, "--json"], fixture)).exportStatus,
   "ready",
 );
-const browser = await chromium.launch();
+const browser = await chromium.launch(
+  process.env.XPL_CHROMIUM_PATH ? { executablePath: process.env.XPL_CHROMIUM_PATH } : {},
+);
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -165,10 +179,10 @@ console.log(
     {
       platform: `${process.platform} ${process.arch}`,
       node: process.versions.node,
-      tarball,
+      tarballs,
       launcher,
       result:
-        "packed CLI install, skill launcher, index, apply, service, ready export and offline Chromium view passed",
+        "packed launcher and binary install, skill launcher, index, apply, service, ready export and offline Chromium view passed",
     },
     null,
     2,

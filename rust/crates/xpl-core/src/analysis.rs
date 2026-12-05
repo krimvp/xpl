@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/analysis.ts`.
-//!
 //! What the analysis covered, in words: for a change guide (`change_omissions`), for an author
 //! (`describe_analysis`) and for a reader (`reader_coverage`).
 
@@ -67,7 +65,7 @@ pub struct ChangeOmission {
 }
 
 /// Why files were left out, as the middle of "N files ... were not analyzed." ("1 MB": `MAX_FILE_BYTES` of the
-/// indexer.) `None` is TypeScript's "unknown": the file is missing from the index for no recorded reason.
+/// indexer.) `None` is "unknown": the file is missing from the index for no recorded reason.
 fn excluded_files(reason: Option<ExclusionReason>) -> &'static str {
     match reason {
         Some(ExclusionReason::Oversized) => "over the 1 MB size limit",

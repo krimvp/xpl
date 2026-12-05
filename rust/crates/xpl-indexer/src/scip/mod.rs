@@ -1,10 +1,7 @@
-//! Port of `packages/indexer/src/scip/index.ts`.
-//!
 //! Precise references from SCIP indexes (ARCHITECTURE.md §3, "Precise resolution").
 //!
-//! Rust: TypeScript registers the three providers (`scip-typescript`, `scip-python`, `scip-go`) when this
-//! module is imported, which is how `buildIndex` uses them by default. Rust has no import side effects: the
-//! provider registry starts with them (`providers.rs`, `REGISTRY`).
+//! The provider registry starts with the three providers (`scip-typescript`, `scip-python`, `scip-go`), so
+//! `buildIndex` uses them by default (`providers.rs`, `REGISTRY`).
 //! `register_scip_providers(options)` registers differently configured ones (timeout, command runner, ...).
 
 pub mod artifact;

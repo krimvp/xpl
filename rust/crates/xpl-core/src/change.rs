@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/change.ts`.
-//!
 //! The change an explainer is about (`Explainer.change`, written by `xpl change <name> <base>..<head>`): lookups
 //! on the record, its shape check, and the change analysis that `xpl change` prints (`analyze_change`): the changed
 //! files, the index symbols the change touches, their direct callers and two-edge call paths outside tests,
@@ -7,8 +5,8 @@
 //!
 //! Two kinds of input (PORTING.md, Decisions 21). The lookups and the shape check run on the record as it is
 //! stored in an explainer, which nothing has checked yet: they take the JSON (`&Value`). `analyze_change` and
-//! `change_status_of_range` take the typed record: TypeScript calls them with a record `xpl change` just made
-//! or that validation accepted. The three functions that print the ends of a change take either, through
+//! `change_status_of_range` take the typed record: their callers have a record `xpl change` just made or
+//! that validation accepted. The three functions that print the ends of a change take either, through
 //! [`ChangeEnds`], and the two that read one changed file take either through [`ChangedFileFields`].
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -46,12 +44,11 @@ pub fn short_sha(sha: &str) -> &str {
     utf16_slice(sha, 0, 7)
 }
 
-/// `base`, `head` and `worktree` of a change record: TypeScript's `Pick<ChangeRecord, "base" | "head" |
-/// "worktree">` (Rust only).
+/// `base`, `head` and `worktree` of a change record.
 ///
 /// Implemented for the typed [`ChangeRecord`] and for the stored JSON (`Value`). On JSON, a `base` or `head`
-/// that is not a string reads as `""` (TypeScript throws or prints the value; a record with such a field
-/// fails [`change_shape_issues`] first), and `worktree` counts when it is truthy, as in TypeScript.
+/// that is not a string reads as `""` (a record with such a field fails [`change_shape_issues`] first), and
+/// `worktree` counts when it is truthy.
 pub trait ChangeEnds {
     fn base(&self) -> &str;
     fn head(&self) -> &str;
@@ -99,8 +96,8 @@ static COMMIT_ID_RE: LazyLock<Regex> =
 /// commits: the index commit is a short SHA of the head; an index id that is no SHA (`wt-<hash>` of a root below the
 /// git top level, an explicit `--commit`) has nothing to compare with, so it matches.
 ///
-/// As in TypeScript, the test for "is a SHA" ignores case and the comparison with the head does not: an
-/// index commit `ABCDEF1` never matches a head written in lower case.
+/// The test for "is a SHA" ignores case and the comparison with the head does not: an index commit
+/// `ABCDEF1` never matches a head written in lower case.
 pub fn change_matches_index<C: ChangeEnds + ?Sized>(change: &C, index_commit: &str) -> bool {
     if change.worktree() {
         return change.head() == index_commit;
@@ -139,7 +136,7 @@ pub fn changed_file<'a>(change: Option<&'a Value>, file: &str) -> Option<&'a Val
 }
 
 /// `path`, `status` and `oldPath` of a changed file, typed ([`ChangedFile`]) or as stored (`Value`): what
-/// [`has_base_version`] and [`base_path_of`] read (Rust only).
+/// [`has_base_version`] and [`base_path_of`] read.
 ///
 /// On JSON, a field that is not a string reads as absent; a `path` that is not a string reads as `""`.
 pub trait ChangedFileFields {
@@ -246,7 +243,7 @@ static WORKTREE_HEAD: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$").expect("a valid pattern"));
 
 /// One problem with the shape of a stored record, with the path of the field (`change.files[2].status`,
-/// `review.scope.files`). TypeScript's `{ path: string; message: string }`, which `change_shape_issues` and
+/// `review.scope.files`): `{ path, message }`, which `change_shape_issues` and
 /// `review_shape_issues` both return.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ShapeIssue {
@@ -505,8 +502,8 @@ pub struct ChangedSymbol {
     pub indirect_calls: IndirectCalls,
 }
 
-/// A changed symbol in a test file: a [`ChangedSymbol`] without callers and tests (TypeScript's
-/// `Omit<ChangedSymbol, "callers" | "viaInstance" | "indirectCalls" | "tests">`).
+/// A changed symbol in a test file: a [`ChangedSymbol`] without `callers`, `viaInstance`, `indirectCalls`
+/// and `tests`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangedTestSymbol {
@@ -871,7 +868,7 @@ struct TestOwner {
 
 /// The test function a reference from a test file belongs to: its top-level function, or a method of a test class.
 fn test_owner(index: &IndexModel, from: &str) -> TestOwner {
-    // innermost first; TypeScript builds the list outermost first and stops at 64 entries
+    // innermost first, at most 64 entries
     let mut chain: Vec<&IndexedSymbol> = Vec::new();
     let mut sym = index.symbol(from);
     while let Some(at) = sym {
@@ -917,7 +914,7 @@ struct Relations {
     tests: Vec<TestEntry>,
 }
 
-/// What `relations` collects while it scans (the closures of the TypeScript function).
+/// What `relations` collects while it scans.
 struct RelationScan<'a> {
     index: &'a IndexModel,
     change_of: &'a dyn Fn(&str) -> Option<SymbolChange>,

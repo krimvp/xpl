@@ -1,29 +1,27 @@
-//! Port of `packages/core/src/focus.ts`.
-//!
 //! Code focus and reverse lookup (ARCHITECTURE.md section 4.5): which code ranges an element points
 //! at (`code_focus`), how to merge them per file for the editor (`merge_focus_by_file`), and the
 //! code -> elements direction (`build_reverse_index`: innermost range wins, ties return all).
 //!
-//! # How the Rust shapes differ (PORTING.md, Decision 22)
+//! # The shapes (PORTING.md, Decision 22)
 //!
 //! - **`code_focus`, `build_reverse_index` and `view_candidates` return `Result`.** `Err` is the
-//!   `RangeError` TypeScript throws when it looks up a group whose `parent` chain loops (Decision 9): an id
-//!   that is asked for, a member of a group that is, or an end of a derived edge id. `view_candidates`
+//!   stack-overflow `RangeError` for a group whose `parent` chain loops (Decision 9), when one is looked up:
+//!   an id that is asked for, a member of a group that is, or an end of a derived edge id. `view_candidates`
 //!   also hands on what `derive_graph` returns.
-//! - **Ids are text.** TypeScript skips an id that is no string; the callers here pass the strings. For a
-//!   sequence view `view_candidates` leaves out a participant that is no text, where TypeScript hands it on.
-//! - **A `FocusRange` is typed**, so junk in a stored anchor cannot be copied into it. The port decides as
-//!   TypeScript does whether an anchor gives a range, and reads the fields as a valid file would hold
+//! - **Ids are text.** The callers pass strings. For a sequence view `view_candidates` leaves out a
+//!   participant that is no text.
+//! - **A `FocusRange` is typed**, so junk in a stored anchor cannot be copied into it. Whether an anchor
+//!   gives a range is decided with JavaScript's rules, and the fields are read as a valid file would hold
 //!   them: a `file` that is no text reads as JavaScript prints it; a `role` that is no role is `None` (and
 //!   is no entry of `MergedRange::roles`); a cached status that is none of the four reads as `drifted`
 //!   (as in anchors.rs); a cached `startLine` or `endLine`, or a `span.from` or `span.to`, that is no whole
 //!   number reads as 0, and a cached column that is no whole number is left out. Two ranges of one
 //!   element that differ only in such junk are one range here.
 //! - **An edge with `via`** whose `from`, `to` or a `via` entry is no text: that hop holds no code, and gives
-//!   the `TypeError` TypeScript throws when the index has a reference to test against it.
-//! - **`base_anchor_focus`** skips an anchor that is `null`, where TypeScript throws.
+//!   a `TypeError`, with V8's message, when the index has a reference to test against it.
+//! - **`base_anchor_focus`** skips an anchor that is `null`.
 //! - **Nested groups are walked from a list**, not by recursion (Decision 7): a chain of groups, each a
-//!   member of the one before, gives its ranges however long it is, where TypeScript overflows its stack.
+//!   member of the one before, gives its ranges however long it is.
 
 use std::collections::{HashMap, HashSet};
 
@@ -97,7 +95,7 @@ pub fn code_focus<S: AsRef<str>>(
 ) -> Result<Vec<FocusRange>, Error> {
     let mut out: Vec<FocusRange> = Vec::new();
     for id in unique(ids.iter().map(AsRef::as_ref)) {
-        // the key TypeScript builds starts with the id, and the ids are distinct: one set per id
+        // the key starts with the id, and the ids are distinct: one set per id
         let mut seen: HashSet<(String, Range, Option<AnchorRole>)> = HashSet::new();
         for range in focus_of(id, model, opts)? {
             if seen.insert((range.file.clone(), range.range, range.role)) {
@@ -108,8 +106,8 @@ pub fn code_focus<S: AsRef<str>>(
     Ok(out)
 }
 
-/// TypeScript's `model.element(id)`, which does not return for a group whose `parent` chain loops, nor for
-/// a derived edge id that ends in one (PORTING.md, Decision 9).
+/// `model.element(id)`, or the stack-overflow error for a group whose `parent` chain loops, or for a
+/// derived edge id that ends in one (PORTING.md, Decision 9).
 pub(crate) fn element_of<'a>(
     model: &ExplainerModel<'a>,
     id: &str,
@@ -144,8 +142,8 @@ enum Found<'m, 'a> {
 
 /// The focus of `id`, each range owned by `id`.
 ///
-/// TypeScript recurses from a group into its members, with the groups it is inside of in `visiting`. This
-/// walks the same members in the same order from a list of the groups it is inside of.
+/// This walks the members of a group, depth first and in order, from a list of the groups it is inside of,
+/// not by recursion.
 fn focus_of<'m, 'a: 'm>(
     id: &'m str,
     model: &'m ExplainerModel<'a>,
@@ -194,7 +192,7 @@ fn focus_of<'m, 'a: 'm>(
     Ok(out)
 }
 
-/// TypeScript's `focusOf` without its recursion: see [`focus_of`].
+/// `focusOf` without its recursion: see [`focus_of`].
 fn own_focus<'m, 'a>(
     id: &str,
     owner: &str,
@@ -239,7 +237,7 @@ fn own_focus<'m, 'a>(
 }
 
 /// `viaAnchors(edge, model)` for a stored edge as the file holds it. A hop with an end that is no text holds no
-/// code, and throws what TypeScript throws for it (see [`junk_hop`]).
+/// code, and is an error (see [`junk_hop`]).
 fn via_anchors_of(edge: &Value, model: &ExplainerModel<'_>) -> Result<Vec<Anchor>, Error> {
     let mut path: Vec<Option<&Value>> = vec![edge.get("from")];
     path.extend(arr(edge.get("via")).iter().map(Some));
@@ -551,7 +549,7 @@ fn derived_focus(
     let Some(ref_kind) = edge_to_ref_kind(kind) else {
         return Vec::new();
     };
-    // Most references share their ends: whether an end lies under `from` or `to` is worked out once (Rust only).
+    // Most references share their ends: whether an end lies under `from` or `to` is worked out once.
     let mut from_memo: HashMap<&str, bool> = HashMap::new();
     let mut to_memo: HashMap<&str, bool> = HashMap::new();
     let refs: Vec<&Reference> = model
@@ -642,7 +640,7 @@ pub fn merge_focus_by_file(ranges: &[FocusRange]) -> Vec<FileFocus> {
 
 // ─── Reverse lookup ─────────────────────────────────────────────────────────────────────────────
 
-/// What `build_reverse_index` returns: TypeScript's object with one function, `lookup`.
+/// What `build_reverse_index` returns: an object with one function, `lookup`.
 #[derive(Clone, Debug, Default)]
 pub struct ReverseIndex {
     by_file: HashMap<FilePath, Vec<Entry>>,

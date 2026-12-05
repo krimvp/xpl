@@ -2,13 +2,17 @@
 
 ## Install
 
-Install from npm (Node 22.12 or newer), then install the skill and check the setup:
+Install from npm, then install the skill and check the setup:
 
 ```sh
 npm install --global @krimvp/xpl
 xpl skill install
 xpl doctor --agent claude
 ```
+
+npm installs one native binary for your platform: Linux (x64 and arm64, glibc 2.34 or newer), macOS (x64
+and arm64) or Windows (x64). The Windows build is new and tested under Wine, not yet on Windows itself. xpl
+itself does not run on Node; npm only installs it.
 
 Claude Code is the default target. For another agent, pass `--agent codex`, `pi`, `droid` or `devin` to both
 commands. `--dir <path>` sets another destination.
@@ -23,21 +27,27 @@ commands. `--dir <path>` sets another destination.
 
 The invocations of the agents other than Claude Code have not been tested live. Each agent needs its own sign-in and provider access.
 
-**Devin** runs in a remote environment. Install Node 22.12 or newer and xpl there first. Then run
+**Devin** runs in a remote environment. Install xpl there first. Then run
 `xpl skill install --agent devin` there, in the target repo. The launcher records an absolute CLI path and has
 no PATH fallback, so a local install does not set up xpl remotely. `xpl doctor` checks Devin's project skill
 files, but it cannot check Devin's cloud discovery or sign-in.
 
-**From source:** clone the public [source repository](https://github.com/krimvp/xpl) and run
-`npm install && npm run build`. Then run `npm pack ./packages/cli/dist` and install the tarball with
-`npm install -g --ignore-scripts ./krimvp-xpl-<version>.tgz`. For an offline tarball, use
-`npm install -g --offline --ignore-scripts <tarball>`.
+**Without npm:** the [GitHub releases](https://github.com/krimvp/xpl/releases) hold the binary of each
+platform as an archive (`xpl-<version>-<target>.tar.gz`). Unpack it and put `xpl` on your PATH.
+
+**From source:** you need Node 22.12 or newer (for the viewer page) and Rust 1.85 or newer. Clone the public
+[source repository](https://github.com/krimvp/xpl) and run `npm install && npm run build`; the binary is
+`rust/target/release/xpl`. To install it, either run `cargo install --path rust/crates/xpl-cli`, or pack the
+npm packages: `npm run pack -- <dir>` writes `<dir>/xpl` and `<dir>/xpl-<os>-<cpu>`; run `npm pack` on each
+and install both tarballs with `npm install -g --offline --ignore-scripts <launcher tarball> <platform
+tarball>`.
 
 **Updates.** Run `xpl skill install` again after you update or move the CLI. It refuses to overwrite local edits
 to the skill. The launcher warns when the skill's version differs from the CLI it runs. An older skill needs
 `xpl skill install`; a newer skill needs a matching CLI.
 
-**`xpl doctor`** checks Node, the bundled files, the skill, the optional precise tools and newer CLI versions.
+**`xpl doctor`** checks the files built into xpl, the grammars, the skill, the optional precise tools and newer
+CLI versions.
 Set `XPL_NO_UPDATE_CHECK=1` to skip its request to the npm registry.
 
 **Platforms.** The full install test runs on Linux x64. CI also checks the packed install, the local service and
@@ -126,16 +136,16 @@ input. Give it a `--cache-dir` outside the repo, and `--skill-dir` for a skill i
 
 ## Recover and rerun
 
-| Failure                                   | Next action                                                                                                                                                                                                                              |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node, launcher or bundled file missing    | Run `xpl doctor`. Repair Node, or install the npm package or tarball again. After you move or update the CLI, run `xpl skill install --dir <same-skill-dir>`. To keep local skill edits, move that directory aside first.                |
-| Precise tools cannot run                  | Show the tool failure. If the user needs precise results, repair the toolchain and retry. Otherwise run `xpl index --precise off`, keep the `heuristic` labels, and confirm each call by reading the source.                             |
-| Index failed, or the working tree changed | Fix the reported root, file or tool problem, then index again in the chosen mode. Keep the guide. After source changes, follow `SKILL.md`, "After the code changed", before you apply an old patch.                                      |
-| Agent stopped, or provider access failed  | Repair the sign-in or provider access, then invoke the same scope, root and guide again. Read the stored guide and the outside patch first; do not run `new` over it. If apply stopped after lint, check `xpl status` first.             |
-| Guide name exists already                 | Keep it. Choose a new name, or use it only after the user selects it as the target.                                                                                                                                                      |
-| Git range cannot be recorded              | Check `git rev-parse <base>` and `<head>`. If the checkout differs from the head, use a separate checkout of the head, and keep the user's checkout and work. Index that head, then run `change` again. Ask before you fetch.            |
-| Lint or apply rejects the patch           | Read the errors and the anchor hints, repair the outside patch, lint it, and retry. A rejected apply writes nothing. A protected-field warning means the user's edit was kept; use a new view or tour for your addition.                 |
-| Ready or freshness checks fail            | Read the errors, write the missing text and check the source again. Run `xpl ready <name>`, then `bundle`. Use `bundle --draft` only for a preview the user asks for, and call it a draft. Keep the old export until the new one passes. |
+| Failure                                   | Next action                                                                                                                                                                                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| xpl, launcher or a built-in file missing  | Run `xpl doctor`. Install xpl again (the npm package, a release archive or a source build). After you move or update the CLI, run `xpl skill install --dir <same-skill-dir>`. To keep local skill edits, move that directory aside first. |
+| Precise tools cannot run                  | Show the tool failure. If the user needs precise results, repair the toolchain and retry. Otherwise run `xpl index --precise off`, keep the `heuristic` labels, and confirm each call by reading the source.                              |
+| Index failed, or the working tree changed | Fix the reported root, file or tool problem, then index again in the chosen mode. Keep the guide. After source changes, follow `SKILL.md`, "After the code changed", before you apply an old patch.                                       |
+| Agent stopped, or provider access failed  | Repair the sign-in or provider access, then invoke the same scope, root and guide again. Read the stored guide and the outside patch first; do not run `new` over it. If apply stopped after lint, check `xpl status` first.              |
+| Guide name exists already                 | Keep it. Choose a new name, or use it only after the user selects it as the target.                                                                                                                                                       |
+| Git range cannot be recorded              | Check `git rev-parse <base>` and `<head>`. If the checkout differs from the head, use a separate checkout of the head, and keep the user's checkout and work. Index that head, then run `change` again. Ask before you fetch.             |
+| Lint or apply rejects the patch           | Read the errors and the anchor hints, repair the outside patch, lint it, and retry. A rejected apply writes nothing. A protected-field warning means the user's edit was kept; use a new view or tour for your addition.                  |
+| Ready or freshness checks fail            | Read the errors, write the missing text and check the source again. Run `xpl ready <name>`, then `bundle`. Use `bundle --draft` only for a preview the user asks for, and call it a draft. Keep the old export until the new one passes.  |
 
 Never recover by deleting `.explainer/`, rewriting an explainer JSON file, clearing user ownership or inventing
 anchor hashes. Keep unfinished scratch files, so a later run can resume. Reading, export and

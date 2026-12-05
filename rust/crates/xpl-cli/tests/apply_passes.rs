@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/apply-passes.test.ts`: `xpl apply` as the skill uses it after real-repo trials:
+//! `xpl apply` as the skill uses it after real-repo trials:
 //! fixing one step without resending them all, seeing every error of a patch in one run, ids that say what they
 //! were probably meant to be, spans on blank lines, and which stream says what.
 

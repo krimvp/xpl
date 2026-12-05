@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/revise.ts`.
+//! `xpl revise`.
 
 use serde_json::Value;
 use xpl_core::util::str_field;

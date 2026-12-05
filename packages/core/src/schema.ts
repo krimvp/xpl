@@ -122,8 +122,8 @@ export interface SymbolIndex {
   /** Provider abilities and observed run coverage. Absent on legacy indexes: coverage is unknown. */
   analysis?: AnalysisReport[];
   /**
-   * Set when this index was cut down for a bundle (`xpl bundle` embeds a pruned one by default, see
-   * `pruneIndex`): how many files, symbols and references the full index had. Every file entry is kept, so
+   * Set when this index was cut down for a bundle (`xpl bundle` embeds a pruned one by default): how many
+   * files, symbols and references the full index had. Every file entry is kept, so
    * `files` only repeats `files.length`; `symbols.length` and `refs.length` say what is left, and `languages`
    * still describes the full index. Absent on a complete index (everything `xpl index` writes).
    */
@@ -778,7 +778,7 @@ export interface ChangedFile {
   excluded?: ExclusionReason;
 }
 
-/** Why file discovery leaves a file out of the index (`@xpl/indexer` `discoverFiles`). */
+/** Why file discovery (`xpl index`) leaves a file out of the index. */
 export type ExclusionReason =
   "generated" | "dependency" | "lockfile" | "oversized" | "binary" | "non-file" | "unreadable";
 

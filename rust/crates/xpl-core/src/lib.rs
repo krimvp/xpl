@@ -1,7 +1,10 @@
-//! Rust port of `packages/core` (`@xpl/core`). One module per TypeScript source file.
+//! The core: the schema, anchors, graphs, validation, lint and patches, with no filesystem, process, clock or
+//! network access. The viewer's `@xpl/core` (`packages/core`) implements the shared parts in TypeScript;
+//! the two must agree, because the viewer renders what the CLI writes. The modules carry the names of its
+//! source files.
 //!
-//! Like `index.ts`, the crate root re-exports what the modules export: `xpl_core::hash_text`,
-//! `xpl_core::IndexModel`. `util` is the exception, as in TypeScript: name it (`xpl_core::util::cmp`).
+//! The crate root re-exports what the modules export: `xpl_core::hash_text`, `xpl_core::IndexModel`. `util`
+//! is the exception: name it (`xpl_core::util::cmp`).
 
 use std::fmt;
 
@@ -44,8 +47,7 @@ pub mod user_edits;
 pub mod util;
 pub mod validate;
 
-// The order of `index.ts`. A module that is not ported yet exports nothing, which is what the `allow` is for;
-// its name is here already so that the people porting it do not all have to edit this file.
+// The order of the viewer's `index.ts`. The `allow` is for a module that exports nothing.
 #[allow(unused_imports)]
 pub use {
     analysis::*, anchors::*, apply::*, attention::*, bundle::*, change::*, constants::*,
@@ -55,10 +57,10 @@ pub use {
     sequence::*, source_files::*, stubs::*, text::*, user_edits::*, validate::*,
 };
 
-/// The error of `xpl-core`: what TypeScript throws as `new Error(message)` (PORTING.md, Decisions 6).
+/// The error of `xpl-core` (PORTING.md, Decisions 6).
 ///
-/// It carries the message and nothing else, because the message is what the user sees and what the two
-/// implementations must agree on. `Display` prints the message alone.
+/// It carries the message and nothing else, because the message is what the user sees. `Display` prints the
+/// message alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     pub message: String,

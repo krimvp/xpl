@@ -1,5 +1,4 @@
-//! Port of the `xpl new` tests of `packages/cli/test/new-repo.test.ts`. Its `remoteBaseName` test is in
-//! `repo_name.rs`.
+//! `xpl new`. The repository name is tested in `repo_name.rs`.
 
 mod common;
 

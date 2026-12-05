@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/resolver-packs.test.ts`.
-//!
 //! The heuristic resolver is language-agnostic. These tests drive it with hand-written facts and fake
 //! packs shaped like the Go pack (directory-scoped packages, receivers, methods declared away from their
 //! struct) and the Python pack (dotted imports, `__init__` re-exports, star imports), which is what the

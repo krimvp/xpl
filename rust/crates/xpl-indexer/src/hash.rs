@@ -1,14 +1,11 @@
-//! Port of `packages/indexer/src/hash.ts`.
-//!
 //! Hashing of line ranges with the exact semantics of `xpl_core`'s `hash_text(slice_lines(text, range))`
 //! (preserve every line, join with `\n`, versioned SHA-256, first 12 hex chars).
 //!
 //! Symbols nest, so a file's lines are hashed many times (a class, each of its methods, ...). `FileHasher`
 //! feeds the lines to SHA-256 one by one instead of joining them first.
 //!
-//! TypeScript has two algorithms (a pure-JS SHA-256 in core, Node's native one here) and falls back to
-//! core's when they disagree. Rust has one SHA-256, so there is no fallback; `fast_hashing_matches_core`
-//! stays as the check that both ways of feeding it give one value (tests/hash.rs checks this too).
+//! There is one SHA-256, so there is no fallback to core's; `fast_hashing_matches_core` stays as the check
+//! that both ways of feeding it give one value (tests/hash.rs checks this too).
 
 use std::cell::RefCell;
 use std::collections::HashMap;

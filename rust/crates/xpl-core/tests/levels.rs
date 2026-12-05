@@ -1,11 +1,9 @@
-//! The four tests of `packages/core/test/architecture.test.ts` about levels ("zoom levels", "opening a box
-//! in place"), then levels.rs compared with TypeScript on the committed explainers and on explainers with
-//! malformed entries.
+//! Levels ("zoom levels", "opening a box in place"), then levels.rs against the recorded answers on the
+//! committed explainers and on explainers with malformed entries.
 //!
-//! The TypeScript tests build their explainer with `applyPatch`. Until apply.rs is ported, the applied
-//! explainers come from `tests/golden/model.cases.json` ("applied"), where `golden.mts` stores what
-//! `applyPatch` made of the same patch. The two tests that derive a graph are in `architecture.rs`; the
-//! other five need `applyPatch` or `validateExplainer` for what they assert.
+//! The applied explainers come from `tests/golden/model.cases.json` ("applied"): what `applyPatch` made of
+//! the patch. The two tests that derive a graph are in `architecture.rs`; `validate_waiting.rs` checks the
+//! patches.
 
 mod common;
 
@@ -25,7 +23,8 @@ const QUEUE: &str = "file:src/queue.ts";
 const WORKER: &str = "file:src/worker.ts";
 const METRICS: &str = "file:src/metrics.ts";
 
-/// TypeScript's `applied(PATCH)`, or `applied` of the patch with a file that opens the system view.
+/// The explainer `PATCH` makes, or the one the patch with a file that opens the system view makes, as
+/// recorded.
 fn applied(name: &str) -> Explainer {
     let cases = common::model_cases("applied");
     let case = cases
@@ -82,7 +81,7 @@ fn stop_at_a_cycle() {
 
 // ─── opening a box in place ─────────────────────────────────────────────────────────────────────
 
-/// The TypeScript test goes on to derive the graph of the opened view; that part is in `architecture.rs`.
+/// The graph of the opened view is checked in `architecture.rs`.
 #[test]
 fn adds_the_boxes_of_the_view_it_opens_to_this_one_without_changing_the_view() {
     let w = jobrunner();
@@ -91,7 +90,7 @@ fn adds_the_boxes_of_the_view_it_opens_to_this_one_without_changing_the_view() {
     let system = model.view("view:system").expect("the system view");
     assert!(can_expand_in_place(&model, "grp:app"));
     assert!(!can_expand_in_place(&model, "grp:db"));
-    // TypeScript returns the view it was given
+    // nothing to open: the view it was given comes back
     assert!(matches!(
         expand_in_place(system, &model, &set(&[])),
         Cow::Borrowed(_)
@@ -116,9 +115,9 @@ fn ignores_a_box_the_view_does_not_show() {
     ));
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `{ throws: message }` when TypeScript threw where this answer would be.
+/// `{ throws: message }` where the recorded answer is an error.
 fn thrown(answer: &Value) -> Option<&str> {
     answer.as_object()?.get("throws")?.as_str()
 }
@@ -131,7 +130,7 @@ fn levels_json(levels: &[ZoomLevel<'_>]) -> Value {
 }
 
 /// `levels`: for every view its parent level, its trail, and the view with every box opened in place
-/// (`null` when it comes back as it was). `every_box` is the set `golden.mts` opened; `any_type` says that
+/// (`null` when it comes back as it was). `every_box` is the set the golden opened; `any_type` says that
 /// it opened the boxes of views that are not graphs too.
 fn check_levels(
     m: &ExplainerModel<'_>,
@@ -169,11 +168,11 @@ fn check_levels(
 }
 
 #[test]
-fn the_levels_of_the_committed_explainers_are_the_ones_typescript_finds() {
+fn the_levels_of_the_committed_explainers_are_the_recorded_ones() {
     // only xpl's own explainer has levels; the fixtures check that nothing is found where there is none
     for golden in common::golden_models() {
         let m = ExplainerModel::new(&golden.explainer, &golden.index);
-        // `golden.mts` opens every node among the ids it asked about
+        // the golden opens every node among the ids it asked about
         let every_box: IndexSet<String> = golden.answers["ids"]
             .as_array()
             .expect("ids")
@@ -208,7 +207,7 @@ fn the_levels_of_the_committed_explainers_are_the_ones_typescript_finds() {
 }
 
 #[test]
-fn levels_over_malformed_entries_are_the_ones_typescript_finds() {
+fn levels_over_malformed_entries_are_the_recorded_ones() {
     let index = common::small_index();
     let mut found = 0;
     for case in common::model_cases("models") {
@@ -216,7 +215,7 @@ fn levels_over_malformed_entries_are_the_ones_typescript_finds() {
         let explainer = Explainer::from_value(case["explainer"].clone()).expect("an object");
         let m = ExplainerModel::new(&explainer, &index);
         let looping: HashSet<&str> = m.looping_groups().iter().copied().collect();
-        // `golden.mts` opens every id it asked about, and here it opens views of any type
+        // the golden opens every id it asked about, and here it opens views of any type
         let all: IndexSet<String> = case["ids"]
             .as_array()
             .expect("ids")
@@ -232,7 +231,7 @@ fn levels_over_malformed_entries_are_the_ones_typescript_finds() {
             .count();
         for entry in case["opens"].as_array().expect("opens") {
             let id = entry[0].as_str().expect("an id");
-            // TypeScript builds the node first, and overflows its stack for a group in a parent loop
+            // the node comes first, and a group in a parent loop is the stack-overflow error
             if let Some(message) = thrown(&entry[1]) {
                 assert_eq!(message, STACK_OVERFLOW_MESSAGE);
                 assert!(looping.contains(id), "{name}: {id}");

@@ -1,4 +1,4 @@
-//! Rust only: the parts of Node that `run.ts`, `resolvers.ts` and `artifact.ts` call, with Node's results.
+//! The parts of Node that `run.rs`, `resolvers.rs` and `artifact.rs` need, with Node's results.
 //!
 //!   `node:path`         `path::{is_absolute, normalize, join, resolve, dirname, basename, relative}` (POSIX)
 //!   `node:url`          `file_url_to_path`
@@ -9,8 +9,7 @@
 //!
 //! Each was written from Node's own source (v22: `lib/path.js`, `lib/internal/url.js`,
 //! `lib/internal/fs/cp/cp.js`) and is compared with Node in `tests/scip_node.rs` on recorded inputs
-//! (`tests/golden/scip-node.json`). The path functions repeat `xpl-cli/src/node_path.rs`, which this crate
-//! cannot reach.
+//! (`tests/golden/scip-node.json`). `xpl-cli/src/node_path.rs` uses the path functions too.
 //!
 //! Known gaps, all in inputs that fail on both sides: `file_url_to_path` does not run IDNA on a host, so a
 //! host that Node rejects as `Invalid URL` for its punycode is rejected here for being a host at all; and
@@ -28,9 +27,17 @@ use crate::files::node_fs_error;
 
 // ─── node:path (POSIX) ────────────────────────────────────────────────────────────────────────────
 
+///
+/// On Windows these take `\` as a separator too, and a drive (`C:/`) as a root, and they write `/`: the paths
+/// of xpl are `C:/repo/src/a.ts` there. Windows reads them as they are.
 pub mod path {
     /// `path.sep`.
     pub const SEP: &str = "/";
+    /// What ends a segment of a path.
+    #[cfg(unix)]
+    pub const SEPARATORS: &[char] = &['/'];
+    #[cfg(windows)]
+    pub const SEPARATORS: &[char] = &['/', '\\'];
     /// `path.delimiter`.
     pub const DELIMITER: &str = ":";
 
@@ -38,7 +45,7 @@ pub mod path {
     /// `allow_above_root`, else dropped (`normalizeString` in Node).
     fn normalize_string(path: &str, allow_above_root: bool) -> String {
         let mut out: Vec<&str> = Vec::new();
-        for segment in path.split('/') {
+        for segment in path.split(SEPARATORS) {
             match segment {
                 "" | "." => {}
                 ".." => match out.last() {
@@ -57,9 +64,29 @@ pub mod path {
         out.join("/")
     }
 
+    /// The root of an absolute path (`/`, or on Windows a drive such as `C:/`), or `""`.
+    pub fn root(path: &str) -> &str {
+        #[cfg(windows)]
+        if let [letter, b':', b'/' | b'\\', ..] = path.as_bytes() {
+            if letter.is_ascii_alphabetic() {
+                return &path[..3];
+            }
+        }
+        if path.starts_with(SEPARATORS) {
+            &path[..1]
+        } else {
+            ""
+        }
+    }
+
+    /// A root as xpl writes it: with `/`.
+    fn root_text(root: &str) -> String {
+        root.replace('\\', "/")
+    }
+
     /// `path.isAbsolute(path)`.
     pub fn is_absolute(path: &str) -> bool {
-        path.starts_with('/')
+        !root(path).is_empty()
     }
 
     /// `path.normalize(path)`.
@@ -67,23 +94,19 @@ pub mod path {
         if path.is_empty() {
             return ".".to_string();
         }
-        let absolute = is_absolute(path);
-        let trailing = path.ends_with('/');
-        let mut out = normalize_string(path, !absolute);
+        let root = root(path);
+        let trailing = path.ends_with(SEPARATORS);
+        let mut out = normalize_string(&path[root.len()..], root.is_empty());
         if out.is_empty() {
-            if absolute {
-                return "/".to_string();
+            if !root.is_empty() {
+                return root_text(root);
             }
             return if trailing { "./" } else { "." }.to_string();
         }
         if trailing {
             out.push('/');
         }
-        if absolute {
-            format!("/{out}")
-        } else {
-            out
-        }
+        format!("{}{out}", root_text(root))
     }
 
     /// `path.join(...parts)`.
@@ -118,14 +141,15 @@ pub mod path {
         }
         if !absolute {
             let cwd = std::env::current_dir()
-                .map(|dir| dir.to_string_lossy().into_owned())
+                .map(|dir| crate::files::path_text(&dir))
                 .unwrap_or_default();
             resolved = format!("{cwd}/{resolved}");
             absolute = is_absolute(&cwd);
         }
-        let out = normalize_string(&resolved, !absolute);
+        let root = root(&resolved);
+        let out = normalize_string(&resolved[root.len()..], !absolute);
         if absolute {
-            format!("/{out}")
+            format!("{}{out}", root_text(root))
         } else if out.is_empty() {
             ".".to_string()
         } else {
@@ -139,11 +163,11 @@ pub mod path {
             return ".".to_string();
         }
         let bytes = path.as_bytes();
-        let has_root = bytes[0] == b'/';
+        let root = root(path);
         let mut end = None;
         let mut matched_slash = true;
-        for i in (1..bytes.len()).rev() {
-            if bytes[i] == b'/' {
+        for i in (root.len().max(1)..bytes.len()).rev() {
+            if SEPARATORS.contains(&char::from(bytes[i])) {
                 if !matched_slash {
                     end = Some(i);
                     break;
@@ -154,16 +178,17 @@ pub mod path {
             }
         }
         match end {
-            None => if has_root { "/" } else { "." }.to_string(),
-            Some(1) if has_root => "//".to_string(),
+            None if root.is_empty() => ".".to_string(),
+            None => root_text(root),
+            Some(1) if root.len() == 1 => "//".to_string(),
             Some(end) => path[..end].to_string(),
         }
     }
 
     /// `path.basename(path)`.
     pub fn basename(path: &str) -> &str {
-        let trimmed = path.trim_end_matches('/');
-        match trimmed.rfind('/') {
+        let trimmed = path.trim_end_matches(SEPARATORS);
+        match trimmed.rfind(SEPARATORS) {
             Some(slash) => &trimmed[slash + 1..],
             None => trimmed,
         }
@@ -176,6 +201,9 @@ pub mod path {
         }
         let from = resolve(&[from]);
         let to = resolve(&[to]);
+        if !root(&from).eq_ignore_ascii_case(root(&to)) {
+            return to; // another drive
+        }
         let from_parts: Vec<&str> = from.split('/').filter(|part| !part.is_empty()).collect();
         let to_parts: Vec<&str> = to.split('/').filter(|part| !part.is_empty()).collect();
         let common = from_parts
@@ -671,6 +699,7 @@ pub fn mkdtemp(prefix: &str) -> Result<String, Error> {
             path.push(ALPHABET[(seed % ALPHABET.len() as u64) as usize] as char);
             seed /= ALPHABET.len() as u64;
         }
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
         {

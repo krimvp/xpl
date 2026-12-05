@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/draft-states.test.ts`. `xpl draft states <guide> <type>`: the states of one status
+//! `xpl draft states <guide> <type>`: the states of one status
 //! type (a TypeScript enum or union of string literals, a Python `Enum`, a Go type with a `const` block), the places
 //! that set and test each state, and a transition wherever one function tests a state and then sets another. One
 //! flow view, a tour, TODOs to write.

@@ -1,5 +1,4 @@
-//! Port of `packages/indexer/test/scip-proto.test.ts`: the protobuf reader, the SCIP decoder and SCIP symbol
-//! strings. One test per `it(...)`, with the same literals.
+//! The protobuf reader, the SCIP decoder and SCIP symbol strings.
 
 mod common;
 
@@ -22,7 +21,7 @@ fn reader(bytes: &[u8]) -> ProtoReader<'_> {
     ProtoReader::new(bytes)
 }
 
-/// The message of an error; panics when there is none (`expect(...).toThrow(...)`).
+/// The message of an error; panics when there is none.
 fn error<T: std::fmt::Debug>(result: Result<T, ProtoError>) -> String {
     result.expect_err("an error").message
 }

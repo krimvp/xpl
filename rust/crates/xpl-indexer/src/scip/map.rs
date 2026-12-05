@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/map.ts`.
-//!
 //! SCIP -> `Reference[]` (ARCHITECTURE.md §3, "Precise resolution").
 //!
 //! Input: one or more decoded SCIP indexes (a Go repository has one per module) and the built symbols of the
@@ -34,9 +32,9 @@
 //! Positions: SCIP ranges are 0-based, end exclusive, in the document's position encoding. Shared strict conversion produces
 //! 1-based, inclusive UTF-16 columns against the captured source; invalid positions are rejected.
 //!
-//! Rust: a `Definition` is a position in `Mapper::arena`, because the TypeScript compares definitions by
-//! identity (`first_naming().get(id) !== definition`). The tables whose order reaches the result are
-//! `IndexMap`s, as PORTING.md asks.
+//! A `Definition` is a position in `Mapper::arena`, because definitions are compared by identity
+//! (`first_naming().get(id) != definition`). The tables whose order reaches the result are `IndexMap`s, as
+//! PORTING.md asks.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};

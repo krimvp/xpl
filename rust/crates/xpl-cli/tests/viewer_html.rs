@@ -1,6 +1,5 @@
-//! Where the viewer page comes from (`viewer_html.rs`). TypeScript tests the override inside
-//! `packages/cli/test/bundle.test.ts`; its search of three files next to the script has no port, because the
-//! page is inside the binary (PORTING.md, "What the binary carries").
+//! Where the viewer page comes from (`viewer_html.rs`): `XPL_VIEWER_HTML`, else the page inside the binary
+//! (PORTING.md, "What the binary carries").
 
 mod common;
 
@@ -31,7 +30,7 @@ fn xpl_viewer_html_names_the_page_and_must_exist() {
 
 #[test]
 fn without_the_variable_the_page_is_the_one_inside_the_binary_or_an_error_that_says_what_to_do() {
-    // an empty value counts as not set, as in TypeScript
+    // an empty value counts as not set
     for env in [env(None), env(Some(""))] {
         match (read_viewer_html(&env), embedded::viewer_html()) {
             (Ok(page), Some(inside)) => assert_eq!(page, inside),

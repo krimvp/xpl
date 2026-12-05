@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/target.ts`.
-//!
 //! What a command argument names: repo, `dir:`, `file:` or `sym:` (ARCHITECTURE.md §4.3), resolved
 //! against the index through core's `normalize_element_id`, so `src/a.ts#A.b`, `src/a.ts` and `./src/`
 //! work too, and mistakes come back with core's "did you mean" suggestions.

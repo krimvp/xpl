@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/toml.ts`.
-//!
 //! TOML language pack: every key is a symbol (`kind: "key"`) whose path is the dotted key path, like YAML and
 //! JSON (`pyproject.toml`: `[project.scripts]` + `flask = "flask.cli:main"` -> `project.scripts.flask`).
 //! No reference sites.
@@ -56,9 +54,8 @@ fn unquote(raw: &str) -> String {
 
 /// The segments a key node spells: `a` -> [a], `a."b c".d` -> [a, "b c", d].
 ///
-/// TypeScript recurses once per `dotted_key`, and the grammar nests one of those per dot. A key of some
-/// 5,000 segments or more overflows its stack there, and the file loses its symbols. Here the walk is a loop,
-/// and a key nested deeper than `MAX_TREE_DEPTH` is that same error (PORTING.md, Decisions 19).
+/// The grammar nests one `dotted_key` per dot. The walk is a loop, and a key nested deeper than
+/// `MAX_TREE_DEPTH` is the stack-overflow error, so the file loses its symbols (PORTING.md, Decisions 19).
 fn key_segments(key: Option<Node<'_>>) -> Result<Vec<String>, Error> {
     let mut out = Vec::new();
     let mut stack: Vec<(Node<'_>, usize)> = key.map(|key| (key, 1)).into_iter().collect();

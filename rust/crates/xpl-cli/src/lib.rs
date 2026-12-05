@@ -1,4 +1,4 @@
-//! Rust port of `packages/cli` (`@xpl/cli`). One module per TypeScript source file.
+//! The `xpl` command.
 
 pub mod answers;
 pub mod args;

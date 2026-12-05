@@ -1,14 +1,11 @@
-//! Port of `packages/indexer/src/resolve/typescript-experiment.ts`.
-//!
 //! Off-default TypeScript-pack investigation. Retains plain references in one process, never on disk.
 //! Bump SEMANTIC_REVISION when resolver/module rules change independently of the extraction key.
 //! Imports, re-exports and same-directory candidates form a conservative dependency graph. Discovery
 //! and configuration changes invalidate the project, including unresolved sites with no existing edge.
 //! Every lookup table, pack inference, resource pass and external provider still runs fresh.
 //!
-//! How the Rust differs from the TypeScript: the texts that TypeScript builds with `JSON.stringify` only to
-//! compare two builds (`identities`, `discovery`, `configuration`) are built with `serde_json` here. They say
-//! the same things, so two of them are equal here exactly when they are equal there.
+//! The texts that only compare two builds (`identities`, `discovery`, `configuration`) are built with
+//! `serde_json`; two of them are equal exactly when the builds agree.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -115,8 +112,8 @@ impl TypeScriptResolutionExperiment {
         }
     }
 
-    /// An `Err` is an exception of TypeScript: the stack overflow of `resolve_heuristic`, or the `TypeError` for
-    /// a reference from a file that is not one of the input (a path with a `#` in it).
+    /// An `Err` is the stack overflow of `resolve_heuristic`, or the `TypeError` for a reference from a file
+    /// that is not one of the input (a path with a `#` in it).
     pub fn resolve(
         &mut self,
         input: &ResolverInput<'_>,

@@ -1,17 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { execFile, spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import { withBundle } from "./helpers.js";
+import { EXAMPLE_PATCH, serve, xpl as run, type Served } from "./cli.js";
 
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
-const cli = join(repo, "packages/cli/src/main.ts");
-const loader = createRequire(import.meta.url).resolve("tsx");
-const execute = promisify(execFile);
 
 async function feedbackExport(page: Page) {
   const [download] = await Promise.all([
@@ -34,24 +29,16 @@ for (const [direction, skew] of [
     const root = join(scratch, "repo");
     const portable = join(scratch, "portable");
     cpSync(join(repo, "fixtures/ts-jobrunner"), root, { recursive: true });
-    const env = { ...process.env, XPL_VIEWER_HTML: join(repo, "packages/viewer/dist/index.html") };
-    const xpl = async (cwd: string, args: string[], clock?: string) => {
-      const result = await execute(
-        process.execPath,
-        ["--import", loader, ...(clock ? ["--import", clock] : []), cli, ...args],
-        { cwd, env },
-      );
-      return result.stdout;
+    const xpl = async (cwd: string, args: string[]) => {
+      const { code, out, err } = await run(cwd, args);
+      expect(code, err).toBe(0);
+      return out;
     };
-    let server: ReturnType<typeof spawn> | undefined;
+    let server: Served | undefined;
     try {
       await xpl(root, ["index", "--precise", "off"]);
       await xpl(root, ["new", "demo", "--title", "Job runner"]);
-      await xpl(root, [
-        "apply",
-        "demo",
-        join(repo, "packages/cli/test/fixtures/ts-example.patch.json"),
-      ]);
+      await xpl(root, ["apply", "demo", EXAMPLE_PATCH]);
       const guide = join(scratch, "guide.html");
       await xpl(root, ["bundle", "demo", "--draft", "--files", "all", "-o", guide]);
       const html = readFileSync(guide, "utf8");
@@ -76,25 +63,8 @@ for (const [direction, skew] of [
       await xpl(root, ["feedback", "demo", "--import", input]);
       // A second author store starts with the same pending request; imports must advance its outcome.
       cpSync(root, portable, { recursive: true });
-      server = spawn(
-        process.execPath,
-        ["--import", loader, cli, "view", "demo", "--port", "0", "--no-open"],
-        { cwd: root, env },
-      );
-      const url = await new Promise<string>((resolve, reject) => {
-        let output = "";
-        let error = "";
-        server!.stdout!.on("data", (chunk) => {
-          output += chunk;
-          const match = /http:\/\/127\.0\.0\.1:\d+/.exec(output);
-          if (match) resolve(match[0]);
-        });
-        server!.stderr!.on("data", (chunk) => {
-          error += chunk;
-        });
-        server!.once("error", reject);
-        server!.once("exit", (code) => reject(new Error(`viewer exited ${code}: ${error}`)));
-      });
+      server = await serve(root, ["view", "demo", "--port", "0", "--no-open"]);
+      const url = server.url;
       const live = await context.newPage();
       await live.clock.setFixedTime(readerTime);
       await live.goto(url);
@@ -154,6 +124,9 @@ for (const [direction, skew] of [
       await xpl(branchRoot, ["feedback", "demo", "--export", branchFile]);
       const branch = JSON.parse(readFileSync(branchFile, "utf8"));
       expect(branch.requests[0].outcome.revision).toBe(2);
+      // The other author's clock is an hour ahead, so revision 3, recorded below, is the older one by time.
+      branch.requests[0].outcome.at = new Date(authorTime + 3_600_000).toISOString();
+      writeFileSync(branchFile, JSON.stringify(branch));
       const keys = await live.evaluate((request) => {
         const keys = Array.from({ length: localStorage.length }, (_, i) =>
           localStorage.key(i)!,
@@ -174,12 +147,7 @@ for (const [direction, skew] of [
       ).toEqual(branch.requests[0]);
       // Import it into the authoritative store before recording a replacement at revision 3.
       await xpl(root, ["feedback", "demo", "--import", branchFile]);
-      // Even the author's clock can move backwards between two explicit recordings.
-      const clock = join(scratch, "author-clock.mjs");
-      writeFileSync(
-        clock,
-        `const NativeDate = Date; const fixed = ${authorTime - 600_000}; globalThis.Date = class extends NativeDate { constructor(...args) { super(...(args.length ? args : [fixed])); } static now() { return fixed; } };`,
-      );
+      // Revision 3 replaces revision 2 although its time is earlier: the revision orders outcomes, not the clock.
       writeFileSync(
         updates,
         JSON.stringify([
@@ -191,14 +159,14 @@ for (const [direction, skew] of [
           },
         ]),
       );
-      await xpl(root, ["feedback", "demo", "--outcomes", updates], clock);
+      const recording = Date.now();
+      await xpl(root, ["feedback", "demo", "--outcomes", updates]);
       await xpl(root, ["feedback", "demo", "--export", outcomeFile]);
       const addressed = JSON.parse(readFileSync(outcomeFile, "utf8"));
-      expect(addressed.requests[0].outcome).toMatchObject({
-        revision: 3,
-        status: "addressed",
-        at: new Date(authorTime - 600_000).toISOString(),
-      });
+      expect(addressed.requests[0].outcome).toMatchObject({ revision: 3, status: "addressed" });
+      const at = Date.parse(addressed.requests[0].outcome.at);
+      expect(at).toBeGreaterThanOrEqual(recording - 1000);
+      expect(at).toBeLessThan(Date.parse(branch.requests[0].outcome.at));
       for (const tab of [live, page]) {
         if (tab === page) {
           writeFileSync(guide, withBundle(html, { ...bundle, feedback: addressed }));
@@ -218,13 +186,7 @@ for (const [direction, skew] of [
       expect(captured.requests[0].outcome.revision).toBe(0);
       expect(retained.requests[0].context).toEqual(original.context);
     } finally {
-      if (server) {
-        const exited = new Promise<void>((resolve) => server!.once("exit", () => resolve()));
-        if (server.exitCode === null && server.signalCode === null) {
-          server.kill("SIGTERM");
-          await exited;
-        }
-      }
+      await server?.close();
       rmSync(scratch, { recursive: true, force: true });
     }
   });

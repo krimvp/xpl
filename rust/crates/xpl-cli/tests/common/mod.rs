@@ -1,12 +1,9 @@
-//! Port of `packages/cli/test/helpers.ts`: temp copies of the fixture repos, and [`invoke`], which runs the
-//! CLI in-process with captured output (the same `run()` the binary uses, so exit codes and messages are the
-//! real ones). Use it with `mod common;`.
+//! What the test files share: temp copies of the fixture repos, and [`invoke`], which runs the CLI in-process
+//! with captured output (the same `run()` the binary uses, so exit codes and messages are the real ones). Use
+//! it with `mod common;`.
 //!
 //! Nothing here touches the state of the process (working directory, environment), so tests run in parallel
 //! threads: the working directory and the environment of a command are those of its `Io`.
-//!
-//! The TypeScript CLI ([`xpl_ts`]) is for the differential tests only, which compare the two and run with
-//! `XPL_DIFF=1` ([`differential_cli`]). Every other test runs without Node.
 //!
 //! Add helpers freely. Do not change what an existing one does: other test files rely on it.
 
@@ -25,7 +22,7 @@ use xpl_cli::context::{process_env, AbortSignal, Io};
 use xpl_cli::node_path::{dirname, join};
 use xpl_cli::server::ViewServer;
 
-/// The root of the repository (the directory with `packages/`, `fixtures/` and `rust/`).
+/// The root of the repository (the directory with `fixtures/`, `skill/` and `rust/`).
 pub fn repo_root() -> String {
     join(&[env!("CARGO_MANIFEST_DIR"), "..", "..", ".."])
 }
@@ -38,8 +35,8 @@ pub fn fixtures_dir() -> String {
 /// `PATCH_PATH`.
 pub fn patch_path() -> String {
     join(&[
-        &repo_root(),
-        "packages/cli/test/fixtures/ts-example.patch.json",
+        env!("CARGO_MANIFEST_DIR"),
+        "tests/data/ts-example.patch.json",
     ])
 }
 
@@ -50,7 +47,7 @@ pub const STUB_VIEWER_HTML: &str = "<!doctype html><html><head><meta charset=\"u
 
 static TEMP_DIRS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// `afterAll`: Rust tests have no such hook, so the directories go when the test process ends.
+/// The test harness has no hook after all tests, so the directories go when the test process ends.
 extern "C" fn remove_temp_dirs() {
     if let Ok(mut dirs) = TEMP_DIRS.lock() {
         for dir in dirs.drain(..) {
@@ -89,7 +86,7 @@ pub fn make_temp_dir_named(prefix: &str) -> String {
     );
     // the real path: on macOS the temp directory is behind a symlink, and the CLI prints real paths
     let base = fs::canonicalize(std::env::temp_dir()).expect("a temp directory");
-    let dir = join(&[&base.to_string_lossy(), &name]);
+    let dir = join(&[&xpl_indexer::files::path_text(&base), &name]);
     fs::create_dir(&dir).expect("a new temp directory");
     TEMP_DIRS.lock().expect("the list").push(dir.clone());
     dir
@@ -107,16 +104,14 @@ fn copy_dir(from: &Path, to: &Path, keep: &dyn Fn(&Path) -> bool) {
         if kind.is_dir() {
             copy_dir(&source, &target, keep);
         } else if kind.is_symlink() {
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(fs::read_link(&source).expect("a link"), &target)
-                .expect("a copied link");
+            symlink(fs::read_link(&source).expect("a link"), &target).expect("a copied link");
         } else {
             fs::copy(&source, &target).expect("a copied file");
         }
     }
 }
 
-/// A fresh copy of a fixture repo (without `.explainer/` and `node_modules`). TypeScript's default is
+/// A fresh copy of a fixture repo (without `.explainer/` and `node_modules`). Most tests use
 /// `"ts-jobrunner"`.
 pub fn copy_fixture(name: &str) -> String {
     let dir = make_temp_dir_named(&format!("xpl-cli-{name}-"));
@@ -213,10 +208,7 @@ pub fn invoke(argv: &[&str], opts: InvokeOptions) -> Invocation {
     };
     let mut io = Io::new(sink(&out), sink(&err));
     io.cwd = Some(opts.cwd.unwrap_or_else(|| {
-        std::env::current_dir()
-            .expect("a working directory")
-            .to_string_lossy()
-            .into_owned()
+        xpl_indexer::files::path_text(&std::env::current_dir().expect("a working directory"))
     }));
     let mut env = process_env();
     for (name, value) in opts.env {
@@ -311,7 +303,7 @@ pub fn xpl_json(root: &str, argv: &[&str]) -> JsonInvocation {
 
 /// A fresh copy of a fixture with its index built: the starting point of most tests. Indexing takes a
 /// while, so build it once per test file (a `LazyLock<String>`), and let tests that change files
-/// [`clone_dir`] it. TypeScript's default is `"ts-jobrunner"`.
+/// [`clone_dir`] it. Most tests use `"ts-jobrunner"`.
 pub fn indexed_fixture(name: &str) -> String {
     let dir = copy_fixture(name);
     let result = xpl(&dir, &["index", "--precise", "off"]);
@@ -345,7 +337,7 @@ pub fn apply_stdin(dir: &str, patch: &Value, flags: &[&str]) -> Invocation {
 
 // ─── Golden files ───────────────────────────────────────────────────────────────────────────────
 
-/// A file of `tests/golden/`: what the TypeScript CLI answers (`generate.mts` there writes them).
+/// A file of `tests/golden/`: the recorded answers of xpl's Node implementation (rust/PORTING.md, "Tests").
 pub fn golden(name: &str) -> Value {
     let path = join(&[env!("CARGO_MANIFEST_DIR"), "tests/golden", name]);
     let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
@@ -360,106 +352,7 @@ pub fn strings(value: &Value) -> Vec<&str> {
         .unwrap_or_default()
 }
 
-// ─── Added with outline, show, refs and search: the TypeScript CLI, and indexed fixtures ────────────
-
-/// The TypeScript CLI (`xpl.mjs`), or why there is none: `packages/cli/dist/xpl.mjs` of this checkout
-/// (`npm run build` makes it), or the file `XPL_TS_CLI` names.
-pub fn typescript_cli() -> Result<String, String> {
-    let node = Command::new("node").arg("--version").output();
-    if !node.is_ok_and(|output| output.status.success()) {
-        return Err("`node` is not installed".to_string());
-    }
-    let built = join(&[&repo_root(), "packages/cli/dist/xpl.mjs"]);
-    let candidates = [
-        std::env::var("XPL_TS_CLI").ok(),
-        Some(built.clone()),
-        // a git worktree has no build of its own: the main checkout of the machine the port is made on
-        Some("/home/user/xpl/packages/cli/dist/xpl.mjs".to_string()),
-    ];
-    candidates
-        .into_iter()
-        .flatten()
-        .find(|path| Path::new(path).is_file())
-        .ok_or_else(|| {
-            format!(
-                "no TypeScript CLI at {built}: run `npm run build`, or set XPL_TS_CLI=<xpl.mjs>"
-            )
-        })
-}
-
-/// The TypeScript CLI a differential test compares with, or `None` when it is to be skipped. The differential
-/// tests (`tests/differential*.rs`) run only with `XPL_DIFF=1`: they take most of an hour. Without it this says
-/// so on the real stderr, which the test harness shows also when the test passes. With it, a missing TypeScript
-/// CLI is a failure, not a skip.
-pub fn differential_cli() -> Option<String> {
-    use std::io::Write;
-    if std::env::var("XPL_DIFF").as_deref() != Ok("1") {
-        let _ = writeln!(
-            std::io::stderr(),
-            "skipped: set XPL_DIFF=1 to compare with the TypeScript CLI"
-        );
-        return None;
-    }
-    Some(typescript_cli().unwrap_or_else(|why| panic!("XPL_DIFF=1: {why}")))
-}
-
-/// Whether a test that runs Node may run: with `XPL_DIFF=1` only, as the differential tests, so that a plain
-/// `cargo test` needs no Node. Such a test runs a Node script the product ships (the CI preview script), or a
-/// stub that TypeScript's test writes in JavaScript. Without `XPL_DIFF=1` this says so and the test passes.
-pub fn node_allowed() -> bool {
-    use std::io::Write;
-    if std::env::var("XPL_DIFF").as_deref() == Ok("1") {
-        return true;
-    }
-    let _ = writeln!(
-        std::io::stderr(),
-        "skipped: this test runs Node; set XPL_DIFF=1 to run it"
-    );
-    false
-}
-
-/// `xpl <argv>` run by the TypeScript CLI in `root`: for a differential test, which compares the two. Panics
-/// when there is no TypeScript CLI. The output is as [`xpl`] gives it: without the final line break.
-pub fn xpl_ts(root: &str, argv: &[&str]) -> Invocation {
-    xpl_ts_with(root, argv, None)
-}
-
-/// [`xpl_ts`] with text on stdin.
-pub fn xpl_ts_with(root: &str, argv: &[&str], stdin: Option<&str>) -> Invocation {
-    use std::io::Write;
-    use std::process::Stdio;
-    let script = typescript_cli().unwrap_or_else(|why| {
-        panic!("this test needs the TypeScript CLI until every command it runs is ported: {why}")
-    });
-    let mut child = Command::new("node")
-        .arg(script)
-        .args(argv)
-        .current_dir(root)
-        .env_remove("XPL_DEBUG")
-        .stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("node runs");
-    if let Some(text) = stdin {
-        let mut pipe = child.stdin.take().expect("a pipe to the command");
-        pipe.write_all(text.as_bytes()).expect("the input is taken");
-    }
-    let output = child.wait_with_output().expect("the command ends");
-    let text = |bytes: &[u8]| {
-        let text = String::from_utf8_lossy(bytes);
-        text.strip_suffix('\n').unwrap_or(&text).to_string()
-    };
-    Invocation {
-        code: output.status.code().unwrap_or(-1),
-        out: text(&output.stdout),
-        err: text(&output.stderr),
-    }
-}
+// ─── Indexed fixtures ───────────────────────────────────────────────────────────────────────────
 
 /// `xpl index --precise off <more>` in `dir`.
 pub fn build_index(dir: &str, more: &[&str]) -> Invocation {
@@ -523,7 +416,7 @@ pub fn full_index(dir: &str) -> xpl_core::SymbolIndex {
     serde_json::from_str(&read_file(dir, &format!(".explainer/{name}"))).expect("a symbol index")
 }
 
-/// `expect(text).toMatch(/pattern/)`: write the pattern as JavaScript has it, with `(?m)` for the `m` flag.
+/// Does `pattern` match `text`? Write `(?m)` for multi-line patterns.
 pub fn is_match(text: &str, pattern: &str) -> bool {
     regex::Regex::new(pattern)
         .unwrap_or_else(|error| panic!("{pattern}: {error}"))
@@ -562,3 +455,25 @@ pub fn bundle_script(html: &str) -> Option<&str> {
 }
 
 // ─── End of what was added with ready, guides and bundle-data ───────────────────────────────────
+
+/// `fs.symlink(target, link)`.
+#[cfg(unix)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+/// Windows asks whether the target is a folder. A relative target is read from the link's folder.
+#[cfg(windows)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    let (target, link) = (target.as_ref(), link.as_ref());
+    if link
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(target)
+        .is_dir()
+    {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    }
+}

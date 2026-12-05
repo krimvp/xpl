@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/rust-tags.test.ts`, one test per `it`.
+//! The Rust tags provider: the declarations of a Rust file.
 
 mod common;
 

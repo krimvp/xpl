@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/capabilities.test.ts`.
-//!
 //! `build_index` owns support and observed coverage; an empty result must not imply unsupported analysis.
 
 mod common;

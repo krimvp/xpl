@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/draft-map.test.ts`. `xpl draft map`: the quick map of a whole project. Every code file
+//! `xpl draft map`: the quick map of a whole project. Every code file
 //! outside tests gets a box with a name and a one-sentence summary to write, and the TODO carries what the index
 //! knows about the file; every folder is a box that opens the map of its own files. Run again after the code
 //! changed, it drafts only what is new and drops what is gone, keeping the text already written. With a change

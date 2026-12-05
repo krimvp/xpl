@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/draft-data.ts`.
-//!
 //! `xpl draft data`: what data the code keeps and how its types relate. One data-model map (`view:<slug>-data`,
 //! `boxText: "members"`): a table per type (class, interface, type, enum), a row per field the index knows, and
 //! arrows from a field to the type it holds (`references`) and from a type to what it extends or implements.
@@ -15,8 +13,7 @@
 //! summary TODO with what the index knows. Field rows get none: a row shows its declaration. A tour: the first type,
 //! the next types (each group's first among them), a step on the rest of the map, and where to go next.
 //!
-//! Rust only: types are compared by address (`std::ptr::eq`) where TypeScript compares the objects; every symbol is
-//! one object of the model in both.
+//! Types are compared by address (`std::ptr::eq`); every symbol is one object of the model.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ptr;

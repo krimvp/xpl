@@ -1,13 +1,11 @@
 //! Running the SCIP tools (src/scip/run.rs): arguments, temp files, timeouts and failures.
 //!
-//! The first part is `packages/indexer/test/scip-run.test.ts`, its block "buildIndex with the SCIP resolvers"
-//! included, one test per `it(...)` with the same literals (tests/scip_replay.rs also replays what that
-//! block gave the providers). The tools are faked;
-//! `run_command` runs real processes. TypeScript starts `node -e` there; these tests start `sh -c` with a
-//! script that does the same, so that they need no Node.
+//! The first part fakes the tools, the block "buildIndex with the SCIP resolvers" included
+//! (tests/scip_replay.rs also replays what that block gave the providers). `run_command` runs real
+//! processes: these tests start `sh -c` with a small script, so that they need no Node.
 //!
-//! The second part asks the port what `tests/golden/scip/tools.mts` recorded from TypeScript: `runCommand`
-//! on shell commands, and the three runners with a fake `npx` or `go` first on `PATH`.
+//! The second part compares with the recorded answers in `tests/golden/scip/`: `runCommand` on shell
+//! commands, and the three runners with a fake `npx` or `go` first on `PATH`.
 
 #![cfg(unix)]
 
@@ -267,9 +265,9 @@ fn aborts_a_provider_and_waits_for_it_to_stop() {
     for ignores_term in [false, true] {
         let dir = empty_dir();
         let marker = dir.join("alive");
-        // The Node script of TypeScript has no child; this one has `sleep`. Killed with its shell, `sleep` stays
-        // a zombie of the group until init reaps it, and the runner (both implementations) then waits out the
-        // grace period. With a trap the shell reaps `sleep` before it exits, as Node would.
+        // The script has a child, `sleep`. Killed with its shell, `sleep` stays a zombie of the group until
+        // init reaps it, and the runner then waits out the grace period. With a trap the shell reaps `sleep`
+        // before it exits, as a script without a child would.
         let script = format!(
             "trap {} TERM; while :; do printf x >> '{marker}'; sleep 0.02; done",
             if ignores_term { "''" } else { "'exit 143'" }
@@ -299,7 +297,7 @@ fn aborts_a_provider_and_waits_for_it_to_stop() {
         let started = Instant::now();
         abort.abort();
         let result = running.join().expect("the runner");
-        // Rust: an abort has no reason of its own (`cancel provider` in TypeScript), see src/abort.rs
+        // an abort has no reason of its own, see src/abort.rs
         assert_eq!(result.expect_err("an abort").message, ABORT_MESSAGE);
         if !ignores_term {
             assert!(started.elapsed() < Duration::from_millis(1500));
@@ -616,8 +614,7 @@ fn reads_the_timeout_from_xpl_scip_timeout_ms() {
 
 // ─── scip-typescript ──────────────────────────────────────────────────────────────────────────────
 
-/// `cfg(run, root, env)` of the TypeScript tests: 12 345 ms, and only `PATH` unless the test names another
-/// environment.
+/// The configuration of a test: 12 345 ms, and only `PATH` unless the test names another environment.
 fn ts_cfg(run: CommandRunner, temp: &TempDir, env: Option<Env>) -> ScipRunConfig {
     let path = std::env::var("PATH").unwrap_or_default();
     config(
@@ -1802,7 +1799,7 @@ fn passes_the_configured_timeout_to_the_tools() {
     assert!(calls_of(&calls).iter().all(|c| c.timeout_ms == 4242.0));
 }
 
-// ─── What TypeScript does with made-up tools on PATH (tests/golden/scip/tools.mts) ────────────────
+// ─── Made-up tools on PATH, against the recorded answers ──────────────────────────────────────
 
 fn recorded() -> Value {
     let path = golden_dir().join("scip").join("tools.json");
@@ -1896,7 +1893,7 @@ fn timeout_of(value: &Value) -> f64 {
 }
 
 #[test]
-fn run_command_gives_what_typescript_gives_for_the_same_shell_commands() {
+fn run_command_gives_the_recorded_answers_for_the_same_shell_commands() {
     let recorded = recorded();
     let cases = rows(&recorded, "commands");
     assert!(cases.len() > 35);
@@ -1968,7 +1965,7 @@ fn tree_of(dir: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_runners_call_a_fake_tool_on_path_as_typescript_calls_it() {
+fn the_runners_call_a_fake_tool_on_path_with_the_recorded_arguments() {
     let recorded = recorded();
     let cases = rows(&recorded, "tools");
     assert!(cases.len() >= 30);
@@ -2018,8 +2015,8 @@ fn the_runners_call_a_fake_tool_on_path_as_typescript_calls_it() {
             "python" => run_scip_python(&root, &listed, &read_text, &cfg),
             _ => run_scip_go(&root, &listed, &cfg),
         };
-        // TypeScript ran this case with TMPDIR set for the whole process. A test cannot do that while others
-        // run, so the port uses the temp directory of this process and its name is put in place here.
+        // The recorder ran this case with TMPDIR set for the whole process. A test cannot do that while others
+        // run, so the test uses the temp directory of this process and its name is put in place here.
         let named = |value: &str| -> String {
             let value = if system_temp {
                 value.replace(

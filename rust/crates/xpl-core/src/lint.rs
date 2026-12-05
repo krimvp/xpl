@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/lint.ts`.
-//!
 //! `xpl lint`: deterministic checks of the text a reader sees in an explainer. They apply the plain-language and
 //! structure rules of the skill (reference/writing.md), after Orwell and ASD-STE100: a summary first, plain titles,
 //! short summaries, notes and paragraphs, short sentences in the active voice that name their subject, no "we", no
@@ -40,14 +38,13 @@
 //! The thresholds and the word lists live here, in one place (`LINT_LIMITS`, `FILLER_WORDS`, `ABSOLUTE_WORDS`,
 //! `TOOL_WORDS`).
 //!
-//! ## How the port reads text (Rust only)
+//! ## How text is read
 //!
-//! The explainer is JSON nothing has checked (`xpl lint` runs before `validate`), read with JavaScript's rules as
-//! in the TypeScript (`list`, `str`, `record`). Text is worked on in byte offsets of UTF-8; a number that reaches
-//! output (a quote's cut, a length in a message) is counted in UTF-16 units, as in JavaScript. Where the TypeScript
-//! blanks a part of a text with spaces "of the same length" so that indexes still point into the text, the port
-//! writes as many spaces as the part has bytes: the indexes stay valid in each implementation, and no check counts
-//! the spaces.
+//! The explainer is JSON nothing has checked (`xpl lint` runs before `validate`), read with JavaScript's rules
+//! (`list`, `str`, `record`). Text is worked on in byte offsets of UTF-8; a number that reaches output (a quote's
+//! cut, a length in a message) is counted in UTF-16 units, so messages keep the numbers users have seen. Where a
+//! part of a text is blanked with spaces so that indexes still point into the text, it gets as many spaces as the
+//! part has bytes: the indexes stay valid, and no check counts the spaces.
 //!
 //! The regular expressions follow JavaScript's (PORTING.md, Decisions 5): `\s` is JavaScript's, `\d`, `\w` and
 //! `\b` are ASCII, and a pattern with `/i` but no `/u` folds ASCII letters only (`(?i-u:...)` around its words).
@@ -55,10 +52,10 @@
 //! `fancy-regex`: each place says how. The two patterns the review measured as cubic (the code span and the link,
 //! finding C5) are a scanner and a `regex` pattern here, with the same matches.
 //!
-//! `lint_explainer` returns `Result`: `Err` is what the TypeScript throws, which is what the functions of other
-//! modules it calls throw (`code_focus` and the live checks on a guide whose groups loop or whose change record is
-//! malformed), and the `TypeError` of a text that holds lint's own placeholder characters (U+E000, a number,
-//! U+E001) for a code span that is not there.
+//! `lint_explainer` returns `Result`: `Err` is what the functions of other modules it calls return (`code_focus`
+//! and the live checks on a guide whose groups loop or whose change record is malformed), and V8's `TypeError`
+//! message for a text that holds lint's own placeholder characters (U+E000, a number, U+E001) for a code span
+//! that is not there.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -297,7 +294,8 @@ string_enum! {
     }
 }
 
-/// One finding. Serialises to TypeScript's object, key for key (see `view_after_field`).
+/// One finding. Serialises key for key in the order `xpl lint --json` has always written (see
+/// `view_after_field`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LintFinding {
     pub rule: LintRule,
@@ -319,8 +317,8 @@ pub struct LintFinding {
     pub hint: String,
     /// `tour-covers-map`: the ids of the boxes the tour never visits.
     pub ids: Option<Vec<String>>,
-    /// Rust only: TypeScript spreads a place into the finding, and a place that got its `view` after its
-    /// `field` (a frame inside a view, the map of `tour-covers-map`) writes `view` after `field` in the JSON.
+    /// A place that got its `view` after its `field` (a frame inside a view, the map of `tour-covers-map`)
+    /// writes `view` after `field` in the JSON.
     pub view_after_field: bool,
 }
 
@@ -628,7 +626,7 @@ pub const FILLER_WORDS: &[(&str, &str)] = &[
     ("robustly", "say what it copes with"),
 ];
 
-// ─── JavaScript's regular expressions (Rust only) ──────────────────────────────────────────────
+// ─── JavaScript's regular expressions ──────────────────────────────────────────────────────────
 
 /// JavaScript's `\s` as a class of the `regex` crate, whose own `\s` has U+0085 and lacks U+FEFF.
 const JS_SPACE: &str = r"[\t\n\x0B\x0C\r \u{A0}\u{1680}\u{2000}-\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}]";
@@ -1115,8 +1113,8 @@ fn heading_mark(text: &str) -> Option<(usize, usize)> {
     }
 }
 
-/// The `[text](link)` pattern of the TypeScript, which backtracks in cubic time on `[a` repeated (finding C5);
-/// the `regex` crate finds the same first match in linear time.
+/// The `[text](link)` pattern. A backtracking engine takes cubic time on `[a` repeated (finding C5); the
+/// `regex` crate finds the same first match in linear time.
 static LINK: LazyLock<Regex> = LazyLock::new(|| {
     js_re(
         r"\[[^\]\n]*[A-Za-z][^\]\n]*\]\((?:https?://|mailto:|\.{0,2}/|#|[A-Za-z0-9_.-]+\.[A-Za-z]{2,}(?:[/#?][^)\s]*)?\))[^)\s]*\)",
@@ -1452,7 +1450,7 @@ fn fence_block(text: &str, at: usize) -> Option<usize> {
     }
 }
 
-/// `text.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, f)`, by hand: the TypeScript pattern backtracks in cubic time on a
+/// `text.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, f)`, by hand: that pattern backtracks in cubic time on a
 /// long run of unclosed backticks (finding C5). A span opens with a run of backticks (or, where no closing run
 /// fits, a shorter part of it) and closes at the first later run of exactly as many backticks, with at least one
 /// character between that is not a backtick right before the closing run.
@@ -2979,7 +2977,7 @@ struct Where {
     kind: LintElementKind,
     view: Option<String>,
     field: String,
-    /// The TypeScript object got its `view` after its `field` (see `LintFinding::view_after_field`).
+    /// The place got its `view` after its `field` (see `LintFinding::view_after_field`).
     view_after_field: bool,
 }
 
@@ -3786,7 +3784,7 @@ struct Lookup<'a> {
     steps: IndexMap<&'a str, &'a JsonMap>,
     edges: IndexMap<&'a str, &'a JsonMap>,
     concepts: IndexMap<&'a str, &'a JsonMap>,
-    /// The views as stored, for `derive_graph` (Rust only).
+    /// The views as stored, for `derive_graph`.
     view_values: IndexMap<&'a str, &'a Value>,
 }
 
@@ -4076,7 +4074,7 @@ static FILE_NAME: LazyLock<Regex> =
 
 /// The code names of a masked text that `code-heavy` counts: its different code spans, without example values
 /// (`is_literal`) and without the file names in a sentence that lists what a map leaves off (the skill asks for
-/// that list). `Err` is the `TypeError` of the TypeScript, for a placeholder of a span that is not there.
+/// that list). `Err` is V8's `TypeError` message, for a placeholder of a span that is not there.
 fn counted_code_names(masked: &Masked) -> Result<Vec<String>, Error> {
     let mut exempt: HashSet<usize> = HashSet::new();
     for sentence in sentences(&masked.text) {
@@ -4169,7 +4167,7 @@ fn first_sentence(note: Option<&Value>) -> String {
 
 /// Words of a last step that points on: where next, what to read next, what the tour left out. "Next" alone counts in
 /// the title only ("Read next"); in the first sentence it must point on ("read ... next"), not order ("the next job").
-/// The last alternative of the TypeScript, `(?:read|open|see|look at|try)\b[^.]{0,40}\bnext\b`, counts up to 40
+/// The last alternative, `(?:read|open|see|look at|try)\b[^.]{0,40}\bnext\b`, counts up to 40
 /// UTF-16 units: `reads_on_next` checks it by hand.
 fn where_next(text: &str) -> bool {
     static FIXED: LazyLock<Regex> = LazyLock::new(|| {
@@ -5704,8 +5702,7 @@ fn design_checks(
 }
 
 /// The checks of `xpl lint` on one explainer, in document order (see the file comment). `model` adds the checks that
-/// need the index (map counts, `many-ranges`, the design level's parts and files). `Err` is what the TypeScript
-/// throws (see the file comment).
+/// need the index (map counts, `many-ranges`, the design level's parts and files). `Err`: see the file comment.
 pub fn lint_explainer(
     explainer: &Explainer,
     model: Option<&ExplainerModel<'_>>,

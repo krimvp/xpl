@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/pr.ts`.
+//! `xpl pr`.
 
 use serde_json::json;
 

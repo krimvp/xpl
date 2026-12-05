@@ -1,9 +1,7 @@
-//! Port of `packages/cli/src/requests.ts`.
-//!
 //! Durable feedback in .explainer/requests.json. Every mutation locks, rereads and atomically merges.
 //!
-//! The callbacks TypeScript awaits (`beforePublish`, `commitDecision`, `commitReceipt`, `checkStore`) are
-//! closures that return `CliResult<()>`: an `Err` is a throw.
+//! The callbacks (`beforePublish`, `commitDecision`, `commitReceipt`, `checkStore`) are closures that return
+//! `CliResult<()>`: an `Err` stops the store.
 //!
 //! Two helpers live here because this is the first module that needs them: [`iso_now`] is
 //! `new Date().toISOString()`, and [`random_uuid`] is `randomUUID()` of `node:crypto`.
@@ -164,7 +162,7 @@ fn store_value(requests: &[FeedbackRequest]) -> Value {
     serde_json::to_value(requests).unwrap_or(Value::Null)
 }
 
-/// A callback that TypeScript awaits before or while a store is written; `Err` is a throw.
+/// A callback run before or while a store is written; `Err` stops the store.
 pub type Hook<'a> = &'a mut dyn FnMut() -> CliResult<()>;
 
 fn mutate<T>(
@@ -239,8 +237,8 @@ pub struct Appended {
     pub pending: usize,
 }
 
-/// `appendRequest`. `request` is the object TypeScript gets (`Omit<FeedbackRequest, "id" | "at" | "outcome">`
-/// with an optional `id` and `at`), as JSON: it is checked here.
+/// `appendRequest`. `request` is a `FeedbackRequest` without `outcome`, with an optional `id` and `at`, as
+/// JSON: it is checked here.
 pub fn append_request(
     root: &str,
     request: &JsonMap,

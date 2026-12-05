@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/server.ts`.
-//!
 //! `xpl view`: a local HTTP server for the viewer (ARCHITECTURE.md §5).
 //!
 //!   GET  /                    the viewer HTML with the bundle injected (`server: { api: "/api" }`,
@@ -39,9 +37,9 @@
 //! It binds to 127.0.0.1 by default. Against DNS rebinding and cross-site writes it checks the Host
 //! header (loopback binds), and requires an application/json body and a same-origin Origin for PUT/POST.
 //!
-//! Rust: `node:http` is replaced by `std::net` and the small HTTP/1.1 reader and writer at the end of this file,
-//! which answer with the status lines and headers Node writes (`Date`, `Connection: keep-alive`, `Keep-Alive:
-//! timeout=5`), so a client cannot tell the two apart. A connection is a thread; `serial` is a mutex. The WHATWG
+//! The server is `std::net` and the small HTTP/1.1 reader and writer at the end of this file, which answer with
+//! the status lines and headers Node's server writes (`Date`, `Connection: keep-alive`, `Keep-Alive:
+//! timeout=5`), so the viewer and other clients get what they always got. A connection is a thread; `serial` is a mutex. The WHATWG
 //! `URL` parsing the routes rely on (dot segments, percent-encoding, `searchParams`) is reproduced for the
 //! request targets an HTTP client sends. `fetch` at the end is the client `xpl service` uses.
 
@@ -354,21 +352,7 @@ impl Server {
         for path in &paths {
             hash.update(path.as_bytes());
             match std::fs::metadata(path) {
-                Ok(stat) => {
-                    use std::os::unix::fs::MetadataExt;
-                    let ns =
-                        |sec: i64, nsec: i64| i128::from(sec) * 1_000_000_000 + i128::from(nsec);
-                    hash.update(
-                        format!(
-                            "{}:{}:{}:{}",
-                            ns(stat.mtime(), stat.mtime_nsec()),
-                            ns(stat.ctime(), stat.ctime_nsec()),
-                            stat.size(),
-                            stat.ino()
-                        )
-                        .as_bytes(),
-                    );
-                }
+                Ok(stat) => hash.update(xpl_indexer::files::stat_version(&stat).as_bytes()),
                 Err(_) => hash.update(b"missing"),
             }
             hash.update(b"\0");

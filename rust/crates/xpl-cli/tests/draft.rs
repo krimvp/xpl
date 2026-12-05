@@ -1,5 +1,4 @@
-//! Port of the `draftProblems` case of `packages/cli/test/draft.test.ts`. The cases of that file that run
-//! `xpl draft` are in `tests/draft_command.rs`.
+//! `draft_problems`, called directly. The tests that run `xpl draft` are in `tests/draft_command.rs`.
 
 use serde_json::{json, Map, Value};
 use xpl_cli::draft::{draft_problems, Draft, DraftKind};
@@ -10,7 +9,7 @@ fn finds_ids_named_nowhere_and_a_focus_off_its_view() {
     let index: SymbolIndex = serde_json::from_value(json!({
         "schema": "code-explainer/index@0",
         "commit": "abc1234",
-        // TypeScript casts the index and leaves `tool`, `languages` and the symbol's hash out; Rust needs them
+        // an index needs `tool`, `languages` and the symbol's hash
         "tool": "test",
         "languages": {},
         "files": [{ "path": "a.ts", "language": "typescript", "hash": "x", "lines": 3 }],

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/files.ts`.
-//!
 //! File discovery (ARCHITECTURE.md §3, "Files").
 //!
 //! `git ls-files --cached --others --exclude-standard` when the root is inside a git work tree (restricted
@@ -12,7 +10,7 @@
 //! feed back into the working-tree commit id); `node_modules` is excluded in git mode (an untracked,
 //! un-ignored one would swamp the index); `pnpm-lock.yaml` and `npm-shrinkwrap.json` count as lockfiles.
 //!
-//! Rust only, and used by the modules around this one: [`read_utf8`] (how every source file becomes text),
+//! Used by the modules around this one: [`read_utf8`] (how every source file becomes text),
 //! [`node_join`] (`path.join`) and [`node_fs_error`] (the message Node gives a failed file operation).
 //! PORTING.md, Decisions 11 and 12.
 
@@ -129,7 +127,7 @@ pub struct GitOptions {
     pub args: Vec<String>,
 }
 
-/// TypeScript's `maxBuffer`: more output than this is a failure.
+/// More git output than this is a failure.
 const MAX_GIT_OUTPUT_BYTES: usize = 512 * 1024 * 1024;
 
 /// Run git in `cwd`; gives stdout, or `None` when git fails or is not installed.
@@ -183,7 +181,7 @@ pub fn detect_git(root: &str, options: Option<&GitOptions>) -> Option<GitInfo> {
 }
 
 fn real_path(path: &str) -> Option<String> {
-    Some(fs::canonicalize(path).ok()?.to_string_lossy().into_owned())
+    Some(path_text(&fs::canonicalize(path).ok()?))
 }
 
 /// A file that passed every filter. `abs` is where to read it.
@@ -416,7 +414,8 @@ pub fn text_exclusion(path: &str, text: &str) -> Option<ExclusionReason> {
     if text.len() as u64 > MAX_FILE_BYTES {
         return Some(ExclusionReason::Oversized);
     }
-    // TypeScript looks at the first 8192 UTF-16 code units here, and at the first 8192 bytes of a file.
+    // The first 8192 UTF-16 code units here, and the first 8192 bytes of a file: the recorded exclusions
+    // depend on both.
     if utf16_slice(text, 0, BINARY_SNIFF_BYTES).contains('\0') {
         return Some(ExclusionReason::Binary);
     }
@@ -543,8 +542,7 @@ pub fn discover_files(root: &str, options: &DiscoverOptions) -> Result<Discovery
         });
     }
 
-    // Content filters (stat, read, NUL sniff). TypeScript reads 64 files at a time and asks the signal
-    // between batches.
+    // Content filters (stat, read, NUL sniff), 64 files at a time; the signal is asked between batches.
     let mut kept: Vec<DiscoveredFile> = Vec::new();
     const BATCH: usize = 64;
     for (i, mut file) in selected.into_iter().enumerate() {
@@ -581,12 +579,12 @@ pub fn read_source(file: &DiscoveredFile) -> Result<String, Error> {
     }
 }
 
-// ─── Rust only ──────────────────────────────────────────────────────────────────────────────────
+// ─── Text and paths as Node gives them ──────────────────────────────────────────────────────────
 
 /// Bytes as text, the way Node's `buffer.toString("utf8")` and `readFileSync(path, "utf8")` give it: every
 /// maximal invalid sequence becomes one U+FFFD, and a leading BOM stays. Every source file, every git output
 /// and every configuration file a pack reads goes through this function, so that columns and hashes are the
-/// ones TypeScript computes (PORTING.md, Decisions 11; tests/golden.rs compares it with Node byte for byte).
+/// ones existing indexes hold (PORTING.md, Decisions 11; tests/golden.rs compares it with Node byte for byte).
 pub fn read_utf8(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
@@ -609,48 +607,59 @@ pub fn node_join(base: &str, parts: &[&str]) -> String {
 
 /// `path.posix.normalize(path)`.
 pub fn posix_normalize(path: &str) -> String {
-    if path.is_empty() {
-        return ".".to_string();
+    crate::scip::node::path::normalize(path)
+}
+
+/// The `errno` of a failed file operation.
+#[cfg(unix)]
+pub fn errno(error: &io::Error) -> Option<i32> {
+    error.raw_os_error()
+}
+
+/// Windows reports its own error codes. The kind of the error gives the errno that Node reports for it
+/// (libuv maps "access denied" to `EPERM`).
+#[cfg(windows)]
+pub fn errno(error: &io::Error) -> Option<i32> {
+    match error.kind() {
+        io::ErrorKind::NotFound => Some(2),
+        io::ErrorKind::PermissionDenied => Some(1),
+        io::ErrorKind::AlreadyExists => Some(17),
+        io::ErrorKind::NotADirectory => Some(20),
+        io::ErrorKind::IsADirectory => Some(21),
+        _ => None,
     }
-    let absolute = path.starts_with('/');
-    let trailing = path.ends_with('/');
-    let mut parts: Vec<&str> = Vec::new();
-    for part in path.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                if parts.last().is_some_and(|last| *last != "..") {
-                    parts.pop();
-                } else if !absolute {
-                    parts.push("..");
-                }
-            }
-            _ => parts.push(part),
-        }
-    }
-    let mut out = parts.join("/");
-    if out.is_empty() {
-        return if absolute {
-            "/".to_string()
-        } else if trailing {
-            "./".to_string()
-        } else {
-            ".".to_string()
-        };
-    }
-    if trailing {
-        out.push('/');
-    }
-    if absolute {
-        out.insert(0, '/');
-    }
-    out
+}
+
+/// `${dev}:${ino}:${size}:${mtimeNs}:${ctimeNs}` of a `stat` with `bigint: true`. It changes when the file does.
+#[cfg(unix)]
+pub fn stat_version(s: &fs::Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    format!(
+        "{}:{}:{}:{}:{}",
+        s.dev(),
+        s.ino(),
+        s.size(),
+        i128::from(s.mtime()) * 1_000_000_000 + i128::from(s.mtime_nsec()),
+        i128::from(s.ctime()) * 1_000_000_000 + i128::from(s.ctime_nsec()),
+    )
+}
+
+/// Windows: std gives no inode and no change time, so the size, the last write and the creation time.
+#[cfg(windows)]
+pub fn stat_version(s: &fs::Metadata) -> String {
+    use std::os::windows::fs::MetadataExt;
+    format!(
+        "{}:{}:{}",
+        s.file_size(),
+        s.last_write_time(),
+        s.creation_time()
+    )
 }
 
 /// The `message` of the error Node throws for a failed file operation:
 /// `ENOENT: no such file or directory, open '/x/a.ts'`.
 pub fn node_fs_error(error: &io::Error, syscall: &str, path: &str) -> String {
-    let (code, text) = match error.raw_os_error() {
+    let (code, text) = match errno(error) {
         Some(1) => ("EPERM", "operation not permitted"),
         Some(2) => ("ENOENT", "no such file or directory"),
         Some(5) => ("EIO", "i/o error"),
@@ -668,6 +677,16 @@ pub fn node_fs_error(error: &io::Error, syscall: &str, path: &str) -> String {
 }
 
 /// A path as the `&str` the functions of this module take. Paths that are not UTF-8 lose the bytes that are not.
+#[cfg(unix)]
 pub fn path_text(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// Windows: with `/` between the parts, and without the `\\?\` that `canonicalize` puts before a drive.
+#[cfg(windows)]
+pub fn path_text(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    text.strip_prefix(r"\\?\")
+        .unwrap_or(&text)
+        .replace('\\', "/")
 }

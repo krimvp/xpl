@@ -1,11 +1,9 @@
-//! Port of `packages/core/test/live.test.ts`, one test per `it(...)`, then live.rs compared with TypeScript
-//! on live guides the TypeScript CLI drafted (`tests/golden/live/`) and on explainers with malformed entries
+//! What a live page shows: the unit tests of live.rs, then live.rs against the recorded answers on live
+//! guides `xpl live` drafted (`tests/golden/live/`) and on explainers with malformed entries
 //! (`tests/golden/live.cases.json`).
 //!
-//! One test of the file stays for a later porter: "takes a box of only code the change deleted as pointing at
-//! code, not as a box without members" needs `validateExplainer`. The three of "lint of the design level" came
-//! with lint.rs (at the end). `says_about_real_live_guides_what_typescript_says` also compares what TypeScript's
-//! lint builds from `liveSummary`, `designFiles`, `liftChange` and `unassignedFiles` alone.
+//! The lint tests of the design level are at the end. `says_about_real_live_guides_what_was_recorded` also
+//! compares what lint builds from `liveSummary`, `designFiles`, `liftChange` and `unassignedFiles` alone.
 
 mod common;
 
@@ -90,7 +88,7 @@ fn change() -> Value {
     })
 }
 
-/// A stored part with the keys of `over` put over it: TypeScript's `{ ...part, ...over }`.
+/// A stored part with the keys of `over` put over it: `{ ...part, ...over }`.
 fn with(mut part: Value, over: Value) -> Value {
     if let (Value::Object(part), Value::Object(over)) = (&mut part, over) {
         part.extend(over);
@@ -113,7 +111,7 @@ fn dir(path: &str, over: Value) -> Value {
     )
 }
 
-/// TypeScript's `group(id, members, over)` as the stored node.
+/// `group(id, members, over)` as the stored node.
 fn grp(id: &str, members: &[&str], over: Value) -> Value {
     with(stored(&group(id, members)), over)
 }
@@ -124,7 +122,7 @@ fn views(ids: &[(&str, &[&str])]) -> Vec<Value> {
         .collect()
 }
 
-/// The parts of TypeScript's `model(over)`: its nodes, views and tours.
+/// The parts of the test guide: its nodes, views and tours.
 fn guide_parts(tour: bool) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
     let views = views(&[
         ("view:system", &["grp:app"]),
@@ -176,7 +174,7 @@ fn guide_of(nodes: Vec<Value>, views: Vec<Value>, tours: Vec<Value>) -> Explaine
     }))
 }
 
-/// TypeScript's `model(over)`, as the explainer the model is built over.
+/// The test guide, as the explainer the model is built over.
 fn guide(tour: bool) -> Explainer {
     let (nodes, views, tours) = guide_parts(tour);
     guide_of(nodes, views, tours)
@@ -406,7 +404,7 @@ fn base_file(file: &str) -> Value {
     })
 }
 
-/// The parts of TypeScript's `designModel()`.
+/// The parts of the guide with a design level.
 ///
 /// The same guide with a design level: boxes of the change's design concepts that cut across folders, on
 /// `view:design`. The store box holds the store folder and the deleted `src/old/one.ts` (moved without git mv);
@@ -663,9 +661,9 @@ fn lists_the_changed_design_boxes_first_in_what_changed_with_their_notes_and_fil
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// What `safe()` of golden.mts keeps: the answer, or `{ "throws": message }`.
+/// An answer as the golden file records it: the answer, or `{ "throws": message }`.
 fn safe<T: serde::Serialize>(answer: Result<T, xpl_core::Error>) -> Value {
     match answer {
         Ok(answer) => stored(&answer),
@@ -680,14 +678,13 @@ fn text_list(list: Option<&Value>) -> Vec<&str> {
         .collect()
 }
 
-/// TypeScript's `plural(n, one)`.
+/// `plural(n, one)`: "1 file", "2 files".
 fn plural(n: usize, one: &str) -> String {
     format!("{n} {one}{}", if n == 1 { "" } else { "s" })
 }
 
 /// The findings of `designChecks` in lint.ts that are made of nothing but what live.rs answers, in its
-/// order: `[rule, elementId, message]`. Until lint.rs is ported, this is what proves that live.rs gives lint
-/// what it needs.
+/// order: `[rule, elementId, message]`. It proves that live.rs gives lint what it needs.
 fn live_lint(explainer: &Explainer, model: &ExplainerModel<'_>) -> Result<Value, xpl_core::Error> {
     let with_id = |list: &[Value], id: &str| list.iter().find(|entry| entry["id"] == id).cloned();
     let tour = with_id(explainer.tours(), LIVE_TOUR_ID);
@@ -775,7 +772,7 @@ fn live_lint(explainer: &Explainer, model: &ExplainerModel<'_>) -> Result<Value,
     Ok(Value::Array(found))
 }
 
-/// `liveAnswers` of golden.mts: every function of live.rs that takes a model, asked about one explainer. A
+/// The recorded answers: every function of live.rs that takes a model, asked about one explainer. A
 /// guide the CLI wrote (`real`) is also asked for the summary without the tour and without the texts, and
 /// for what lint says about its design level.
 fn live_answers(explainer: &Explainer, index: &IndexModel, texts: &Value, real: bool) -> Value {
@@ -912,7 +909,7 @@ fn same_guides(
 }
 
 #[test]
-fn slugs_step_ids_and_words_are_what_typescript_makes() {
+fn slugs_step_ids_and_words_are_the_recorded_ones() {
     let mut differ = Differences::default();
     for case in common::golden_list("live.cases.json", "slugs") {
         let path = case[0].as_str().expect("a path");
@@ -947,7 +944,7 @@ fn slugs_step_ids_and_words_are_what_typescript_makes() {
 }
 
 #[test]
-fn reads_malformed_guides_as_typescript_does() {
+fn reads_malformed_guides_as_recorded() {
     let index = common::model_of(&common::golden_list("live.cases.json", "index")[0]);
     let texts = common::golden_list("live.cases.json", "texts").remove(0);
     let guides = common::golden_list("live.cases.json", "guides");
@@ -964,7 +961,7 @@ fn reads_malformed_guides_as_typescript_does() {
 }
 
 /// The live guides `tests/golden/live/<fixture>.json`: each file with its index, the texts of the working
-/// tree, the status the CLI printed, and the guides with what TypeScript answers.
+/// tree, the status the CLI printed, and the guides with the recorded answers.
 fn live_guides() -> Vec<(String, Value)> {
     let mut found: Vec<(String, Value)> = std::fs::read_dir(golden_dir().join("live"))
         .expect("tests/golden/live")
@@ -987,7 +984,7 @@ fn live_guides() -> Vec<(String, Value)> {
 }
 
 #[test]
-fn says_about_real_live_guides_what_typescript_says() {
+fn says_about_real_live_guides_what_was_recorded() {
     let mut differ = Differences::default();
     let guides = live_guides();
     assert_eq!(guides.len(), 3, "the live guides of three fixtures");
@@ -1028,7 +1025,7 @@ fn says_about_real_live_guides_what_typescript_says() {
 }
 
 #[test]
-fn writes_the_status_of_xpl_live_as_typescript_does() {
+fn writes_the_status_of_xpl_live_as_recorded() {
     let mut differ = Differences::default();
     for (name, golden) in &live_guides() {
         let status: LiveStatus =
@@ -1071,7 +1068,7 @@ fn writes_the_status_of_xpl_live_as_typescript_does() {
     differ.finish();
 }
 
-/// The totals of the summary TypeScript made of a guide: what the CLI puts into `LiveStatus.change`.
+/// The totals of the recorded summary of a guide: what the CLI puts into `LiveStatus.change`.
 fn live_totals(guide: &Value) -> LiveTotals {
     let summary: LiveSummary =
         serde_json::from_value(guide["answers"]["summaries"][1].clone()).expect("a summary");
@@ -1097,7 +1094,7 @@ fn design_findings(
         .collect()
 }
 
-/// TypeScript's `withNodes`: the keys of `over` put over the node with that id.
+/// The keys of `over` put over the node with that id.
 fn with_node(nodes: &mut [Value], id: &str, over: Value) {
     for node in nodes.iter_mut() {
         if node["id"] == id {
@@ -1106,7 +1103,7 @@ fn with_node(nodes: &mut [Value], id: &str, over: Value) {
     }
 }
 
-/// TypeScript's `designStep(note)`.
+/// A tour step of the design level, with its note.
 fn design_step(note: &str) -> Value {
     json!({ "id": "design", "view": "view:design", "focus": ["grp:design-store"], "note": note })
 }

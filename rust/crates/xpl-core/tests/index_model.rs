@@ -1,10 +1,4 @@
-//! Port of `packages/core/test/index-model.test.ts`.
-//!
-//! Not ported: "memoises asIndexModel per index object and passes models through". Rust has no
-//! `asIndexModel` (see the header of `index_model.rs`), so there is nothing to test.
-
-//!
-//! After the ported tests: the model of real indexes against what TypeScript's model answers
+//! The index model, then the model of real indexes against the recorded answers
 //! (`tests/golden/<name>.expected.json`).
 
 mod common;
@@ -214,7 +208,7 @@ fn knows_module_scopes() {
 fn suggests_symbols_same_last_segment_in_the_file_same_path_elsewhere() {
     let w = jobrunner();
     let m = &w.model;
-    // TypeScript's defaults: limit 5, no hint
+    // the usual limit 5, no hint
     let suggest = |file: &str, path: &str| m.suggest_symbols(file, path, 5, &SymbolHint::default());
     assert_eq!(
         ids(suggest("src/runner.ts", "Foo.dispatch")),
@@ -291,9 +285,9 @@ fn accepts_an_index_without_refs() {
     assert_eq!(tiny.model.dir_children("").files, ["a.ts"]);
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// Every golden index with its model and TypeScript's answers about it.
+/// Every golden index with its model and the recorded answers about it.
 fn golden_models() -> Vec<(String, IndexModel, Value)> {
     common::golden_indexes()
         .into_iter()
@@ -310,7 +304,7 @@ fn id_or_null(symbol: Option<&IndexedSymbol>) -> Value {
 }
 
 #[test]
-fn the_lists_and_directories_of_a_real_index_are_those_of_the_typescript_model() {
+fn the_lists_and_directories_of_a_real_index_are_the_recorded_ones() {
     for (name, m, expected) in golden_models() {
         let model = &expected["model"][0];
         assert_eq!(m.commit(), model["commit"], "{name}");
@@ -363,13 +357,13 @@ fn the_lists_and_directories_of_a_real_index_are_those_of_the_typescript_model()
 }
 
 #[test]
-fn the_symbols_and_references_of_a_real_index_are_found_as_the_typescript_model_finds_them() {
+fn the_symbols_and_references_of_a_real_index_are_found_as_recorded() {
     let mut full = 0;
     for (name, m, expected) in golden_models() {
         let (Some(files), Some(symbols)) =
             (expected["files"].as_array(), expected["symbols"].as_array())
         else {
-            continue; // an index that only gets the short questions (golden.mts, FULL)
+            continue; // an index that was only asked the short questions
         };
         full += 1;
         // a reference is named by its place in `index.refs`
@@ -472,9 +466,9 @@ fn the_symbols_and_references_of_a_real_index_are_found_as_the_typescript_model_
 }
 
 /// Typos, wrong case, another file, a rename with the old size, a move with the old hash: the candidates
-/// and their order are TypeScript's. The scores are fractions, so this also holds the arithmetic in place.
+/// and their order are the recorded ones. The scores are fractions, so this also holds the arithmetic in place.
 #[test]
-fn suggestions_for_missing_symbols_and_files_are_those_of_the_typescript_model_in_the_same_order() {
+fn suggestions_for_missing_symbols_and_files_are_the_recorded_ones_in_the_same_order() {
     let mut asked = 0;
     for (name, m, expected) in golden_models() {
         let (Some(symbols), Some(files)) = (
@@ -525,7 +519,7 @@ fn suggestions_for_missing_symbols_and_files_are_those_of_the_typescript_model_i
 }
 
 #[test]
-fn test_files_are_told_from_production_code_as_in_typescript() {
+fn test_files_are_told_from_production_code_as_recorded() {
     let cases = common::cases("glob");
     for case in cases["isTestFile"].as_array().expect("isTestFile") {
         let path = case[0].as_str().expect("path");

@@ -1,9 +1,7 @@
-//! Port of `packages/cli/src/index-options.ts`.
-//!
 //! One SCIP artifact selection for manual indexing and watching; reload the attested pair each build.
 //!
-//! Both functions return what TypeScript throws as an `Err` that is not a `CliError`: the message of the
-//! file error, of `JSON.parse`, or of the provider.
+//! Both functions return an `Err` that is not a `CliError`: the message of the file error, of `JSON.parse`,
+//! or of the provider.
 
 use std::sync::Arc;
 

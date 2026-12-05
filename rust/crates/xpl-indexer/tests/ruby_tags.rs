@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/ruby-tags.test.ts`, one test per `it`.
+//! The Ruby tags provider: the declarations of a Ruby file.
 
 mod common;
 

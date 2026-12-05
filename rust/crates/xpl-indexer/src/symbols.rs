@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/symbols.ts`.
-//!
 //! From symbol drafts (what a language pack found) to `IndexedSymbol`s (what the index stores), and the
 //! innermost-symbol lookup used to attribute reference sites and SCIP occurrences.
 //!
@@ -17,7 +15,7 @@ use crate::languages::types::SymbolDraft;
 
 /// An indexed symbol with the columns the index itself does not store.
 ///
-/// As JSON it is the object TypeScript holds (`symbol`, `span`, `identifier`, `basePath`, `anchorOnly`).
+/// As JSON it is an object with `symbol`, `span`, `identifier`, `basePath` and `anchorOnly`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SymbolEntry {
@@ -68,8 +66,7 @@ fn sort_drafts<'a>(drafts: impl Iterator<Item = &'a SymbolDraft>) -> Vec<&'a Sym
 
 /// Build the `IndexedSymbol`s of one file. `lines` are the file's lines (`split_lines`).
 ///
-/// TypeScript also takes the file's `FileHasher`; here a hasher holds nothing but the lines, so the function
-/// makes its own.
+/// A hasher holds nothing but the lines, so the function makes its own.
 pub fn assemble_symbols<S: AsRef<str>>(
     file: &str,
     lines: &[S],

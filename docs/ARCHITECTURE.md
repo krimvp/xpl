@@ -24,8 +24,8 @@ only the text;
 
 ## 0. Decisions (open questions from the handoff)
 
-1. **Indexer: hybrid, not either/or.** tree-sitter (WASM, `web-tree-sitter`) extracts *structure* for every
-   language: files, symbols, ranges, hashes and the syntactic *reference sites* (calls, imports, heritage,
+1. **Indexer: hybrid, not either/or.** tree-sitter (grammars linked into the binary) extracts *structure* for
+   every language: files, symbols, ranges, hashes and the syntactic *reference sites* (calls, imports, heritage,
    type positions, reads, writes). *Resolution* of a site to its target symbol comes from SCIP when the indexer
    can run (`scip-typescript`, `scip-python`, `scip-go`), otherwise from a scope-aware heuristic resolver.
    Every `Reference` records `resolution: "precise" | "heuristic"`, so the viewer draws heuristic edges
@@ -78,23 +78,30 @@ only the text;
 ## 1. Repository layout and conventions
 
 ```
-package.json            npm workspaces root (ESM). Scripts: build, site, test, typecheck, test:e2e, format, format:check
+rust/                   cargo workspace (Rust 1.85), the `xpl` CLI; rules in rust/PORTING.md
+  crates/xpl-core/      schema types + pure logic (hash, anchors, derivation, validation, lint, patches).
+                        No filesystem, process, clock or network access.
+  crates/xpl-indexer/   file discovery, tree-sitter language packs (grammar crates), heuristic resolver,
+                        SCIP importer
+  crates/xpl-cli/       the `xpl` binary; build.rs embeds the viewer page and skill/code-explainer
+  parity/               runs the same commands on two builds and reports what differs (README.md)
+package.json            npm workspaces root (ESM). Scripts: build, site, test, typecheck, test:e2e, pack,
+                        test:install, format, format:check
 tsconfig.base.json      strict, noUncheckedIndexedAccess, noUnusedLocals, ES2022, NodeNext
 packages/
-  core/     @xpl/core     schema types + pure logic (hash, anchors, derivation, validation, patches).
-                          Browser-safe: no node:* imports. Used by indexer, cli and viewer.
-  indexer/  @xpl/indexer  file discovery, tree-sitter language packs (WASM), heuristic resolver, SCIP importer.
-  cli/      @xpl/cli      `xpl` command; esbuild bundle → packages/cli/dist/xpl.mjs, with dist/wasm/ (the
-                          tree-sitter .wasm files) and dist/viewer.html (a copy of the built viewer) beside it
+  core/     @xpl/core     the viewer's library: schema types + the pure logic the viewer runs (graph
+                          derivation, levels, focus, model). Browser-safe: no node:* imports.
   viewer/   @xpl/viewer   React 19 + CodeMirror 6 + dagre; vite single-file build → packages/viewer/dist/index.html
-rust/                   cargo workspace: a port of core, indexer and cli to Rust, binary `xpl` (§10)
+npm/                    the npm packages: xpl/ (@krimvp/xpl, a Node launcher), packages.mjs (version and
+                        targets), pack.mjs (writes the launcher package and one package per platform) (§5)
 skill/code-explainer/   shared skill: SKILL.md, README.md, reference/ (quick.md, cli.md, patch-format.md,
                         writing.md, create.md, explain-change.md, examples/), bin/xpl (CLI launcher)
 fixtures/{ts,py,go}-jobrunner/   tiny real repos + committed explainers in .explainer/
 docs/                   handoff.md, ARCHITECTURE.md, analysis-2026-09-30.txt, review-*.md (review notes),
                         review-2026-10-03-real-runs/ (the per-run reports of that review), images/,
                         assessment-2026-10-04-graph-formats.md (+ its reproducible scripts)
-.explainer/             xpl's own explainer (xpl.explainer.json), checked by packages/cli/test/self-explainer.test.ts
+.explainer/             xpl's own explainer (xpl.explainer.json), checked by `cargo test -p xpl-cli --test
+                        self_explainer`
 site/                   public landing page: hand-written HTML/CSS, jobrunner screenshots, and pinned
                         Vite/Zod explainer bundles with their MIT licenses in examples/
 docs-site/              user docs: zensical.toml, pinned requirements.txt, hand-written pages/ with include lines
@@ -105,12 +112,15 @@ AGENTS.md, CLAUDE.md    guidance for coding agents working on this repo (CLAUDE.
 scripts/                pr-screenshots.sh (before/after viewer screenshots; packages/viewer/scripts/pr-shots.ts),
                         needs-screenshots.sh (does a change need them), publish-pr-shots.sh (push to pr-assets),
                         build-site.mjs (build xpl, bundle a fixture copy, build the docs, check site links
-                        and public example bundles)
+                        and public example bundles), test-install*.mjs (install the packed npm packages),
+                        check-release.mjs (the release's tag and versions)
 .github/                pull_request_template.md, workflows/ci.yml (checks, e2e, rust, PR screenshots),
-                        workflows/pages.yml (build on PRs; publish the site on v* release tags)
+                        workflows/pages.yml (build on PRs; publish the site on v* release tags),
+                        workflows/release.yml (build each platform, publish npm and the GitHub release),
+                        workflows/platform-install.yml, workflows/pr-preview.yml
 ```
 
-Conventions (all packages):
+Conventions:
 
 - `npm run site` writes `_site/` (git-ignored). It copies `site/`, including four pinned, self-contained
   Vite/Zod example bundles and their upstream licenses, and bundles a temporary copy of
@@ -133,28 +143,35 @@ Conventions (all packages):
   runs over every built docs page. The colors and fonts repeat
   `site/style.css` in `docs-site/pages/stylesheets/xpl.css`.
 
-- ESM, TypeScript `strict`. Relative imports use `.js` suffixes (NodeNext style; bundlers accept it).
-- Workspace packages export their TS sources (`"exports": { ".": "./src/index.ts" }`; the indexer also
-  exports `./wasm` and `./wasm-files`). vitest, tsx and vite consume sources directly, so there is no build
-  step between packages in development. Only the CLI (esbuild) and the viewer (vite) are built:
-  `npm run build` builds the viewer first, then the CLI, which copies the viewer next to itself.
-- Tests: vitest, in `packages/<pkg>/test/*.test.ts`. E2E: Playwright `@playwright/test@1.56.1` (matches the
-  preinstalled Chromium in `/opt/pw-browsers`), in `packages/viewer/e2e/`. `XPL_TEST_SCIP=1` turns on the
-  SCIP integration test, which downloads and runs the real indexers. Fixtures carry their own runners.
-  `packages/cli/test/dead-exports.test.ts` fails on a production export that only tests use. On CI,
-  Playwright retries a failed spec once for its trace, and a spec that passes on the retry fails the run.
-- `.npmrc` sets `ignore-scripts=true`: the grammar packages' install scripts only build native bindings we
-  never use. So npm also skips pre/post scripts of our own packages; there are none. Tree-sitter grammar
-  versions are pinned exactly (the wasm ABI has to match `web-tree-sitter`).
+- Rust: edition 2021, `cargo fmt`, `cargo clippy --all-targets -- -D warnings`. The crates keep the
+  JavaScript semantics of the files and output earlier versions wrote (UTF-16 columns, sort order, key order):
+  `rust/PORTING.md` holds the rules. A crate's modules are listed in its `lib.rs`; tests are in
+  `rust/crates/<crate>/tests/`, with recorded expectations in `tests/golden/`.
+- TypeScript (core and viewer): ESM, `strict`. Relative imports use `.js` suffixes (NodeNext style; bundlers
+  accept it). `@xpl/core` exports its TS sources (`"exports": { ".": "./src/index.ts" }`). vitest, tsx and
+  vite consume sources directly, so there is no build step between core and the viewer in development.
+- `npm run build` builds the viewer (vite) first, then the CLI (`cargo build --release`), which embeds the
+  viewer page: `rust/target/release/xpl`. A release build fails without the page;
+  `XPL_BUILD_VIEWER_HTML=<file>` names one built elsewhere.
+- Tests: `cargo test` in `rust/` for the CLI; vitest, in `packages/<pkg>/test/*.test.ts`, for core and the
+  viewer. E2E: Playwright `@playwright/test@1.56.1` (matches the preinstalled Chromium in
+  `/opt/pw-browsers`), in `packages/viewer/e2e/`. The specs run the built binary as a process
+  (`packages/viewer/scripts/xpl-bin.ts`: `XPL_BIN`, else `rust/target/release/xpl`, else `xpl` on the PATH).
+  Fixtures carry their own runners. `packages/core/test/dead-exports.test.ts` fails on a production export
+  that only tests use. On CI, Playwright retries a failed spec once for its trace, and a spec that passes on
+  the retry fails the run.
+- `.npmrc` sets `ignore-scripts=true`: no dependency install script runs. So npm also skips pre/post scripts
+  of our own packages; there are none. Tree-sitter grammar crates are pinned exactly in
+  `rust/crates/xpl-indexer/Cargo.toml` (§3).
 - Prettier (`printWidth` 100, trailing commas) formats everything except `fixtures/` (their line numbers are
-  load-bearing: anchors and acceptance tests), `docs/` (hand-formatted) and the copy of Appendix B under
-  `packages/core/test/types/`.
+  load-bearing: anchors and acceptance tests), `docs/` (hand-formatted), `rust/` goldens and the copy of
+  Appendix B under `packages/core/test/types/`.
 
 ---
 
 ## 2. Schema amendments (delta vs handoff Appendix A)
 
-`packages/core/src/schema.ts` = Appendix A plus:
+`schema.rs` in `xpl-core` and `schema.ts` in `@xpl/core` = Appendix A plus:
 
 1. `Range`: lines **and** columns are 1-based and inclusive. Columns count UTF-16 code units. Index symbols
    store whole lines only; reference sites carry columns.
@@ -183,7 +200,7 @@ Conventions (all packages):
    `"discovers"`, `"configures"` and `"overrides"` (`EDGE_KINDS` in `ids.ts`; `related-files.ts` lists them).
 7. `GraphView` adds `edgeKinds?: Edge["kind"][]`: the derived edge kinds shown. Default
    `DEFAULT_EDGE_KINDS` = `["calls", "extends", "implements"]`. Stored edges are always shown.
-8. `GraphView` adds `excludeFiles?: string[]`: globs on repo paths (`packages/core/src/glob.ts`: `**` crosses
+8. `GraphView` adds `excludeFiles?: string[]`: globs on repo paths (`glob.rs` / `glob.ts`: `**` crosses
    directories, `*` stays inside one segment, `?` is one character, a pattern without `/` also matches the
    file name at any depth). Derived edges and stubs are computed without the references that start or end in
    a matching file, so an overview can ignore test files (`TEST_FILE_GLOBS` is the suggested list). Not
@@ -349,9 +366,9 @@ Conventions (all packages):
     The viewer's badge, icon ("S"), Key line, Details badge and parts list use it; CSS keeps the indexed
     kind (`kind-class`).
 
-Patch-side types (never stored) live in `packages/core/src/patch.ts`; its header holds the authoritative
-merge rules and `skill/code-explainer/reference/patch-format.md` is the practical guide. The authoring
-agent writes:
+Patch-side types (never stored) live in `patch.rs` of `xpl-core` (and `patch.ts` of `@xpl/core`, for the
+viewer's own edits); its header holds the authoritative merge rules and
+`skill/code-explainer/reference/patch-format.md` is the practical guide. The authoring agent writes:
 
 ```ts
 /** `applyPatch` turns it into a stored Anchor (hash + resolved filled in). */
@@ -416,19 +433,25 @@ interface ExplainerPatch {
 
 ---
 
-## 3. Indexer (`@xpl/indexer`)
+## 3. Indexer (`xpl-indexer`)
 
-```ts
-buildIndex(opts: { root: string; commit?: string; precise?: "auto" | "off" | "require";
-                   languages?: string[]; providers?: readonly IndexProvider[]; cache?: boolean;
-                   gitOptions?: GitOptions; snapshot?: IndexInputs; getText?: GetText;
-                   signal?: AbortSignal; onProgress?: (event: IndexProgress) => void })
-  : Promise<{ index: SymbolIndex; warnings: string[]; exclusions: ExclusionReport;
-              extraction: ExtractionReport;
-              work: { heuristicResolutionMs: number; semanticMs: number; semanticRuns: number } }>
-writeIndex(root: string, index: SymbolIndex, signal?: AbortSignal): Promise<string>
+The crate `rust/crates/xpl-indexer`. Paths in this section are relative to its `src/`. Its modules carry the
+names of the functions and types this section uses in snake_case (`buildIndex` is `build_index`,
+`captureIndexInputs` is `capture_index_inputs`); the interfaces below are written in TypeScript notation, as
+the schema is, and the Rust traits and structs have the same members.
+
+```rust
+pub fn build_index(opts: BuildIndexOptions) -> Result<BuildIndexResult, Error>
+// BuildIndexOptions { root, commit, precise: "auto" | "off" | "require", languages, providers, cache,
+//                     git_options, snapshot, get_text, signal, on_progress, .. }
+// BuildIndexResult  { index: SymbolIndex, warnings, exclusions: ExclusionReport,
+//                     extraction: ExtractionReport, work: { heuristic_resolution_ms, semantic_ms, semantic_runs } }
+pub fn write_index(root: &str, index: &SymbolIndex, signal: Option<&AbortSignal>) -> Result<String, Error>
 // atomic write of <root>/.explainer/index-<commit>.json; ignores indexes and cache/ in .explainer/.gitignore
 ```
+
+`build_index` runs on a thread of its own with a large stack, so a deeply nested file cannot overflow it; code
+that recurses over input still counts its depth (`rust/PORTING.md`, Decision 7).
 
 The index file is one line of JSON, without indentation: on xpl that is 20.9 MB instead of 28.9 MB, and every
 command parses it. Pipe it through `jq .` to read it.
@@ -437,18 +460,22 @@ Pipeline: discover and read files (one read each) → per file, 16 at a time, fa
 extraction or parse/`pack.extract`/free the tree → assemble symbols
 (ids, `~N` suffixes, whole-line ranges, hashes, parents) → heuristic resolution of every site, plus the packs'
 `inferRefs` → providers normalize and merge declarations and references by capability and file → commit id → `SymbolIndex`. `tool` =
-`xpl-indexer@<v> web-tree-sitter@<v> <grammar>@<v> …`. A file with syntax errors is indexed anyway: one
+`xpl-indexer@<v> web-tree-sitter@<v> <grammar>@<v> …`: the names and versions of the npm grammar packages the
+first indexer used, kept so that indexes stay comparable. The grammar crates are pinned to those versions
+(`wasm_files.rs` maps one to the other), and the runtime is the `tree-sitter` crate web-tree-sitter 0.27.0 is
+built from. The parser reads the source as UTF-16, so every column and offset counts UTF-16 code units
+(`syntax.rs`; `rust/PORTING.md`, Decision 14). A file with syntax errors is indexed anyway: one
 warning covers them all and names the first lines (`N file(s) have syntax errors; symbols near these lines may
 be incomplete: a.ts:12,40`; at most 5 files and 3 lines each), and errors a pack knows cost no symbol are not
 reported (`errorInTypePosition`: the TS grammar cannot read a labeled tuple element such as `[symbol:
 string]`, and its recovery stays inside the tuple; for the JSON pack, the trailing commas of JSONC). Files under
 `testdata/`, `fixtures/` or `__fixtures__/` are never reported. An extraction failure is a warning and a file
 without symbols. References are sorted by file, position and kind. The same walk collects resource sites
-(`resources.ts`, TS/JS, Python, Go: literal paths and globs passed to file-reading and glob calls, relative
+(`resources.rs`, TS/JS, Python, Go: literal paths and globs passed to file-reading and glob calls, relative
 imports of `.json`/`.yaml`/`.toml`), resolved against the indexed files into `SymbolIndex.resources` (§2.18),
 and HTTP sites (below).
 
-**Web requests** (`http.ts`). The extraction walk also collects, per TS/JS, Python and Go file, the routes it
+**Web requests** (`http.rs`). The extraction walk also collects, per TS/JS, Python and Go file, the routes it
 defines, the web requests it sends and the prefixes it mounts routers under, each with a path built from
 string literals (template literals, f-strings, `+`, `%`, `fmt.Sprintf` and `.format` leave a hole where
 the code computes a part). After every other reference is known (precise ones included), `resolveRequests`
@@ -538,13 +565,13 @@ enter git's list; a non-git walk does not enumerate files inside skipped directo
 snapshot has no discovery report. Exclusions are not saved in `SymbolIndex`. A `buildIndex({ languages })`
 report counts candidates of those languages only.
 
-**Watched input capture** (`src/snapshot.ts`): `captureIndexInputs({root, inputPaths?, gitOptions?, precise?, providers?})`
-returns sources, local configuration text, the captured clean HEAD label (when applicable), a
-content/discovery/HEAD fingerprint and a revision including
-ctime, mtime and inode. `buildIndex({snapshot})` uses that captured source and configuration instead of
-reading them again. Snapshot roots must match; language filtering still applies. Semantic tools may read
-disk, so the caller must recheck the revision before publishing. A changed-and-restored input supersedes a
-build even when its content fingerprint matches. Source reads are checked before and after capture.
+**Watched input capture** (`snapshot.rs`): `captureIndexInputs({root, inputPaths?, gitOptions?, precise?,
+providers?})` returns sources, local configuration text, the captured clean HEAD label (when applicable), a
+content/discovery/HEAD fingerprint and a revision including ctime, mtime and inode. `buildIndex({snapshot})`
+uses that captured source and configuration instead of reading them again. Snapshot roots must match; language
+filtering still applies. Semantic tools may read disk, so the caller must recheck the revision before
+publishing. A changed-and-restored input supersedes a build even when its content fingerprint matches. Source
+reads are checked before and after capture.
 
 Configuration capture runs a syntax-only resolver pass with `getText` recording every local
 configuration read, including missing paths. The returned text map is frozen for the real build. There is
@@ -596,7 +623,7 @@ Restart or manually index after changing those inputs.
 `wt-` + first 10 hex of sha256 over the sorted `path\0hash\n` list: deterministic, which is why fixtures
 living inside this monorepo get stable ids.
 
-**Extraction cache** (`src/extraction-cache.ts`). By default `buildIndex` reuses file-local facts in
+**Extraction cache** (`extraction_cache.rs`). By default `buildIndex` reuses file-local facts in
 `.explainer/cache/extraction-v1/`. `cache: false` (`xpl index --no-cache`) reads and writes no cache entries.
 The cached value is `FileFacts` (symbols, sites, imports, types, exports, warnings and pack-private JSON data),
 resource and HTTP sites and syntax diagnostics, or a syntax tags file's declarations/recovery diagnostics. No
@@ -605,32 +632,33 @@ extraction is retried. JSON-incompatible pack data is used for this build but ne
 
 The address is full SHA-256 of a JSON input containing the exact captured source string (BOM/CRLF included),
 repo-relative path, language, provider ID/version/profile configuration, indexer version, format
-`xpl-extraction@1`, `EXTRACTION_REVISION`, grammar ID, pinned runtime/grammar package versions and SHA-256
-of the actual runtime/grammar WASM bytes. Built-in profiles include pack capabilities and reference mode;
-tags profiles include query text, kinds, method parents and limitations. `EXTRACTION_REVISION` must increase
-when extraction logic, resource or HTTP site collection, tag labels or diagnostics change without a
-package/profile version change. Change `CACHE_FORMAT` and the directory version when the envelope/serialization changes.
-No abbreviated anchor hash is used as a cache key. Stored input must equal the full expected input, so an
-address collision becomes a miss rather than wrong facts. The payload checksum covers input and payload;
-SHA-256 integrity is corruption detection, not authentication of a hostile local writer.
+`xpl-extraction-rust@1`, `EXTRACTION_REVISION`, grammar ID, and the names and versions of the `tree-sitter`
+runtime crate and the grammar crate that parse the file. Built-in profiles include pack capabilities and
+reference mode; tags profiles include query text, kinds, method parents and limitations. `EXTRACTION_REVISION`
+must increase when extraction logic, resource or HTTP site collection, tag labels or diagnostics change
+without a package/profile version change. Change `CACHE_FORMAT` and the directory version when the
+envelope/serialization changes. No abbreviated anchor hash is used as a cache key. Stored input must equal the
+full expected input, so an address collision becomes a miss rather than wrong facts. The payload checksum
+covers input and payload; SHA-256 integrity is corruption detection, not authentication of a hostile local
+writer.
 
-WASM hashes cover bytes passed to the loader. A process retains loaded WASM; if disk replacements disagree
-with those resident bytes, cache reads/writes are bypassed. Configure overrides before parser initialization
-and restart after a toolchain upgrade. Missing WASM never becomes a cache hit. Checksummed JSON entries are
+The grammars are compiled into the binary, so nothing on disk can change them while xpl runs; a new grammar
+version is a new crate version and a new key. Entries written by the earlier TypeScript indexer
+(`xpl-extraction@1`) share the directory and are never read: their input differs. Checksummed JSON entries are
 written through unique temporary files and rename. Missing, corrupt or wrong-input entries fall back to
 extraction; cache write failures do not change the index or its diagnostics. Orphaned temporary files are
-ignored. Published indexes also use unique temporary names and atomic rename. Old content entries remain
-until `.explainer/cache` is removed; no eviction policy is added here. The whole `.explainer/` directory is
-excluded from discovery and clean-tree checks. Before lookup and persistence, the cache compares the device
-and inode of `.explainer`, `cache` and `extraction-v1` against a per-build repository directory census.
-The census includes empty and ignored directories outside root `.explainer` and `.git`: new output could
-affect discovery or Git's clean-tree decision. The census follows directory links, including tracked paths
-that Git can still list through a symlink. Directory identities use bigint `stat` values; repeated identities
-stop census recursion. A match bypasses reads and writes, sets `extraction.enabled` false and
-reports `extraction.bypassReason`. Inspection failures also bypass reuse. Symlinks, bind mounts and other
-directory aliases share this rule; source at a matched target stays discoverable. Isolated external targets
-remain usable. The cache location is fixed: no option or environment variable redirects it. An indexed root
-may itself be a symlink. Location eligibility does not change extraction facts or their key revision.
+ignored. Published indexes also use unique temporary names and atomic rename. Old content entries remain until
+`.explainer/cache` is removed; no eviction policy is added here. The whole `.explainer/` directory is excluded
+from discovery and clean-tree checks. Before lookup and persistence, the cache compares the device and inode
+of `.explainer`, `cache` and `extraction-v1` against a per-build repository directory census. The census
+includes empty and ignored directories outside root `.explainer` and `.git`: new output could affect discovery
+or Git's clean-tree decision. The census follows directory links, including tracked paths that Git can still
+list through a symlink. Directory identities use the full device and inode numbers; repeated identities stop
+census recursion. A match bypasses reads and writes, sets `extraction.enabled` false and reports
+`extraction.bypassReason`. Inspection failures also bypass reuse. Symlinks, bind mounts and other directory
+aliases share this rule; source at a matched target stays discoverable. Isolated external targets remain
+usable. The cache location is fixed: no option or environment variable redirects it. An indexed root may
+itself be a symlink. Location eligibility does not change extraction facts or their key revision.
 
 Every build discovers and captures sources again, recomputes source hashes, assigns IDs/hashes/parents,
 resolves all heuristic sites (including Go inference), resolves resources and web requests, runs selected
@@ -650,24 +678,27 @@ provider runs and their wall time (including failed attempts), separately from e
 `SymbolIndex`, capability reports or bundles. [extraction-cache.md](extraction-cache.md) gives the repeatable
 whole-index equivalence check, pinned benchmark commands, CPU/wall time, peak RSS and disk costs.
 
-**Semantic invalidation experiment** (`src/resolve/typescript-experiment.ts`, #17). An explicit
-`BuildIndexOptions.experimentalResolution` instance retains TypeScript-pack heuristic references between
+**Semantic invalidation experiment** (`resolve/typescript_experiment.rs`, #17). An explicit
+`BuildIndexOptions.experimental_resolution` instance retains TypeScript-pack heuristic references between
 builds in one process. The CLI never supplies it. Exact extraction input (including #16's revision, provider
-and WASM identities) and normalized symbol entries identify a file; `SEMANTIC_REVISION` additionally versions
+and grammar identities) and normalized symbol entries identify a file; `SEMANTIC_REVISION` additionally versions
 resolution rules. Reuse requires unchanged transitive imports/re-exports and same-directory candidates.
 Both old and new reverse dependencies invalidate callers. File discovery and configuration changes resolve
 the whole project, including sites with no previous edge. Configuration includes every non-TypeScript source
 and module-resolution text reads, including missing and ignored files. Unsupported heuristic packs or
-unavailable extraction identity (disabled cache, directory alias, missing/mismatched WASM, failed extraction)
+unavailable extraction identity (disabled cache, directory alias, failed extraction)
 discard retained state and resolve everything. Lookup tables, pack inference, resources and external providers
 always run fresh. State is never persisted and reports/timings never enter `SymbolIndex`. The
 [dated assessment](assessment-2026-10-04-semantic-invalidation.md) records the whole-index mutation harness,
 real-history fallback rate, separate bookkeeping/resolution costs and the decision on broader reuse.
 
-**Language packs** (`src/languages/<lang>.ts`, the larger ones split into `<lang>/`; registry in
-`languages/index.ts`). A pack turns one parsed
-file into plain facts. It never assigns ids, `~N` suffixes, hashes or parents, and never resolves anything:
-the framework (`build.ts`, `symbols.ts`) and the language-agnostic heuristic resolver do.
+**Language packs** (`languages/<lang>.rs`, the larger ones split into `languages/go/` and
+`languages/python/`; the `LanguagePack` trait in `languages/types.rs`, the registry `LANGUAGE_PACKS` in
+`languages/mod.rs`). A pack turns one parsed file into plain facts. It never assigns ids, `~N` suffixes,
+hashes or parents, and never resolves anything: the framework (`build.rs`, `symbols.rs`) and the
+language-agnostic heuristic resolver do. A pack reads the tree through `syntax.rs`, never through the
+`tree-sitter` crate, so it sees UTF-16 positions only; `parse.rs` keeps one parser per grammar
+(`ParserPool`).
 
 ```ts
 interface LanguagePack {
@@ -733,7 +764,7 @@ interface FileFacts {
 `IndexedSymbol.hash` = `hashText` of the symbol's full lines; `IndexedFile.hash` = `hashText` of the whole
 file.
 
-**Independent providers** (`src/providers.ts`). `IndexProvider` is the external seam for source-backed
+**Independent providers** (`providers.rs`). `IndexProvider` is the external seam for source-backed
 facts. `TreeSitterProvider` and the SCIP providers implement it. Providers may parse the supplied text,
 consume an artifact, or run a tool. No tree-sitter node or language-pack parser is required by the interface.
 Additional syntax providers always run, including with `precise: "off"`; semantic providers honor precise
@@ -821,7 +852,7 @@ Rust and Java; an artifact covering only other source files cannot make either s
 Unknown extensions keep the closed `FileLanguage` value `text`; imported symbols work in outlines, queries,
 checked anchors and bundles. `--precise off` skips semantic providers; combining it with `--scip` is an error.
 
-**Artifact evidence and losses** (`src/scip/artifact.ts`). Each document needs source evidence: embedded
+**Artifact evidence and losses** (`scip/artifact.rs`). Each document needs source evidence: embedded
 `Document.text`, or a manifest's pre-generation xpl source hash. The evidence must match the captured source.
 Protobuf string decoding preserves a leading BOM as source content; adding or removing it changes the hash.
 A manifest binds the exact artifact bytes with `artifactSha256` and names the artifact for the CLI (relative
@@ -865,9 +896,9 @@ analysis with checked targets and zero relationships still can. Reports remain p
 results. Producer ranges may omit leading documentation; the importer never substitutes an identifier extent
 for a full declaration. The CLI reference documents generation and
 manifest creation. Java can use this importer in addition to its language pack.
-`scripts/java-scip.ts` runs the pinned Maven producer workflow, captures source/config hashes before
-generation, checks them afterward, and writes a manifest only for a successful run with a fresh artifact.
-Missing JDK, Maven or scip-java and build failures exit 1 with a syntax-index fallback instruction. Java
+[docs/java-scip.md](java-scip.md) gives the pinned Maven producer workflow: capture source/config hashes
+before generation, check them afterward, and write a manifest only for a successful run with a fresh
+artifact. (A helper script that did this was removed with the TypeScript CLI; the steps are in that page.) Java
 source is indexed by a tree-sitter language pack, so outline, code-only search and repository drafts work
 without a Java toolchain. [docs/java-scip.md](java-scip.md) records versions, commands, literal fixture
 facts, losses and fixture/Gson generation and import costs. The SCIP artifact alone cannot classify calls or
@@ -886,7 +917,7 @@ identifier spans let a source-checked SCIP artifact
 join those syntax symbols. Static and wildcard imports, annotation references, record components, `var`
 inference and complex receiver chains are not resolved; unresolved targets produce no relationship claim.
 
-Rust's syntax-only `TagsProvider` (`src/tags.ts`, `src/tags/rust.ts`, `rust.scm`) uses the standard
+Rust's syntax-only `TagsProvider` (`tags/mod.rs`, `tags/rust.rs`, `tags/rust.scm`) uses the standard
 `@name` and `@definition.*` convention through the same provider normalization. Its corrected query captures
 each declaration once, adds trait signatures, consts/statics, named fields, enum variants and generic/scoped
 impl blocks, and preserves enum/type-alias kinds. Ordered tag containment supplies lexical parents.
@@ -896,8 +927,8 @@ traits/impls become methods; module functions remain functions. Impl paths prese
 struct. Repeated paths are numbered in source order with explicit parent identities. Multiline receiver
 labels collapse whitespace; those compound names have full declaration evidence but no identifier span.
 
-Rust uses `tree-sitter-rust@0.24.0` (WASM ABI 14). The CLI copies the corrected query beside its grammar in
-`dist/wasm`; source runs read it from the adapter directory. Rust reports partial symbols, declaration ranges
+Rust uses `tree-sitter-rust@0.24.0`. The corrected query is compiled into the binary (`include_str!` of
+`tags/rust.scm`). Rust reports partial symbols, declaration ranges
 and nesting. Its bounded call pass resolves unshadowed bare calls between root functions in one file, then
 resolves receiver calls from explicit fields, local types, and one-method return types. A generic receiver
 with one trait bound points to the trait method. A concrete receiver points to one inherent method. Explicit
@@ -923,7 +954,7 @@ tags outcomes share one report with combined file counts; syntax-error files kee
 records the supported slice and a bat smoke test. Tags cache version query-v6 includes named members and call
 extraction.
 
-Ruby's syntax-only `TagsProvider` (`src/tags/ruby.ts`, `ruby.scm`) uses `tree-sitter-ruby@0.23.1`. It
+Ruby's syntax-only `TagsProvider` (`tags/ruby.rs`, `tags/ruby.scm`) uses `tree-sitter-ruby@0.23.1`. It
 indexes named classes, modules, instance and singleton methods, and constant assignments with full
 declaration ranges. A qualified class, module or assignment target gets a dotted path and parent only when
 its owner has a preceding class or module declaration in the same file. Lookup checks actual enclosing
@@ -938,7 +969,7 @@ incomplete and produce a warning. Ruby tags use the existing file-local extracti
 `tree-sitter-ruby@0.23.1/query-v5` binds the query and ownership rule to its cache entries.
 [The scoped constant check](ruby-scoped-constants.md) records the bounded rule and pinned Rack sample.
 
-PHP's syntax-only `TagsProvider` (`src/tags/php.ts`, `php.scm`) uses `tree-sitter-php@0.24.2` with the
+PHP's syntax-only `TagsProvider` (`tags/php.rs`, `tags/php.scm`) uses `tree-sitter-php@0.24.2` with the
 mixed PHP/HTML grammar. It indexes named namespaces, classes, interfaces, traits, functions, methods and
 constants. An unbraced namespace owns following top-level declarations until the next namespace; its
 full range extends to the last declaration in that section. Braced namespaces use the syntax range.
@@ -947,7 +978,7 @@ partial declarations and `refs: none`; calls, imports, inheritance, dynamic disp
 generated declarations are unavailable. Syntax recovery warns that declarations may be incomplete.
 The query and namespace-scope rule use the file-local cache profile `tree-sitter-php@0.24.2/query-v1`.
 
-**Analysis coverage** (`core/src/analysis.ts`, `indexer/src/analysis.ts`). An `AnalysisReport` contains a
+**Analysis coverage** (`analysis.rs` of `xpl-core` and of `xpl-indexer`). An `AnalysisReport` contains a
 stable `provider` id, advertised `capabilities`, scoped `files`, and observed `results`. Capabilities are
 independent: `fileAnchors`, `symbols`, `declarationRanges`, `nesting`, and each `Reference.kind`.
 Advertised values are `supported` or `partial`; a missing key means unsupported. A result groups
@@ -1021,7 +1052,7 @@ reported by its callee or target only. `from` is not given by the pack: the fram
 symbol containing the site's start (line and column), else the module scope `"<file>#"`. `classifySite(ctx,
 line, col)` applies the same rules to one position, so SCIP occurrences are classified exactly like sites.
 
-**Heuristic resolution** (`src/resolve/heuristic.ts`), for a site `qualifier.name`, in order:
+**Heuristic resolution** (`resolve/heuristic.rs`), for a site `qualifier.name`, in order:
 
 1. no qualifier: the lexical scope chain (nested functions, namespaces), then the file's top-level symbols,
    then import bindings (through `resolveModule`, following re-exports), then star exports, then, for
@@ -1078,31 +1109,30 @@ with a timeout (10 minutes, `XPL_SCIP_TIMEOUT_MS`), writing to a temp directory 
 | scip-python 0.6.6 | `npx --yes @sourcegraph/scip-python@0.6.6 index --cwd <root> --project-name <n> --project-version 0.0.0 --environment <tmp>/environment.json --quiet --output <tmp>/index.scip`. The version keeps it from crashing outside git, the empty environment (`[]`) skips its `pip` introspection, and the repository's package roots (`src/`, nested projects) go on `PYTHONPATH` so that `import flask` resolves to `src/flask`. |
 | scip-go v0.2.7 | `go run github.com/scip-code/scip-go/cmd/scip-go@v0.2.7 index --output <tmp>/module-N.scip`, once per `go.mod` (the module moved from `github.com/sourcegraph/scip-go`, which stops at v0.1.26). Needs Go ≥ 1.25: an older `go` downloads the toolchain on first use, which needs network access. `GOFLAGS=-mod=mod` unless there is a `go.work` or a `vendor/` directory; Go runs against a private copy of the root (including workspace members and vendor files). Module and workspace metadata writes are discarded with that copy; concurrent edits to the working tree are never restored over. Workspace members must lie inside the indexed root; otherwise include the workspace in the root or set `GOWORK=off`. |
 
-Mapping (`map.ts`): for every non-definition occurrence of a symbol whose definition lies in an indexed file,
-`from` = the innermost symbol at the occurrence (else the module scope) and `to` = the symbol whose name sits
-at the definition (a module or package → the module scope of the defining file, the alphabetically first for a
-Go package; a constructor → its class; a test block is never a target). `kind` and `site` come through the syntax provider's plain
-classifier backed by `classifySite` (an `import` becomes a `type-ref` for a type-only import, by the syntax of the statement). The
-indexers do not tell reads from writes (scip-typescript sets no role, the others call everything a read), so
-the syntax adapter's plain classifier decides: a `read` is kept for a variable, field, constant,
-function or method. Taking a function value is not invocation. A class used as a namespace falls through
-to the rules below. A `bare` one
-(`ClassifiedSite.bare`: `LIMIT`, not `this.limit`) whose target is a class member is dropped (SCIP reports the
-property of an object-literal shorthand `{ retry }`, which reads no field), and a WriteAccess role turns it
-into a `write`. When the pack does not classify an occurrence: a quoted module specifier → `import` of the
-module scope (dropped when the same statement imports names), role Import → `import`, WriteAccess → `write`, a
-type-like symbol → `type-ref`; anything else, declarations included, is dropped. Also dropped: references to
-definitions nested in something that is not one of our symbols (parameters, local variables, instance
-attributes), occurrences that do not fit the file text (a warning counts them), self-references other than a call or a function-value read
-(only a `call` establishes recursion). `local N` symbols follow the same rules, so calls to functions nested in functions
-stay. SCIP `is_implementation`
-relationships become `implements` references (Go interfaces are satisfied implicitly, so this is where precise
-Go gets them), unless an occurrence already said `extends`/`implements` or the member merely overrides a
-base-class member. SCIP ranges (0-based, end-exclusive, in the document's encoding: UTF-16 for scip-typescript
-and scip-python, UTF-8 bytes for scip-go) become 1-based, inclusive UTF-16 against the captured source snapshot. Invalid columns and split Unicode characters are rejected, never
-clamped into evidence. Symbols
-are matched across indexes without their package version, so the modules of a Go repository resolve each
-other.
+Mapping (`scip/map.rs`): for every non-definition occurrence of a symbol whose definition lies in an indexed
+file, `from` = the innermost symbol at the occurrence (else the module scope) and `to` = the symbol whose name
+sits at the definition (a module or package → the module scope of the defining file, the alphabetically first
+for a Go package; a constructor → its class; a test block is never a target). `kind` and `site` come through
+the syntax provider's plain classifier backed by `classifySite` (an `import` becomes a `type-ref` for a
+type-only import, by the syntax of the statement). The indexers do not tell reads from writes (scip-typescript
+sets no role, the others call everything a read), so the syntax adapter's plain classifier decides: a `read`
+is kept for a variable, field, constant, function or method. Taking a function value is not invocation. A
+class used as a namespace falls through to the rules below. A `bare` one (`ClassifiedSite.bare`: `LIMIT`, not
+`this.limit`) whose target is a class member is dropped (SCIP reports the property of an object-literal
+shorthand `{ retry }`, which reads no field), and a WriteAccess role turns it into a `write`. When the pack
+does not classify an occurrence: a quoted module specifier → `import` of the module scope (dropped when the
+same statement imports names), role Import → `import`, WriteAccess → `write`, a type-like symbol → `type-ref`;
+anything else, declarations included, is dropped. Also dropped: references to definitions nested in something
+that is not one of our symbols (parameters, local variables, instance attributes), occurrences that do not fit
+the file text (a warning counts them), self-references other than a call or a function-value read (only a
+`call` establishes recursion). `local N` symbols follow the same rules, so calls to functions nested in
+functions stay. SCIP `is_implementation` relationships become `implements` references (Go interfaces are
+satisfied implicitly, so this is where precise Go gets them), unless an occurrence already said
+`extends`/`implements` or the member merely overrides a base-class member. SCIP ranges (0-based,
+end-exclusive, in the document's encoding: UTF-16 for scip-typescript and scip-python, UTF-8 bytes for
+scip-go) become 1-based, inclusive UTF-16 against the captured source snapshot. Invalid columns and split
+Unicode characters are rejected, never clamped into evidence. Symbols are matched across indexes without their
+package version, so the modules of a Go repository resolve each other.
 
 **Replacement is per file.** The files a tool *described* (`AnalysisReport.results[].analyzedFiles`; for SCIP, the
 documents of its index) replace heuristic references of supported, examined kinds with the tool's.
@@ -1118,18 +1148,26 @@ it could not link (`ProviderOutput.blind`), the innermost heuristic reference ho
 unless the tool has the same edge on that line. In TypeScript, a `local` with no definition is blind (the
 binding of an import scip-typescript could not find, such as the package's own name with no build output).
 `precise: "auto"` (the default) turns a failed or missing tool into a warning and keeps the heuristic
-references; `"require"` fails instead; `"off"` never runs SCIP. Other environment: `XPL_WASM_DIR` (where the
-`.wasm` files come from: `dist/wasm/` next to the bundled CLI, `node_modules` in development).
+references; `"require"` fails instead; `"off"` never runs SCIP.
 
 ---
 
-## 4. Core (`@xpl/core`)
+## 4. Core (`xpl-core` and `@xpl/core`)
 
-Modules of `packages/core/src`: `schema`, `patch`, `constants`, `text` (hashing), `glob`, `ids`,
-`index-model` (`IndexModel`), `implementations`, `anchors`, `change` (change records and their analysis),
-`model` (`ExplainerModel`), `stubs`, `graph`, `focus`, `sequence`, `flow`, `related-files`, `validate`, `apply`,
-`bundle`, `index-pack`, `prune`, `levels`, `lint`, `readiness`, `source-files`; all re-exported from `index.ts` except the internal helpers of
-`util` (`cmp`, `cloneJson`, `deepEqual`, …).
+Two implementations of the same pure logic. `xpl-core` (`rust/crates/xpl-core`) is what the CLI runs.
+`@xpl/core` (`packages/core`) is what the viewer runs in the browser; it holds only what the viewer reaches.
+Both have no filesystem, process, clock or network access. The viewer draws what the CLI wrote, so where both
+implement a rule (the schema, ids, anchors, graph derivation, stubs, levels, focus, sequence and flow
+layouts, the bundle format) they must give the same answer: change both in the same commit.
+
+Modules of `xpl-core`: `schema`, `patch`, `constants`, `text` (hashing), `glob`, `ids`,
+`index_model` (`IndexModel`), `implementations`, `anchors`, `change` (change records and their analysis),
+`model` (`ExplainerModel`), `stubs`, `graph`, `focus`, `sequence`, `flow`, `related_files`, `validate`, `apply`,
+`bundle`, `index_pack`, `prune`, `levels`, `lint`, `readiness`, `source_files`, `health`, `collate`
+(`locale_compare`); all re-exported from `lib.rs` except the helpers of `util` (`cmp`, the UTF-16 string
+helpers, …). `@xpl/core` has the same modules in kebab-case `.ts` files, without `prune`, `health` and
+`collate`, re-exported from `index.ts`. Function names below are the TypeScript ones; the Rust function is the
+same name in snake_case (`deriveGraph` is `derive_graph`).
 
 ### 4.1 Text and hashing
 
@@ -1137,13 +1175,14 @@ Modules of `packages/core/src`: `schema`, `patch`, `constants`, `text` (hashing)
   range)` returns full lines `startLine..endLine`.
 - `normalizeLines(lines)`: trim every line, drop blank lines, join with `\n`; for text matching only, never source
   hashing.
-- `hashText(text)` = `"sha256-v2:" + hex(sha256(splitLines(text).join("\n"))).slice(0, 12)` (sync; `@noble/hashes`).
-  Indentation, trailing spaces and blank lines are preserved: they can change Python/YAML structure and string values.
-  Only CRLF/LF differences are canonicalized. File freshness compares these source hashes even when commit labels match.
-  Legacy `sha256:` indexes must be rebuilt. Legacy anchors report drift until their evidence is reread and reapplied;
-  `resolve --write` updates ranges but never silently upgrades or acknowledges a legacy hash.
-  The indexer hashes with Node's native sha256 (`FileHasher`), which checks itself against `hashText` on a
-  fixed sample and falls back to it, so index values never depend on which path ran.
+- `hashText(text)` = `"sha256-v2:" + hex(sha256(splitLines(text).join("\n"))).slice(0, 12)` (`sha2` in Rust,
+  `@noble/hashes` in the viewer). Indentation, trailing spaces and blank lines are preserved: they can change
+  Python/YAML structure and string values. Only CRLF/LF differences are canonicalized. File freshness compares
+  these source hashes even when commit labels match. Legacy `sha256:` indexes must be rebuilt. Legacy anchors
+  report drift until their evidence is reread and reapplied; `resolve --write` updates ranges but never
+  silently upgrades or acknowledges a legacy hash. The indexer hashes through `FileHasher` (`hash.rs` of
+  `xpl-indexer`), which feeds a file's lines to SHA-256 one by one instead of joining them for every nested
+  symbol; it checks itself against `hashText` on a fixed sample, so its values are `hashText`'s.
 
 ### 4.2 Anchor resolution (`anchors.ts`)
 
@@ -1180,7 +1219,7 @@ drifted until its element is re-explained.
 **Text at a commit.** `TextCache(getText, getTextAt?)` memoises the current text of each file and its line
 split. Its optional second reader, `GetTextAt = (commit, path) => string | undefined`, reads a file at a
 commit (`textAt`, `linesAt`), memoised per commit and path. The CLI wires `git show <sha>:./<path>` into it
-(`gitShowReader` in `packages/cli/src/git.ts`): full SHAs only, root-relative paths without `..`, read-only,
+(`git_show_reader` in `git.rs` of `xpl-cli`): full SHAs only, root-relative paths without `..`, read-only,
 and `undefined` when git cannot read the file. Core itself never runs git. Without a `getTextAt`, base anchors
 cannot be checked.
 
@@ -1558,9 +1597,9 @@ Reset may clear selected pins or all pins; a later placement edit conflicts rath
   Local and exported callers supply their own stable keys and available explainers. This contract does
   not change `ViewerBundle`; the viewer search, guide picker and exported navigation follow in #35B.
 
-- `health.ts`: `healthCheck(index, getTextOrCache) → HealthReport`, what `xpl health` prints. Findings come by
-  severity, then file and line, each with a check, a title, an explanation, a fix and, for a secret, a masked
-  `hint`. Pure: it reads only indexed files through `GetText`. The checks:
+- `health` (Rust only): `healthCheck(index, getTextOrCache) → HealthReport`, what `xpl health` prints.
+  Findings come by severity, then file and line, each with a check, a title, an explanation, a fix and, for a
+  secret, a masked `hint`. Pure: it reads only indexed files through `GetText`. The checks:
   - `secret`: key shapes (`AKIA…`/`ASIA…`, `sk_live_`/`rk_live_` high and `sk_test_`/`rk_test_` medium, `ghp_`
     and the other `gh?_` prefixes, `github_pat_`, `xox?-`, `AIza…`, `sk-…`, `-----BEGIN … PRIVATE KEY-----`),
     all high unless noted; and, medium, a JSON web token after `=` or `:`, a password in a `scheme://user:pass@`
@@ -1705,11 +1744,11 @@ name is omitted and print `using <name>` to stderr (`change`: a lone argument th
 range). With several guides they list the names; with none they point to `xpl new`. `new` and `apply` still
 need an explicit name. Each `--help` is short: the usage, the summary, at most 8 lines of prose (a kind table
 of `draft` has a row per kind besides), one line per option, and a last line that points to `cli.md` and the
-docs site, which hold the rest (`cli.test.ts` checks it). Output is compact and copy-pasteable, for Claude as
-much as for people: exact ids, `<line> <offset>│ code` with the 0-based offsets that spans use, `+34..36` for
-the span of a reference site. `--json` on every command prints `{ "ok": true, …, "warnings"? }`; errors print
-`{ "ok": false, "error", … }`. Results, issue lists and patch rejections go to stdout (a rejection exits 1);
-fatal errors (`error: …`) and warnings (`warning: …`) go to stderr.
+docs site, which hold the rest (`tests/cli.rs` of `xpl-cli` checks it). Output is compact and copy-pasteable,
+for Claude as much as for people: exact ids, `<line> <offset>│ code` with the 0-based offsets that spans use,
+`+34..36` for the span of a reference site. `--json` on every command prints `{ "ok": true, …, "warnings"? }`;
+errors print `{ "ok": false, "error", … }`. Results, issue lists and patch rejections go to stdout (a
+rejection exits 1); fatal errors (`error: …`) and warnings (`warning: …`) go to stderr.
 
 | Command | Does |
 |---|---|
@@ -1720,7 +1759,7 @@ fatal errors (`error: …`) and warnings (`warning: …`) go to stderr.
 | `xpl refs <id> [--in\|--out] [--kind k] [--depth n] [--max-children n] [--limit n] [--tests]` | call/reference hierarchy with sites; hops through interfaces as `impl` lines and through base classes (TS, JS, Python) as `override` lines; test doubles and test subclasses hidden unless `--tests`; a subtree is printed once (later occurrences: `(expanded above)`), at most `--max-children` (default 15) references under a line of a hierarchy (`... +8 more`); `--kind read` finds the readers of a variable or field, `--kind request` the web requests to a route handler |
 | `xpl search <pattern> [--regex] [-i] [--limit n] [--under <dir\|glob>] [--code]` | text hits over the working tree with enclosing symbol id and offset; code files first, then config, then docs (`--code`: code only); `--under` keeps the search in a dir, file, symbol or glob |
 | `xpl guides` | local guide metadata by title, recorded view questions, audience and source/index snapshot; no index or service required; unreadable/invalid/escaping guides are separate errors, exit 1; no guides is exit 0 |
-| `xpl update <explainer> [--since <rev>] [-o file] [--precise auto\|off\|require]` | after work on the code, for a map guide: runs `index`, `resolve --write`, `change <rev>..HEAD` (with `--since`) and `draft map` in-process (`commands/update.ts`); stops at the first failing step with its message; applies nothing and prints where the draft is |
+| `xpl update <explainer> [--since <rev>] [-o file] [--precise auto\|off\|require]` | after work on the code, for a map guide: runs `index`, `resolve --write`, `change <rev>..HEAD` (with `--since`) and `draft map` in-process (`commands/update.rs`); stops at the first failing step with its message; applies nothing and prints where the draft is |
 | `xpl live [explainer] [--since rev] [--port p] [--no-open] [--backend none\|claude] [--agent-quiet seconds] [--skill-dir folder] [--once] [--precise auto\|off\|require]` | keeps a guide (`live`) of the architecture and the change in progress in step with the working tree and serves it (below, "xpl live") |
 | `xpl start <name> --question q --audience a [--entry symbol] [--precise auto\|off\|require]` | first-guide path: runs `index`, `new`, `draft repo` (or `draft path` with `--entry`) and `apply`; saves the checked patch and all draft notes outside the repository, prints up to three notes and apply warnings (full lists in `--json` and the notes file); without `--entry`, names where a path could start: the function whose name and code hold the most words of the question (common words such as `how`, `put`, `get`, `work` and the project's own name do not count), else the draft's declared `entry`, each labeled, else says none is guessed; then names `view` and `lint` as next steps; refuses an existing guide |
 | `xpl new <name> [--title t] [--repo r] [--url u]` | create `.explainer/<name>.explainer.json` bound to the index; never overwrites; repo name from `--repo`, else `package.json`, `go.mod`, `pyproject.toml`, git remote, directory name |
@@ -1742,63 +1781,79 @@ fatal errors (`error: …`) and warnings (`warning: …`) go to stderr.
 | `xpl view <explainer> [--port p] [--host h] [--no-open]` | local server (below) |
 | `xpl service <start\|pause\|resume\|stop\|status> [explainer] [--background] [--port p] [--backend none\|claude] [--skill-dir folder] [--job-timeout seconds] [--recover] [--watch]` | optional repository-scoped lifecycle around the same viewer server; loopback only; persisted context and explicit interrupted-owner recovery |
 | `xpl bundle [explainer] -o out.html [--mode explore\|present] [--tour id] [--files referenced\|boundary\|all] [--boundary-max n] [--embed-index full\|pruned] [--draft] [--note reason] [--require-review] [--allow-drift]` | self-contained HTML after the shared readiness check (exit 1 before writing with errors); `--draft` writes a labeled preview with findings; `--allow-drift` is a legacy draft flag that still refuses stale indexes; warnings and optional author notes are retained; `--tour` (`tour:intro` or `intro`) implies present mode; embeds the files the explainer references by default and prints what went in (`8 of 12 files embedded (referenced: 18.4 KB of source; --files all adds 4 files, 6.7 KB)`), `--files boundary` adds the direct callers, callees and tests of anchored symbols (at most `--boundary-max`, default 40), `--files all` every indexed file; with a change recorded, every changed file at head and the base text of the changed files go in too; the symbol index in it is pruned to what the viewer can draw with `--files referenced` or `boundary` and whole with `--files all` (`--embed-index` overrides) and packed (the summary line says `index 0.3 MB (1.3 MB as plain JSON, pruned from 9.0 MB)`) |
-| `xpl doctor [--agent none\|claude\|codex\|pi\|droid\|devin] [--skill-dir folder]` | local setup report: Node, artifact hashes, grammar loading, installed skill version, optional git/npx/Go and selected harness; requests the latest npm version with a 1.5-second timeout unless `XPL_NO_UPDATE_CHECK=1`; no tool downloads or authentication probes; required failures exit 1 |
+| `xpl doctor [--agent none\|claude\|codex\|pi\|droid\|devin] [--skill-dir folder]` | local setup report: the platform, embedded-file hashes, grammar loading, installed skill version, optional git/npx/Go and selected harness; requests the latest npm version with a 1.5-second timeout unless `XPL_NO_UPDATE_CHECK=1`; no tool downloads or authentication probes; required failures exit 1 |
 | `xpl stage <explainer> --dir <outside-folder> [--preview] [--files referenced\|boundary\|all] [--note reason] [--require-review] [--pr-result result.json]` | previews included head/base files; stages only ready local HTML and an immutable manifest, rechecks inputs before promoting an atomic current symlink under a lock; retains prior versions; PR guides require a verified ready result and a final GitHub base/head check |
 | `xpl skill install [--agent claude\|codex\|pi\|droid\|devin] [--dir path]` | copies the bundled skill and writes its CLI binding; repeat to update; Claude is default; defaults to `~/.claude/skills/code-explainer` for Claude, `~/.agents/skills/code-explainer` for Codex/Pi/Droid, and the current project's `.agents/skills/code-explainer` for Devin; refuses unmanaged directories, symlinks and local edits |
 
-**Installed artifact.** Workspace packages remain private. `npm run build` writes standalone package
-metadata in `packages/cli/dist`, with `@xpl/cli`'s version, a `bin` entry, Node >=22.12 and no dependencies
-or install scripts. The viewer is required at build time. The directory carries the bundled CLI, viewer,
-WASM runtime and grammars, Rust, Ruby and PHP tags queries, the skill, a short README, MIT LICENSE and
-`integrity.json`.
-The published name is `publishName` (`@krimvp/xpl`) in the private `@xpl/cli` workspace manifest; its version is
-0.3.0. The installed-artifact check retains service restart/recovery and checks watch pause/resume,
-durable job history and unavailable-runner submission. It also checks the published name/version, license
-and packed file inventory. npm rejected `xpl` as too similar to an existing name; `@krimvp/xpl` is the selected fallback.
-`npm run pack -- --pack-destination <outside-repo-dir>` builds and packs that directory. Install its local tarball with
-`npm install --global --prefix "$HOME/.local" --offline --ignore-scripts <absolute-tarball-path>`; put
-`$HOME/.local/bin` on PATH. No source build is needed at installation. This source tree builds version 0.3.0;
-a `v*` tag starts publication. Install the latest published version with
-`npm install --global @krimvp/xpl`. Nothing is published by build, pack, diagnosis or skill installation.
+**The binary.** `cargo build --release` in `rust/` writes `rust/target/release/xpl`, one file with no runtime
+dependency (Linux builds need glibc 2.34 or newer). `crates/xpl-cli/build.rs` compiles in the viewer page
+(`packages/viewer/dist/index.html`, or `XPL_BUILD_VIEWER_HTML=<file>`), every file of `skill/code-explainer`
+and the SHA-256 of each (`embedded.rs`); the grammars and the Rust, Ruby and PHP tags queries are compiled into
+`xpl-indexer`. A release build fails without the viewer page unless `XPL_BUILD_WITHOUT_VIEWER=1`; a debug build
+(`cargo build`, `cargo test`) warns and goes on, so the Rust checks run without Node. The version is the
+`[workspace.package]` version of `rust/Cargo.toml` (0.3.0), which `--version` prints.
 
-The release workflow accepts an owner-created, immutable `v*` tag only when it points to `main`, matches the
-package version and names a version absent from npm. On GitHub-hosted Ubuntu it builds, checks the installed
-tarball, runs package dry runs, then publishes through npm trusted publishing with provenance and creates a
-GitHub Release. npm must trust `.github/workflows/release.yml` for `@krimvp/xpl`; GitHub-hosted Actions must
-be available before a tag is created. Pages builds the public site from that same tag.
+**npm packages** (`npm/`). npm rejected `xpl` as too similar to an existing name; `@krimvp/xpl` is the
+published name. It holds only a Node launcher (`npm/xpl/bin/xpl.js`) and lists one platform package per
+target as an optional dependency: `@krimvp/xpl-linux-x64`, `-linux-arm64` (glibc), `-darwin-x64`,
+`-darwin-arm64` and `-win32-x64`, each with the binary as `bin/xpl` (`bin/xpl.exe` on Windows) and npm's
+`os`/`cpu` fields, so npm installs only the one for the machine. The launcher finds that package, spawns its
+binary with the same arguments and stdio, passes SIGTERM and SIGHUP on to it (Ctrl+C reaches the binary from
+the terminal), and exits with the binary's code or signal. Without the platform package it says how to
+reinstall and names the releases page. `npm/packages.mjs` holds the version (read from `rust/Cargo.toml`)
+and the target table; `node npm/pack.mjs <out> [<target>=<binary> ...]` writes `<out>/xpl/` and one
+`<out>/xpl-<os>-<cpu>/` per binary given (none: this machine's target and `rust/target/release/xpl`).
+`npm run pack -- <out>` builds first. To install a local build, `npm pack` both folders and run
+`npm install --global --offline --ignore-scripts <both tarballs>`. Users with Rust can also
+`cargo install --git https://github.com/krimvp/xpl xpl-cli`, with `XPL_BUILD_VIEWER_HTML` naming a built viewer
+page. Nothing is published by build, pack, diagnosis or skill installation.
 
-`doctor` checks SHA-256 hashes from the artifact inventory and loads every grammar. Hashes detect damage,
-not publisher identity. Skill availability is optional for reading, required with `--agent claude`.
+The release workflow (`.github/workflows/release.yml`) accepts an owner-created, immutable `v*` tag only
+when it points to `main`, matches the Cargo version and names a version absent from npm
+(`scripts/check-release.mjs`). It builds each target on a native GitHub-hosted runner (Linux x64 and arm64,
+macOS on Intel and Apple silicon, Windows x64), smoke-tests each binary, and archives it as
+`xpl-<version>-<target>.tar.gz` (`.zip` on Windows). The publish job writes the packages with `npm/pack.mjs`,
+publishes the platform packages first and then `@krimvp/xpl`, through npm trusted publishing with
+provenance, and creates the GitHub release with the archives. npm must trust `release.yml` for each of the six
+packages before a tag is created. The Windows code is checked by an `x86_64-pc-windows-gnu` cross-build run
+under Wine, not yet on Windows itself; the release builds it with MSVC for the first time. Until a release
+proves that entry, a Windows build failure does not stop the release, which then has no `win32-x64` package.
+Pages builds the public site from the same tag.
+
+`doctor` checks the SHA-256 of every embedded file against the inventory compiled with it and loads every
+grammar. Hashes detect damage, not publisher identity. Its `node` row keeps its place and reads
+`not needed (native binary)`. Skill availability is optional for reading, required with `--agent claude`.
 It checks the managed copy's hashes and executes its launcher with `--version`. An older skill is reported
 as outdated with `xpl skill install` as recovery; a newer skill is a mismatch that needs a newer CLI.
 The launcher warns once per invocation and gives the same direction. Doctor alone checks npm for a newer
-CLI version;
+CLI version (HTTPS with the system's certificates);
 `XPL_NO_UPDATE_CHECK=1` skips it, and offline failures stay silent. Optional tools are checked
 only with local version commands; their presence does not prove precise analysis or agent authentication.
 The Go probe forces `GOTOOLCHAIN=local`, ignores user Go configuration and disables telemetry without
 writing settings. Git tracing is disabled for its probe. No Python or SCIP tool launcher is invoked.
-Recovery instructions distinguish reinstalling the artifact, reinstalling the skill, precise fallback and
+Recovery instructions distinguish reinstalling xpl, reinstalling the skill, precise fallback and
 separate Claude Code setup. `--precise off`, local viewing and HTML export need no hosted xpl service.
 Precise tool/toolchain bootstrap and repository dependencies may need network; agent provider access has
 separate network requirements. Trust labels remain unchanged. Generation remains explicitly user-invoked.
 
-`npm run test:install -- <scratch-dir>` builds, packs, installs offline and exercises TS/Python/Go fixture
-copies, local viewing and offline HTML in pinned Chromium. It checks refusal before writing unfinished
-ready output, explicit draft labels and disconnected ready exports. CLI subprocesses have Node filesystem permissions
-for scratch only, with a negative checkout-read probe. The harness permits child processes for local git
-and version checks; it is a check of CLI file reads, not an OS sandbox for arbitrary child tools.
-The checkout-denied install test has run on Linux x64/WSL2 (Node 22.23.1). The separate
-`npm run test:install:platform` job checks packed installation, the npm and skill launchers, TS indexing,
-a backend-none service, ready export and offline Chromium reading on macOS and Windows. It does not invoke
-the `xpl view` OS browser opener or run Claude-backed jobs.
+`npm run test:install -- <scratch-dir>` builds, packs both packages, installs them offline into a scratch
+prefix outside the checkout, and exercises TS/Python/Go fixture copies, local viewing and offline HTML in
+pinned Chromium, the skill launcher, and the service with watch pause/resume, durable job history and
+unavailable-runner submission. It checks refusal before writing unfinished ready output, explicit draft
+labels and disconnected ready exports, and the packed file lists of both packages. The separate
+`npm run test:install:platform` job (`platform-install.yml`, on release tags and by hand) checks packed
+installation, the npm and skill launchers, TS indexing, a backend-none service, ready export and offline
+Chromium reading on macOS and Windows. Until a release proves the MSVC build, the Windows job reports a
+failure without failing the run. It does not invoke the `xpl view` OS browser opener or run Claude-backed
+jobs.
 
 **Exit codes.** 0 ok (warnings allowed); 1 rejected or failed: unknown id, no index, a rejected patch, a patch
 that changed nothing because the user owns everything it touched, validation errors, `resolve --write` on a
 stale index, an explicit `--port` in use, `xpl ready` or ready `xpl bundle` with readiness blockers,
 `xpl change` without git or with a head that is not the index commit, `xpl draft change` without a change
 record, `xpl lint` with findings; 2 usage error. **Environment:**
-`XPL_VIEWER_HTML` (viewer page for `view` and `bundle`), `XPL_SKIP_STALE_CHECK=1`, `XPL_WASM_DIR`,
-`XPL_SCIP_TIMEOUT_MS`, `XPL_DEBUG=1` (stack traces), `XPL_CLI` (the skill launcher: an `xpl.mjs` to run),
+`XPL_VIEWER_HTML` (viewer page for `view` and `bundle`), `XPL_SKIP_STALE_CHECK=1`,
+`XPL_SCIP_TIMEOUT_MS`, `XPL_DEBUG=1` (backtraces), `XPL_CLI` (the skill launcher: the xpl binary to run),
 `XPL_NO_UPDATE_CHECK=1` (skip doctor's npm request).
 
 **Files in `.explainer/`:** `index-<commit>.json` (generated, git-ignored by `.explainer/.gitignore`),
@@ -1843,7 +1898,7 @@ outside any symbol, the test files the change touches with their new and changed
 no test. Without a range it re-prints the analysis of the stored record. `--json`: `{ ok, path, written,
 change, analysis, omissions }`.
 
-`xpl change <explainer> <base> --worktree` ends the change at the working tree (`worktreeChange`, `git.ts`
+`xpl change <explainer> <base> --worktree` ends the change at the working tree (`worktreeChange`, `git.rs`
 `worktreeFiles`): `git diff -M --name-status -z <base>` and `git diff -U0 <base>`, both limited to
 `-- . :(exclude).explainer`, then `git ls-files --others --exclude-standard -z` for the untracked files, of
 which those the index holds become `added` with one hunk of all their lines (`gitLineCount`). Git is only
@@ -1858,30 +1913,30 @@ CLI `--under` still resolves targets and globs with suggestions; CLI text comes 
 Its existing hit JSON fields remain unchanged. `--json` adds `scope` from the pure query; unavailable
 source paths also produce a warning. Text search does not require successful symbol analysis.
 
-`repo.ts` discovers concrete `.explainer/*.explainer.json` paths. `listExplainerNames` derives keys
+`repo.rs` discovers concrete `.explainer/*.explainer.json` paths. `listExplainerNames` derives keys
 from those paths; `loadRepositoryGuides` checks each canonical boundary and reads that exact file,
 without resolving keys through the command's name-or-path resolver. Loading requires no index and
 does not gate evidence on catalog metadata. `xpl guides` checks metadata and reports descriptors;
 loadable files with invalid metadata stay listed by ID/path with `metadataError`, also in `errors`.
 Empty string titles stay recorded as empty. Directory read failures remain failures, and per-guide
 read/metadata errors are separate from a valid empty library. No readiness/freshness check or write occurs.
-`inventory.ts` uses the same loader for `status --all` and watch attention reports, then re-resolves
+`inventory.rs` uses the same loader for `status --all` and watch attention reports, then re-resolves
 and validates copies. Its moved, drifted and missing classifications and report fields stay unchanged.
 Implicit `show --at base` selection uses this loader too, so a guide name ending in `.json` cannot
 select a different repository JSON file. Unreadable guides still fail selection.
 
-`core/src/languages.ts` classifies every `FileLanguage` with a code display name or `undefined` for config
+`languages` in core classifies every `FileLanguage` with a code display name or `undefined` for config
 and other text. Its derived `CODE_LANGUAGES` set is shared by code search and repo drafts; Rust, Ruby, PHP and
 Java participate in both, and their draft service boxes carry the matching language name. Adding a language
 requires a classification. Test-only Java files keep the empty-code error.
 
-**GitHub PR inputs.** `pr.ts` parses GitHub.com URLs, `owner/repo#number`, or `owner/repo` plus a number.
+**GitHub PR inputs.** `pr.rs` parses GitHub.com URLs, `owner/repo#number`, or `owner/repo` plus a number.
 It calls `gh api --hostname github.com repos/<owner>/<repo>/pulls/<number>` using existing access,
 validates the response identity and records the returned full base/head SHAs, repositories and branch names.
 Only GitHub reads occur. Existing `gh`/git authentication and network access to GitHub are required;
 the command does not log in, prompt for credentials, comment, publish or start a service.
 
-`pr-checkout.ts` creates a separate repository in a fresh `input-*` directory under
+`pr_checkout.rs` creates a separate repository in a fresh `input-*` directory under
 `$XDG_CACHE_HOME/xpl/pr` (otherwise `~/.cache/xpl/pr`), or `--cache-dir`. Canonical paths must stay outside
 both the developer's root/working directory and their git top level. No developer branch, ref, index or
 working file is written. Git hooks and submodule recursion are disabled. The base SHA is fetched first;
@@ -1914,7 +1969,7 @@ leave `.xpl-pr-owned.json`; explicit `cleanup` checks its canonical cache/direct
 Stop any consumers before cleanup. Inputs are retained until cleanup; no timer removes them. An input
 manifest alone must never be promoted as a ready or current version.
 
-`pr-creation.ts` owns the manual creation handoff and local result contract. `xpl pr create` prepares the
+`pr_creation.rs` owns the manual creation handoff and local result contract. `xpl pr create` prepares the
 input, verifies the installed skill inventory/absolute CLI binding and runs that skill's launcher for
 `new`, `change API-base..head` and `draft change`. `--name`, `--audience` and `--question` are required;
 `--skill-dir` selects a managed installation. `handoff.json` binds the input digest, guide name and CLI
@@ -1974,7 +2029,7 @@ it to a file; `--json` adds the counts and what was left out.
   type (`import type`, an annotation) is not one. The change enters at a caller; with none outside tests, at
   the changed public function closest to callers. The tests step names the symbols no test reaches and shows
   the changed test files apart. Step ids are `t10`, `t20`, ... so an inserted step fits between two.
-- `repo`, `map` and `data` leave code that is not the product off their maps (`notProduct` in `draft.ts`):
+- `repo`, `map` and `data` leave code that is not the product off their maps (`notProduct` in `draft.rs`):
   tests, examples, fixtures, docs, benchmarks, scripts, playgrounds (`playground/`), project templates
   (`templates/`, `template-*/`: create-vite's `template-react-ts`), demos, sandboxes and dot folders. A
   `repo` note counts the code files it left off by their outermost such folder (vite: `playground` (1119),
@@ -1983,54 +2038,53 @@ it to a file; `--json` adds the counts and what was left out.
   = the parts), or one `dir:` box per program when `services/`, `apps/` or `cmd/` (at the root or under `src`)
   hold two or more; who reaches it (web and CLI frameworks, `role: person`) and what it relies on (database
   drivers and ORMs, caches, queues, file stores, HTTP clients and SDKs), found from the import lines of code
-  files (`outside.ts`: a catalog per language family, including Java imports and Maven group IDs) and drawn as
+  files (`outside.rs`: a catalog per language family, including Java imports and Maven group IDs) and drawn as
   groups with a role, a `tech` and no members, anchored at one import line per part that imports them. Each
   service box `opens` the map of its inside: 4-8 parts (top-level folders with code, a single root folder
-  opened; label and summary TODOs) plus the outside systems
-  they use, with an `llm` edge (`kind: custom`, label TODO) from each part to each system it imports, anchored
-  at that import. `excludeFiles` for tests and docs on both. The tour: the system map, what it relies on, the
-  inside of the biggest service, then one step per part, the main part first, inside the skill's repo budget
-  (`DRAFT_LIMITS.repoSteps`, 9 steps with where next) less `PATH_ROOM` (2) for the main path and its risks,
-  which a note says to draft with `xpl draft path` where the project says it starts (`declaredEntry` in
-  `outside.ts`), else on the main part's top function (a library: `requestPath` walks down from it through
-  the one callee that reaches 90% of what it reaches, past builders and wrappers, until the calls spread out;
-  a `fetchy` with no manifest entry: create -> `request`), and where next shows that function's code. The
-  declared entries: per package, the one with the most code first, a package.json's `bin`, `exports["."]`,
-  then `main` (`index.js` by default), and a pyproject.toml's `[project.scripts]` (a library's `bin` and
-  scripts are secondary tools and do not count). A built path is read back to its source: `dist/node/index.js`
-  to `src/node/index.ts`, else the package's `src/main`, `src/cli` or `src/index` (xpl's `dist/xpl.mjs` to
-  `src/main.ts`). In that file the path starts at the function the manifest names, else its `main`, else, of
-  the functions its module scope calls or re-exports and its own, the one that reaches the most code
-  (`main.ts` calls `run`; vite's `src/node/index.ts` re-exports `createServer`); a file with none of those
-  starts in the file it loads (express's `index.js` -> `lib/express.js`, `createApplication`). The first
+  opened; label and summary TODOs) plus the outside systems they use, with an `llm` edge (`kind: custom`,
+  label TODO) from each part to each system it imports, anchored at that import. `excludeFiles` for tests and
+  docs on both. The tour: the system map, what it relies on, the inside of the biggest service, then one step
+  per part, the main part first, inside the skill's repo budget (`DRAFT_LIMITS.repoSteps`, 9 steps with where
+  next) less `PATH_ROOM` (2) for the main path and its risks, which a note says to draft with `xpl draft path`
+  where the project says it starts (`declaredEntry` in `outside.rs`), else on the main part's top function (a
+  library: `requestPath` walks down from it through the one callee that reaches 90% of what it reaches, past
+  builders and wrappers, until the calls spread out; a `fetchy` with no manifest entry: create -> `request`),
+  and where next shows that function's code. The declared entries: per package, the one with the most code
+  first, a package.json's `bin`, `exports["."]`, then `main` (`index.js` by default), and a pyproject.toml's
+  `[project.scripts]` (a library's `bin` and scripts are secondary tools and do not count). A built path is
+  read back to its source: `dist/node/index.js` to `src/node/index.ts`, else the package's `src/main`,
+  `src/cli` or `src/index`. In that file the path starts at the function the manifest names, else its `main`,
+  else, of the functions its module scope calls or re-exports and its own, the one that reaches the most code
+  (a `main.ts` that calls `run`; vite's `src/node/index.ts` re-exports `createServer`); a file with none of
+  those starts in the file it loads (express's `index.js` -> `lib/express.js`, `createApplication`). The first
   entry whose function reaches other code wins, and it must sit in the service the tour opens; the note says
-  where it is declared, and `draft --json` returns it as `entry`. When the parts do not fit,
-  the parts with the fewest references share one step. A part's step shows the functions and methods other
-  parts call most, then its top symbols. With no `loads` resource, a settings file (yaml, json, toml, ini,
-  env; not a manifest) that the code names in a string literal is the Settings box's lead. A new tour's steps
-  are numbered after the highest `t<n>` of the guide's tours (`continueStepIds`), so a step copied between
-  tours keeps its own id. A file that imports a standard-library web server module and also calls what starts
-  it (`ListenAndServe`, `createServer`, `serve_forever`; `outside.ts` `SERVER_STARTS`) adds the inbound
-  Clients at that line, since the import alone (`net/http` is also a client) proves nothing. A package.json
-  `bin` adds the User at the terminal when no CLI framework did and the README does not call the project a
-  library or framework, anchored where the bin's file calls its entry and at the entry (xpl parses its
-  arguments with `node:util` `parseArgs`, which no catalog names). Only a program
-  with no inbound system and no library shape gets an Operator (`role: person`) at its `main` (a Java `main`
-  method of a top-level class too), with one arrow to each part that holds one. A library (`isLibrary`:
-  package metadata and no program to run, or a README that says library or framework) is the `system` box, and
-  a "Your app" box (`role: external`, `tech: your app`), anchored at the README's import, calls it. When
-  imported outbound systems appear, the saved patch asks whether each is on the default runtime path or is
-  optional. The service and outside boxes keep their ids across drafts. A code file qualifies as a part when
-  any indexed declaration in it has a substantive kind, including a class or method inside a Ruby module or
-  PHP namespace. Imports, namespace wrappers and constants alone do not qualify; tests remain excluded. A
-  `refs: none` index supplies no cross-file call arrows. Imports in comments, JSDoc examples and docstrings,
-  and imports of the project itself, name no outside system. With several services, code outside them (a
-  shared `internal/store`) is a box on the map of each service that uses it. When files are left off an inside
-  map, its first step lists them with the box each shares the most references with.
+  where it is declared, and `draft --json` returns it as `entry`. When the parts do not fit, the parts with
+  the fewest references share one step. A part's step shows the functions and methods other parts call most,
+  then its top symbols. With no `loads` resource, a settings file (yaml, json, toml, ini, env; not a manifest)
+  that the code names in a string literal is the Settings box's lead. A new tour's steps are numbered after
+  the highest `t<n>` of the guide's tours (`continueStepIds`), so a step copied between tours keeps its own
+  id. A file that imports a standard-library web server module and also calls what starts it
+  (`ListenAndServe`, `createServer`, `serve_forever`; `outside.rs` `SERVER_STARTS`) adds the inbound Clients
+  at that line, since the import alone (`net/http` is also a client) proves nothing. A package.json `bin` adds
+  the User at the terminal when no CLI framework did and the README does not call the project a library or
+  framework, anchored where the bin's file calls its entry and at the entry (a CLI may parse its arguments
+  with `node:util` `parseArgs`, which no catalog names). Only a program with no inbound system and no library
+  shape gets an Operator (`role: person`) at its `main` (a Java `main` method of a top-level class too), with
+  one arrow to each part that holds one. A library (`isLibrary`: package metadata and no program to run, or a
+  README that says library or framework) is the `system` box, and a "Your app" box (`role: external`, `tech:
+  your app`), anchored at the README's import, calls it. When imported outbound systems appear, the saved
+  patch asks whether each is on the default runtime path or is optional. The service and outside boxes keep
+  their ids across drafts. A code file qualifies as a part when any indexed declaration in it has a
+  substantive kind, including a class or method inside a Ruby module or PHP namespace. Imports, namespace
+  wrappers and constants alone do not qualify; tests remain excluded. A `refs: none` index supplies no
+  cross-file call arrows. Imports in comments, JSDoc examples and docstrings, and imports of the project
+  itself, name no outside system. With several services, code outside them (a shared `internal/store`) is a
+  box on the map of each service that uses it. When files are left off an inside map, its first step lists
+  them with the box each shares the most references with.
 - `path <entry>`: a sequence of the calls the entry symbol makes (depth 1 past forwards, source order, at most 6
   participants and 12 calls), and a tour inside the skill's budget for a question (`DRAFT_LIMITS.pathSteps`, 8
   steps with the map, the big picture and where next): the main calls share the steps that are left. Frames
-  come from the entry's syntax tree (`control-blocks.ts`, one walk over node types the TS/JS, Python, Go, Java
+  come from the entry's syntax tree (`control_blocks.rs`, one walk over node types the TS/JS, Python, Go, Java
   and Rust grammars share): a `loop` around the calls in a loop, an `alt` around a branch whose calls sit in
   two or more arms, an `opt` around a branch with calls in one arm, at most 5, outermost first. An early exit
   (item 25): an `if` with no `else` whose body ends in `continue`, `return`, `break`, `raise` or `throw` gets
@@ -2072,7 +2126,7 @@ it to a file; `--json` adds the counts and what was left out.
   Following stops after 3 forwards (`FORWARD_HOPS`; a note gives the `draft path` command for the next one),
   at a forward back to an entry on the path (a cycle), and before a function with no call to draw. The tour's
   big-picture step focuses the asked entry and the forwarding calls, and links both definitions.
-- `class <entry>` (`draft-class.ts`): the type hierarchy around a class or interface. Up: the targets of the
+- `class <entry>` (`draft_class.rs`): the type hierarchy around a class or interface. Up: the targets of the
   entry's `extends` and `implements` references, breadth first, at most 6. Down: the symbols whose `extends` or
   `implements` references point at it, two levels, the map at most 8 boxes. One graph view with `edgeKinds:
   ["extends", "implements"]` (the derived arrows), each box a symbol overlay whose summary TODO names its
@@ -2080,7 +2134,7 @@ it to a file; `--json` adds the counts and what was left out.
   "embedded by" for `extends`, and a Go struct is a "struct". Types in test files (a fake that embeds the real
   type) stay off the map unless the entry is in one; a note names them. A tour: the entry, then each direct
   neighbour (at most 8 steps); the first note names the boxes no step visits (`tour-covers-map`).
-- `states <entry>` (`draft-states.ts`): the states of a status type and the moves between them. The entry is a
+- `states <entry>` (`draft_states.rs`): the states of a status type and the moves between them. The entry is a
   TypeScript `enum` or union of string literals, a Python class whose bases name `Enum` (`IntEnum`, `StrEnum`,
   `Flag`, `IntFlag`), or a Go type with constants of it in its own file (`Name Type = ...` in a `const` block
   and the bare names that repeat it); anything else is refused. The states are its members, from the
@@ -2108,7 +2162,7 @@ it to a file; `--json` adds the counts and what was left out.
   uses that are neither, and that transitions come from text matching. Not handled: discriminated unions (`{
   status: "idle" } | ...`), Java enums, Go constants in other files, a transition split across functions (a
   test in a caller, the set in a callee), and multi-line conditions.
-- `data [<scope>]` (`draft-data.ts`): the data map (§2 amendment 26). Candidates are the type symbols of the
+- `data [<scope>]` (`draft_data.rs`): the data map (§2 amendment 26). Candidates are the type symbols of the
   scope: the repo, a folder or a file (outside tests, examples, docs, fixtures and dot folders, unless the
   scope itself is in one), or a type entry (then the repo's types at most 2 links from it). A link is an
   `extends` or `implements` reference from the type itself, or a `type-ref` from one of its fields (its
@@ -2130,7 +2184,7 @@ it to a file; `--json` adds the counts and what was left out.
   left off. Notes say why each type is left off (the box limit, or a group with no room, with the
   `xpl draft data <explainer> sym:…` that maps it), why a box has no rows (by kind and language) and when
   an arrow is heuristic.
-- `map` (`draft-map.ts`): the quick map, every code file that is the product (`notProduct`, as for `repo`),
+- `map` (`draft_map.rs`): the quick map, every code file that is the product (`notProduct`, as for `repo`),
   except a file with no symbols that no reference leaves (a docstring-only `__init__.py`;
   the note counts them as empty files). One graph view per folder, `view:map` for the top (below folders that hold all the code)
   and `view:map-<path>` below it, with `boxText: "summary"`, `excludeFiles` as for an overview and the
@@ -2172,7 +2226,7 @@ why the code is as it is are left to Claude.
 **`xpl lint`** reads the explainer (and the index when there is one, for map counts) and checks the text a reader sees, against the skill's writing rules
 (`reference/writing.md`). Code spans are left out of the word checks. Each finding names the element, the
 field, a short quote and a fix. Rules (thresholds and word lists live in `LINT_LIMITS`, `FILLER_WORDS`,
-`ABSOLUTE_WORDS`, `TOOL_WORDS` in `packages/core/src/lint.ts`):
+`ABSOLUTE_WORDS`, `TOOL_WORDS` in `lint` of `xpl-core`):
 
 - `todo-left`: a `TODO` in any authored string, including frame/transition labels, audience, technology
   and view questions. A recursive pass checks text by default, excluding IDs, paths, anchors and other
@@ -2291,7 +2345,7 @@ against the latest store. No operation removes unselected or newly appended requ
 and conflicting original content for one ID are rejected before writing. Imported outcomes advance only
 when their revision is greater; equal or older revisions keep the stored result.
 
-**Repository service** (`commands/service.ts`): `start` wraps the same `listen`/`startViewServer` path as
+**Repository service** (`commands/service.rs`): `start` wraps the same `listen`/`startViewServer` path as
 `view`, always on `127.0.0.1`. Foreground is the default. `--background` spawns the installed bundled CLI,
 waits for its IPC readiness acknowledgement, then detaches; output appends to `service.log`. The first
 start needs a guide; later starts reuse the selected guide, actual port, optional pinned index and backend.
@@ -2338,7 +2392,7 @@ independent of the service. The installed-artifact check exercises detached proc
 same-page/bookmark restart, a real crash and explicit recovery, then manual export and blocked-network
 reading of an HTML snapshot saved from a stopped page.
 
-**Opt-in watching** (`watch.ts`; the loop itself is `settleBuilds`, shared with `xpl live`): `service start
+**Opt-in watching** (`watch.rs`; the loop itself is `settleBuilds`, shared with `xpl live`): `service start
 --watch` polls input metadata every 500 ms and requires a quiet observation for at least 300 ms before a full
 rebuild. Recursive filesystem events were
 not chosen: polling reuses the indexer's discovery rules, observes ignored configuration and works with
@@ -2349,7 +2403,7 @@ start clears a previously saved pin. Stop drains the running build and prevents 
 Restart and `--recover` reuse the saved guide/backend attachment with a new instance UUID. Passing
 `--watch` again publishes for that instance; live bundles retain the guide attachment and follow its
 current checked index. Recovery without `--watch` retires the old pointer and returns to manual indexes.
-`watch-control.ts` serializes pause/resume independently of service/job ownership. Pause aborts and drains
+`watch_control.rs` serializes pause/resume independently of service/job ownership. Pause aborts and drains
 any build, retains the last checked pointer and marks it `paused` and stale. Resume starts a fresh input
 check and full rebuild; repeated pause/resume is idempotent. Jobs continue running while the watch is
 paused. Stop cancels/drains both subsystems and retires the pointer. Cancellation is rechecked after all
@@ -2379,7 +2433,7 @@ including user-owned drift, broken references and unreadable guides. Moved ancho
 in memory; guide files, prose, provenance, review records and pending feedback are untouched. Generated
 index/cache/service files, named guides/patches and exported xpl HTML cannot start an output loop.
 
-**Managed attention** (`attention.ts`, core's type-only `WatchAttention`): `GET /api/watch` reports the
+**Managed attention** (`attention.rs`, core's `WatchAttention`): `GET /api/watch` reports the
 current instance's watch state and the read-only guide inventory: guide names/paths/titles, counts,
 affected element IDs/files/statuses and load errors. Index/inventory loading is independent of the attached
 guide; a missing attachment appears as an inventory error and cannot disable service controls. One CLI
@@ -2393,14 +2447,14 @@ and resume; stop still works if the attached guide disappears. Stop acknowledges
 Watch-record metadata participates in managed `/explainer` ETags, so pause/resume refresh stale export state.
 The attention report is informative; existing workspace/core readiness checks remain authoritative.
 
-**`xpl live`** (`commands/live.ts`, `live.ts`, `live-draft.ts`) is one foreground process next to a coding
+**`xpl live`** (`commands/live.rs`, `live.rs`, `live_draft.rs`) is one foreground process next to a coding
 session. It keeps one guide in step with the working tree and serves it through `startViewServer` with
 `live: () => LiveStatus`, which sets `ViewerBundle.mode` to `live` and adds `GET /api/live`.
 
 - **Guide.** `[explainer]`, default `live` (`.explainer/live.explainer.json`). One that live creates
   (`createExplainer`, titled `Live view of <repo>`) is generated state: its name goes into
   `.explainer/.gitignore`. A guide the user names and that exists is used as it is and never ignored.
-- **Cycle**, on start and from `settleBuilds` (`watch.ts`, the loop `service start --watch` uses: 500 ms
+- **Cycle**, on start and from `settleBuilds` (`watch.rs`, the loop `service start --watch` uses: 500 ms
   polls, 300 ms quiet, one attempt per input revision, a build whose inputs moved is superseded). Build the
   index from the captured snapshot, publish it under the index and `.gitignore` locks after one more input
   check, then compute the working-tree change (`worktreeChange`) and check the inputs again (git read the
@@ -2415,7 +2469,7 @@ session. It keeps one guide in step with the working tree and serves it through 
   base remembered in `.explainer/live/<name>.json` while it is an ancestor of HEAD; else HEAD, remembered.
   Commits made during a session stay in the change; `--since HEAD` starts over. No git or no commit: no base
   and no change. A tree that is the code of the base has no change record (`change` absent), not an empty one.
-- **Structure** (`live-draft.ts`), all `llm` patches applied in memory. (1) `draft repo` on an empty copy of
+- **Structure** (`live_draft.rs`), all `llm` patches applied in memory. (1) `draft repo` on an empty copy of
   the guide, since it makes new ids on a guide that has its own (`view:system-2`), merged by `mergeRepoDraft`:
   missing nodes, edges and views are added; stored graph views get the drafted ids they lack (`includeAdd`);
   the service group's `members` follow the parts; boxes and arrows whose summary is still a `TODO` get the
@@ -2448,7 +2502,7 @@ session. It keeps one guide in step with the working tree and serves it through 
   `tour-covers-map` and `change-not-shown`) or a rejection give one second run with the findings, which is
   applied (its findings printed as a warning) unless it is rejected or leaves a `todo-left`; then the state is
   `failed`. Edits during a run make the result stale, and the next quiet period runs again.
-- **Status** (`LiveStatus`, core `live.ts`, type-only): `{schema: "xpl-live@1", guide, state:
+- **Status** (`LiveStatus`, core `live`): `{schema: "xpl-live@1", guide, state:
   watching|building|failed, updatedAt, index, base: {rev, sha, how: since|merge-base|start} | null, change:
   {files, added, removed} | null, explanation: {backend, state: off|idle|running|failed, explainedAt, stale,
   error}, error}`. `stale`: there is a change, and neither this process's last applied run nor the
@@ -2458,7 +2512,7 @@ session. It keeps one guide in step with the working tree and serves it through 
 - `--once` runs one cycle (and with `claude` one agent run) without serving; exit 1 on failure. `--json`
   prints `{live}` per cycle of the loop. Exit codes: 0 stopped; 1 a failed first cycle; 2 usage.
 
-**Durable jobs, lifecycle contract (39A).** `cli/jobs.ts` owns one atomic ledger at
+**Durable jobs, lifecycle contract (39A).** `jobs.rs` owns one atomic ledger at
 `.explainer/service/jobs.json`: `{schema: "xpl-jobs@1", root, jobs}`. Job metadata stays outside the
 explainer and bundle. The service reserves its instance before opening the ledger. All ledger writes use
 `withRepositoryLock`; ownership is checked again after waiting. Storage cannot follow symlinks into
@@ -2512,7 +2566,7 @@ Backend `none` reports 503 for submission/retry; history, cancellation and revie
 remain usable. Controlled runners prove lifecycle behavior only. Headless answer jobs are described below;
 question/history UI uses the Feedback panel (§6).
 
-**Job review and acceptance (39C).** The browser-safe `core/jobs.ts` types describe the existing ledger
+**Job review and acceptance (39C).** The browser-safe `jobs` of core types describe the existing ledger
 and revision packet; no second proposal engine is introduced. `RepositoryJobs.review` holds the ledger's
 repository lock, requires a completed job and its exact `owner.attemptId`, and calls `continueRevision`.
 `GET /api/jobs/<id>/review?attemptId=<uuid>` reads the review; `POST .../review` takes
@@ -2556,7 +2610,7 @@ Raw JSON is behind Show raw change. Each request owns its decision
 and reason. Review decisions must succeed before explicit acceptance; changing a choice invalidates the
 inspected candidate. Interrupted publication exposes Recover acceptance using the same journal.
 
-**Snapshot-bound answers (40A).** `cli/answers.ts` captures a saved `explain` feedback request with a
+**Snapshot-bound answers (40A).** `answers.rs` captures a saved `explain` feedback request with a
 non-empty question in `note`. The request keeps its stable feedback ID, element/range and original
 `ArtifactIdentity`. Selection follows the live server's current index and re-resolved guide. It also accepts
 the stored guide identity for current offline feedback; it never rebinds an older request. Selection refuses
@@ -2603,7 +2657,7 @@ supersession before completion fences late output; completed answer history is i
 submission retains ordinary pending feedback for the next explicit offline iteration. The question UI,
 progress controls and context warnings use the Feedback panel (§6).
 
-**Configured Claude runner (39B).** `cli/claude-runner.ts` is the single process adapter behind `JobRunner`.
+**Configured Claude runner (39B).** `claude_runner.rs` is the single process adapter behind `JobRunner`.
 Explicit `service --backend claude` selects it. The saved `--skill-dir` identifies a verified managed
 installation (default `~/.claude/skills/code-explainer`); `--job-timeout` bounds each call (300 seconds by
 default, 1–3600 seconds). Enabled means configured; only an actual job establishes usable provider access.
@@ -2620,13 +2674,14 @@ additional read directories with explicit Edit deny rules. Only an exact absolut
 and MCP tools are unavailable. For revisions, the prompt reads the installed skill and asks for ordinary
 per-request patches with one output entry per selected request. For answers, it asks for `{text, references}`
 with exact excerpts from frozen head/base source. Neither invocation applies or accepts patches. Output
-must be a bounded regular file. A per-attempt Node launcher holds a service pipe: closing the pipe, including
+must be a bounded regular file. A per-attempt launcher (the xpl binary itself, started as
+`xpl --xpl-claude-launcher -- <claude arguments>`) holds a service pipe: closing the pipe, including
 service death, kills the whole group. The launcher starts Claude only after receiving the service's durable-ownership
 acknowledgement. It remains alive after Claude exits, reporting the original exit code on that pipe.
-From launcher spawn, one `try/finally` owns teardown, including failed identity reads. Normal/error exit,
+From launcher spawn, one teardown path owns cleanup, including failed identity reads. Normal/error exit,
 timeout, cancellation and recovery kill the verified group and scan Linux /proc until no live member
 remains. One two-second deadline bounds every identity read, scan, drain delay and launcher-exit wait.
-Stream `close` is never a completion signal: inherited pipes can outlive their group. Teardown destroys
+End of a stream is never a completion signal: inherited pipes can outlive their group. Teardown destroys
 streams and releases the child handle after drain or deadline, so shutdown can exit. An unstarted launcher
 is killed through its live child handle if identity registration failed; Claude never starts in that case.
 Exited zombies cannot execute; the OS reaps them. Terminal state follows drain, including cancellation
@@ -2650,7 +2705,7 @@ Creation proposals fill an explicitly initialized empty/draft guide, selected pe
 explicit included new IDs through this same revision contract. The runner does not create or replace
 a guide name. No competing creation/proposal engine or automatic decisions are added.
 
-**Feedback contract** (`core/feedback.ts`): exports are `{schema: "code-explainer/feedback@1", requests}`.
+**Feedback contract** (`feedback` of core): exports are `{schema: "code-explainer/feedback@1", requests}`.
 Each request has `id`, `elementId`, `kind` (`correct`, `explain`, `expand`), `at`, optional `note`, `view`,
 `label`, `explainer`, optional `range` (`file`, inclusive `fromLine`/`toLine`, `side: head|base`), immutable
 `context: {explainerHash, sourceHash}`, and `outcome: {revision, status, reason, at}`. Status is `pending`, `addressed`,
@@ -2677,7 +2732,7 @@ context copied exactly. It updates those IDs and increments their revisions only
 the prior file and counters intact and retryable.
 The selected revision operation below commits reviewed decisions before recording their outcomes.
 
-**Local ready versions (34A/34B).** `cli/stage.ts` reuses workspace readiness, artifactIdentity and bundle
+**Local ready versions (34A/34B).** `stage.rs` reuses workspace readiness, artifactIdentity and bundle
 file selection. `xpl stage <guide> --dir <outside-folder> --preview` lists sorted head/base source paths
 and readiness without creating storage or reading the viewer HTML. Ordinary staging prints that list
 before writing; machine callers use `--preview --json` for a separate inspection step. `--files` selects
@@ -2715,7 +2770,7 @@ alter a PR result. `--require-review` checks the optional policy without rewriti
 
 **PR preview link (34C).** The destination is a static host the team already runs and controls access
 to: it serves a folder staged with `--pr-result` at a base URL, as plain files (or a copy such as
-`rsync -a`). xpl uploads nothing and adds no hosting. `cli/pr-link.ts` keeps one PR comment, found by its
+`rsync -a`). xpl uploads nothing and adds no hosting. `pr_link.rs` keeps one PR comment, found by its
 first-line marker `<!-- xpl-pr-preview {json} -->` on a comment whose `author_association` is OWNER,
 MEMBER or COLLABORATOR; others' markers are ignored. The JSON records head, base, version folder, base URL,
 visibility and, once outdated, the newer head/base. `xpl pr link <dir> --url --visibility` reads
@@ -2803,8 +2858,8 @@ on demand under `xpl view` and absent from a static bundle). With a change recor
 exists at head and is indexed is embedded whatever `--files` says; the summary says how many the selection had
 left out (`change 85c3b74..2284ff0: 2 changed files in (1 added to the selection: …), code before the change of
 2 files (64.6 KB)`). The viewer's file tree lists only the embedded files of a static bundle, with an "N of M
-files included" footer. The viewer HTML comes from `XPL_VIEWER_HTML`, else `dist/viewer.html` next to the
-running bundle, else `packages/viewer/dist/index.html`.
+files included" footer. The viewer HTML comes from `XPL_VIEWER_HTML`, else the page compiled into the
+binary.
 
 **Guide library.** `guideId` is an adapter-supplied stable key, not a path resolver. Optional `guides`
 contains additional `GuideSnapshot`s: each has its own explainer, index, files, optional base text, feedback,
@@ -2852,17 +2907,18 @@ head, changedFiles, addedToSelection, baseFiles, baseBytes, baseMissing? }`.
 **Pruned index.** The `index` of a bundle is most of the page for a large repository (every symbol and
 reference, next to the code of a dozen files), so `xpl bundle` embeds a **pruned** one by default (`--files
 referenced` or `boundary`) and the whole one with `--files all`; `--embed-index full|pruned` overrides either
-(`pruned` with `--files all` finds nothing to drop). `pruneIndex` (core, `prune.ts`) keeps every file entry;
-the references with an end inside a graph view, on a derived edge the explainer names, or in an embedded file
-(`read` references only between two embedded files), and, when the explainer has a graph view, every
-`implements` and `extends` reference; and the symbols of the embedded files, of what the graph views hold, of
-what the explainer names (an anchor, a group member, an edge end, a tour focus), where the kept references end
-and what implements a called interface method, with their parent chains. The viewer derives the same nodes,
-edges, stubs, ghosts, code focus and reverse lookup from it as from the whole index, whatever the edge-kind
-selection and stub mode; the tests compare the two. `SymbolIndex.pruned` (§2) records what the full index had.
+(`pruned` with `--files all` finds nothing to drop). `pruneIndex` (`prune` of `xpl-core`) keeps every file
+entry; the references with an end inside a graph view, on a derived edge the explainer names, or in an
+embedded file (`read` references only between two embedded files), and, when the explainer has a graph view,
+every `implements` and `extends` reference; and the symbols of the embedded files, of what the graph views
+hold, of what the explainer names (an anchor, a group member, an edge end, a tour focus), where the kept
+references end and what implements a called interface method, with their parent chains. The viewer derives the
+same nodes, edges, stubs, ghosts, code focus and reverse lookup from it as from the whole index, whatever the
+edge-kind selection and stub mode; the tests compare the two. `SymbolIndex.pruned` (§2) records what the full
+index had.
 
 **Packed index.** `xpl bundle` (and the viewer's Save as HTML) writes the index **packed** (core
-`index-pack.ts`, `serializeBundle(bundle, { packIndex: true })`): each symbol id once, in `ids`, and every symbol
+`index_pack`, `serializeBundle(bundle, { packIndex: true })`): each symbol id once, in `ids`, and every symbol
 and reference a short array of numbers (`packing: "xpl-index-pack@1"`), about a fifth of the plain JSON (xpl's
 own page: 17.8 MB to 6.1 MB, its index 13.5 MB to 2.3 MB). It is lossless (an entry of an unknown shape stays an
 object) and `parseBundle` unpacks it, so the viewer only sees a `SymbolIndex`. `xpl view` and the e2e fixture
@@ -2879,7 +2935,7 @@ whose code is not embedded, opens only into the symbols the kept references end 
 file, and edges between two such ghosts are missing. `--files all` (or `--embed-index full`) keeps everything,
 and `xpl view` always serves the whole index.
 
-**Explicit revision** (`cli/revision.ts`, `xpl revise`). The installed skill asks the chosen agent for
+**Explicit revision** (`revision.rs`, `xpl revise`). The installed skill asks the chosen agent for
 ordinary `ExplainerPatch` values, grouped by selected request ID. The CLI calls no model. Selection forces
 fresh index/source comparison, even under `XPL_SKIP_STALE_CHECK`, and resolves anchors in memory without
 writing the guide. Per-request patches are bounded to their selected element and author-listed extra/new IDs
@@ -3988,15 +4044,16 @@ from `GET /api/base-file` (each file once; an error shows in its pane).
 `xpl skill install` copies the artifact's bundled skill for Claude Code, Codex, Pi, Factory Droid or
 Devin; Claude Code is the default. Codex, Pi and Factory Droid install to `~/.agents/skills/code-explainer`;
 Devin installs to the current project's `.agents/skills/code-explainer`. The installer accepts `--dir`
-for a project destination. The npm package
-bundles the CLI and skill; harness installation, authentication and provider access are separate.
+for a project destination. The binary
+carries the skill (§5); harness installation, authentication and provider access are separate.
 `xpl-install.json` records the installed CLI's absolute path, skill version and owned file hashes.
 Repeating installation updates the copy and
 launcher under a directory lock. It stages a replacement beside the destination and rolls back if the
 replacement fails. It refuses symlinks, unmanaged directories, changed owned files and extra files;
 move them aside to preserve edits before reinstalling. A moved CLI is repaired by rerunning installation.
-`XPL_CLI=<xpl.mjs>` overrides the binding; a source-development skill still finds
-`packages/cli/dist/xpl.mjs` relative to its real path. Everything the authoring harness writes is a
+The installed `bin/xpl` is an `sh` launcher that runs that binary; `XPL_CLI=<binary>` overrides the
+binding. The `bin/xpl` in the source tree runs `XPL_CLI`, else `rust/target/release/xpl` of the checkout it
+sits in, found through its real path. Everything the authoring harness writes is a
 patch; it never edits an explainer by hand. SKILL.md and its `reference/` files are the source of truth
 for the rules; this section
 only says how they use the CLI. Harness installation, authentication and provider access are separate;
@@ -4136,7 +4193,7 @@ The repeatable workflow and checked bundle example are in [docs/java-scip.md](ja
 outline, anchors and bundle without claiming any call relationships.
 
 `fixtures/php-jobrunner` adds four PHP source files: a queue, runner, interface and small executable check.
-`php tests/RunnerTest.php` runs when PHP is installed; indexing needs only the pinned WASM grammar.
+`php tests/RunnerTest.php` runs when PHP is installed; indexing needs only the grammar compiled into xpl.
 It exercises namespace ranges, methods, a constant and a source-linked CLI-to-bundle anchor.
 
 `fixtures/ts-jobrunner` matches the handoff example **exactly**: `src/runner.ts` with `Runner.dispatch` at
@@ -4168,15 +4225,16 @@ Acceptance (Playwright, `packages/viewer/e2e/`, TS fixture bundle, `view:dispatc
 The same checks run against the Python and Go bundles, with line numbers derived at test time from the index
 and text markers (`jobrunner-acceptance.ts`), so editing a fixture cannot silently move the expectations.
 
-Other suites: unit tests per package (properties and scenarios in core, per-language fixtures and SCIP
-mapping fed by a hand-built protobuf encoder in the indexer, the CLI in-process); `skill-examples.test.ts`
-applies every `json patch` block of `patch-format.md` and both example patches; the regeneration tests take
-real git repos through a second commit that moves, re-indents, changes and deletes anchored code, then
-`index` → `resolve --write` → `status` → re-explain → `validate`, on TS, Python and Go. Change tests
-(`core/test/change.test.ts`, `cli/test/change.test.ts`) run `xpl change` on a two-commit git repo with
-modified, added, deleted and renamed files, and take base anchors through make, resolve, moved, drifted,
-apply and validate; `cli/test/draft.test.ts` applies each draft as it is and checks that `validate` and
-`anchors` are clean and `lint` reports only `todo-left`; `cli/test/lint.test.ts` covers every rule and
+Other suites: the Rust tests per crate (`rust/crates/<crate>/tests/`: properties and scenarios in
+`xpl-core`, per-language fixtures and SCIP mapping fed by a hand-built protobuf encoder in `xpl-indexer`,
+commands run in-process on parallel threads in `xpl-cli`, with goldens of recorded answers), and the vitest
+tests of `@xpl/core` and the viewer. `patch-schema.test.ts` (core) checks every `json patch` block of
+`patch-format.md` and the example patches against `patch.schema.json`; `resolve.rs` and `status_resolve.rs`
+take a git repo through a second commit that moves and changes anchored code, then `index` →
+`resolve --write` → `status`. Change tests (`change.rs` of `xpl-core` and of `xpl-cli`) run `xpl change`
+on a two-commit git repo with modified, added, deleted and renamed files, and take base anchors through make,
+resolve, moved, drifted, apply and validate; `draft.rs` applies each draft as it is and checks that
+`validate` and `anchors` are clean and `lint` reports only `todo-left`; `lint.rs` covers every rule and
 `--patch`. The e2e suite covers Read (the guide, titles said once, the header at 1280×720 and 1440×900, text
 of 12 px or more in Present), explore, tours, the diff view (`change.spec.ts`), `xpl view`'s API from the
 browser (`/api/base-file` included), degraded (malformed) explainers and both color schemes; besides,
@@ -4190,7 +4248,7 @@ keyboard and small screens (`a11y.spec.ts`). `screenshots.spec.ts` (and screensh
 
 ## 9. Status
 
-**Exists and tested:** the four packages and the skill as described above; four language packs with
+**Exists and tested:** the three crates, the viewer and the skill as described above; four language packs with
 heuristic references, SCIP-precise references for TypeScript/JavaScript, Python and Go, config keys of YAML, JSON and TOML files, the
 full CLI (with `change`, `draft` and `lint`), Read, Explore and Present with tours, feedback from the page
 under `xpl view` and its live update, architecture maps (`role`, `opens`), change explainers with
@@ -4266,11 +4324,14 @@ identities to syntax ranges. This is a proposed contract revision, not a change 
   checks its arguments with an indexed call is not followed.
 - `xpl lint` is mechanical: it catches slogans, absolute words, long sentences, code titles and order
   problems, not wrong claims. `repeats-summary` finds near-verbatim repeats only.
-- Workspace packages are private; build/pack produce a standalone local npm tarball with
-  its viewer, grammars and skill. The full checkout-denied install test covers Linux x64/WSL2;
-  platform CI checks packed install, local service and offline reading on macOS and Windows.
-  The OS browser opener and Claude-backed jobs are outside those platform checks.
-  Node ≥22.12 is required. This source tree builds `@krimvp/xpl` 0.3.0 under MIT; a `v*` tag starts publication.
+- xpl ships as one binary with its viewer, grammars and skill (§5): npm packages for Linux and macOS on
+  x64 and arm64 and for Windows x64, and archives on the GitHub release. The full install test runs on Linux
+  x64; platform CI checks the packed install, the local service and offline reading on macOS and Windows
+  (where a failure does not yet fail the run). The Windows build is new: it is checked as a GNU cross-build
+  under Wine, where its output on a fixture matches Linux, not yet on Windows itself or with MSVC. UNC paths
+  are not handled, and Claude-backed jobs refuse on Windows (they read `/proc`). The OS browser opener and
+  Claude-backed jobs are outside those platform checks. This source tree builds `@krimvp/xpl` 0.3.0 under
+  MIT; a `v*` tag starts publication.
 
 **Next steps, roughly by value** (the review in `docs/review-2026-10-01.md` has the roadmap): an independent
 accuracy pass for change explainers; editable step titles and code in
@@ -4281,78 +4342,58 @@ walks `xpl status` on its own.
 
 ---
 
-## 10. Rust port (`rust/`)
+## 10. The Rust code (`rust/`)
 
-`rust/` is a cargo workspace that ports `@xpl/core`, `@xpl/indexer` and `@xpl/cli` to Rust. Its binary,
-`xpl`, has the same commands, output and files as the TypeScript CLI, and needs no Node at run time. The
-viewer is not ported: the binary serves and bundles the same page. `rust/PORTING.md` holds the rules of the
-port and its numbered decisions (D1, D2, ... below); this section says how the parts fit and where to look.
+`rust/` is the cargo workspace of the CLI. The viewer stays TypeScript: the binary serves and bundles its
+page. `rust/PORTING.md` holds the rules the Rust code follows and its numbered decisions (D1, D2, ... below);
+this section says how the parts fit and where to look.
 
 ```
 rust/
   Cargo.toml          the workspace; rust-version 1.85; serde_json with preserve_order and float_roundtrip
-  PORTING.md          the rules of the port, the JavaScript behaviour it reproduces, the decisions
+  PORTING.md          the rules, the JavaScript behaviour the code keeps, the decisions
   clippy.toml         rejects Map::remove, swap_remove and sort_unstable* (they break JavaScript's order)
   crates/
-    xpl-core/         packages/core: no file system, process, clock or network access
-    xpl-indexer/      packages/indexer: the native tree-sitter runtime and grammar crates, not .wasm (D14)
-    xpl-cli/          packages/cli, binary `xpl`; build.rs compiles in the viewer page and the skill (D12)
-  scripts/diff.sh     runs the differential tests (XPL_DIFF=1)
-  parity/             the parity harness and the benchmark: Node scripts that run both CLIs
+    xpl-core/         no file system, process, clock or network access (§4)
+    xpl-indexer/      the native tree-sitter runtime and grammar crates (§3, D14)
+    xpl-cli/          binary `xpl`; build.rs compiles in the viewer page and the skill (§5, D12)
+  parity/             compares two builds on the same commands, and times them (Node scripts)
 ```
 
 The crates follow the package boundaries of §1: logic goes in the lowest crate that can own it, and
-`xpl-core` stays pure. Each TypeScript file has one Rust module of the same name in snake_case, with its
-items in the same order, so the two can be read side by side. Each test file is ported too, one `#[test]`
-per `it(...)`, asserting the same literals.
+`xpl-core` stays pure. The crates began as a port of the TypeScript packages `@xpl/core`, `@xpl/indexer` and
+`@xpl/cli`, which were removed after merge `b1e33af`. Their modules keep the names of those files in
+snake_case, and a comment that says "TypeScript" means that implementation, read at `b1e33af`.
 
-**TypeScript is the oracle.** Until the Rust CLI replaces the TypeScript one, the TypeScript is the
-reference: where `PORTING.md`, a comment or a reading of the code disagrees with what the TypeScript does
-when it runs, the TypeScript wins. The goal is that a user cannot tell which one ran: the same files on
-disk, the same stdout and stderr, the same exit codes, the same `--help`. A difference is a bug unless a
-decision records it. D12 lists every place a Rust build answers differently (rows of `xpl doctor`, the
-launcher `xpl skill install` writes, `xpl __smoke`, the message for a missing viewer page, `XPL_DEBUG`, three
-inputs of `parseJson`, Windows); D18 (the extraction cache), D19 (the depth of a syntax tree), D30 (the
-certificates of the update check) and D32 (the installed launcher) add the rest.
+**What must not change.** Indexes, explainers, request and job records and bundles that earlier versions
+wrote must keep working, and the viewer reads what the CLI writes. So the files on disk, hashes and ids,
+positions, output and the order of every list stay as they were unless a change means to move them
+(`PORTING.md`, "What must be identical").
 
-A behaviour change in the TypeScript CLI is ported to Rust in the same change, or recorded in `PORTING.md`.
-The differential tests and the parity harness are the check.
-
-**JavaScript behaviour.** Byte-equal output needs the port to do what JavaScript does where Rust does
-otherwise: string lengths and columns in UTF-16 code units, string order by code unit, stable sorts, keys in
-insertion order, `localeCompare` as ICU `en-US`, JavaScript's regular expression classes, `JSON.stringify`'s
-numbers and `undefined`, `trim`. `PORTING.md` ("JavaScript behaviour the port must reproduce") names the
-helper for each (`xpl_core::util`, `xpl_core::collate`), and D1 to D5, D16 and D21 fix the types: the index is
-typed serde structs, an explainer is the JSON as read (`Explainer(JsonMap)`), so unknown keys and key order
-survive a read and a write. `docs/review-2026-12-03-rust-port-notes.md` lists the places in the TypeScript
-that lean on JavaScript behaviour.
+**JavaScript behaviour.** Some of that format is JavaScript's: string lengths and columns in UTF-16 code
+units, string order by code unit, stable sorts, keys in insertion order, `localeCompare` as ICU `en-US`,
+JavaScript's regular expression classes, `JSON.stringify`'s numbers and `undefined`, `trim`. `PORTING.md`
+("JavaScript behaviour the port must reproduce") names the helper for each (`xpl_core::util`,
+`xpl_core::collate`), and D1 to D5, D16 and D21 fix the types: the index is typed serde structs, an explainer
+is the JSON as read (`Explainer(JsonMap)`), so unknown keys and key order survive a read and a write.
 
 **Grammars.** The indexer links the C grammars into the binary and feeds the parser UTF-16, so every offset
-is the number web-tree-sitter gives (D14). The runtime is pinned to `tree-sitter = "=0.27.0"`, the release
-web-tree-sitter 0.27.0 is built from, and each grammar crate to the version in
-`packages/indexer/package.json`. Move a pin only together with the npm package.
-
-**The viewer page.** `crates/xpl-cli/build.rs` compiles in what `packages/cli/build.ts` copies next to
-`xpl.mjs`: the version from `packages/cli/package.json`, the viewer page, the product skill, and the SHA-256
-of each file (D12). The page is `$XPL_BUILD_VIEWER_HTML` when set, else `packages/viewer/dist/index.html`,
-which `npm run build -w @xpl/viewer` writes. A release build fails without a page unless
-`XPL_BUILD_WITHOUT_VIEWER=1`; a debug build (`cargo build`, `cargo test`, `cargo clippy`) warns and goes on,
-so the checks run on a clone where Node never ran. At run time `XPL_VIEWER_HTML` wins over the page inside.
+counts UTF-16 code units (D14). The runtime is pinned to `tree-sitter = "=0.27.0"` and each grammar crate to
+an exact version in `crates/xpl-indexer/Cargo.toml`; the index's `tool` string names them (D20). Move a pin
+only with a reason, and expect the syntax goldens to change.
 
 **Tests.** From `rust/`: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and
-`cargo test`. `cargo test` runs the ported tests and the golden tests (`crates/*/tests/golden/`, values the
-TypeScript printed, written by `regenerate.sh` and the `.mts` scripts next to them) and needs neither Node
-nor the TypeScript CLI. The differential tests (`crates/xpl-cli/tests/differential*.rs`) run the TypeScript
-CLI beside the Rust one on each fixture and compare what both print and write. They take most of an hour, so
-they run only with `XPL_DIFF=1`; without it they pass and print `skipped: set XPL_DIFF=1 ...`.
-`rust/scripts/diff.sh` sets it, and runs `npm run build` first when the TypeScript CLI or the viewer page is
-missing (`XPL_TS_CLI` and `XPL_BUILD_VIEWER_HTML` name those of another checkout). The `rust` job of
-`.github/workflows/ci.yml` runs all four, by hand like the other jobs.
+`cargo test`. `cargo test` needs no Node. Goldens (`crates/*/tests/golden/`) are recorded answers: the
+TypeScript CLI wrote them before it was removed, and they are now updated by hand when a change of behaviour
+is meant (`PORTING.md`, Tests; `XPL_GOLDEN_DUMP` writes the new answer of a hashed golden). The two tests of
+`scripts/pr-preview.mjs` in `tests/pr.rs` need Node and are ignored by default. The `rust` job of
+`.github/workflows/ci.yml` runs the three checks, by hand like the other jobs.
 
 **The parity harness.** `rust/parity/parity.mjs` runs cases (`cases.mjs`: sequences of commands and HTTP
 requests, by section of `cli.md`) on corpora (the fixtures, a corpus of hard input, real repositories) in a
-fixed sandbox, once with each CLI. It compares exit codes, stdout, stderr, HTTP answers and every file below
-the sandbox, byte for byte. Normalisation rules hide only what differs between two runs of the TypeScript
-CLI itself (times, UUIDs, ports, process ids). Allowances cover only the differences a decision of
-`PORTING.md` records, and each says what it still checks. `bench.mjs` measures time and memory of both.
-`rust/parity/README.md` has the options and how to read a report; reports are in `rust/parity/results/`.
+fixed sandbox, once with a base build and once with a head build. It compares exit codes, stdout, stderr,
+HTTP answers and every file below the sandbox, byte for byte, after normalisation rules that hide what
+differs between two runs of one build (times, UUIDs, ports, process ids). Run it before merging a change to
+what a command prints or writes, and read every difference. `bench.mjs` times two or more builds.
+`rust/parity/README.md` has the options and how to read a report; the reports in `rust/parity/results/` are
+dated records of the port.

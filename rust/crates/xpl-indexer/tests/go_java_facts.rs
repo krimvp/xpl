@@ -1,19 +1,16 @@
-//! The Go and Java packs against the TypeScript packs, on files instead of snippets.
+//! The Go and Java packs against the recorded answers, on files instead of snippets.
 //!
-//! A corpus is a directory of source files and two golden files TypeScript wrote for it:
+//! A corpus is a directory of source files and two golden files recorded for it (rust/PORTING.md, "Tests"):
 //!
-//! - `<name>.facts.json` (`tests/golden/facts.mts`): per file what `extract` returned and what
-//!   `classifySite` answered at the start of every site;
-//! - `<name>.extras.json` (`tests/golden/go-java/extras.mts`): `offByDefault`, `packageName` and
+//! - `<name>.facts.json`: per file what `extract` returned and what `classifySite` answered at the start of
+//!   every site;
+//! - `<name>.extras.json`: `offByDefault`, `packageName` and
 //!   `resolveModule` per file, the symbols `buildIndex` assembled from the drafts, and what the Go pack's
 //!   `inferRefs` was given and returned.
 //!
 //! Every file must come out equal, as JSON. The committed corpora are `tests/golden/go-java/edge.tree.json`
 //! (written for this test: non-ASCII and astral text before code, CRLF, BOM, duplicate names, syntax errors,
 //! every shape the packs name) and the `go-jobrunner` and `java-jobrunner` fixtures.
-//! `tests/golden/go-java/corpus.sh` builds the big ones (part of the Go standard library, three Java
-//! libraries, damaged copies of the committed files and of a few real ones, any checkout it is given) below
-//! `rust/target/go-java-corpus/`; the last test compares them and says so when they are not there.
 
 mod common;
 
@@ -32,7 +29,7 @@ use xpl_indexer::repo::SourceRepoView;
 use xpl_indexer::resolve::heuristic::ResolverFile;
 use xpl_indexer::symbols::{assemble_symbols, SymbolEntry, SymbolLookup};
 
-/// A directory of sources and the two files TypeScript wrote for it.
+/// A directory of sources and the two files recorded for it.
 struct Corpus {
     name: String,
     root: PathBuf,
@@ -44,7 +41,7 @@ struct Corpus {
 struct Tally {
     /// Files in the golden.
     rows: usize,
-    /// Files whose bytes are the ones TypeScript read.
+    /// Files whose bytes are the ones the recorder read.
     compared: usize,
     equal: usize,
     /// `path: what differs first`, for the files that are not equal.
@@ -75,7 +72,7 @@ fn first_difference(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
                 }
             }
             Some(format!(
-                "{at}: {} items, TypeScript has {}; first extra: {}",
+                "{at}: {} items, the recording has {}; first extra: {}",
                 a.len(),
                 b.len(),
                 a.get(b.len()).or(b.get(a.len())).unwrap_or(&Value::Null)
@@ -95,7 +92,7 @@ fn first_difference(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
             let missing = b.keys().find(|key| !a.contains_key(*key));
             Some(format!("{at}: lacks {missing:?}"))
         }
-        _ => Some(format!("{at}: {ours} but TypeScript has {theirs}")),
+        _ => Some(format!("{at}: {ours} but the recording has {theirs}")),
     }
 }
 
@@ -183,7 +180,7 @@ fn compare(corpus: &Corpus) -> Tally {
             &common::ts_facts(row["facts"].clone()),
             "facts",
         );
-        // Values compare without the order of keys; the pack's own data is also written in TypeScript's order.
+        // Values compare without the order of keys; the pack's own data is also written in the recorded order.
         if difference.is_none() && facts.data.is_some() {
             let ours = serde_json::to_string(&facts.data).unwrap();
             let theirs = serde_json::to_string(&row["facts"]["data"]).unwrap();
@@ -246,7 +243,7 @@ fn compare(corpus: &Corpus) -> Tally {
         extracted.insert(path.clone(), facts);
     }
 
-    // The implicit `implements` pass of Go, with TypeScript's entries and refs and this port's facts.
+    // The implicit `implements` pass of Go, with the recorded entries and refs and the facts of this run.
     let infer = &extras["infer"];
     if !infer.is_null() {
         let paths: Vec<String> = serde_json::from_value(infer["files"].clone()).unwrap();
@@ -301,7 +298,7 @@ fn compare(corpus: &Corpus) -> Tally {
 fn assert_equal(tally: &Tally, name: &str) {
     assert!(
         tally.different.is_empty(),
-        "{name}: {} of {} files differ from TypeScript:\n{}",
+        "{name}: {} of {} files differ from the recorded answers:\n{}",
         tally.compared - tally.equal,
         tally.compared,
         tally
@@ -326,12 +323,12 @@ fn committed(name: &str, root: PathBuf) -> Corpus {
 }
 
 #[test]
-fn the_edge_files_come_out_as_in_typescript() {
+fn the_edge_files_come_out_as_recorded() {
     let tree = common::unpack_tree("go-java/edge");
     let corpus = committed("edge", tree.root.clone());
     let tally = common::on_big_stack(move || compare(&corpus));
     assert_equal(&tally, "edge");
-    // These files are this test's own: a changed one needs a new golden (corpus.sh --committed).
+    // These files are this test's own: a changed one needs a new golden (rust/PORTING.md, "Tests").
     assert_eq!(
         tally.compared, tally.rows,
         "an edge file changed since its golden was written"
@@ -346,7 +343,7 @@ fn the_edge_files_come_out_as_in_typescript() {
 
 /// A fixture file that changed since the golden was written is left out, and said so on stderr.
 #[test]
-fn the_go_fixture_comes_out_as_in_typescript() {
+fn the_go_fixture_comes_out_as_recorded() {
     let corpus = committed(
         "go-jobrunner",
         common::repo_root().join("fixtures/go-jobrunner"),
@@ -355,12 +352,12 @@ fn the_go_fixture_comes_out_as_in_typescript() {
     assert_equal(&tally, "go-jobrunner");
     assert!(
         tally.compared > 0,
-        "every file of the fixture changed: run corpus.sh --committed"
+        "every file of the fixture changed: update the golden (rust/PORTING.md, \"Tests\")"
     );
 }
 
 #[test]
-fn the_java_fixture_comes_out_as_in_typescript() {
+fn the_java_fixture_comes_out_as_recorded() {
     let corpus = committed(
         "java-jobrunner",
         common::repo_root().join("fixtures/java-jobrunner"),
@@ -369,48 +366,6 @@ fn the_java_fixture_comes_out_as_in_typescript() {
     assert_equal(&tally, "java-jobrunner");
     assert!(
         tally.compared > 0,
-        "every file of the fixture changed: run corpus.sh --committed"
+        "every file of the fixture changed: update the golden (rust/PORTING.md, \"Tests\")"
     );
-}
-
-/// The corpora `tests/golden/go-java/corpus.sh` builds (XPL_GO_JAVA_CORPUS, or `rust/target/go-java-corpus`):
-/// one directory each, with `src/`, `facts.json` and `extras.json`. They are too big to commit.
-#[test]
-fn real_go_and_java_code_comes_out_as_in_typescript() {
-    let dir = std::env::var("XPL_GO_JAVA_CORPUS").map_or_else(
-        |_| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/go-java-corpus"),
-        PathBuf::from,
-    );
-    let mut corpora: Vec<Corpus> = fs::read_dir(&dir)
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            let corpus = Corpus {
-                name: path.file_name()?.to_str()?.to_string(),
-                root: path.join("src"),
-                facts: path.join("facts.json"),
-                extras: path.join("extras.json"),
-            };
-            (corpus.facts.is_file() && corpus.extras.is_file()).then_some(corpus)
-        })
-        .collect();
-    if corpora.is_empty() {
-        eprintln!(
-            "skipped: no corpus in {}. Build them with rust/crates/xpl-indexer/tests/golden/go-java/corpus.sh",
-            dir.display()
-        );
-        return;
-    }
-    corpora.sort_by(|a, b| a.name.cmp(&b.name));
-    let tallies = common::on_big_stack(move || {
-        corpora
-            .iter()
-            .map(|corpus| (corpus.name.clone(), compare(corpus)))
-            .collect::<Vec<_>>()
-    });
-    for (name, tally) in &tallies {
-        assert_equal(tally, name);
-        assert!(tally.compared > 0, "{name}: nothing compared");
-    }
 }

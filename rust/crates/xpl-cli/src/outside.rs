@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/outside.ts`.
-//!
 //! What a project talks to outside its own code, found from its import lines: databases, caches, queues, file
 //! stores, other systems' APIs (outbound), and the web server or command-line framework people reach it through
 //! (inbound). `xpl draft repo` turns each into a box of the system map (`Node.role`), anchored at the import
@@ -8,7 +6,7 @@
 //! A match is a hint, not a fact: an import of `requests` says the code makes HTTP calls, not to whom. The draft
 //! leaves a TODO for what the code must tell (which database, which API).
 //!
-//! Rust only: the regular expressions are written with JavaScript's classes (`S` is `\s`, `DOT` is `.`, `\w` is
+//! The regular expressions are written with JavaScript's classes (`S` is `\s`, `DOT` is `.`, `\w` is
 //! ASCII). A pattern with the `m` flag runs through [`js_multiline`], which tries it at every start of a line as
 //! JavaScript sees one (after `\n`, `\r`, U+2028 or U+2029).
 
@@ -790,7 +788,7 @@ fn lines_of(texts: &TextCache, file: &str) -> Option<Vec<String>> {
 /// starts a standard-library web server (`http.ListenAndServe`, `createServer`, `serve_forever`) adds the inbound
 /// Clients, at the line that starts it.
 ///
-/// `Err` is the `TypeError` TypeScript throws for a `package.json` that holds `null` (`declared_entry`).
+/// `Err` is the `TypeError` for a `package.json` that holds `null` (`declared_entry`).
 pub fn find_outside_systems(
     model: &IndexModel,
     texts: &TextCache,
@@ -1301,7 +1299,7 @@ struct Declared {
     file: String,
     name: Option<String>,
     key: DeclaredKey,
-    /// Where it is declared, for a note: "the `bin` of `packages/cli/package.json`".
+    /// Where it is declared, for a note: "the `bin` of `packages/app/package.json`".
     how: String,
 }
 
@@ -1327,7 +1325,7 @@ const SOURCE_EXT: [&str; 8] = [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".c
 
 /// The indexed code file a manifest path names: the file itself, or, for build output (`dist/node/index.js`), the
 /// source it is built from (`src/node/index.ts`), else the package's `src/main`, `src/cli` or `src/index` (a bundle,
-/// `dist/xpl.mjs`, built from `src/main.ts`).
+/// `dist/cli.mjs`, built from `src/main.ts`).
 fn source_of(
     model: &IndexModel,
     is_code: &dyn Fn(&str) -> bool,
@@ -1652,7 +1650,7 @@ fn start_of<'m>(
 /// first whose function reaches other code, else the first with a function. Only entries of the given `keys` count
 /// (a library's `bin` is a secondary tool). `None` when no manifest declares an indexed entry.
 ///
-/// `Err` is the `TypeError` TypeScript throws when a `package.json` holds `null`.
+/// `Err` is the `TypeError` for a `package.json` that holds `null`.
 pub fn declared_entry<'m>(
     model: &'m IndexModel,
     texts: &TextCache,

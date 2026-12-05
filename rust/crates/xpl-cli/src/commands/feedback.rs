@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/feedback.ts`.
-//!
 //! Explicit import/export and selected-ID outcomes; generation is owned by the next invoked revision pass.
 
 use serde_json::{json, Value};

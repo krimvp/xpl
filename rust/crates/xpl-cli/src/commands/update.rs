@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/update.ts`.
-//!
 //! `xpl update`: the bookkeeping after work on the code, for a map guide, in one run: `xpl index`, `xpl resolve
 //! --write`, `xpl change <since>..HEAD` (with `--since`), and `xpl draft map`. It applies nothing.
 
@@ -69,6 +67,7 @@ pub fn mkdtemp(prefix: &str) -> CliResult<String> {
             .map(|byte| CHARS[*byte as usize % CHARS.len()] as char)
             .collect();
         let path = format!("{prefix}{suffix}");
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -107,7 +106,7 @@ fn capturing(quiet: &Ctx, slot: &Arc<Mutex<Option<Map<String, Value>>>>) -> Ctx 
     })
 }
 
-/// `n ?? 0` of a field that TypeScript reads as a number.
+/// A count field as a number, 0 when it is missing.
 fn count(object: &Value, field: &str) -> Value {
     match object.get(field) {
         None | Some(Value::Null) => Value::from(0),

@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/cli.ts`: the command table, help, dispatch and error printing.
+//! The command table, help, dispatch and error printing.
 
 use std::sync::{LazyLock, Mutex};
 
@@ -689,7 +689,7 @@ fn dispatch(argv: &[String], io: &Io) -> CliResult {
     let cwd = match &io.cwd {
         Some(cwd) => node_path::resolve("", cwd),
         None => std::env::current_dir()
-            .map(|dir| dir.to_string_lossy().into_owned())
+            .map(|dir| xpl_indexer::files::path_text(&dir))
             .map_err(|error| crate::fsutil::fs_error(&error, "uv_cwd", "").message)
             .map_err(CliError::other)?,
     };

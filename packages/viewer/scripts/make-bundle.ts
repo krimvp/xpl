@@ -3,7 +3,8 @@
  *
  *   npx tsx scripts/make-bundle.ts <root> --patch <patch.json> [--user-patch <patch.json>] [options]
  *
- * 1. `buildIndex` (@xpl/indexer, `precise: "off"`) indexes <root>.
+ * 1. `xpl index --precise off` indexes a temporary copy of <root>, since it writes into .explainer: the CLI
+ *    of scripts/xpl-bin.ts ($XPL_BIN, else rust/target/release/xpl, else `xpl` on PATH).
  * 2. `createExplainer` + `applyPatch` build the explainer, exactly like `xpl new` + `xpl apply`:
  *    a. --patch       applied as actor `llm`: what Claude writes (groups, overlays with summaries, llm
  *                     edges with evidence at both ends, views, tours).
@@ -35,7 +36,18 @@
  * `explainer.change` (what `xpl change` writes), applies the spec's `patch` as the user (base anchors resolve
  * against the base texts) and embeds `baseFiles` (what `xpl bundle` embeds).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -53,7 +65,7 @@ import {
   type SymbolIndex,
   type ViewerBundle,
 } from "@xpl/core";
-import { buildIndex } from "@xpl/indexer";
+import { xplBin } from "./xpl-bin.js";
 
 const viewerDir = resolve(import.meta.dirname, "..");
 
@@ -254,13 +266,25 @@ async function main(): Promise<void> {
     values["dev-json"] ?? join(viewerDir, "dist", "bundles", `${rootName}.bundle.json`),
   );
 
-  // 1. index
-  const { index, warnings } = await buildIndex({
-    root,
-    precise: "off",
-    ...(values.commit ? { commit: values.commit } : {}),
-  });
-  for (const warning of warnings) console.warn(`warning: ${warning}`);
+  // 1. index (warnings go to stderr)
+  const copy = mkdtempSync(join(tmpdir(), "xpl-make-bundle-"));
+  let index: SymbolIndex;
+  try {
+    cpSync(root, copy, { recursive: true });
+    const report = JSON.parse(
+      execFileSync(
+        xplBin(),
+        ["index", "--precise", "off", "--no-cache", "--json", "--root", copy].concat(
+          values.commit ? ["--commit", values.commit] : [],
+        ),
+        { encoding: "utf8" },
+      ),
+    ) as { absolutePath: string };
+    // `root` names the copy; record the fixture, as an index made in place would.
+    index = { ...(JSON.parse(readFileSync(report.absolutePath, "utf8")) as SymbolIndex), root };
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 
   const files: Record<string, string> = {};
   for (const file of index.files) files[file.path] = readFileSync(join(root, file.path), "utf8");

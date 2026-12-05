@@ -1,7 +1,6 @@
-//! Port of `packages/cli/test/job-review.test.ts`: reviewing and accepting the proposal of a service job.
+//! Reviewing and accepting the proposal of a service job.
 //!
-//! The four "recovers ... interruption" tests make
-//! one `rename` fail (TypeScript spies on `fs.promises.rename`); Rust has no such seam, so they are ignored.
+//! Recovery from a `rename` that fails is not tested here: there is no seam to make it fail.
 
 mod common;
 mod service_common;
@@ -556,22 +555,6 @@ fn refuses_content_results_without_publishing_or_finalizing_feedback() {
 fn refuses_outcome_results_without_publishing_or_finalizing_feedback() {
     refuses_results_without_publishing_or_finalizing_feedback("outcome");
 }
-
-#[test]
-#[ignore = "needs a seam to fail one rename: TypeScript spies on fs.promises.rename"]
-fn recovers_artifact_interruption_and_never_republishes_an_already_written_candidate() {}
-
-#[test]
-#[ignore = "needs a seam to fail one rename: TypeScript spies on fs.promises.rename"]
-fn recovers_commit_receipt_interruption_and_never_republishes_an_already_written_candidate() {}
-
-#[test]
-#[ignore = "needs a seam to fail one rename: TypeScript spies on fs.promises.rename"]
-fn recovers_outcomes_interruption_and_never_republishes_an_already_written_candidate() {}
-
-#[test]
-#[ignore = "needs a seam to fail one rename: TypeScript spies on fs.promises.rename"]
-fn recovers_done_receipt_interruption_and_never_republishes_an_already_written_candidate() {}
 
 fn rechecks_repository_ownership_after_waiting_for_the_lock(boundary: &str) {
     let Setup {

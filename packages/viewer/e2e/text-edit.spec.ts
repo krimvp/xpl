@@ -2,21 +2,13 @@ import { readFileSync, rmSync, cpSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, test } from "@playwright/test";
-import { startViewServer } from "../../cli/src/server.js";
-import { run } from "../../cli/src/cli.js";
+import { EXAMPLE_PATCH as PATCH_PATH, serve, xpl } from "./cli.js";
+import { openEditMenu, openBundle, byId } from "./helpers.js";
 
 async function command(dir: string, args: string[], stdin?: unknown): Promise<number> {
-  return run([...args, "--root", dir], {
-    cwd: dir,
-    out() {},
-    err() {},
-    readStdin: async () => JSON.stringify(stdin),
-  });
+  return (await xpl(dir, args, { stdin })).code;
 }
 const readJson = (dir: string, path: string) => JSON.parse(readFileSync(join(dir, path), "utf8"));
-const PATCH_PATH = new URL("../../cli/test/fixtures/ts-example.patch.json", import.meta.url)
-  .pathname;
-import { openEditMenu, openBundle, byId } from "./helpers.js";
 
 const RUNNER = "sym:src/runner.ts#Runner.dispatch";
 
@@ -61,13 +53,7 @@ test("an existing empty arrow label does not block a summary correction", async 
       edges: [{ id: "edge:job-completed", label: "" }],
     }),
   ).toBe(0);
-  const server = await startViewServer({
-    env: { root: dir, cwd: dir, env: process.env, indexOption: undefined, warn() {} },
-    explainerPath: join(dir, ".explainer/demo.explainer.json"),
-    host: "127.0.0.1",
-    port: 0,
-    viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-  });
+  const server = await serve(dir, ["view", "demo", "--port", "0", "--no-open"]);
   try {
     await page.goto(server.url + "?mode=explore");
     await page.waitForFunction(() => !!window.__xpl);
@@ -100,22 +86,10 @@ test("a failed author save survives offline mode and retries once after reconnec
   expect(await command(dir, ["new", "demo"])).toBe(0);
   expect(await command(dir, ["apply", "demo", PATCH_PATH])).toBe(0);
   const copied = mkdtempSync(join(tmpdir(), "xpl-reconnect-copy-e2e-"));
-  const serve = (root = dir, port = 0) =>
-    startViewServer({
-      env: { root, cwd: root, env: process.env, indexOption: undefined, warn() {} },
-      explainerPath: join(root, ".explainer/demo.explainer.json"),
-      host: "127.0.0.1",
-      port,
-      viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-      control: {
-        root,
-        instanceId: "text-reconnect",
-        backend: "none",
-        token: "local-test",
-        stop() {},
-      },
-    });
-  let server = await serve();
+  // A managed service (`xpl service start`, backend none): the page can reconnect to it.
+  const service = (root = dir, port = 0) =>
+    serve(root, ["service", "start", "demo", "--port", String(port)]);
+  let server = await service();
   let attempts = 0;
   let disconnected = true;
   await page.route("**/api/edits", async (route) => {
@@ -158,11 +132,15 @@ test("a failed author save survives offline mode and retries once after reconnec
     await expect((await openEditMenu(page)).getByTestId("edit-undo")).toBeDisabled();
     await (await openEditMenu(page)).getByTestId("edit-redo").click();
     await expect(page.locator(".details .summary")).toHaveText("Keep the draft through reconnect.");
-    cpSync(dir, copied, { recursive: true });
+    // The copy does not take the running service's own record along.
+    cpSync(dir, copied, {
+      recursive: true,
+      filter: (path) => !/[\\/]\.explainer[\\/]service([\\/]|$)/.test(path),
+    });
     const port = server.port;
     await page.getByRole("button", { name: "Use loaded snapshot offline" }).click();
     await server.close();
-    server = await serve(copied, port);
+    server = await service(copied, port);
     await page.getByRole("button", { name: "Retry connection" }).click();
     await expect(page.getByTestId("connection-status")).toContainText("Service unavailable");
     await (await openEditMenu(page)).getByTestId("edit-undo").click();
@@ -187,13 +165,7 @@ test("live text saves, reload, and undo/redo retain unrelated concurrent edits",
   expect(await command(dir, ["index", "--precise", "off"])).toBe(0);
   expect(await command(dir, ["new", "demo"])).toBe(0);
   expect(await command(dir, ["apply", "demo", PATCH_PATH])).toBe(0);
-  const server = await startViewServer({
-    env: { root: dir, cwd: dir, env: process.env, indexOption: undefined, warn() {} },
-    explainerPath: join(dir, ".explainer/demo.explainer.json"),
-    host: "127.0.0.1",
-    port: 0,
-    viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-  });
+  const server = await serve(dir, ["view", "demo", "--port", "0", "--no-open"]);
   const node = () =>
     readJson(dir, ".explainer/demo.explainer.json").nodes.find(
       (n: { id: string }) => n.id === RUNNER,
@@ -311,15 +283,9 @@ test("restarting at the same address for another guide cannot inherit its undo",
     }),
   ).toBe(0);
   const copied = mkdtempSync(join(tmpdir(), "xpl-history-copy-e2e-"));
-  const serve = (guide: string, port = 0, root = dir) =>
-    startViewServer({
-      env: { root, cwd: root, env: process.env, indexOption: undefined, warn() {} },
-      explainerPath: join(root, `.explainer/${guide}.explainer.json`),
-      host: "127.0.0.1",
-      port,
-      viewerHtml: () => readFileSync(new URL("../dist/index.html", import.meta.url), "utf8"),
-    });
-  let server = await serve("a");
+  const view = (guide: string, port = 0, root = dir) =>
+    serve(root, ["view", guide, "--port", String(port), "--no-open"]);
+  let server = await view("a");
   try {
     await page.goto(server.url + "?mode=explore");
     await page.waitForFunction(() => !!window.__xpl);
@@ -341,7 +307,7 @@ test("restarting at the same address for another guide cannot inherit its undo",
     );
     const port = server.port;
     await server.close();
-    server = await serve("b", port, copied);
+    server = await view("b", port, copied);
     // The original page still owns A's history; it must not adopt or edit B before reload either.
     await (await openEditMenu(page)).getByTestId("edit-undo").click();
     await expect(page.locator(".save-status")).toContainText("different repository or guide");
@@ -363,7 +329,7 @@ test("restarting at the same address for another guide cannot inherit its undo",
       ).summary,
     ).toBe("Independently authored matching summary.");
     await server.close();
-    server = await serve("b", port);
+    server = await view("b", port);
     await page.goto(server.url + "?mode=explore");
     await page.waitForFunction(() => !!window.__xpl);
     await page.evaluate((id) => window.__xpl!.select([id]), RUNNER);

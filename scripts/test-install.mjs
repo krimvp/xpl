@@ -1,4 +1,5 @@
-// Exercise the packed artifact. CLI subprocesses cannot read the source checkout.
+// Exercise the packed npm packages: the launcher package and this machine's binary package, installed offline
+// into a scratch prefix outside the source checkout.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -9,45 +10,47 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, expect } from "@playwright/test";
+import { version } from "../npm/packages.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const base = resolve(process.argv[2] ?? tmpdir());
 assert(!base.startsWith(repo + "/"), "scratch must be outside the source checkout");
 mkdirSync(base, { recursive: true });
-const scratch = mkdtempSync(join(base, "install-"));
+// the real path: the binary records its own real path for the skill launcher
+const scratch = realpathSync(mkdtempSync(join(base, "install-")));
 const cache = resolve(process.env.npm_config_cache ?? join(base, "npm-cache"));
-const packed = JSON.parse(
-  execFileSync(
-    "npm",
-    [
-      "pack",
-      join(repo, "packages/cli/dist"),
-      "--json",
-      "--ignore-scripts",
-      "--pack-destination",
-      scratch,
-      "--cache",
-      cache,
-    ],
-    { cwd: scratch, encoding: "utf8" },
-  ),
-);
-for (const file of packed[0].files) {
-  assert.match(
-    file.path,
-    /^(?:xpl\.mjs|viewer\.html|package\.json|integrity\.json|README\.md|LICENSE|wasm\/[^/]+\.(?:wasm|scm)|skill\/code-explainer\/(?:SKILL\.md|README\.md|bin\/(?:xpl|package\.json)|reference\/.*\.(?:md|json)))$/,
+const [platformDir, mainDir] = execFileSync(
+  process.execPath,
+  [join(repo, "npm/pack.mjs"), join(scratch, "packages")],
+  { encoding: "utf8" },
+)
+  .trim()
+  .split("\n");
+const platformName = `@krimvp/${basename(platformDir)}`;
+const tarballs = [];
+for (const [dir, files] of [
+  [platformDir, ["LICENSE", "README.md", "bin/xpl", "package.json"]],
+  [mainDir, ["LICENSE", "README.md", "bin/xpl.js", "package.json"]],
+]) {
+  const packed = JSON.parse(
+    execFileSync(
+      "npm",
+      ["pack", dir, "--json", "--ignore-scripts", "--pack-destination", scratch, "--cache", cache],
+      { cwd: scratch, encoding: "utf8" },
+    ),
   );
-  assert(!/(?:^|\/)(?:tests?|\.env)(?:[/.]|$)|\.map$/.test(file.path), file.path);
+  assert.deepEqual(packed[0].files.map((file) => file.path).sort(), files);
+  tarballs.push(join(scratch, packed[0].filename));
 }
-const tarball = join(scratch, packed[0].filename);
 const prefix = join(scratch, "installed");
 function install(dir) {
   execFileSync(
@@ -63,17 +66,16 @@ function install(dir) {
       dir,
       "--cache",
       cache,
-      tarball,
+      ...tarballs,
     ],
     { cwd: scratch, stdio: "pipe" },
   );
 }
 install(prefix);
-let pkg = join(prefix, "lib/node_modules/@krimvp/xpl");
+const pkg = join(prefix, "lib/node_modules/@krimvp/xpl");
 const metadata = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
-const sourceMetadata = JSON.parse(readFileSync(join(repo, "packages/cli/package.json"), "utf8"));
 assert.equal(metadata.name, "@krimvp/xpl");
-assert.equal(metadata.version, sourceMetadata.version);
+assert.equal(metadata.version, version);
 assert.equal(metadata.license, "MIT");
 assert.equal(
   readFileSync(join(pkg, "LICENSE"), "utf8"),
@@ -81,24 +83,15 @@ assert.equal(
 );
 assert.match(readFileSync(join(pkg, "README.md"), "utf8"), /npm install --global @krimvp\/xpl/);
 assert.equal(metadata.dependencies, undefined);
+assert.deepEqual(metadata.optionalDependencies, { [platformName]: version });
 const tools = join(scratch, "tools");
 mkdirSync(tools);
+// node runs the npm launcher; the binary needs no Node
 symlinkSync(process.execPath, join(tools, "node"));
 symlinkSync(execFileSync("which", ["git"], { encoding: "utf8" }).trim(), join(tools, "git"));
-const env = {
-  PATH: tools,
-  HOME: scratch,
-  NODE_OPTIONS: [
-    "--permission",
-    `--allow-fs-read=${scratch}`,
-    `--allow-fs-write=${scratch}`,
-    "--allow-child-process",
-  ]
-    .map((flag) => JSON.stringify(flag))
-    .join(" "),
-  XPL_SCIP_TIMEOUT_MS: "1000",
-};
+const env = { PATH: tools, HOME: scratch, XPL_SCIP_TIMEOUT_MS: "1000" };
 let cli = join(prefix, "bin/xpl");
+let binary = join(prefix, "lib/node_modules", platformName, "bin/xpl");
 function run(args, cwd = scratch, command = cli) {
   return execFileSync(command, args, {
     cwd,
@@ -116,32 +109,21 @@ function rejected(args, cwd = scratch) {
     return JSON.parse(error.stdout.toString());
   }
 }
-assert.equal(
-  execFileSync(
-    process.execPath,
-    [
-      "-e",
-      `try { require('node:fs').readFileSync(${JSON.stringify(join(repo, "package.json"))}); process.exit(1); } catch (e) { if (e.code !== 'ERR_ACCESS_DENIED') throw e; console.log('checkout denied'); }`,
-    ],
-    { cwd: scratch, env, encoding: "utf8" },
-  ).trim(),
-  "checkout denied",
-);
-assert.equal(run(["--version"]).trim(), metadata.version);
+assert.equal(run(["--version"]).trim(), version);
 assert.match(run(["__smoke"]), /ok\s+toml/);
 const skill = join(scratch, ".claude/skills/code-explainer");
 run(["skill", "install"]);
-assert.equal(run(["--version"], scratch, join(skill, "bin/xpl")).trim(), metadata.version);
+assert.equal(run(["--version"], scratch, join(skill, "bin/xpl")).trim(), version);
 const codexSkill = join(scratch, ".agents/skills/code-explainer");
 run(["skill", "install", "--agent", "codex"]);
-assert.equal(run(["--version"], scratch, join(codexSkill, "bin/xpl")).trim(), metadata.version);
+assert.equal(run(["--version"], scratch, join(codexSkill, "bin/xpl")).trim(), version);
 const codexDoctor = rejected(["doctor", "--agent", "codex", "--skill-dir", codexSkill, "--json"]);
 assert.equal(codexDoctor.checks.find((check) => check.id === "skill").status, "ok");
 const devinRoot = join(scratch, "devin-project");
 mkdirSync(devinRoot);
 const devinSkill = join(devinRoot, ".agents/skills/code-explainer");
 run(["--root", devinRoot, "skill", "install", "--agent", "devin"]);
-assert.equal(run(["--version"], scratch, join(devinSkill, "bin/xpl")).trim(), metadata.version);
+assert.equal(run(["--version"], scratch, join(devinSkill, "bin/xpl")).trim(), version);
 const devinDoctor = JSON.parse(run(["--root", devinRoot, "doctor", "--agent", "devin", "--json"]));
 assert.equal(devinDoctor.checks.find((check) => check.id === "skill").status, "ok");
 assert.match(
@@ -165,33 +147,22 @@ assert.equal(readFileSync(join(unmanaged, "notes.txt"), "utf8"), "Keep this skil
 const linked = join(scratch, "linked-skill");
 symlinkSync(skill, linked);
 assert.match(rejected(["skill", "install", "--dir", linked, "--json"]).error, /Will not replace/);
-assert.equal(run(["--version"], scratch, join(linked, "bin/xpl")).trim(), metadata.version);
+assert.equal(run(["--version"], scratch, join(linked, "bin/xpl")).trim(), version);
 
-// Rebind after an install in a different prefix, including a removed old CLI.
+// Rebind after an install in a different prefix, including a removed old binary.
 const updated = join(scratch, "updated");
 install(updated);
-rmSync(join(pkg, "xpl.mjs"));
-const updatedCli = join(updated, "bin/xpl");
-run(["skill", "install"], scratch, updatedCli);
-assert.equal(
-  JSON.parse(readFileSync(join(skill, "xpl-install.json"), "utf8")).cli,
-  join(updated, "lib/node_modules/@krimvp/xpl/xpl.mjs"),
-);
-assert.equal(run(["--version"], scratch, join(skill, "bin/xpl")).trim(), metadata.version);
-cli = updatedCli;
-pkg = join(updated, "lib/node_modules/@krimvp/xpl");
+rmSync(binary);
+cli = join(updated, "bin/xpl");
+binary = join(updated, "lib/node_modules", platformName, "bin/xpl");
+run(["skill", "install"]);
+assert.equal(JSON.parse(readFileSync(join(skill, "xpl-install.json"), "utf8")).cli, binary);
+assert.equal(run(["--version"], scratch, join(skill, "bin/xpl")).trim(), version);
 const originalSkill = readFileSync(join(skill, "SKILL.md"), "utf8");
 writeFileSync(join(skill, "SKILL.md"), originalSkill + "\nLocal edit\n");
 assert.match(rejected(["skill", "install", "--json"]).error, /Will not replace/);
 assert.match(readFileSync(join(skill, "SKILL.md"), "utf8"), /Local edit/);
 writeFileSync(join(skill, "SKILL.md"), originalSkill);
-const corrupt = join(pkg, "wasm/tree-sitter-go.wasm");
-const grammar = readFileSync(corrupt);
-writeFileSync(corrupt, "corrupt");
-const damaged = rejected(["doctor", "--json"]);
-assert.equal(damaged.checks.find((check) => check.id === "artifact").status, "missing");
-assert.equal(damaged.checks.find((check) => check.id === "grammars").status, "missing");
-writeFileSync(corrupt, grammar);
 
 const browser = await chromium.launch(
   process.env.XPL_CHROMIUM_PATH ? { executablePath: process.env.XPL_CHROMIUM_PATH } : {},
@@ -209,8 +180,8 @@ try {
       language === "ts"
         ? join(repo, "packages/viewer/scripts/ts-example.patch.json")
         : join(
-            pkg,
-            `skill/code-explainer/reference/examples/${language === "py" ? "py-overview" : "go-retry"}.patch.json`,
+            skill,
+            `reference/examples/${language === "py" ? "py-overview" : "go-retry"}.patch.json`,
           ),
       patch,
     );
@@ -450,8 +421,8 @@ try {
         run(["service", "stop", "--json"], fixture);
       }
 
-      // Own this child directly so its exit is reaped before testing explicit crash recovery.
-      const crashed = spawn(cli, ["service", "start", "--port", "0", "--json"], {
+      // Own the binary directly, not the launcher, so its exit is reaped before testing crash recovery.
+      const crashed = spawn(binary, ["service", "start", "--port", "0", "--json"], {
         cwd: fixture,
         env,
         stdio: ["ignore", "pipe", "pipe"],
@@ -516,7 +487,7 @@ try {
       );
       run(["validate", "ready-demo"], fixture);
       results.push(
-        "ts: packed start/stop/restart, watched index and pause/resume, durable job history and unavailable submission, same-page and bookmarked guide reconnect, configured backend label, stopped-page snapshot save with blocked-network reading, saved context, duplicate refusal, crash/recovery and manual export after stop passed",
+        "ts: installed start/stop/restart, watched index and pause/resume, durable job history and unavailable submission, same-page and bookmarked guide reconnect, configured backend label, stopped-page snapshot save with blocked-network reading, saved context, duplicate refusal, crash/recovery and manual export after stop passed",
       );
     }
     const offline = await browser.newPage();
@@ -581,8 +552,7 @@ const evidence = {
   platform: `${process.platform} ${process.arch}`,
   node: process.versions.node,
   scratch,
-  tarball,
-  checkoutReads: "denied by Node permissions",
+  tarballs,
   results,
   notChecked: [
     "Other platforms",

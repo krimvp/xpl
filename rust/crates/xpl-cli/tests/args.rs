@@ -1,5 +1,5 @@
-//! `args.rs` against the TypeScript `args.ts` (`node:util` `parseArgs` under it): the cases of
-//! `tests/golden/generate.mts`, with what TypeScript parsed or the error it raised in `tests/golden/args.json`.
+//! `args.rs` against the recorded answers of xpl's Node implementation (`node:util` `parseArgs` under it):
+//! the cases, with what was parsed or the error raised, in `tests/golden/args.json`.
 
 mod common;
 
@@ -21,7 +21,7 @@ fn attempt<T: Into<Value>>(result: CliResult<Option<T>>) -> Value {
 }
 
 #[test]
-fn parse_command_args_answers_like_typescript() {
+fn parse_command_args_gives_the_recorded_answers() {
     let cases = golden("args.json");
     let mut failures = Vec::new();
     for case in cases["args"].as_array().expect("the cases") {
@@ -62,7 +62,7 @@ fn parse_command_args_answers_like_typescript() {
         };
         if got != case["result"] {
             failures.push(format!(
-                "xpl {name} {argv:?}\n  rust: {got}\n  node: {}",
+                "xpl {name} {argv:?}\n  got:      {got}\n  recorded: {}",
                 case["result"]
             ));
         }
@@ -71,7 +71,7 @@ fn parse_command_args_answers_like_typescript() {
 }
 
 #[test]
-fn int_and_choice_answer_like_typescript() {
+fn int_and_choice_give_the_recorded_answers() {
     let cases = golden("args.json");
     for case in cases["ints"].as_array().expect("the cases") {
         let raw = case["raw"].as_str().expect("a value");
@@ -88,7 +88,7 @@ fn int_and_choice_answer_like_typescript() {
 }
 
 #[test]
-fn edit_distance_counts_like_typescript() {
+fn edit_distance_gives_the_recorded_distances() {
     for case in golden("args.json")["distances"]
         .as_array()
         .expect("the cases")

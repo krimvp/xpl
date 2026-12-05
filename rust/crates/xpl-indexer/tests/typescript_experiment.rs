@@ -1,15 +1,13 @@
-//! `TypeScriptResolutionExperiment` against TypeScript's, build after build.
+//! `TypeScriptResolutionExperiment` against the recorded answers, build after build.
 //!
-//! `tests/golden/seam-experiment.mts` ran TypeScript's experiment through the mutation sequences of its own
-//! test (scripts/semantic-invalidation-scenarios.ts) and two more, and wrote for every `resolve` call what
-//! it was given, what it answered and the report it left. A test here makes the same calls on one experiment
-//! of the port, with a pack that answers what TypeScript's answered, and expects the same references in
-//! order and the same report.
+//! The recorder ran the experiment of xpl's Node implementation through a set of mutation sequences and
+//! wrote for every `resolve` call what it was given, what it answered and the report it left
+//! (rust/PORTING.md, "Tests"). A test here makes the same calls on one experiment, with a pack that answers
+//! what the recorded pack answered, and expects the same references in order and the same report.
 //!
-//! The second part is the port of `semantic-invalidation.test.ts`, which reaches the experiment through
-//! `build_index`. Its mutation sequences are `mutationScenarios` of scripts/semantic-invalidation-scenarios.ts,
-//! written to `tests/golden/mutation-scenarios.json` by `regenerate.sh --seam`. The tests of
-//! `extraction-cache.test.ts` that use the experiment are in tests/extraction_cache.rs.
+//! The second part reaches the experiment through `build_index`. Its mutation sequences are recorded in
+//! `tests/golden/mutation-scenarios.json`. The cache tests that use the experiment are in
+//! tests/extraction_cache.rs.
 
 mod common;
 
@@ -27,7 +25,7 @@ use xpl_indexer::resolve::typescript_experiment::TypeScriptResolutionExperiment;
 use xpl_indexer::symbols::SymbolLookup;
 use xpl_indexer::LanguagePack;
 
-/// Make the calls of one sequence, in order, on one experiment. Returns the fallbacks TypeScript reported.
+/// Make the calls of one sequence, in order, on one experiment. Returns the recorded fallbacks.
 fn replay(name: &str, calls: &[Value], compare_reports: bool) -> Vec<String> {
     let mut experiment = TypeScriptResolutionExperiment::new();
     let mut fallbacks = Vec::new();
@@ -86,13 +84,13 @@ fn replay(name: &str, calls: &[Value], compare_reports: bool) -> Vec<String> {
 }
 
 #[test]
-fn every_recorded_sequence_of_builds_gives_what_typescript_gives() {
-    // The experiment asks the TypeScript pack which languages are its own. Until that pack is ported it has
-    // none, so the port takes every source for configuration: its references are right and its report is not.
+fn every_recorded_sequence_of_builds_gives_the_recorded_answers() {
+    // The experiment asks the TypeScript pack which languages are its own. A pack with none would make it
+    // take every source for configuration: its references would be right and its report would not.
     let compare_reports = !TYPESCRIPT_PACK.languages().is_empty();
     if !compare_reports {
         eprintln!(
-            "the TypeScript pack is not ported: the reports of the experiment are not compared"
+            "the TypeScript pack has no languages: the reports of the experiment are not compared"
         );
     }
     let (sequences, calls, fallbacks) = on_big_stack(move || {
@@ -105,7 +103,7 @@ fn every_recorded_sequence_of_builds_gives_what_typescript_gives() {
         }
         (recordings.len(), fallbacks.len(), fallbacks)
     });
-    println!("{sequences} sequences, {calls} calls: equal to TypeScript");
+    println!("{sequences} sequences, {calls} calls: equal to the recording");
     // a recording that lost its builds must not pass: every fallback the experiment has is in it
     for fallback in [
         "initial build",
@@ -123,7 +121,7 @@ fn every_recorded_sequence_of_builds_gives_what_typescript_gives() {
     }
 }
 
-// ─── semantic-invalidation.test.ts: whole builds ───
+// ─── Whole builds ───
 
 /// `buildIndex({ root, precise: "off", experimentalResolution })`, or a clean build without the cache.
 fn build_experiment(
@@ -300,7 +298,7 @@ fn uses_full_resolution_when_extraction_identity_is(mode: &str) {
         // Point the cache parent at a source directory. No semantic identity may survive the bypass.
         let cache = dir.join(".explainer/cache");
         std::fs::remove_dir_all(&cache).unwrap();
-        std::os::unix::fs::symlink(dir.join("shared"), &cache).unwrap();
+        common::symlink(dir.join("shared"), &cache).unwrap();
     }
     let fresh = build_experiment(root, Some(&mut experiment), mode != "disabled");
     assert_eq!(

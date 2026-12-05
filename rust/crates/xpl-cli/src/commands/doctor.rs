@@ -1,9 +1,7 @@
-//! Port of `packages/cli/src/commands/doctor.ts`.
-//!
-//! Where a Rust build answers differently (PORTING.md, "What the binary carries"): the `node` check says Node
-//! is not needed, the `artifact` check hashes the files inside the binary and names the binary, the
+//! The checks follow what the binary carries (PORTING.md, "What the binary carries"): the `node` check says
+//! Node is not needed, the `artifact` check hashes the files inside the binary and names the binary, the
 //! `grammars` check counts the grammars linked in, and the skill's launcher is run directly (it is an `sh`
-//! script; TypeScript runs it with Node).
+//! script).
 //!
 //! The update check asks the npm registry with `ureq` (PORTING.md, decision 30): it trusts the system's
 //! certificates and, like Node's `fetch`, ignores `HTTPS_PROXY`.
@@ -38,7 +36,7 @@ pub fn doctor_command() -> CommandSpec {
         run,
     )
     .details([
-        "Checks Node 22.12 or newer, the bundled files and the grammars. A failed check exits 1.",
+        "Checks the bundled files and the grammars. A failed check exits 1.",
         "With --agent, it also checks that agent's skill and command. It does not check sign-in.",
         "It reports the versions of git, npx and Go, and checks npm for a newer xpl (XPL_NO_UPDATE_CHECK=1 skips).",
         "It downloads nothing. Offline, index with `xpl index --precise off`.",
@@ -198,7 +196,7 @@ fn execute(
             Ok(Some(status)) => break Some(status),
             Ok(None) if Instant::now() >= deadline => {
                 // Node ends a command that runs too long with SIGTERM
-                terminate(child.id());
+                terminate(&mut child);
                 break child.wait().ok();
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(5)),
@@ -219,19 +217,25 @@ fn execute(
     )))
 }
 
-extern "C" {
-    // `int kill(pid_t pid, int sig)`: std can only send SIGKILL.
-    fn kill(pid: i32, sig: i32) -> i32;
-}
-
-fn terminate(pid: u32) {
+#[cfg(unix)]
+fn terminate(child: &mut std::process::Child) {
+    extern "C" {
+        // `int kill(pid_t pid, int sig)`: std can only send SIGKILL.
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
     const SIGTERM: i32 = 15;
-    if let Ok(pid) = i32::try_from(pid) {
+    if let Ok(pid) = i32::try_from(child.id()) {
         // SAFETY: `kill` only sends a signal to the child this function started.
         unsafe {
             kill(pid, SIGTERM);
         }
     }
+}
+
+/// Node's `kill("SIGTERM")` on Windows is `TerminateProcess`.
+#[cfg(windows)]
+fn terminate(child: &mut std::process::Child) {
+    let _ = child.kill();
 }
 
 /// `${process.platform} ${process.arch}`, in Node's words.
@@ -389,8 +393,9 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
                     ))
                 });
             }
-            // the launcher a Rust build installs is an `sh` script: it runs as it is, not with Node
-            let stdout = execute(ctx, &join(&[&skill, "bin/xpl"]), &["--version"], &ctx.env, timeout)?;
+            // the launcher `xpl setup` installs is an `sh` script, or `bin/xpl.cmd` on Windows: it runs as it is
+            let launcher = if cfg!(windows) { "bin/xpl.cmd" } else { "bin/xpl" };
+            let stdout = execute(ctx, &join(&[&skill, launcher]), &["--version"], &ctx.env, timeout)?;
             if js_trim(&stdout) != data.version {
                 return Err(ProbeError::plain(
                     "skill launcher version differs from the installed skill",
@@ -551,7 +556,7 @@ mod tests {
 
     #[test]
     fn compares_versions_part_by_part_and_only_x_y_z() {
-        // the registry case of setup.test.ts, then its two skill cases against CLI 0.3.0
+        // the registry case, then two skill cases against CLI 0.3.0
         assert!(compare_versions("0.3.0", "0.3.1").is_some_and(|order| order < 0));
         assert!(compare_versions("0.1.0", "0.3.0").is_some_and(|order| order < 0));
         assert!(compare_versions("0.4.0", "0.3.0").is_some_and(|order| order > 0));

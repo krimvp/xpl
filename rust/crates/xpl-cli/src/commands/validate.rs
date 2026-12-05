@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/validate.ts`.
+//! `xpl validate`.
 
 use serde_json::{json, Value};
 use xpl_core::{
@@ -56,7 +56,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
             ..ValidateOptions::default()
         },
     )?;
-    // the issue of a stale index is written with its keys in TypeScript's order: `code` before `message`
+    // the issue of a stale index is written with `code` before `message`, as `--json` always printed it
     let mut stale_issue = None;
     if let Some(stale) = &ws.stale {
         let severity = if mode == ValidateMode::Strict {

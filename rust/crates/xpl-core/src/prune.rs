@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/prune.ts`.
-//!
 //! Pruning the symbol index for a bundle (ARCHITECTURE.md section 5, "Bundle payload"). `xpl bundle` writes the
 //! index into the page next to the explainer, and left whole it is most of the page: every symbol and every
 //! reference of the repository, when the page carries the code of a dozen files. `prune_index` cuts it down to
@@ -39,17 +37,15 @@
 //! and edges between two such ghosts are missing. The tests (`tests/prune.rs`, and the CLI's bundle tests) compare
 //! what the full and the pruned index derive.
 //!
-//! # How the Rust shapes differ (PORTING.md, Decision 22)
+//! # The shapes (PORTING.md, Decision 22)
 //!
-//! - **`prune_index` takes the `IndexModel`** (TypeScript also takes a bare index and wraps it) and returns
-//!   `Result`: `Err` is the `RangeError` TypeScript throws when a graph view, or a derived edge id the
-//!   explainer names, reaches a group whose `parent` chain loops (Decision 9).
+//! - **`prune_index` takes the `IndexModel`** and returns `Result`: `Err` is the stack-overflow `RangeError`
+//!   when a graph view, or a derived edge id the explainer names, reaches a group whose `parent` chain loops
+//!   (Decision 9).
 //! - **`PruneResult::index` is a `Cow`**: `Borrowed` is "the input itself", when nothing was dropped.
-//! - **One [`Representation`] per graph view** answers whether an element lies inside it, where TypeScript
-//!   builds one per element it asks about. The answers are the same.
+//! - **One [`Representation`] per graph view** answers whether an element lies inside it.
 //! - **The strings of the explainer and the ids inside an id are walked from a list**, not by recursion
-//!   (Decision 7), so JSON nested ten thousand deep, or an id of ten thousand `ghost:` prefixes, is read
-//!   where TypeScript overflows its stack.
+//!   (Decision 7), so JSON nested ten thousand deep, or an id of ten thousand `ghost:` prefixes, is read.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};

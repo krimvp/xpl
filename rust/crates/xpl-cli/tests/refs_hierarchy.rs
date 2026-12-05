@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/refs-hierarchy.test.ts`.
-//!
 //! `xpl refs --depth n` on a small made-up index: a subtree is printed once (and again, deeper, when the first
 //! print stopped short of what a nearer occurrence needs), and `--max-children` caps every level.
 
@@ -70,7 +68,7 @@ fn kinds_call() -> RefKinds {
     RefKinds::of([RefKind::Call])
 }
 
-/// `opts` of TypeScript's `print`: `limit` is 0 and the kinds are calls unless given.
+/// The options of a test: `limit` is 0 and the kinds are calls unless given.
 fn options(depth: i64, max_children: Option<i64>, kinds: &RefKinds) -> RefTreeOptions<'_> {
     RefTreeOptions {
         depth,

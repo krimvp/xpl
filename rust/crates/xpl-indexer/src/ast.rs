@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/ast.ts`.
-//!
 //! Language-agnostic helpers over tree-sitter nodes and spans, shared by the framework and the packs.
 //!
 //! Convention (schema.rs, ARCHITECTURE.md §2.1): lines and columns are 1-based and inclusive, columns are

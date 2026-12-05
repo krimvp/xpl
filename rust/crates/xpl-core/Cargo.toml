@@ -1,6 +1,6 @@
 [package]
 name = "xpl-core"
-description = "xpl schema types and pure logic: hashing, anchors, graph derivation, validation, patches. Port of @xpl/core."
+description = "xpl schema types and pure logic: hashing, anchors, graph derivation, validation, patches."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

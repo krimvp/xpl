@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/test/helpers.ts`: what the test files share. Use it with `mod common;`.
+//! What the test files share. Use it with `mod common;`.
 //!
 //! - **Directories and git.** [`make_dir`] and [`make_repo`] write files into a fresh temporary directory
 //!   (removed when the returned [`TempDir`] is dropped); [`git`] runs git with a fixed identity.
@@ -6,16 +6,17 @@
 //!   does before any parsing.
 //! - **One file through its pack.** [`extract`] parses a source snippet as if it were the file `path` and runs
 //!   the language pack on it; [`with_tree`] hands the parsed file to a closure (to call `classify_site`);
-//!   [`symbols_of`] turns the drafts into the symbols the index would hold. [`ts_facts`] reads what the
-//!   TypeScript pack returned for a file (`tests/golden/facts.mts` writes it), in the shape
-//!   `serde_json::to_value(&facts)` has, so the two compare with `assert_eq!`.
-//! - **A provider's input.** [`InputData`] holds the plain fields of a `ProviderInput` (it reads the JSON
-//!   `tests/golden/golden.mts` writes for one) and [`InputData::run`] lends the input to a closure.
+//!   [`symbols_of`] turns the drafts into the symbols the index would hold. [`ts_facts`] reads the recorded
+//!   facts of a file, in the shape `serde_json::to_value(&facts)` has, so the two compare with `assert_eq!`.
+//! - **A provider's input.** [`InputData`] holds the plain fields of a `ProviderInput` (it reads the
+//!   recorded JSON of one) and [`InputData::run`] lends the input to a closure.
 //!   [`TestPack`] is a language pack that only has an id, languages and capabilities.
 //! - **Golden files.** [`repo_root`], [`golden_dir`], [`golden`], [`expected`]; [`pinned_checkout`] gives the
-//!   files of the commit `cases.json` was made from; [`unpack_tree`] writes out a packed source tree.
-//! - **The syntax layer.** [`syntax_dump`] writes every node of a file as text, the same text
-//!   `tests/golden/syntax-dump.mts` writes with web-tree-sitter.
+//!   files of the commit `cases.json` was made from; [`unpack_tree`] writes out a packed source tree. The
+//!   golden files hold what xpl's Node implementation gave, written by its recorder before that
+//!   implementation was removed (rust/PORTING.md); "the recorder" below means it.
+//! - **The syntax layer.** [`syntax_dump`] writes every node of a file as text, the same text the recorder
+//!   wrote with web-tree-sitter.
 //! - **Deep input.** [`on_big_stack`] runs a test body on a thread as big as the one the CLI works on.
 //! - **A whole index.** [`index_files`] runs `build_index` (`precise: "off"`) on files in a fresh directory;
 //!   the [`Indexed`] it returns reads as the index and has `refTriples`, `hasRef`, `symbolLines` and `symbol`.
@@ -91,7 +92,7 @@ pub fn make_dir<C: AsRef<[u8]>>(files: &[(&str, C)]) -> TempDir {
     fs::create_dir_all(&path).expect("create a temp directory");
     let path = fs::canonicalize(&path).expect("resolve the temp directory");
     let dir = TempDir {
-        path: path.to_string_lossy().into_owned(),
+        path: xpl_indexer::files::path_text(&path),
     };
     write_files(dir.path(), files);
     dir
@@ -191,7 +192,7 @@ pub fn with_tree<T>(
     f(&parsed.ctx(), parsed.pack)
 }
 
-/// Parse `source` as if it were file `path` and run its language pack: TypeScript's `extract(path, source)`.
+/// Parse `source` as if it were file `path` and run its language pack.
 pub fn extract(path: &str, source: &str) -> FileFacts {
     with_tree(path, source, None, |ctx, pack| {
         pack.extract(ctx).expect("the pack extracts the snippet")
@@ -208,7 +209,7 @@ pub fn symbols_of(path: &str, source: &str, facts: &FileFacts) -> Vec<IndexedSym
         .collect()
 }
 
-/// Symbols as `kind path startLine-endLine`, in index order: TypeScript's `symbolLines`, for one file.
+/// Symbols as `kind path startLine-endLine`, in index order, for one file.
 pub fn symbol_lines(symbols: &[IndexedSymbol]) -> Vec<String> {
     symbols
         .iter()
@@ -221,9 +222,8 @@ pub fn symbol_lines(symbols: &[IndexedSymbol]) -> Vec<String> {
         .collect()
 }
 
-/// What a TypeScript pack returned from `extract`, as `tests/golden/facts.mts` wrote it, in the shape
-/// `serde_json::to_value(&facts)` gives for the Rust facts: keys TypeScript writes and Rust leaves out are
-/// taken away (`exports: []`, `warnings: []`, a flag that is `false`, a value that is `null`).
+/// What a pack returned from `extract`, as the recorder wrote it, in the shape `serde_json::to_value(&facts)`
+/// gives: keys the recording holds and the facts leave out are taken away (`exports: []`, `warnings: []`, a flag that is `false`, a value that is `null`).
 pub fn ts_facts(mut value: Value) -> Value {
     fn prune(value: &mut Value, top: bool) {
         match value {
@@ -391,10 +391,11 @@ impl LanguagePack for TestPack {
 
 /// The checkout this crate is in: where `fixtures/` and `packages/` are.
 pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .canonicalize()
-        .expect("the repository root")
+        .expect("the repository root");
+    PathBuf::from(xpl_indexer::files::path_text(&root))
 }
 
 /// `tests/golden/`.
@@ -410,11 +411,12 @@ pub fn golden(name: &str) -> Option<Value> {
 
 /// The JSON of `tests/golden/<name>`, which must be there.
 pub fn expected(name: &str) -> Value {
-    golden(name)
-        .unwrap_or_else(|| panic!("tests/golden/{name} is missing: run tests/golden/regenerate.sh"))
+    golden(name).unwrap_or_else(|| {
+        panic!("tests/golden/{name} is missing: update the golden (rust/PORTING.md, \"Tests\")")
+    })
 }
 
-/// A source tree of `tests/golden/<name>.tree.json` (`tests/golden/tree.mts` packs one), written out to a
+/// A source tree of `tests/golden/<name>.tree.json` (the recorder packed one), written out to a
 /// fresh temporary directory. Removed when dropped.
 pub struct Tree {
     _dir: TempDir,
@@ -447,7 +449,7 @@ pub fn unpack_tree(name: &str) -> Tree {
 }
 
 /// The files of the commit `tests/golden/cases.json` was made from (`git archive` of its `commit`), in a
-/// fresh temporary directory: what `regenerate.sh` gave TypeScript. `None`, with a note on stderr, when this
+/// fresh temporary directory: what the recorder read. `None`, with a note on stderr, when this
 /// clone does not hold that commit (a shallow clone); a test then has nothing to compare and returns.
 pub fn pinned_checkout() -> Option<TempDir> {
     let commit = expected("cases.json")["commit"]
@@ -493,7 +495,7 @@ pub fn short_sha(bytes: &[u8]) -> String {
 
 // ─── The syntax layer ───────────────────────────────────────────────────────────────────────────
 
-/// The grammar `syntax-dump.mts` parses a file with: its language, and tsx for JavaScript.
+/// The grammar the recorder parsed a file with: its language, and tsx for JavaScript.
 pub fn dump_grammar(path: &str) -> Option<GrammarId> {
     match language_for_path(path) {
         FileLanguage::Text => None,
@@ -523,8 +525,8 @@ fn node_id(node: Option<Node<'_>>) -> String {
     }
 }
 
-/// Every node of `source` parsed with `grammar`, one line per node: the text `dumpFile` of
-/// `tests/golden/syntax-dump.mts` writes. Returns the number of nodes and the text.
+/// Every node of `source` parsed with `grammar`, one line per node: the text the recorder's `dumpFile`
+/// wrote. Returns the number of nodes and the text.
 pub fn syntax_dump(grammar: GrammarId, source: &str) -> (usize, String) {
     let mut parser = create_parser(grammar);
     let tree = SyntaxTree::parse(&mut parser, source).expect("a tree");
@@ -629,7 +631,7 @@ pub fn syntax_dump(grammar: GrammarId, source: &str) -> (usize, String) {
         i += 1;
     }
     if matches!(grammar, GrammarId::Rust | GrammarId::Ruby | GrammarId::Php) {
-        let scm = repo_root().join(format!("packages/indexer/src/tags/{grammar}.scm"));
+        let scm = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("src/tags/{grammar}.scm"));
         let text = fs::read_to_string(scm).expect("the tags query");
         let query = Query::new(grammar, &text).expect("the tags query compiles");
         for m in query.matches(root) {
@@ -664,10 +666,10 @@ pub fn on_big_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
 }
 
-// ─── Added with the Python pack (port/ipy) ──────────────────────────────────────────────────────
+// ─── The Python pack ────────────────────────────────────────────────────────────────────────────
 
-/// `classify_site` at the start of each site of `facts`: the `classified` rows `tests/golden/facts.mts`
-/// writes, `[line, col, <ClassifiedSite or null>]`.
+/// `classify_site` at the start of each site of `facts`: the `classified` rows the recorder wrote,
+/// `[line, col, <ClassifiedSite or null>]`.
 pub fn classified_at_sites(
     ctx: &FileContext<'_>,
     pack: &dyn LanguagePack,
@@ -685,7 +687,7 @@ pub fn classified_at_sites(
 }
 
 /// `classify_site` at every column of every line, from 1 to one past the end: the `classified` rows
-/// `tests/golden/python/extra.mts` writes. A row is a run of columns of one line with the same answer,
+/// the recorder wrote. A row is a run of columns of one line with the same answer,
 /// `[line, fromCol, toCol, kind, startLine, startCol, endLine, endCol, bare]`; positions without a site have
 /// no row.
 pub fn classified_everywhere(ctx: &FileContext<'_>, pack: &dyn LanguagePack) -> Vec<Value> {
@@ -725,9 +727,8 @@ pub fn classified_everywhere(ctx: &FileContext<'_>, pack: &dyn LanguagePack) -> 
 
 // ─── The Go and Java packs ──────────────────────────────────────────────────────────────────────
 
-/// What tests/go_*.rs and tests/java_pack.rs share: the small functions each of TypeScript's `go-*.test.ts`
-/// declares for itself. They are in a module of their own so that names like `src` and `covered` cannot meet
-/// those of another pack's tests.
+/// What tests/go_*.rs and tests/java_pack.rs share. They are in a module of their own so that names like
+/// `src` and `covered` cannot meet those of another pack's tests.
 pub mod go_java {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
@@ -841,8 +842,7 @@ pub mod go_java {
             .collect()
     }
 
-    /// A repo view over `files` (path -> text), which records the paths it was asked to read: `repoOf` of
-    /// `go-modules.test.ts`.
+    /// A repo view over `files` (path -> text), which records the paths it was asked to read.
     pub struct MapRepo {
         files: IndexSet<FilePath>,
         texts: BTreeMap<String, String>,
@@ -901,8 +901,8 @@ pub mod go_java {
 }
 
 // ─── The seam of the resolver, the HTTP pass and the resource pass ──────────────────────────────
-// Added with the port of `resolve/heuristic.rs`, `http.rs` and `resources.rs`: `tests/seam.rs` runs those three
-// on what TypeScript handed its own (`tests/golden/seam-wrap.mts` says what a recording holds).
+// `tests/seam.rs` runs `resolve/heuristic.rs`, `http.rs` and `resources.rs` on the inputs the recorder
+// wrote down, and compares their answers with the recorded ones.
 
 use std::collections::HashMap;
 
@@ -914,8 +914,8 @@ use xpl_indexer::resolve::heuristic::{resolve_heuristic, ResolverFile, ResolverI
 use xpl_indexer::resources::{collect_resource_sites, resolve_resources, ResourceSite};
 use xpl_indexer::symbols::SymbolEntry;
 
-/// A language pack that answers what TypeScript's pack answered while the recording was made. It panics on
-/// a question the recording does not hold: the port then asked something TypeScript never asks.
+/// A language pack that answers what the real pack answered while the recording was made. It panics on a
+/// question the recording does not hold: the code under test then asked something new.
 #[derive(Debug, Deserialize)]
 pub struct RecordedPack {
     #[serde(skip, default)]
@@ -924,11 +924,11 @@ pub struct RecordedPack {
     pub package_scope: PackageScope,
     #[serde(rename = "importsReexport")]
     pub imports_reexport: bool,
-    /// The optional methods TypeScript's pack has.
+    /// The optional methods the recorded pack has.
     pub has: Vec<String>,
     #[serde(skip, default)]
     pub answers: RecordedAnswers,
-    /// The paths TypeScript's pack read through the repository view. This pack reads them again when it is
+    /// The paths the recorded pack read through the repository view. This pack reads them again when it is
     /// asked for a module, for a caller that notes what a pack reads (the resolution experiment).
     #[serde(skip, default)]
     pub reads: Vec<String>,
@@ -1039,7 +1039,7 @@ struct SeamFile {
 pub struct SeamCounts {
     /// Sites, import bindings and re-exports the resolver was given.
     pub resolver_inputs: usize,
-    /// References the resolver gave, each equal to TypeScript's at the same place.
+    /// References the resolver gave, each equal to the recorded one at the same place.
     pub resolver_refs: usize,
     pub name_matches: usize,
     /// Files the two collectors read, and the routes, requests, mounts and resource sites they gave.
@@ -1086,7 +1086,7 @@ pub fn assert_same_list(what: &str, ours: &Value, theirs: &Value) {
         .find(|&i| a.get(i) != b.get(i))
         .unwrap_or(0);
     panic!(
-        "{what}: {} here, {} in TypeScript; they differ at {at}:\n  here:       {}\n  TypeScript: {}",
+        "{what}: {} here, {} recorded; they differ at {at}:\n  here:     {}\n  recorded: {}",
         a.len(),
         b.len(),
         a.get(at).map_or("(nothing)".to_string(), Value::to_string),
@@ -1098,7 +1098,7 @@ pub fn to_json<T: serde::Serialize>(value: &T) -> Value {
     serde_json::to_value(value).expect("a value that is JSON")
 }
 
-/// The grammar TypeScript's packs parse a language with, for the languages the collectors read.
+/// The grammar the packs parse a language with, for the languages the collectors read.
 fn seam_grammar(language: FileLanguage) -> GrammarId {
     match language {
         FileLanguage::Typescript => GrammarId::Typescript,
@@ -1109,8 +1109,8 @@ fn seam_grammar(language: FileLanguage) -> GrammarId {
     }
 }
 
-/// The files and entries one `resolver` note of a recording holds, with packs that answer what TypeScript's
-/// answered and read `reads` again.
+/// The files and entries one `resolver` note of a recording holds, with packs that answer what the recorded
+/// packs answered and read `reads` again.
 pub fn seam_resolver_input(
     recording: &Value,
     note: &Value,
@@ -1142,7 +1142,7 @@ pub fn seam_resolver_input(
     (files, entries)
 }
 
-/// Run the port on everything `name`d recording holds and compare each answer with TypeScript's: the
+/// Run the code on everything `name`d recording holds and compare each answer with the recorded one: the
 /// references of `resolve_heuristic` in order (and what `on_name_match` was told), `collect_http_sites` and
 /// `collect_resource_sites` of every file, `resolve_requests` and `resolve_resources`. Panics at the first
 /// difference.
@@ -1185,7 +1185,7 @@ pub fn check_seam_recording(name: &str, recording: &Value) -> SeamCounts {
             Ok(refs) => {
                 assert!(
                     note["error"].is_null(),
-                    "{name}: TypeScript failed: {}",
+                    "{name}: the recording failed: {}",
                     note["error"]
                 );
                 let theirs = &recording["tables"][note["refs"].as_u64().expect("refs") as usize];
@@ -1349,7 +1349,7 @@ pub fn index_symbol_lines(index: &xpl_core::SymbolIndex, file: &str) -> Vec<Stri
 }
 
 /// `indexFiles(files)`: index `files` in a fresh non-git temp directory with `precise: "off"`. Panics when the
-/// build fails (the TypeScript promise rejects).
+/// build fails.
 pub fn index_files<S: AsRef<[u8]>>(files: &[(&str, S)]) -> Indexed {
     index_files_with(files, |options| options)
 }
@@ -1388,12 +1388,12 @@ pub fn try_index_dir<'a>(
     Ok((built.index, built.warnings))
 }
 
-/// `lines.join("\n") + "\n"`: the `src(...)` of the TypeScript tests.
+/// The lines of a source file, each ending in `\n`.
 pub fn src(lines: &[&str]) -> String {
     lines.join("\n") + "\n"
 }
 
-/// One file of a resolver input written by hand: `FileSpec` of `packages/indexer/test/resolver-packs.test.ts`.
+/// One file of a resolver input written by hand.
 #[derive(Clone, Default)]
 pub struct FileSpec {
     /// Number of lines the file has (positions of sites must lie inside symbols' line ranges). Default 30.
@@ -1404,9 +1404,9 @@ pub struct FileSpec {
     pub sites: Vec<(&'static str, &'static str, &'static str, i64)>,
     /// `[localName, module, importedName, line]`
     pub imports: Vec<(&'static str, &'static str, Option<&'static str>, i64)>,
-    /// `TypeFact[]` as the JSON TypeScript writes; `Null` for none.
+    /// `TypeFact[]` as JSON; `Null` for none.
     pub type_facts: Value,
-    /// `ExportFact[]` as the JSON TypeScript writes; `Null` for none.
+    /// `ExportFact[]` as JSON; `Null` for none.
     pub exports: Value,
 }
 
@@ -1509,12 +1509,12 @@ pub fn triples(refs: &[Reference]) -> Vec<String> {
         .collect()
 }
 
-// ─── SCIP (port/iscip) ──────────────────────────────────────────────────────────────────────────
+// ─── SCIP ───────────────────────────────────────────────────────────────────────────────────────
 //
 // Everything below is for the tests of `src/scip/`: one block, in a module of its own.
 
-/// Ports of `packages/indexer/test/scip-encode.ts` and `scip-dsl.ts` (a protobuf writer, encoders for the SCIP
-/// messages, `⟦x⟧` markers), and what replays a case recorded from TypeScript by `tests/golden/scip/record.ts`.
+/// A protobuf writer, encoders for the SCIP messages, `⟦x⟧` markers, and what replays a recorded SCIP case
+/// (`tests/golden/scip/`).
 pub mod scip {
     use std::cell::RefCell;
     use std::collections::HashMap;
@@ -1945,7 +1945,7 @@ pub mod scip {
         /// File and requests of every `classify` call.
         pub classify: Vec<(String, Value)>,
         pub read_text: Vec<String>,
-        /// Calls TypeScript did not make: there is no recorded answer for them.
+        /// Calls the recording does not hold: there is no recorded answer for them.
         pub unknown: Vec<String>,
     }
 
@@ -2034,7 +2034,7 @@ pub mod scip {
             }
         }
 
-        /// Lend `f` the recorded input. Its functions answer what they answered TypeScript.
+        /// Lend `f` the recorded input. Its functions give the recorded answers.
         pub fn run<T>(&self, f: impl FnOnce(&ProviderInput<'_>) -> T) -> (T, ReplayLog) {
             let log = RefCell::new(ReplayLog::default());
             let lookup = SymbolLookup::new(&self.entries);
@@ -2105,10 +2105,10 @@ pub mod scip {
     }
 }
 
-// ─── port/icfg: the config packs and the tags providers against TypeScript ──────────────────────
+// ─── The config packs and the tags providers against the recordings ─────────────────────────────
 //
-// `tests/golden/config-facts.mts` and `provider-facts.mts` write what TypeScript gives for the files below a
-// directory; the two functions here run the Rust code on the same files and compare, file by file.
+// The recorder wrote what the packs gave for the files below a directory; the two functions here run the
+// packs on the same files and compare, file by file.
 
 use std::cell::RefCell;
 
@@ -2121,7 +2121,7 @@ use xpl_indexer::syntax_errors::{find_syntax_errors, significant_syntax_errors};
 pub struct Compared {
     /// Files compared.
     pub files: usize,
-    /// Of them, files that gave what TypeScript gave.
+    /// Of them, files that gave the recorded answer.
     pub equal: usize,
     /// Files left out: not there, or not the bytes the golden file was made from.
     pub changed: usize,
@@ -2153,7 +2153,7 @@ pub fn first_difference(expected: &Value, actual: &Value) -> Option<String> {
             }
             _ if expected == actual => None,
             _ => Some(format!(
-                "at {path}: TypeScript {} Rust {}",
+                "at {path}: recorded {} got {}",
                 short(expected),
                 short(actual)
             )),
@@ -2162,7 +2162,7 @@ pub fn first_difference(expected: &Value, actual: &Value) -> Option<String> {
     walk("", expected, actual)
 }
 
-/// Run the Rust pack of every file `golden` names (the output of `config-facts.mts` for `dir`) and compare:
+/// Run the pack of every file `golden` names (the recorder's output for `dir`) and compare:
 /// the pack, its facts or its error, and the lines of the syntax errors that count.
 pub fn compare_config_facts(dir: &Path, golden: &Value) -> Compared {
     let pool = ParserPool::new();
@@ -2211,8 +2211,7 @@ pub fn compare_config_facts(dir: &Path, golden: &Value) -> Compared {
     out
 }
 
-/// Run the Rust tags providers on every project `golden` names (the output of `provider-facts.mts` for
-/// `dir`) and compare: the output or the error of each provider, and its warnings. The analysis reports are
+/// Run the tags providers on every project `golden` names (the recorder's output for `dir`) and compare: the output or the error of each provider, and its warnings. The analysis reports are
 /// compared as text, because the order of their keys goes into the index.
 ///
 /// Call it inside [`on_big_stack`]: the Rust provider walks a tree with recursion.
@@ -2259,7 +2258,7 @@ pub fn compare_provider_facts(dir: &Path, golden: &Value) -> Compared {
             }
             let warnings: RefCell<Vec<String>> = RefCell::new(Vec::new());
             let input = InputData {
-                root: root.to_string_lossy().into_owned(),
+                root: xpl_indexer::files::path_text(&root),
                 languages: provider.languages().to_vec(),
                 files: Vec::new(),
                 sources: sources.clone(),
@@ -2335,7 +2334,7 @@ pub fn compare_provider_facts(dir: &Path, golden: &Value) -> Compared {
             .unwrap_or_default();
         if expected_ids != ran.keys().collect::<Vec<_>>() {
             out.differences.push(format!(
-                "{project}: TypeScript ran {expected_ids:?}, Rust ran {:?}",
+                "{project}: the recording ran {expected_ids:?}, this run ran {:?}",
                 ran.keys().collect::<Vec<_>>()
             ));
         }
@@ -2365,15 +2364,14 @@ pub fn require(root: &str) -> String {
     }
 }
 
-/// `items.map(row)` as JSON, to compare with the literal of a TypeScript test.
+/// `items.map(row)` as JSON, to compare with a JSON literal.
 pub fn rows<T>(items: &[T], row: impl Fn(&T) -> Value) -> Value {
     Value::Array(items.iter().map(row).collect())
 }
 
 // ─── The TypeScript pack (tests/typescript_*.rs, tests/ts_modules.rs) ───────────────────────────
 
-/// A repository view over files in memory: TypeScript's `repoOf(files)` of `ts-modules.test.ts`. Nothing is
-/// read from disk, and `files_in_dir` is empty, as there.
+/// A repository view over files in memory. Nothing is read from disk, and `files_in_dir` is empty.
 pub struct MemoryRepo {
     root: String,
     files: indexmap::IndexSet<FilePath>,
@@ -2429,7 +2427,7 @@ impl RepoView for MemoryRepo {
 }
 
 /// The source text a span covers (1-based inclusive lines and columns, in UTF-16 code units); newlines are
-/// shown as ⏎. TypeScript's `covered` of `typescript-sites.test.ts`.
+/// shown as ⏎.
 pub fn covered(source: &str, span: &xpl_indexer::languages::types::Span) -> String {
     let lines: Vec<&str> = source.split('\n').collect();
     let mut out: Vec<String> = Vec::new();
@@ -2452,8 +2450,7 @@ pub fn covered(source: &str, span: &xpl_indexer::languages::types::Span) -> Stri
 
 // ─── The fixtures as whole indexes ────────────────────────────────────────────────────────────────────
 
-/// What `buildIndex({ root: fixture, precise: "off" })` gave for one fixture (the `beforeAll` of a fixture's
-/// test file).
+/// What `build_index` with `precise: "off"` gave for one fixture.
 pub struct Fixture {
     /// The fixture's directory.
     pub root: String,
@@ -2484,8 +2481,8 @@ impl Fixture {
     }
 }
 
-/// The index of `fixtures/<name>`, built once per test binary. Built in place as TypeScript does, but without
-/// the extraction cache, so the tests write nothing into `fixtures/`.
+/// The index of `fixtures/<name>`, built once per test binary. Built in place, but without the extraction
+/// cache, so the tests write nothing into `fixtures/`.
 pub fn fixture(name: &str) -> &'static Fixture {
     static BUILT: std::sync::Mutex<Vec<(String, &'static Fixture)>> =
         std::sync::Mutex::new(Vec::new());
@@ -2495,11 +2492,7 @@ pub fn fixture(name: &str) -> &'static Fixture {
     if let Some((_, fixture)) = built.iter().find(|(n, _)| n == name) {
         return fixture;
     }
-    let root = repo_root()
-        .join("fixtures")
-        .join(name)
-        .to_string_lossy()
-        .into_owned();
+    let root = xpl_indexer::files::path_text(&repo_root().join("fixtures").join(name));
     assert!(Path::new(&root).is_dir(), "fixture missing: {root}");
     let (index, warnings) = try_index_dir(&root, |options| xpl_indexer::build::BuildIndexOptions {
         cache: false,
@@ -2663,8 +2656,7 @@ pub type Analyze = dyn Fn(&ProviderInput<'_>) -> Result<xpl_indexer::providers::
     + Send
     + Sync;
 
-/// An `IndexProvider` object literal of a TypeScript test: an id, its languages and capabilities, and
-/// `analyze`.
+/// A test's `IndexProvider`: an id, its languages and capabilities, and `analyze`.
 pub struct TestProvider {
     pub id: String,
     pub languages: Vec<FileLanguage>,
@@ -2744,7 +2736,7 @@ pub fn provider_facts(
     )
 }
 
-/// `expect(have).toMatchObject(want)`: every field of an object in `want` is in `have` and matches, an array
+/// Every field of an object in `want` is in `have` and matches, an array
 /// matches element by element with the same length, anything else is equal.
 pub fn match_object(have: &Value, want: &Value) -> bool {
     match (have, want) {
@@ -2765,4 +2757,26 @@ pub fn assert_match(have: &Value, want: Value) {
         match_object(have, &want),
         "{have:#}\ndoes not match\n{want:#}"
     );
+}
+
+/// `fs.symlink(target, link)`.
+#[cfg(unix)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+/// Windows asks whether the target is a folder. A relative target is read from the link's folder.
+#[cfg(windows)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    let (target, link) = (target.as_ref(), link.as_ref());
+    if link
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(target)
+        .is_dir()
+    {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    }
 }

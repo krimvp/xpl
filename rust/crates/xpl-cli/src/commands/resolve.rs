@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/resolve.ts`.
+//! `xpl resolve`.
 
 use serde_json::{json, Value};
 use xpl_core::util::{js_string, json_stringify_pretty_map, set_field};

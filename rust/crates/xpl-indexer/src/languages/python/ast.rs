@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/ast.ts`.
-//!
 //! tree-sitter-python node helpers shared by the extractor and `classify_site`: pure functions over nodes, no
 //! per-file state. Comments are "extras" in the grammar and can show up between any two children, so every
 //! traversal of `named_children` goes through `named()`.

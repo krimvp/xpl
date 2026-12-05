@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/start.ts`.
-//!
 //! `xpl start`: a first guide in one run: `xpl index`, `xpl new`, `xpl draft repo` (or `draft path` with
 //! `--entry`) and `xpl apply` of the draft. The draft and its notes stay outside the repository.
 

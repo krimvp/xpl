@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/java.ts`.
-//!
 //! Java syntax facts. Resolution remains in the shared heuristic resolver.
 
 use std::collections::{HashMap, HashSet};
@@ -28,8 +26,7 @@ struct LocatedSite {
     name: Span,
 }
 
-/// What `extract` found for a tree, kept in `tree.cache()` for `classify_site` (TypeScript's
-/// `classificationCache`).
+/// What `extract` found for a tree, kept in `tree.cache()` for `classify_site`.
 struct Located(Vec<LocatedSite>);
 
 fn type_declaration_kind(node_type: &str) -> Option<SymbolKind> {
@@ -400,7 +397,6 @@ impl<'a> Extractor<'a> {
     }
 
     fn heritage(&mut self, node: Node<'a>, kind: SiteKind) {
-        // TypeScript's inner `visitType`
         if is_type_node(node.kind()) {
             let name = last_name(node);
             let qualifier = self.type_qualifier(node);
@@ -479,8 +475,7 @@ impl<'a> Extractor<'a> {
                 } else if child.is("super_interfaces") {
                     self.heritage(child, SiteKind::Implements);
                 } else {
-                    // TypeScript skips `child !== name`, which compares two wrapper objects and is always
-                    // true: the name is visited too. It is an identifier, and nothing comes of it.
+                    // The name is visited too. It is an identifier, and nothing comes of it.
                     self.visit(child, &path, &path);
                 }
             }
@@ -755,7 +750,7 @@ fn declared_package(source: Option<&str>) -> Option<String> {
     Some(name.chars().filter(|ch| !is_js_whitespace(*ch)).collect())
 }
 
-/// The files of each declared package of a repository (TypeScript's `packageCache`).
+/// The files of each declared package of a repository.
 struct Packages(IndexMap<String, Vec<FilePath>>);
 
 fn packages(repo: &dyn RepoView) -> std::rc::Rc<Packages> {

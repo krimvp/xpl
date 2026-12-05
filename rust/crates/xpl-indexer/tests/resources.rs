@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/resources.test.ts`.
-
 mod common;
 
 use common::{index_files, Indexed};
@@ -22,7 +20,7 @@ fn object_containing(have: &Value, want: &Value) -> bool {
     }
 }
 
-/// `expect(index.resources).toEqual([expect.objectContaining(..), ..])`.
+/// The resources of the index, one by one, each holding the fields of the matching entry of `want`.
 fn each_contains(index: &Indexed, want: Value) {
     let have = resources(index);
     let (list, want) = (
@@ -39,7 +37,7 @@ fn each_contains(index: &Indexed, want: Value) {
     );
 }
 
-/// `expect(index.resources).toEqual(expect.arrayContaining([expect.objectContaining(..), ..]))`.
+/// Every entry of `want` matches some resource of the index, which may have more.
 fn some_contain(index: &Indexed, want: Value) {
     let have = resources(index);
     for want in want.as_array().expect("a list") {

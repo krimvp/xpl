@@ -1,11 +1,9 @@
-//! Port of `packages/cli/src/watch.ts`.
-//!
 //! Poll discovery and content, wait for quiet, build from captured inputs, and fence publication.
 //!
-//! Rust: the hooks of `settleBuilds` are a trait, [`SettleHooks`], with one method per hook; the loop calls them
-//! one at a time, as TypeScript awaits each. `watchRepository` keeps its record in the value that implements
-//! the hooks and writes it in the `finally` part. Signals are the CLI's [`AbortSignal`]: the loop sleeps in
-//! [`AbortSignal::wait_timeout`] between polls.
+//! The hooks of `settleBuilds` are a trait, [`SettleHooks`], with one method per hook; the loop calls them one at
+//! a time. `watchRepository` keeps its record in the value that implements the hooks and writes it in the
+//! `finally` part. Signals are the CLI's [`AbortSignal`]: the loop sleeps in [`AbortSignal::wait_timeout`]
+//! between polls.
 
 use std::time::{Duration, Instant};
 

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/commit.test.ts`.
-
 mod common;
 
 use std::fs;

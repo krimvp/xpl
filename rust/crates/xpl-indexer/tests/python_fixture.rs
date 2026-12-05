@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/python-fixture.test.ts`.
-//!
 //! Integration test on the Python job-runner fixture (fixtures/py-jobrunner): the same design as the TS fixture
 //! of the handoff example, written idiomatically in Python (ARCHITECTURE.md §8).
 

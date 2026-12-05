@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/tags/php.ts`.
-//!
 //! PHP declarations through syntax tags. Unbraced namespaces span following top-level declarations.
 
 use xpl_core::{FileLanguage, SymbolKind};
@@ -46,7 +44,7 @@ pub fn provider() -> TagsProvider {
         language: FileLanguage::Php,
         grammar: GrammarId::Php,
         version: "tree-sitter-php@0.24.2/query-v1",
-        query: || include_str!("../../../../../packages/indexer/src/tags/php.scm"),
+        query: || include_str!("php.scm"),
         kinds: &[("module", SymbolKind::Other)],
         method_parents: &[],
         label: |_tag, name, _context| name.to_string(),

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/scip-described.test.ts`.
-//!
 //! The per-file replacement rule of `build_index` (`RelationshipResult.described_files`): precise references
 //! replace the heuristic ones only in the files the precise tool described. Files it did not describe
 //! (build-tagged Go files, files a Python project's pyright configuration excludes, ...) keep their heuristic
@@ -268,8 +266,8 @@ fn a_file_the_tool_produced_references_for_counts_as_described_even_when_it_is_n
     assert_eq!(language(&index, "typescript")["heuristicFiles"], json!(2));
 }
 
-/// TypeScript passes a `Set` and a generator; a Rust provider gives a `Vec` (the list is all the type has),
-/// so the two orders of the same files stand in for the two iterables.
+/// A provider gives a `Vec` (the list is all the type has), so two orders of the same files stand in for
+/// two kinds of iterable.
 #[test]
 fn described_files_may_be_any_iterable() {
     for described in [
@@ -338,7 +336,7 @@ fn auto_is_treated_as_failed_the_language_keeps_its_heuristic_references() {
 
 #[test]
 fn require_fails_the_build() {
-    // require needs a resolver for every language with references: keep to the TypeScript files
+    // require needs a resolver for every language with references: keep to the TypeScript source files
     let ts_only: Vec<(&str, String)> = project()
         .into_iter()
         .filter(|(path, _)| path.starts_with("src/"))

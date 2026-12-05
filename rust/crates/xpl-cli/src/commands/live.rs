@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/commands/live.ts`.
-//!
 //! `xpl live`: one foreground process next to an AI coding session. It keeps a guide in step with the working tree
 //! (`live.rs`) and serves it, with its status at `/api/live`.
 
@@ -176,7 +174,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
             abort.abort();
         })
     };
-    // a failed watch ends the command at once, as TypeScript's `await live.watch()` throws past the rest
+    // a failed watch ends the command at once, past the rest
     live.watch()?;
     let _ = stopped.join();
     server.close();

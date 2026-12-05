@@ -1,8 +1,6 @@
-//! Port of `packages/indexer/src/parse.ts`.
-//!
 //! Parsing helpers on top of wasm.rs: one parser per grammar, reused across files, and a `FileContext`
 //! builder. Nothing has to be freed by hand: dropping a `ParserPool` frees its parsers, dropping a
-//! `ParsedFile` frees its tree (TypeScript's `dispose()`).
+//! `ParsedFile` frees its tree.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -15,22 +13,23 @@ use crate::syntax::SyntaxTree;
 use crate::wasm::create_parser;
 use crate::wasm_files::GrammarId;
 
-/// Rust only. The deepest syntax tree a pack is given unless it says otherwise
+/// The deepest syntax tree a pack is given unless it says otherwise
 /// (`LanguagePack::max_tree_depth`). PORTING.md, Decisions 14.
 ///
-/// A walk that recurses once per level of the tree needs stack in proportion to this number. In TypeScript
-/// such a file overflows the JavaScript stack somewhere between 1,500 and 9,500 levels, depending on the pack.
+/// A walk that recurses once per level of the tree needs stack in proportion to this number. xpl's Node
+/// implementation overflowed the JavaScript stack somewhere between 1,500 and 9,500 levels, depending on the
+/// pack.
 pub const MAX_TREE_DEPTH: usize = 4000;
 
-/// Rust only. The stack a thread needs to run packs on trees up to `MAX_TREE_DEPTH` deep: 64 KiB per level,
+/// The stack a thread needs to run packs on trees up to `MAX_TREE_DEPTH` deep: 64 KiB per level,
 /// far more than a walk of several functions per level uses. The CLI runs its work on a thread this big
 /// (PORTING.md, Decisions 7); the main thread of a process and the threads of the test runner are smaller.
 pub const PACK_STACK_BYTES: usize = 256 * 1024 * 1024;
 
-/// Rust only. The message of JavaScript's `RangeError` for a stack overflow.
+/// The message of JavaScript's `RangeError` for a stack overflow.
 pub const STACK_OVERFLOW_MESSAGE: &str = "Maximum call stack size exceeded";
 
-/// Rust only. Fail, with the error TypeScript reports when its stack overflows, when `tree` nests deeper than
+/// Fail, with the stack-overflow `RangeError` (PORTING.md, Decisions 7), when `tree` nests deeper than
 /// `limit`. `parse_file` calls it for a pack; code that walks a tree it parsed itself (a tags provider) calls
 /// it before a recursive walk.
 pub fn check_tree_depth(tree: &SyntaxTree<'_>, limit: usize) -> Result<(), Error> {
@@ -86,8 +85,8 @@ impl ParsedFile<'_> {
 /// Parse `source` as `language` with the registered pack. Returns `None` when the file has no pack (plain
 /// text). This is the "reparse helper" a SCIP importer uses to run `pack.classify_site` on a file.
 ///
-/// Fails when the tree nests deeper than the pack takes (`check_tree_depth`): TypeScript parses such a file
-/// and then overflows its stack in the pack, and its callers report that error the same way.
+/// Fails when the tree nests deeper than the pack takes (`check_tree_depth`), with the stack-overflow error
+/// its callers report.
 pub fn parse_file<'s>(
     pool: &ParserPool,
     file: &'s str,
@@ -100,7 +99,7 @@ pub fn parse_file<'s>(
     parse_with(pool, pack, file, language, source).map(Some)
 }
 
-/// Rust only: `parse_file` for a caller that holds the pack already (the tests of a pack, before and after
+/// `parse_file` for a caller that holds the pack already (the tests of a pack, before and after
 /// it is registered).
 pub fn parse_with<'s>(
     pool: &ParserPool,

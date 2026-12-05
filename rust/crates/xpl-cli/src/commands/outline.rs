@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/outline.ts`.
+//! `xpl outline`.
 
 use serde_json::{json, Value};
 use xpl_core::util::JsonMap;

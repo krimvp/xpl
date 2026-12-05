@@ -1,11 +1,12 @@
-//! Port of `packages/cli/src/commands/service.ts`.
-//!
 //! Repository-scoped ownership around the existing viewer server. No PID is ever signaled.
 //!
-//! Rust: `--background` starts this binary again (TypeScript: `node xpl.mjs`). The readiness message goes over a
-//! socket on fd 3 named by `NODE_CHANNEL_FD`, one JSON line, as Node's IPC channel carries it.
+//! `--background` starts this binary again. The readiness message goes over a
+//! socket on fd 3 named by `NODE_CHANNEL_FD`, one JSON line, as Node's IPC channel carries it. Windows has
+//! no such socket: there the parent waits until the instance record names the child as running.
 
+#[cfg(unix)]
 use std::io::Read;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, LazyLock};
@@ -25,7 +26,7 @@ use crate::fsutil::{
     atomic_write, json_file, parse_json, read_utf8, realpath, to_posix, with_repository_lock,
 };
 use crate::jobs::open_jobs;
-use crate::node_path::{dirname, join, relative, resolve};
+use crate::node_path::{dirname, is_absolute, join, relative, resolve};
 use crate::repo::{
     choose_index_file, load_explainer, open_workspace, ChooseOptions, OpenOptions, WorkingTree,
 };
@@ -154,14 +155,14 @@ fn read_context(path: &str, root: &str) -> CliResult<Option<ServiceContext>> {
     let job_timeout = integer("jobTimeout");
     let valid = data.get("schema") == Some(&Value::from("xpl-service-context@1"))
         && guide.is_some_and(|guide| {
-            !guide.starts_with('/') && !guide.contains('\\') && !guide.split('/').any(|p| p == "..")
+            !is_absolute(guide) && !guide.contains('\\') && !guide.split('/').any(|p| p == "..")
         })
         && ["none", "claude"].contains(&js_string(data.get("backend")).as_str())
         && port.is_some_and(|port| (0..=65535).contains(&port))
         && matches!(data.get("index"), Some(Value::Null | Value::String(_)))
         && match data.get("skillDir") {
             None => true,
-            Some(Value::String(dir)) => dir.starts_with('/'),
+            Some(Value::String(dir)) => is_absolute(dir),
             Some(_) => false,
         }
         && match data.get("jobTimeout") {
@@ -230,6 +231,7 @@ fn read_instance(path: &str, root: &str) -> CliResult<Option<Instance>> {
     }))
 }
 
+#[cfg(unix)]
 extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
     fn setsid() -> i32;
@@ -238,6 +240,7 @@ extern "C" {
 }
 
 /// `process.kill(pid, 0)` succeeds, or fails with anything but ESRCH.
+#[cfg(unix)]
 fn alive(pid: i64) -> bool {
     let Ok(pid) = i32::try_from(pid) else {
         return false;
@@ -247,6 +250,36 @@ fn alive(pid: i64) -> bool {
         return true;
     }
     std::io::Error::last_os_error().raw_os_error() != Some(3)
+}
+
+/// `process.kill(pid, 0)` on Windows, as libuv does it: the process can be opened and has not exited, or it
+/// belongs to someone else.
+#[cfg(windows)]
+fn alive(pid: i64) -> bool {
+    use std::ffi::c_void;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+        fn GetExitCodeProcess(process: *mut c_void, code: *mut u32) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    const STILL_ACTIVE: u32 = 259;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    let Ok(pid) = u32::try_from(pid) else {
+        return false;
+    };
+    // SAFETY: the handle is checked for null, read once and closed.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return std::io::Error::last_os_error().raw_os_error() == Some(ERROR_ACCESS_DENIED);
+        }
+        let mut code = 0;
+        let read = GetExitCodeProcess(process, &mut code) != 0;
+        CloseHandle(process);
+        !read || code == STILL_ACTIVE
+    }
 }
 
 /// `new URL(path, base)` for the absolute paths of the service routes.
@@ -404,32 +437,28 @@ fn report(ctx: &Ctx, result: JsonMap) {
     }
 }
 
+#[cfg(unix)]
 const F_SETFD: i32 = 2;
+#[cfg(unix)]
 const FD_CLOEXEC: i32 = 1;
 
-fn background(ctx: &Ctx, argv: &[String], dir: &str) -> CliResult<()> {
-    use std::os::fd::AsRawFd;
-    use std::os::unix::fs::OpenOptionsExt;
-    use std::os::unix::process::CommandExt;
-
+fn background(ctx: &Ctx, argv: &[String], p: &Paths) -> CliResult<()> {
     let exe = std::env::current_exe().map_err(|_| {
         CliError::new(
             "background service requires installed CLI assets; run npm run build in the xpl source repository",
         )
     })?;
-    let log_path = join(&[dir, "service.log"]);
+    let log_path = join(&[&p.dir, "service.log"]);
     if std::fs::metadata(&log_path).is_ok() {
         local_path(&ctx.root, &log_path)?;
     }
-    let log = std::fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .mode(0o600)
+    let mut log = std::fs::OpenOptions::new();
+    log.append(true).create(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut log, 0o600);
+    let log = log
         .open(&log_path)
         .map_err(|error| crate::fsutil::fs_error(&error, "open", &log_path))?;
-    let (channel, child_channel) =
-        UnixStream::pair().map_err(|error| CliError::other(error.to_string()))?;
-    let child_fd = child_channel.as_raw_fd();
     let mut command = Command::new(exe);
     command
         .args(argv)
@@ -437,31 +466,53 @@ fn background(ctx: &Ctx, argv: &[String], dir: &str) -> CliResult<()> {
         .current_dir(&ctx.root)
         .env_clear()
         .envs(&ctx.env)
-        .env("NODE_CHANNEL_FD", "3")
-        .env("NODE_CHANNEL_SERIALIZATION_MODE", "json")
         .stdin(Stdio::null())
         .stdout(
             log.try_clone()
                 .map_err(|error| CliError::other(error.to_string()))?,
         )
         .stderr(log);
-    // SAFETY: between fork and exec only async-signal-safe calls (setsid, dup2, fcntl) run.
-    unsafe {
-        command.pre_exec(move || {
-            setsid();
-            if child_fd == 3 {
-                fcntl(3, F_SETFD, 0);
-            } else if dup2(child_fd, 3) == -1 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        });
+    #[cfg(unix)]
+    let (channel, child_channel) =
+        UnixStream::pair().map_err(|error| CliError::other(error.to_string()))?;
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::process::CommandExt;
+        let child_fd = child_channel.as_raw_fd();
+        command
+            .env("NODE_CHANNEL_FD", "3")
+            .env("NODE_CHANNEL_SERIALIZATION_MODE", "json");
+        // SAFETY: between fork and exec only async-signal-safe calls (setsid, dup2, fcntl) run.
+        unsafe {
+            command.pre_exec(move || {
+                setsid();
+                if child_fd == 3 {
+                    fcntl(3, F_SETFD, 0);
+                } else if dup2(child_fd, 3) == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    // Node's `detached: true` on Windows is a new process group. A hidden console in place of none keeps
+    // the git and Claude processes the service starts from opening console windows.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     }
     let mut child = command
         .spawn()
         .map_err(|error| CliError::other(crate::fsutil::fs_error(&error, "spawn", "").message))?;
+    #[cfg(unix)]
     drop(child_channel);
+    #[cfg(unix)]
     let (sender, events) = std::sync::mpsc::channel::<Option<String>>();
+    #[cfg(unix)]
     {
         let mut reader = channel
             .try_clone()
@@ -492,10 +543,19 @@ fn background(ctx: &Ctx, argv: &[String], dir: &str) -> CliResult<()> {
                 "service failed to start (exit {code}); inspect {log_path}"
             )));
         }
-        if let Ok(Some(message)) = events.try_recv() {
-            let ready = serde_json::from_str::<Value>(&message)
+        #[cfg(unix)]
+        let reply = events.try_recv().ok().flatten().map(|message| {
+            serde_json::from_str::<Value>(&message)
                 .ok()
-                .is_some_and(|m| m.get("type") == Some(&Value::from("xpl-service-ready")));
+                .is_some_and(|m| m.get("type") == Some(&Value::from("xpl-service-ready")))
+        });
+        #[cfg(windows)]
+        let reply = read_instance(&p.instance, &p.root)
+            .ok()
+            .flatten()
+            .filter(|i| i.pid == i64::from(child.id()) && i.state == "running")
+            .map(|_| true);
+        if let Some(ready) = reply {
             break if ready {
                 Ok(())
             } else {
@@ -512,11 +572,13 @@ fn background(ctx: &Ctx, argv: &[String], dir: &str) -> CliResult<()> {
         std::thread::sleep(Duration::from_millis(10));
     };
     // `child.disconnect(); child.unref()`
+    #[cfg(unix)]
     drop(channel);
     result
 }
 
 /// `process.send({ type: "xpl-service-ready" })` when a parent opened an IPC channel (`--background`).
+#[cfg(unix)]
 fn send_ready(channel: Option<i32>) {
     use std::io::Write;
     use std::os::fd::FromRawFd;
@@ -528,12 +590,15 @@ fn send_ready(channel: Option<i32>) {
     let _ = stream.write_all(b"{\"type\":\"xpl-service-ready\"}\n");
 }
 
+/// Windows: the parent reads the instance record instead.
+#[cfg(windows)]
+fn send_ready(_channel: Option<i32>) {}
+
 /// 32 random bytes in hex (`randomBytes(32).toString("hex")`).
 fn random_token() -> CliResult<String> {
     let mut bytes = [0u8; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut bytes))
-        .map_err(|error| CliError::other(error.to_string()))?;
+    // getrandom is in the build already (ring uses it); std has no API for the system's random source
+    getrandom::getrandom(&mut bytes).map_err(|error| CliError::other(error.to_string()))?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
@@ -545,6 +610,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         .shift_remove("NODE_CHANNEL_FD")
         .and_then(|fd| fd.parse::<i32>().ok());
     ctx.env.shift_remove("NODE_CHANNEL_SERIALIZATION_MODE");
+    #[cfg(unix)]
     if let Some(fd) = channel {
         // SAFETY: only sets close-on-exec on the channel, so Claude never inherits it.
         unsafe {
@@ -733,15 +799,20 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         },
     )?);
     {
-        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-        std::fs::DirBuilder::new()
-            .recursive(true)
-            .mode(0o700)
+        let mut builder = std::fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        builder
             .create(&p.dir)
             .map_err(|error| crate::fsutil::fs_error(&error, "mkdir", &p.dir))?;
         local_path(&p.root, &p.dir)?;
-        std::fs::set_permissions(&p.dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|error| crate::fsutil::fs_error(&error, "chmod", &p.dir))?;
+        #[cfg(unix)]
+        std::fs::set_permissions(
+            &p.dir,
+            <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o700),
+        )
+        .map_err(|error| crate::fsutil::fs_error(&error, "chmod", &p.dir))?;
     }
     if args.flag("background") {
         let mut argv: Vec<String> = vec![
@@ -772,7 +843,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
         if let Some(scip) = &scip {
             argv.extend(["--scip".into(), scip.clone()]);
         }
-        background(&ctx, &argv, &p.dir)?;
+        background(&ctx, &argv, &p)?;
         report(&ctx, status(&ctx)?);
         return Ok(0);
     }

@@ -1,7 +1,5 @@
-//! Port of `packages/cli/test/index-trust.test.ts`.
-//!
 //! The per-language line of `xpl index` is the trust level of every reference the skill will use, so it says
-//! exactly how much of a language the precise tool described. index.test.ts checks the line itself.
+//! exactly how much of a language the precise tool described. tests/index.rs checks the line itself.
 
 use serde_json::{json, Value};
 

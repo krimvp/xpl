@@ -1,8 +1,7 @@
-//! The Rust indexer against what the TypeScript indexer answered for the same inputs.
+//! The indexer against the recorded answers for the same inputs.
 //!
-//! `tests/golden/golden.mts` wrote `tests/golden/cases.json` (run `tests/golden/regenerate.sh --cases`); each
-//! test here reads one section of it. The comment above a section's function in `golden.mts` says what was
-//! recorded.
+//! `tests/golden/cases.json` holds what xpl's Node implementation answered, written by its recorder before
+//! that implementation was removed (rust/PORTING.md); each test here reads one section of it.
 
 mod common;
 
@@ -97,7 +96,7 @@ fn span_json(span: &Span) -> Value {
 // ─── paths, texts, bytes ────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_path_has_the_language_and_the_exclusions_typescript_gives_it() {
+fn a_path_has_the_recorded_language_and_exclusions() {
     for case in list(&cases()["paths"]) {
         let path = text(&case["path"]);
         let got = json!({
@@ -111,7 +110,7 @@ fn a_path_has_the_language_and_the_exclusions_typescript_gives_it() {
 }
 
 #[test]
-fn a_text_is_excluded_for_the_reason_typescript_gives() {
+fn a_text_is_excluded_for_the_recorded_reason() {
     for case in list(&cases()["textExclusion"]) {
         let path = text(&case["path"]);
         let content = format!(
@@ -166,7 +165,7 @@ struct Indexed {
     commit: String,
 }
 
-/// What `indexedFiles` of `golden.mts` does: discovery, reading, hashing, the commit id.
+/// What the recorder did for a directory: discovery, reading, hashing, the commit id.
 fn index_of(root: &str, options: DiscoverOptions, git: Option<&GitInfo>) -> Indexed {
     let discovery = discover_files(root, &options).expect("discovery");
     let files: Vec<IndexedFile> = discovery
@@ -239,7 +238,7 @@ fn with(mut value: Value, key: &str, item: Value) -> Value {
 }
 
 #[test]
-fn each_fixture_has_the_files_hashes_and_commit_id_typescript_finds() {
+fn each_fixture_has_the_recorded_files_hashes_and_commit_id() {
     let fixtures = cases()["discovery"]["fixtures"]
         .as_object()
         .expect("fixtures");
@@ -247,7 +246,7 @@ fn each_fixture_has_the_files_hashes_and_commit_id_typescript_finds() {
     for (name, want) in fixtures {
         let root = repo_root().join("fixtures").join(name);
         let root = root.to_str().unwrap();
-        // walked, as TypeScript did on a copy outside git
+        // walked, as the recorder did on a copy outside git
         let walk = DiscoverOptions {
             git: Some(None),
             ..DiscoverOptions::default()
@@ -271,7 +270,7 @@ fn each_fixture_has_the_files_hashes_and_commit_id_typescript_finds() {
 }
 
 #[test]
-fn the_whole_repository_has_the_files_hashes_and_commit_id_typescript_finds() {
+fn the_whole_repository_has_the_recorded_files_hashes_and_commit_id() {
     let Some(checkout) = pinned_checkout() else {
         return;
     };
@@ -371,7 +370,7 @@ fn the_whole_repository_has_the_files_hashes_and_commit_id_typescript_finds() {
 // ─── spans ──────────────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn spans_are_made_compared_and_searched_as_in_typescript() {
+fn spans_are_made_compared_and_searched_as_recorded() {
     let want = &cases()["spans"];
     let lines = split_lines(text(&want["text"]));
     for case in list(&want["points"]) {
@@ -436,7 +435,7 @@ fn error_file_json(file: Option<SyntaxErrorFile>) -> Value {
 }
 
 #[test]
-fn every_node_of_the_sample_files_has_the_span_typescript_gives_it() {
+fn every_node_of_the_sample_files_has_its_recorded_span() {
     let tree = unpack_tree("syntax-sample");
     let dir = &tree.root;
     let want = list(&cases()["nodeSpans"]);
@@ -479,7 +478,7 @@ fn every_node_of_the_sample_files_has_the_span_typescript_gives_it() {
 }
 
 #[test]
-fn syntax_errors_are_counted_and_worded_as_in_typescript() {
+fn syntax_errors_are_counted_and_worded_as_recorded() {
     let want = &cases()["syntaxErrors"];
     for case in list(&want["significant"]) {
         let spots: Vec<SyntaxErrorSpot> = list(&case["spots"])
@@ -510,7 +509,7 @@ fn syntax_errors_are_counted_and_worded_as_in_typescript() {
 // ─── symbols ────────────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn drafts_become_the_symbols_typescript_makes_of_them() {
+fn drafts_become_the_recorded_symbols() {
     let want = &cases()["symbols"];
     let lines = split_lines(text(&want["text"]));
     let mut all: Vec<SymbolEntry> = Vec::new();
@@ -546,7 +545,7 @@ fn drafts_become_the_symbols_typescript_makes_of_them() {
 }
 
 #[test]
-fn the_key_collector_keeps_and_warns_as_in_typescript() {
+fn the_key_collector_keeps_and_warns_as_recorded() {
     let want = &cases()["keys"];
     let span = Span::new(1, 1, 1, 4);
     let mut collector = KeyCollector::new();
@@ -574,7 +573,7 @@ fn the_key_collector_keeps_and_warns_as_in_typescript() {
 }
 
 #[test]
-fn the_repository_view_lists_and_reads_as_in_typescript() {
+fn the_repository_view_lists_and_reads_as_recorded() {
     let want = &cases()["repoView"];
     let paths: Vec<String> = read(&want["paths"]);
     let view = SourceRepoView::new("/nowhere", &paths, None);
@@ -613,7 +612,7 @@ fn the_repository_view_lists_and_reads_as_in_typescript() {
 // ─── provider facts ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn provider_positions_convert_as_in_typescript() {
+fn provider_positions_convert_as_recorded() {
     let want = &cases()["ranges"];
     let lines = split_lines(text(&want["text"]));
     for case in list(&want["columns"]) {
@@ -646,8 +645,8 @@ fn pairs<V: serde::Serialize>(map: &indexmap::IndexMap<String, V>) -> Value {
     map.iter().map(|(key, value)| json!([key, value])).collect()
 }
 
-/// A normalized provider as `golden.mts` writes one. Entries compare without their key order (it is not
-/// part of the index); references and reports are compared as text below.
+/// A normalized provider as the recorder wrote one. Entries compare without their key order (it is not part
+/// of the index); references and reports are compared as text below.
 fn normalized_json(n: &NormalizedProvider) -> Value {
     json!({
         "providers": n.providers,
@@ -667,7 +666,7 @@ struct Previous {
 }
 
 #[test]
-fn provider_facts_normalize_and_merge_as_in_typescript() {
+fn provider_facts_normalize_and_merge_as_recorded() {
     let want = list(&cases()["providers"]);
     assert!(want.len() >= 30, "{} cases", want.len());
     let mut errors = 0;
@@ -726,7 +725,7 @@ fn provider_facts_normalize_and_merge_as_in_typescript() {
     assert!(merges >= 12, "{merges} merges");
 }
 
-/// The lines `golden.mts` hashes for a fixture: an entry with sorted keys, a reference as written.
+/// The lines the recorder hashed for a fixture: an entry with sorted keys, a reference as written.
 fn fixture_lines(
     normalized: &NormalizedProvider,
     merged: &MergedFacts,
@@ -755,7 +754,7 @@ fn fixture_lines(
 }
 
 #[test]
-fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_in_typescript() {
+fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_recorded() {
     let fixtures = cases()["fixtureProviders"].as_object().expect("fixtures");
     assert_eq!(fixtures.len(), 7);
     let mut entries = 0;
@@ -831,12 +830,10 @@ fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_in_typescript() {
                 let file = dir.join(format!("{name}.{list_name}.rust.txt"));
                 fs::write(&file, &lines).unwrap();
                 panic!(
-                    "{name}: the {list_name} differ from TypeScript's ({count} lines, {} there). \
-                     Rust's lines are in {}; for TypeScript's, run regenerate.sh --cases with \
-                     XPL_GOLDEN_LINES={} and diff the two files",
+                    "{name}: the {list_name} differ from the recorded ones ({count} lines, {} recorded). \
+                     The lines are in {}",
                     want["counts"][list_name],
-                    file.display(),
-                    dir.display()
+                    file.display()
                 );
             }
         }
@@ -852,14 +849,13 @@ fn the_syntax_facts_of_each_fixture_normalize_and_merge_as_in_typescript() {
 
 // ─── the facts of a pack ────────────────────────────────────────────────────────────────────────
 
-/// `tests/golden/facts.json` holds what the TypeScript packs extracted (`facts.mts`). No pack is ported
-/// in this layer, so this compares no pack: it checks that `FileFacts` and `ClassifiedSite` can hold what
-/// TypeScript's packs produce, and write it back unchanged. A field the Rust types lack would be dropped
-/// on the way in and missed on the way out.
+/// `tests/golden/facts.json` holds the facts the packs extracted when it was recorded. This compares no pack:
+/// it checks that `FileFacts` and `ClassifiedSite` can hold every recorded fact, and write it back unchanged.
+/// A field the types lack would be dropped on the way in and missed on the way out.
 ///
-/// XPL_FACTS_DIR names a directory with more such files (`regenerate.sh --facts <dir> <out.json>`).
+/// XPL_FACTS_DIR names a directory with more such files.
 #[test]
-fn the_fact_types_hold_everything_the_typescript_packs_extract() {
+fn the_fact_types_hold_everything_the_recorded_facts_hold() {
     let mut files = vec![golden_dir().join("facts.json")];
     if let Ok(dir) = std::env::var("XPL_FACTS_DIR") {
         for entry in fs::read_dir(dir).unwrap() {
@@ -912,7 +908,7 @@ fn capabilities(value: &Value) -> AnalysisCapabilities {
 }
 
 #[test]
-fn analysis_reports_are_what_typescript_writes() {
+fn analysis_reports_are_the_recorded_ones() {
     let want = &cases()["analysis"];
     assert_eq!(
         written(&*STRUCTURE_SUPPORT),
@@ -1003,7 +999,7 @@ fn analysis_reports_are_what_typescript_writes() {
             Err(error) => assert_eq!(json!(error.to_string()), case["error"], "{id}"),
         }
     }
-    // a reference from a file that is no source: TypeScript throws, Rust returns the same message
+    // a reference from a file that is no source: an error with the recorded message
     let stray = &relationship["stray"];
     let mut with_gone = input.clone();
     with_gone.files.push(IndexedFile {
@@ -1022,7 +1018,7 @@ fn analysis_reports_are_what_typescript_writes() {
 // ─── versions ───────────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn the_grammar_tables_and_versions_are_those_of_the_typescript_package() {
+fn the_grammar_tables_and_versions_are_the_pinned_ones() {
     let want = &cases()["versions"];
     assert_eq!(INDEXER_VERSION, text(&want["indexer"]));
     let grammars: Vec<Value> = GRAMMAR_IDS

@@ -1,11 +1,9 @@
-//! Port of `packages/cli/src/revision.ts`.
-//!
 //! Explicit revision journals join a reviewed artifact commit to selected, retryable feedback outcomes.
 //!
 //! The journal (`.explainer/revisions/<run>/run.json`) is a [`Revision`]: the JSON object as read, changed with
-//! `set_field` and `delete_field` as TypeScript changes its object, so the file keeps the key order its history
-//! gave it (Decision 1). Its requests are also kept typed. A review packet is a [`RevisionReview`]: the object
-//! TypeScript returns, plus its issues and readiness typed for the text output.
+//! `set_field` and `delete_field`, so the file keeps the key order its history gave it (Decision 1). Its requests
+//! are also kept typed. A review packet is a [`RevisionReview`]: the object as JSON, plus its issues and
+//! readiness typed for the text output.
 //!
 //! The callbacks of the job service (`assertCurrent`) are closures that return `CliResult<()>`: an `Err` is a
 //! throw.
@@ -1005,8 +1003,8 @@ fn packet(
 
 /// Read-only recovery/fence receipt; no proposal engine lives in the job ledger.
 ///
-/// The journal as stored (TypeScript's `Pick<Revision, "state" | "serviceJob">` is the whole object), or `None`
-/// when there is none.
+/// The journal as stored (the whole object, though callers read only `state` and `serviceJob`), or `None` when
+/// there is none.
 pub fn revision_status(ctx: &Ctx, run_id: &str) -> CliResult<Option<JsonMap>> {
     let attempt = || -> CliResult<JsonMap> {
         let path = path_for(ctx, run_id)?;

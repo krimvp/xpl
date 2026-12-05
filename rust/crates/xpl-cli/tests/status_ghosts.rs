@@ -1,4 +1,4 @@
-//! Port of `packages/cli/test/status-ghosts.test.ts`. `xpl status`: where a graph view stops (ghosts and stubs,
+//! `xpl status`: where a graph view stops (ghosts and stubs,
 //! what a folded ghost stands for, a warning for a crowded view) and the tours of the explainer (steps that
 //! point at something that is gone).
 
@@ -92,7 +92,7 @@ fn write_json(dir: &str, path: &str, value: &Value) {
 }
 
 /// Puts `fields` on the graph view of the crowded explainer (a hand edit: `apply` does not know them). A `null`
-/// field is TypeScript's `undefined`: it goes away.
+/// field goes away.
 fn edit_view(dir: &str, fields: Value) {
     let mut explainer = read_json(dir, EXPLAINER);
     let view = explainer["views"]

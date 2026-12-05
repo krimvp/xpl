@@ -1,9 +1,7 @@
-//! Port of `packages/indexer/test/files.test.ts`.
-
 mod common;
 
+use common::symlink;
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use common::{empty_dir, git, make_dir, make_repo, write_files};
 use xpl_core::{ExclusionReason, FileLanguage};
@@ -420,7 +418,7 @@ fn walk_returns_an_empty_list_for_an_empty_directory() {
 #[test]
 fn the_walk_can_be_forced_even_inside_a_work_tree() {
     let dir = make_repo(&[("a.ts", "export {};\n"), (".hidden/b.ts", "x\n")], true);
-    // TypeScript: `discoverFiles(dir, { git: undefined })`
+    // git left for discovery to detect
     let forced = discover_files(
         dir.path(),
         &DiscoverOptions {

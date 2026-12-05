@@ -1,19 +1,16 @@
-//! What the build puts inside the binary: the files `packages/cli/build.ts` copies into `dist/` for the
-//! TypeScript CLI (Rust only; PORTING.md, "What the binary carries"). `build.rs` collects them.
+//! What the build puts inside the binary (PORTING.md, "What the binary carries"). `build.rs` collects them:
 //!
-//! | TypeScript (`dist/`)            | here                                                        |
-//! | ------------------------------- | ----------------------------------------------------------- |
-//! | `pkg.version`                   | [`VERSION`]                                                 |
-//! | `viewer.html`                   | [`viewer_html`]                                             |
-//! | `skill/code-explainer/**`       | [`skill_files`]                                             |
-//! | `integrity.json`                | [`files`]: path and SHA-256 of each file, taken at build    |
-//! | `xpl.mjs`, `package.json`       | the executable itself (`std::env::current_exe()`)           |
-//! | `wasm/*.wasm`, `wasm/*-tags.scm`| linked and embedded by `xpl-indexer`                        |
+//! - [`VERSION`]: the version of the workspace `Cargo.toml`;
+//! - [`viewer_html`]: the viewer page;
+//! - [`skill_files`]: the product skill, `skill/code-explainer/**`;
+//! - [`files`]: the path and SHA-256 of each embedded file, taken at build.
+//!
+//! The grammars and the tags queries are linked and embedded by `xpl-indexer`.
 
-/// `pkg.version`: the version in `packages/cli/package.json` when the binary was built.
-pub const VERSION: &str = env!("XPL_VERSION");
+/// The workspace version in `rust/Cargo.toml` when the binary was built.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// One file of the artifact, with the path `integrity.json` gives it (`viewer.html`,
+/// One file of the artifact, with the path it is served at (`viewer.html`,
 /// `skill/code-explainer/SKILL.md`).
 #[derive(Debug)]
 pub struct EmbeddedFile {

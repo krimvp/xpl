@@ -1,5 +1,5 @@
 //! Helpers of the tests of `xpl draft` (`draft_command.rs`, `draft_class.rs`, `draft_data.rs`, `draft_map.rs`,
-//! `draft_states.rs`): JSON lookups as the TypeScript tests write them, and setups. Use it with `mod common; mod draft_common;`.
+//! `draft_states.rs`): JSON lookups and setups. Use it with `mod common; mod draft_common;`.
 
 // each test file uses a part of this
 #![allow(dead_code)]

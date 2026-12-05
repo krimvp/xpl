@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/languages/types.ts`: the language-pack interface (ARCHITECTURE.md §3).
+//! The language-pack interface (ARCHITECTURE.md §3).
 //!
 //! A pack turns one parsed file into plain facts. It never assigns symbol ids, `~2` duplicate suffixes,
 //! hashes or parents, and it never resolves anything: the framework (src/build.rs, src/symbols.rs) does
@@ -32,17 +32,16 @@
 //!
 //! A pack that cannot express a receiver (`arr[0].run()`) should not emit the site at all.
 //!
-//! How the Rust shapes differ from the TypeScript ones (PORTING.md, Decisions 10):
+//! The shapes (PORTING.md, Decisions 10):
 //!
 //! - An optional field is an `Option`; an optional `true` flag (`anchorOnly`, `local`, `implicit`,
-//!   `typeOnly`, `bare`) is a `bool` that is `false` when TypeScript leaves the key out; an optional list
-//!   (`exports`, `warnings`) is a `Vec` that is empty when TypeScript leaves the key out.
-//! - Every fact type reads and writes the JSON TypeScript's value would give with `JSON.stringify`, apart
-//!   from key order: a test can compare `extract` with what TypeScript returned, and the extraction cache
-//!   stores the facts as they are.
-//! - An optional method of the TypeScript interface is a trait method with a default that does what a
-//!   missing method does.
-//! - A `WeakMap<RepoView, X>` or `WeakMap<Tree, X>` of a pack becomes `repo.cache()` or `tree.cache()`, a
+//!   `typeOnly`, `bare`) is a `bool` that is `false` when the JSON leaves the key out; an optional list
+//!   (`exports`, `warnings`) is a `Vec` that is empty when the JSON leaves the key out.
+//! - Every fact type reads and writes the JSON the extraction cache and the recorded facts hold, apart from
+//!   key order: a test can compare `extract` with the recorded facts, and the cache stores the facts as they
+//!   are.
+//! - An optional method of a pack is a trait method with a default that does what a missing method does.
+//! - What a pack works out once per repository or per tree lives in `repo.cache()` or `tree.cache()`, a
 //!   [`PackCache`].
 
 use std::any::{Any, TypeId};
@@ -126,12 +125,11 @@ pub trait RepoView {
     /// Text under the root, indexed or not (cached); `None` when missing or unreadable.
     /// A supplied reader may also cover ancestor configuration paths relative to root.
     fn read_text(&self, path: &str) -> Option<Rc<str>>;
-    /// Rust only. What a pack worked out once for this repository: where TypeScript has a
-    /// `WeakMap<RepoView, X>`, a pack calls `repo.cache().get_or_init::<X>(..)`.
+    /// What a pack worked out once for this repository: a pack calls `repo.cache().get_or_init::<X>(..)`.
     fn cache(&self) -> &PackCache;
 }
 
-/// Rust only: one value per type, kept as long as its owner (a `RepoView` or a `SyntaxTree`) lives.
+/// One value per type, kept as long as its owner (a `RepoView` or a `SyntaxTree`) lives.
 ///
 /// Give each cache a type of its own (`struct GoModules { .. }`): the type is the key.
 ///
@@ -171,7 +169,7 @@ impl PackCache {
 
 /// Pure configuration reads through the supplied view; never starts an analysis tool.
 pub trait ConfigurationReader {
-    /// TypeScript's optional `readConfiguration`. The default reads nothing.
+    /// Read the configuration that covers `file`. The default reads nothing.
     fn read_configuration(&self, _file: &str, _repo: &dyn RepoView) {}
 }
 
@@ -421,7 +419,7 @@ pub struct FileFacts {
     pub sites: Vec<SiteDraft>,
     pub imports: Vec<ImportBinding>,
     pub type_facts: Vec<TypeFact>,
-    /// Empty where TypeScript leaves `exports` out.
+    /// Empty where the JSON leaves `exports` out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exports: Vec<ExportFact>,
     /// Human-readable problems; the framework prefixes them with the file path.
@@ -529,8 +527,8 @@ pub trait LanguagePack: ConfigurationReader + Sync {
     fn refs(&self) -> PackRefs;
     /// Extract symbols, sites, bindings and type facts from a parsed file. Must not fail on syntax errors.
     ///
-    /// An `Err` is what a thrown exception is in TypeScript: the framework reports
-    /// `<file>: <language> extraction failed: <message>` and the file keeps no symbols.
+    /// On an `Err` the framework reports `<file>: <language> extraction failed: <message>` and the file keeps
+    /// no symbols.
     fn extract(&self, ctx: &FileContext<'_>) -> Result<FileFacts, Error>;
     /// Classify the identifier at 1-based (`line`, `col`) with the same rules `extract` uses for its sites
     /// (used later to classify SCIP occurrences). `None` means "not one of the site kinds", i.e. a plain
@@ -563,8 +561,8 @@ pub trait LanguagePack: ConfigurationReader + Sync {
     fn infer_refs(&self, _input: &InferRefsInput<'_>) -> Vec<InferredRef> {
         Vec::new()
     }
-    /// Rust only. The deepest tree `extract` and `classify_site` are given; `parse_file` fails a deeper one
-    /// with the error TypeScript reports when its stack overflows, so the file loses its symbols and the build
+    /// The deepest tree `extract` and `classify_site` are given; `parse_file` fails a deeper one
+    /// with the stack-overflow error, so the file loses its symbols and the build
     /// goes on (PORTING.md, Decisions 14). A pack whose walks recurse once per level keeps the default. A pack
     /// that bounds its own depth (the config formats: `MAX_NESTING`) or walks with a loop returns `None`.
     fn max_tree_depth(&self) -> Option<usize> {

@@ -1,10 +1,9 @@
-//! Port of `packages/cli/src/commands/change.ts`: `xpl change`.
+//! `xpl change`.
 //!
 //! The change a guide already records is stored JSON (Decision 21). `xpl change <guide>` without a range reads
-//! it into a `ChangeRecord` to analyse it, and prints the stored JSON itself under `--json`, as TypeScript does.
-//! One answer differs: a stored record that does not have the shape of a `ChangeRecord` (a hand-edited file)
-//! makes TypeScript fail somewhere inside the analysis with a `TypeError`; Rust says that the record is not
-//! a change record.
+//! it into a `ChangeRecord` to analyse it, and prints the stored JSON itself under `--json`. A stored record
+//! that does not have the shape of a `ChangeRecord` (a hand-edited file) is an error that says it is not a
+//! change record (xpl's Node implementation failed inside the analysis with a `TypeError`).
 
 use std::sync::LazyLock;
 

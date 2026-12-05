@@ -1,10 +1,7 @@
-//! Port of `packages/cli/src/pr.ts`.
-//!
 //! GitHub PR input identities. GitHub access is read-only and uses the configured gh CLI.
 //!
-//! Rust: `prGitOptions` returns the indexer's [`GitOptions`] (its `env` is the whole environment of the child,
-//! its `args` go before the subcommand), the object TypeScript hands to `buildIndex`, `computeChange` and
-//! `gitShowReader` as well. `prProcess` is `execFile` with its error messages: a child that fails prints the first
+//! `prGitOptions` returns the indexer's [`GitOptions`] (its `env` is the whole environment of the child, its
+//! `args` go before the subcommand), the object `buildIndex`, `computeChange` and `gitShowReader` take as well. `prProcess` is `execFile` with its error messages: a child that fails prints the first
 //! line of its stderr, else the `error` of a JSON stdout, else Node's `error.message`.
 
 use std::io::Read;
@@ -172,7 +169,7 @@ enum Outcome {
 }
 
 #[cfg(unix)]
-fn terminate(child: &std::process::Child) {
+fn terminate(child: &mut std::process::Child) {
     extern "C" {
         fn kill(pid: i32, signal: i32) -> i32;
     }
@@ -182,9 +179,10 @@ fn terminate(child: &std::process::Child) {
     }
 }
 
-#[cfg(not(unix))]
-fn terminate(child: &std::process::Child) {
-    let _ = child;
+/// Node's `kill("SIGTERM")` on Windows is `TerminateProcess`.
+#[cfg(windows)]
+fn terminate(child: &mut std::process::Child) {
+    let _ = child.kill();
 }
 
 /// A real process boundary: no shell, no prompts, bounded time and output.
@@ -267,12 +265,12 @@ pub fn pr_process(
             Err(_) => break Outcome::Exited(false),
         }
         if signal.is_some_and(AbortSignal::aborted) {
-            terminate(&child);
+            terminate(&mut child);
             let _ = child.wait();
             break Outcome::Aborted;
         }
         if started.elapsed() >= TIMEOUT {
-            terminate(&child);
+            terminate(&mut child);
             let _ = child.wait();
             break Outcome::TimedOut;
         }

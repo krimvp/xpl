@@ -1,4 +1,4 @@
-//! Port of `packages/core/src/constants.ts`.
+//! Schema names, ordered lists of kinds and reasons, and defaults that several modules share.
 
 use crate::schema::{EdgeKind, ExclusionReason, NodeRole};
 

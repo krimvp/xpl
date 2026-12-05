@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/text.ts`.
-//!
 //! Text helpers shared by the indexer, the anchor resolver and the viewer (ARCHITECTURE.md §4.1).
 //! Everything that hashes code goes through `hash_text`, so drift detection is consistent everywhere.
 

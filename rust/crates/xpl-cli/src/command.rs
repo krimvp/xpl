@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/command.ts`.
-//!
 //! A command file holds its spec first (`pub fn <name>_command() -> CommandSpec`, everything `--help` and
 //! `completion` print) and its `pub fn run` below. `cli::commands()` is the table of all of them.
 
@@ -19,7 +17,7 @@ pub struct CommandSpec {
     pub usage: &'static str,
     /// One line for the command list.
     pub summary: &'static str,
-    /// Paragraphs for `xpl <command> --help`. Empty is `undefined` in TypeScript.
+    /// Paragraphs for `xpl <command> --help`; empty for none.
     pub details: Vec<String>,
     /// Command-specific options (the global ones are added).
     pub options: OptionDefs,
@@ -29,7 +27,7 @@ pub struct CommandSpec {
 
 impl CommandSpec {
     /// `{ name, usage, summary, run }`; add the rest with [`details`](Self::details),
-    /// [`option`](Self::option) and [`positional`](Self::positional), in the order of the TypeScript object.
+    /// [`option`](Self::option) and [`positional`](Self::positional).
     pub fn new(
         name: &'static str,
         usage: &'static str,

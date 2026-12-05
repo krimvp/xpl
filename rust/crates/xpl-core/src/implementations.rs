@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/implementations.ts`.
-//!
 //! Implementations: who implements an interface (or one of its methods), and which interface method a
 //! method implements. `xpl refs` uses it to hop through interfaces: a call to `JobQueue.Requeue` ends at a
 //! declaration without a body, and what runs is the implementation.
@@ -16,8 +14,8 @@
 //! implements `Reader`). Overriding a method of a base class is an `extends` relation, not an implementation:
 //! `overrides_of` and `overridden_by` (below) answer it for the languages whose calls dispatch at run time.
 //!
-//! The walks over `extends` references are loops with a stack here, where TypeScript recurses, so that a
-//! very long chain cannot overflow the call stack (PORTING.md, Decisions 7). They visit in the same order.
+//! The walks over `extends` references are loops with a stack, so that a very long chain cannot overflow
+//! the call stack (PORTING.md, Decisions 7). They visit in the order a recursive walk would.
 
 use std::collections::HashSet;
 

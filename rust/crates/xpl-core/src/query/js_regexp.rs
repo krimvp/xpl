@@ -1,8 +1,8 @@
 //! JavaScript regular expressions for `query`: what `new RegExp(pattern, ignoreCase ? "i" : "")` accepts and
-//! what `re.exec(line)` finds, on top of the `regex` and `fancy-regex` crates (Rust only).
+//! what `re.exec(line)` finds, on top of the `regex` and `fancy-regex` crates.
 //!
-//! `xpl grep --regex` hands the user's pattern to V8. To give the same hits, and the same message for a
-//! pattern V8 rejects, this module parses the pattern the way V8 does without the `u` flag (ECMAScript
+//! `xpl grep --regex` takes a JavaScript pattern, as it always has. To give the hits V8 gives, and V8's
+//! message for a pattern it rejects, this module parses the pattern the way V8 does without the `u` flag (ECMAScript
 //! Annex B), then writes it out again in the syntax of the Rust engines with every JavaScript rule made
 //! explicit. A pattern never reaches a Rust engine as the user wrote it.
 //!

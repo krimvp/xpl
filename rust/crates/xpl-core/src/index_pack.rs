@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/index-pack.ts`.
-//!
 //! A compact form of the symbol index for a bundle page (`xpl bundle`). As JSON, an index is mostly the same
 //! long strings again and again: every reference spells out both symbol ids and the field names of its site.
 //! Packed, each symbol id is written once, in `ids`, and a symbol or a reference is a short array of numbers; on
@@ -7,11 +5,10 @@
 //! to `index` (an entry of a shape the packing does not know stays an object, as it was), and `parseBundle`
 //! unpacks, so the viewer only ever sees a plain `SymbolIndex`.
 //!
-//! Two things differ from TypeScript, both only for a file xpl did not write:
-//!   - an index entry is typed here, so a key this port does not know is dropped when the index is read, before
-//!     packing sees it (TypeScript keeps such an entry as an object, with the key);
-//!   - `unpack_index` returns an error for a packed entry that names an id or a kind that is not there, where
-//!     TypeScript either throws a `TypeError` or builds an entry with an `undefined` field.
+//! Two limits, both only for a file xpl did not write:
+//!   - an index entry is typed, so a key xpl does not know is dropped when the index is read, before packing
+//!     sees it;
+//!   - `unpack_index` returns an error for a packed entry that names an id or a kind that is not there.
 
 use std::collections::HashMap;
 use std::fmt;

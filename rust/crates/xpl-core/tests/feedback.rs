@@ -1,8 +1,7 @@
-//! Port of `packages/core/test/feedback.test.ts` and `packages/core/test/answers.test.ts` (both exercise
-//! feedback.ts), then every function of feedback.rs compared with TypeScript
+//! Feedback requests and answers, then every function of feedback.rs against the recorded answers
 //! (`tests/golden/feedback.cases.json`).
 //!
-//! A test of TypeScript's `it.each` is one test here, with its rows in a loop.
+//! A table of cases is one test here, with its rows in a loop.
 
 mod common;
 
@@ -289,9 +288,9 @@ fn refuses_reusing_one_portable_answer_id_for_another_request() {
         .contains("answer ID job-1 belongs to another request"));
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `{ "ok": result }` or `{ "error": message }`, as `golden.mts` writes what a call did.
+/// `{ "ok": result }` or `{ "error": message }`, as the golden file records what a call did.
 fn tried<T: Serialize>(result: Result<T, Error>) -> Value {
     match result {
         Ok(value) => json!({ "ok": value }),
@@ -309,7 +308,7 @@ fn short(value: &Value) -> String {
 }
 
 #[test]
-fn requests_parse_as_typescript_parses_them_with_the_same_first_error() {
+fn requests_parse_as_recorded_with_the_same_first_error() {
     let cases = common::feedback_cases("requests");
     assert!(cases.len() >= 180);
     for case in &cases {
@@ -343,7 +342,7 @@ fn a_time_is_a_timestamp_where_v8_parses_it() {
 }
 
 #[test]
-fn files_parse_as_typescript_parses_them() {
+fn files_parse_as_recorded() {
     for case in common::feedback_cases("files") {
         assert_same_json(
             &tried(parse_feedback_file(&case[0])),
@@ -354,7 +353,7 @@ fn files_parse_as_typescript_parses_them() {
 }
 
 #[test]
-fn answer_sources_parse_as_typescript_parses_them() {
+fn answer_sources_parse_as_recorded() {
     for case in common::feedback_cases("sources") {
         assert_same_json(
             &tried(parse_answer_sources(&case[0])),
@@ -365,7 +364,7 @@ fn answer_sources_parse_as_typescript_parses_them() {
 }
 
 #[test]
-fn answers_are_validated_as_typescript_validates_them() {
+fn answers_are_validated_as_recorded() {
     let cases = common::feedback_cases("answers");
     assert!(cases.len() >= 38);
     for case in &cases {
@@ -384,10 +383,10 @@ fn answers_are_validated_as_typescript_validates_them() {
 }
 
 #[test]
-fn requests_merge_as_typescript_merges_them() {
+fn requests_merge_as_recorded() {
     for case in common::feedback_cases("merges") {
         let requests: Vec<FeedbackRequest> = typed(&case[0]);
-        // TypeScript puts `answers` last when it adds them to a request that had none; a typed request
+        // the golden has `answers` last when they were added to a request that had none; a typed request
         // writes its keys in one order, so the values are compared and not their text
         assert_eq!(
             tried(merge_feedback_requests(&requests)),
@@ -399,7 +398,7 @@ fn requests_merge_as_typescript_merges_them() {
 }
 
 #[test]
-fn content_contexts_duplicates_and_reasons_are_the_ones_typescript_finds() {
+fn content_contexts_duplicates_and_reasons_are_the_recorded_ones() {
     for case in common::feedback_cases("sameContent") {
         let (a, b): (FeedbackRequest, FeedbackRequest) = (typed(&case[0]), typed(&case[1]));
         assert_eq!(same_feedback_content(&a, &b), case[2], "{} {}", a.id, b.id);

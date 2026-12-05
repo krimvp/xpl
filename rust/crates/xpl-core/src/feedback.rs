@@ -1,14 +1,11 @@
-//! Port of `packages/core/src/feedback.ts`.
-//!
 //! Reader feedback stays separate from explanation content. Context never changes on import or retry.
 //!
 //! The parsers take the JSON as it was read (`&Value`) and give typed values back, with the keys in the
-//! order `parseFeedbackRequest` writes them. They check in the order the TypeScript checks, so the first
-//! error of a value with several is the same one.
+//! order `parseFeedbackRequest` writes them. They check in a fixed order, so a value with several errors
+//! always gets the same first error, the one a user has seen before.
 //!
-//! TypeScript compares two requests, or two answers, as `JSON.stringify` text, which depends on the order
-//! of their keys. Here they are typed, so two values with the same content are always the same: a request
-//! that some other code built with its keys in another order is a conflict in TypeScript and not here.
+//! Two requests, or two answers, are compared as typed values, so two values with the same content are
+//! always the same, whatever the order of their keys.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -142,7 +139,7 @@ pub struct FeedbackFile {
 
 // ─── Reading loose values ───────────────────────────────────────────────────────────────────────
 
-/// `object(value, field, shape)`: `field` is `None` where TypeScript passes none.
+/// `object(value, field, shape)`: `field` is `None` for a value that is not a field of another.
 fn object<'a>(
     value: Option<&'a Value>,
     field: Option<&str>,
@@ -227,7 +224,7 @@ fn integer(value: Option<&Value>) -> Option<f64> {
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
 /// `parseFeedbackRange(value)`. With `lines`, they stand for `fromLine` and `toLine` of the value
-/// (TypeScript's `{ ...data, fromLine: 1, toLine: 1 }`).
+/// (`{ ...data, fromLine: 1, toLine: 1 }`).
 fn parse_range(selected: &JsonMap, lines: Option<(i64, i64)>) -> Result<FeedbackRange, Error> {
     let file = text(selected.get("file"), "range.file", 2000)?;
     if file.starts_with('/')
@@ -545,7 +542,7 @@ pub fn parse_answer_sources(value: &Value) -> Result<Vec<RecordedAnswerSource>, 
 
 /// Untrusted model output has text and exact source excerpts, never an applied guide patch.
 ///
-/// TypeScript takes the request (`{ id, context }`); here its id and its context are two arguments.
+/// The request's id and its context are two arguments.
 pub fn validate_feedback_answer(
     value: &Value,
     request_id: &str,
@@ -588,7 +585,7 @@ fn answer(
         Some(Value::Array(given)) if !given.is_empty() && given.len() <= 100 => given,
         _ => return Err(Error::new("answer requires 1 to 100 source references")),
     };
-    // the recorded sources are checked again, as TypeScript does: a caller may have built them
+    // the recorded sources are checked again: a caller may have built them
     let sources = parse_answer_sources(&json!(recorded))?;
     let mut references = Vec::new();
     for entry in given {

@@ -1,10 +1,10 @@
-//! Port of `packages/indexer/src/build.ts`: `build_index` and `write_index` (ARCHITECTURE.md §3).
+//! `build_index` and `write_index` (ARCHITECTURE.md §3).
 //!
 //! Pipeline: capture source -> TreeSitterProvider extracts declarations and heuristic relationships ->
 //! normalize and merge -> optional semantic providers feed the same normalization and coverage merge ->
 //! commit id and language summary. xpl owns IDs, hashes, source evidence and canonical positions.
 //!
-//! Rust: `build_index` does its work on a thread of `parse::PACK_STACK_BYTES` and waits for it (PORTING.md,
+//! `build_index` does its work on a thread of `parse::PACK_STACK_BYTES` and waits for it (PORTING.md,
 //! Decisions 19): the packs, the providers and the resolver recurse over syntax trees and call chains. So the
 //! options must be `Send`: the callbacks are `Sync`.
 
@@ -77,7 +77,7 @@ pub struct BuildIndexOptions<'a> {
     /// Commit id override. Default: short HEAD when clean, else `wt-<hash>` (see §3).
     pub commit: Option<&'a str>,
     /// Precise (SCIP) references: "auto" (the default) falls back to heuristic refs, "require" fails instead,
-    /// "off" skips. A string, as TypeScript checks it at run time.
+    /// "off" skips. A string, checked at run time.
     pub precise: Option<&'a str>,
     /// Restrict to these languages (`IndexedFile.language` values). Default: all.
     pub languages: Option<&'a [String]>,
@@ -196,7 +196,7 @@ fn grammar_versions(packs: &[UsedPack]) -> Vec<String> {
 /// The heuristic references to keep where the precise tool saw an occurrence it could not link
 /// (`RelationshipResult.blind`): per position, the reference with the smallest site that holds it.
 ///
-/// Rust: the references are named by their position in `refs` (TypeScript keeps a set of the objects).
+/// The references are named by their position in `refs`.
 fn kept_at_blind(refs: &[Reference], blind: &[BlindSpot], precise: &[Reference]) -> HashSet<usize> {
     let mut kept = HashSet::new();
     if blind.is_empty() {

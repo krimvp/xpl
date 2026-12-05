@@ -1,5 +1,3 @@
-//! Port of `packages/core/src/schema.ts`.
-//!
 //! Code Explainer — data schema, draft v0
 //!
 //! Amended by docs/ARCHITECTURE.md §2 (the amendments are marked "(amended)" below).
@@ -22,18 +20,18 @@
 //! # How the Rust types relate to the files (PORTING.md, Decisions 1)
 //!
 //! **The index is typed.** `SymbolIndex` and everything in it are serde structs. Only xpl writes an index,
-//! so its shape is fixed; a field this port does not know is dropped on read.
+//! so its shape is fixed; a field xpl does not know is dropped on read.
 //!
-//! **An explainer is a JSON document.** [`Explainer`] wraps the JSON object as it was read, because the
-//! TypeScript keeps every key it does not know, keeps keys in the order they were first written (a patch
+//! **An explainer is a JSON document.** [`Explainer`] wraps the JSON object as it was read, because xpl
+//! keeps every key it does not know, keeps keys in the order they were first written (a patch
 //! appends new keys at the end of an element, wherever the schema lists them), and validates a file that
 //! may hold anything. The structs for what is inside an explainer (`Node`, `Edge`, `GraphView`, `Anchor`, ...)
 //! are the shape of a *valid* entry. Use them to build new entries (`serde_json::to_value`) and to read
 //! entries that `validateExplainer` accepted ([`decode`]). Do not load a file into them and write it back.
 //!
-//! **Field order is the order of the JSON keys.** Each struct declares its fields in the order the
-//! TypeScript code that creates such an object writes them, which is not always the order of the interface
-//! in `schema.ts`. Where the two differ, a comment on the struct says where the order comes from.
+//! **Field order is the order of the JSON keys.** Each struct declares its fields in the order xpl has
+//! always written such an object, which is not always the order of the interface in the viewer's
+//! `schema.ts`. Where the two differ, a comment on the struct says where the order comes from.
 //!
 //! **Numbers.** Lines, columns, offsets and counts are `i64` (PORTING.md, Decisions 3).
 
@@ -48,7 +46,7 @@ use serde_json::Value;
 
 use crate::util::{arr, str_field, JsonMap};
 
-/// Declares a `Copy` enum whose variants are written as fixed strings: a TypeScript union of string literals.
+/// Declares a `Copy` enum whose variants are written as fixed strings: a union of string literals.
 /// It gets `ALL` (the variants in order), `as_str`, `parse`, `Display` and serde as that string.
 ///
 /// ```
@@ -74,10 +72,10 @@ macro_rules! string_enum {
         }
 
         impl $name {
-            /// Every value, in the order TypeScript lists them.
+            /// Every value, in the order of the declaration.
             pub const ALL: &'static [$name] = &[ $( $name::$variant ),+ ];
 
-            /// The string TypeScript uses for this value.
+            /// The string the JSON holds for this value.
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $( $name::$variant => $text ),+
@@ -222,9 +220,9 @@ impl<'de> Deserialize<'de> for True {
     }
 }
 
-/// A typed JSON object that remembers the order its keys were read in (Rust only).
+/// A typed JSON object that remembers the order its keys were read in.
 ///
-/// For the few typed objects whose keys TypeScript writes in a different order at different places: an
+/// For the few typed objects whose keys xpl writes in a different order at different places: an
 /// `AnalysisResult` has `resolution` last when the heuristic resolver reports it, third when a tag query
 /// does, fourth when a SCIP artifact does. `keys: None` writes the fields in the order of the struct. With
 /// `keys`, the fields named there come first, in that order, then any others. Reading a file sets `keys`
@@ -1099,7 +1097,7 @@ string_enum! {
 /// IDs must be unique within the explainer and are never renumbered (tours point at them).
 ///
 /// Field order: the order `applyPatch` writes a new step in (`edge` before `anchors`; `summary`, `shape`,
-/// `next` last), which is not the order of the TypeScript interface.
+/// `next` last), which is not the order of the interface in `schema.ts`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SequenceStep {
@@ -1388,8 +1386,8 @@ pub struct ExplainerIndex {
 
 /// An explainer file in memory: the JSON object as it was read (the `Explainer` of `schema.ts`).
 ///
-/// It is a JSON document, not a struct, because that is what the TypeScript works on and what a user can
-/// tell apart on disk (measured on the real CLI, see PORTING.md, Decisions 1):
+/// It is a JSON document, not a struct, because a user can tell these apart on disk (PORTING.md,
+/// Decisions 1):
 ///
 /// - a key xpl does not know, at any depth, passes validation and is still there after `xpl apply`;
 /// - keys stay in the order they were first written: a patch appends a new key at the end of an element;
@@ -1615,7 +1613,7 @@ pub struct ChangedFile {
 }
 
 string_enum! {
-    /// Why file discovery leaves a file out of the index (`@xpl/indexer` `discoverFiles`).
+    /// Why file discovery leaves a file out of the index (`discover_files` of the indexer).
     pub enum ExclusionReason {
         Generated = "generated",
         Dependency = "dependency",

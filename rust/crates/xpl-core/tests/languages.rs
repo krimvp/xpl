@@ -1,5 +1,4 @@
-//! `languages.rs` against TypeScript's answers (`tests/golden/cases.json`). TypeScript has no test file
-//! for `languages.ts`.
+//! `languages.rs` against the recorded answers (`tests/golden/cases.json`).
 
 mod common;
 
@@ -8,7 +7,7 @@ use xpl_core::{
 };
 
 #[test]
-fn every_file_language_has_the_display_name_typescript_gives_it() {
+fn every_file_language_has_its_recorded_display_name() {
     let cases = common::cases("languages");
     let names = cases["names"].as_array().expect("names");
     assert_eq!(
@@ -36,7 +35,7 @@ fn every_file_language_has_the_display_name_typescript_gives_it() {
 }
 
 #[test]
-fn a_symbol_kind_reads_as_struct_or_field_exactly_where_typescript_says_so() {
+fn a_symbol_kind_reads_as_struct_or_field_exactly_where_recorded() {
     let cases = common::cases("languages");
     let inputs = &cases["kindWordInputs"][0];
     let languages = inputs["languages"].as_array().expect("languages");

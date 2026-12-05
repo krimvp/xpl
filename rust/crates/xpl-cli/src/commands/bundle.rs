@@ -1,4 +1,4 @@
-//! Port of `packages/cli/src/commands/bundle.ts`.
+//! `xpl bundle`.
 
 use indexmap::IndexSet;
 use serde::Serialize;

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/test/http-routes.test.ts`.
-//!
 //! Web requests linked to the server routes that answer them (`Reference.kind: "request"`): a call site with a
 //! literal or template path, matched by method and normalised path against the routes the same repository
 //! defines.

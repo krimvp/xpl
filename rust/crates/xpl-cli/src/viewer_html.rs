@@ -1,12 +1,7 @@
-//! Port of `packages/cli/src/viewer-html.ts`.
-//!
 //! Where the viewer app (one self-contained HTML file) comes from:
 //!
 //!   1. `$XPL_VIEWER_HTML`, when set (an override for viewer development and tests);
 //!   2. the page inside the binary (`embedded::viewer_html`, put there by the build).
-//!
-//! TypeScript looks for the page in three places next to its own files (`viewerHtmlCandidates`,
-//! `findViewerHtml`). The binary carries the page, so those two functions have no port.
 
 use std::borrow::Cow;
 

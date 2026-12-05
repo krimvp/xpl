@@ -1,11 +1,8 @@
-//! Port of `packages/cli/src/pr-creation.ts`.
-//!
 //! Explicit installed-skill handoff and local PR results. No model runner or current-version publisher.
 //!
-//! Rust: the installed `bin/xpl` of a Rust build is an `sh` launcher (PORTING.md decision 12), so the handoff runs
-//! it directly where TypeScript runs `process.execPath <launcher>`: `command` has no Node path, and a failed child
-//! is named `<launcher> <subcommand> failed` where TypeScript writes `<node> <launcher> failed`. Manifests read
-//! back from disk are JSON as the files hold them (see `stage.rs`).
+//! The installed `bin/xpl` is an `sh` launcher (PORTING.md decision 12), so the handoff runs it directly:
+//! `command` has no Node path, and a failed child is named `<launcher> <subcommand> failed`. Manifests read back
+//! from disk are JSON as the files hold them (see `stage.rs`).
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -292,7 +289,7 @@ pub fn create_pr_handoff(
         "GIT_CONFIG_VALUE_0=/dev/null".to_string(),
         "GIT_CONFIG_KEY_1=core.fsmonitor".to_string(),
         "GIT_CONFIG_VALUE_1=false".to_string(),
-        // Rust: the launcher runs itself; TypeScript puts `process.execPath` before it
+        // the launcher runs itself
         skill.launcher.clone(),
         "--root".to_string(),
         repository.to_string(),
@@ -521,7 +518,7 @@ pub fn finish_pr(
             })
         };
         attempt().map_err(|error| {
-            // `rm(resultDirectory, { recursive: true, force: true })`; its own error is TypeScript's to throw
+            // `rm(resultDirectory, { recursive: true, force: true })`; its own error is ignored
             let _ = std::fs::remove_dir_all(&result_directory);
             CliError::new(format!(
                 "PR result was not promoted: {}. The input and the guide you wrote are kept; fix the cause or prepare the updated PR, then retry.",

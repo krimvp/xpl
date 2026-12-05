@@ -1,31 +1,26 @@
-//! Port of `packages/core/src/anchors.ts`.
-//!
 //! Anchors (ARCHITECTURE.md section 4.2): resolving stored anchors against an index and the current
 //! file text, building stored anchors from what Claude writes (`AnchorInput`), and re-resolving a
 //! whole explainer after the code changed.
 //!
-//! What differs from TypeScript in shape (PORTING.md, Decisions 21):
+//! The shapes (PORTING.md, Decisions 21):
 //!
-//! - **Reading text.** `GetText` is a closure `Fn(&str) -> Option<String>`; `None` stands for both
-//!   "returned undefined" and "threw". Every function takes a [`TextCache`] (TypeScript also accepts a bare
-//!   `GetText` and wraps it; here the caller writes `TextCache::new(|file| ...)`), so there is no
-//!   `to_text_cache`. A cache hands out [`SourceText`]: the text of a file with its lines.
+//! - **Reading text.** `GetText` is a closure `Fn(&str) -> Option<String>`; `None` means the file has no
+//!   text. Every function takes a [`TextCache`] (the caller writes `TextCache::new(|file| ...)`). A cache
+//!   hands out [`SourceText`]: the text of a file with its lines.
 //! - **Stored anchors are JSON.** `resolve_with`, `describe_anchor`, `collect_anchors` and
 //!   `reresolve_explainer` run on explainers that nothing has checked yet, so an anchor is a `&Value` read
 //!   field by field with JavaScript's rules (a truthy `symbol`, a `span` that is `null`, a whole number
 //!   written `2.0`). The change record they take is the stored JSON too (`explainer.get("change")`).
-//!   `make_anchor` returns a typed [`Anchor`]: `serde_json::to_value` gives what TypeScript stores.
-//! - **Junk that TypeScript passes through.** A value of the wrong type in a place the result copies from
-//!   cannot be copied into a typed result. A cached `resolved.range` that is not `{startLine, endLine}` in
-//!   whole numbers still decides between `ok` and `moved` as in TypeScript, but where TypeScript would
-//!   return that junk as the range, the port returns what it returns for an anchor with no cached range. A
-//!   cached status that is none of the four reads as `drifted`. An id that is not a string is printed the
-//!   way a template literal prints it. `provenance.userFields` that is not a list of strings reads as the
-//!   strings in it. `describe_anchor` prints a `file` that is no text where TypeScript hands the value back.
-//!   A line number too large for `i64` (`1e300`) counts as the largest one.
-//! - **A `TypeError` is an `Err`** (Decisions 9). TypeScript throws one from `resolveWith`, and so from
-//!   `reresolveExplainer`, for an anchor whose `file` is no text or whose `symbol` is no text:
-//!   [`resolve_with`] and [`reresolve_explainer`] return `Result` with V8's message.
+//!   `make_anchor` returns a typed [`Anchor`]: `serde_json::to_value` gives what an explainer stores.
+//! - **Junk in a stored anchor.** A value of the wrong type in a place the result copies from cannot be
+//!   copied into a typed result. A cached `resolved.range` that is not `{startLine, endLine}` in whole
+//!   numbers still decides between `ok` and `moved`, but the result holds what it holds for an anchor with
+//!   no cached range. A cached status that is none of the four reads as `drifted`. An id that is not a
+//!   string is printed the way a template literal prints it. `provenance.userFields` that is not a list of
+//!   strings reads as the strings in it. `describe_anchor` prints a `file` that is no text. A line number
+//!   too large for `i64` (`1e300`) counts as the largest one.
+//! - **A `TypeError` is an `Err`** (Decisions 9). [`resolve_with`] and [`reresolve_explainer`] return one,
+//!   with V8's message, for an anchor whose `file` is no text or whose `symbol` is no text.
 
 use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
@@ -64,9 +59,9 @@ pub type GetText<'a> = dyn Fn(&str) -> Option<String> + 'a;
 pub type GetTextAt<'a> = dyn Fn(&str, &str) -> Option<String> + 'a;
 
 /// The text of one file and its lines (`splitLines`), split once, on first use. What a [`TextCache`]
-/// hands out where TypeScript returns `string` or `readonly string[]`.
+/// hands out.
 ///
-/// Line positions are 0-based here, like array indices in TypeScript: `line(0)` is line 1 of the file.
+/// Line positions are 0-based here, like array indices: `line(0)` is line 1 of the file.
 #[derive(Debug)]
 pub struct SourceText {
     text: String,
@@ -459,7 +454,7 @@ fn cached_resolution(anchor: &Value, fallback: Range) -> Option<(&Value, AnchorS
 /// When current text is unavailable, whole anchors are drifted rather than declared verified.
 /// Span anchors retain their cached resolution with a reason saying the text was unavailable.
 ///
-/// The same function as [`resolve_with`]: TypeScript's `resolveAnchor` only wraps its arguments.
+/// The same function as [`resolve_with`].
 pub fn resolve_anchor(
     anchor: &Value,
     index: &IndexModel,
@@ -472,7 +467,7 @@ pub fn resolve_anchor(
 /// Resolves a stored anchor (see [`resolve_anchor`]). A base anchor (`at: "base"`) resolves against the base
 /// version of its file in `change` (see `resolve_base`). `change` is `explainer.get("change")`.
 ///
-/// `Err` is the `TypeError` TypeScript throws for an anchor of the current code whose `file` is no text, or
+/// `Err` is a `TypeError`, with V8's message, for an anchor of the current code whose `file` is no text, or
 /// whose `symbol` is neither text nor, when printed, the path of a symbol of that file (PORTING.md,
 /// Decisions 9). `validate` reports such an anchor before it resolves it; `reresolve_explainer` and the CLI
 /// commands that resolve one anchor do not. An anchor with a text `file` and a `symbol` that is text or
@@ -893,7 +888,7 @@ fn describe_vanished(
         if let Some(lines) = texts.lines(&file.path) {
             let raw_len = (span.to - span.from).saturating_add(1);
             // `prev ?? { startLine: 1, endLine: rawLen }`: only where it starts is used. A cached range that
-            // is no range gives TypeScript nothing to search from.
+            // is no range gives nothing to search from.
             let expected = match stored_range(anchor) {
                 None | Some(Value::Null) => Some(1),
                 Some(prev) => prev.get("startLine").and_then(js_integer),
@@ -995,8 +990,7 @@ fn search_span(
 
 // ─── Building anchors ───────────────────────────────────────────────────────────────────────────
 
-/// `Ok`: the stored anchor. `Err`: what is wrong with the input, for the model that wrote it (TypeScript's
-/// `{ ok: true, anchor } | { ok: false, error }`).
+/// `Ok`: the stored anchor. `Err`: what is wrong with the input, for the model that wrote it.
 pub type MakeAnchorResult = Result<Anchor, String>;
 
 #[derive(Clone, Copy, Default)]
@@ -1414,7 +1408,7 @@ fn located_span(
 
 /// All (overlapping) occurrences of `needle` in `haystack`, as byte offsets.
 ///
-/// TypeScript counts UTF-16 units. The occurrences are the same ones (a string of whole characters cannot
+/// A UTF-16 count would give the same occurrences (a string of whole characters cannot
 /// start in the middle of one), and all that is read from an offset is the line it lies on.
 fn all_indexes(haystack: &str, needle: &str) -> Vec<usize> {
     let mut out = Vec::new();
@@ -1944,8 +1938,7 @@ fn anchor_ref(anchor: &Value) -> Value {
 /// `explainer.index` (path from `opts.index_path`) and `explainer.repo.commit`. Hashes are left alone,
 /// so a drifted anchor stays `drifted` until its element is re-explained. Returns a modified copy.
 ///
-/// `Err` is the `TypeError` of [`resolve_with`] for the first anchor that has one: TypeScript throws it and
-/// returns nothing.
+/// `Err` is the `TypeError` of [`resolve_with`] for the first anchor that has one; nothing is returned then.
 pub fn reresolve_explainer(
     explainer: &Explainer,
     index: &IndexModel,

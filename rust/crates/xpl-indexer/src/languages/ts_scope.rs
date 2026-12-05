@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/ts-scope.ts`.
-//!
 //! Which names are bound locally in TypeScript / JavaScript code (parameters, `let` / `const` / `var`, function
 //! and class declarations in a function or block, `catch` parameters, `for` variables): a bare `queue` that is
 //! bound around the place it is used is not the module-level variable of the same name, so it is not a `read`
@@ -12,15 +10,15 @@
 //! as module-level symbols: the body of a namespace, and the body of an immediately-invoked function
 //! expression (legacy JS, UMD).
 //!
-//! Rust only: [`Parents`], the parent of every node of a tree in a table. TypeScript reads `node.parent`, which
-//! walks down from the root of the tree on every read.
+//! [`Parents`] holds the parent of every node of a tree in a table, because `node.parent()` walks down from
+//! the root of the tree on every read.
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::syntax::Node;
 
-/// Rust only. Hashes a node id (an address): one multiplication.
+/// Hashes a node id (an address): one multiplication.
 #[derive(Default)]
 pub struct IdHasher(u64);
 
@@ -46,7 +44,7 @@ pub type IdMap<V> = HashMap<usize, V, BuildHasherDefault<IdHasher>>;
 /// A set of `node.id()`. Never iterated.
 pub type IdSet = HashSet<usize, BuildHasherDefault<IdHasher>>;
 
-/// Rust only: `node.parent` for the nodes of one tree.
+/// `node.parent` for the nodes of one tree.
 ///
 /// `node.parent()` finds the parent by walking down from the root, in web-tree-sitter and in the native
 /// runtime alike, so a walk up the ancestors costs the depth squared, times the number of siblings passed on
@@ -296,8 +294,8 @@ impl<'t> LocalScopes<'t> {
     }
 
     /// Is `name` bound in a function, block, loop or `catch` around a node (not at module level)? The scopes
-    /// examined are those from `first` up: the node's parent (TypeScript's default for `first`; a caller that
-    /// has it already passes it).
+    /// examined are those from `first` up: the node's parent when `first` is `None` (a caller that has it
+    /// already passes it).
     pub fn is_bound(&mut self, parents: &Parents<'t>, name: &str, first: Option<Node<'t>>) -> bool {
         // scopes passed on the way up that do not bind the name themselves
         let mut unbound: Vec<usize> = Vec::new();
@@ -408,9 +406,9 @@ impl<'t> LocalScopes<'t> {
 
     /// The `var` names declared in `function`'s body, not counting the functions inside it.
     ///
-    /// The table is built from the `var` statements noted when it is first asked for, as in TypeScript: the
-    /// pack asks while it scans, so a `var` statement further down the file than the first question is in no
-    /// function's list.
+    /// The table is built from the `var` statements noted when it is first asked for, and the recorded facts
+    /// depend on that: the pack asks while it scans, so a `var` statement further down the file than the
+    /// first question is in no function's list.
     fn hoisted_by(
         &mut self,
         parents: &Parents<'t>,

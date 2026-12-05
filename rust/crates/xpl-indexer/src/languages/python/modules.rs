@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/modules.ts`.
-//!
 //! `resolve_module` for Python: dotted module names to repository files.
 //!
 //! Absolute `a.b.c` is looked up as `a/b/c.py` / `a/b/c/__init__.py` (plus `.pyi` stubs) under a list of
@@ -99,7 +97,7 @@ fn strip_py(file: &str) -> Option<&str> {
         .or_else(|| file.strip_suffix(".pyi"))
 }
 
-/// What `source_roots` found for a repository: TypeScript's `sourceRootCache`.
+/// What `source_roots` found for a repository.
 struct SourceRoots(Vec<String>);
 
 /// Directories that directly contain a top-level package (a package whose parent is not a package).
@@ -158,7 +156,7 @@ xdrlib xml xmlrpc zipapp zipfile zipimport zlib zoneinfo"
         .collect()
 });
 
-/// What `suffix_index` built for a repository: TypeScript's `suffixCache`.
+/// What `suffix_index` built for a repository.
 struct SuffixIndex(HashMap<String, Vec<String>>);
 
 /// Every dotted suffix of two or more parts of a module's path -> the module's path (`libs/a/b`). Built lazily.

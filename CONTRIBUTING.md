@@ -5,8 +5,9 @@ Thanks for helping improve xpl. Before opening a pull request, read the relevant
 
 ## Set up
 
-Use Node 22.12 or newer. Install dependencies with `npm install`. The repository sets
-`ignore-scripts=true` so package install hooks do not run; `npm run build` builds the assets xpl needs.
+Use Node 22.12 or newer and Rust 1.85 or newer. Install dependencies with `npm install`. The repository sets
+`ignore-scripts=true` so package install hooks do not run. `npm run build` builds the viewer page, then the
+CLI, which embeds the page: `rust/target/release/xpl`.
 
 Run these checks before pushing:
 
@@ -14,10 +15,11 @@ Run these checks before pushing:
 npm run typecheck
 npm test
 npm run format:check
+(cd rust && cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test)
 ```
 
-Run `npm run test:e2e` for viewer changes. CI runs only when a maintainer starts it, so these local checks
-are the gate for pull requests.
+Run `npm run test:e2e` for viewer changes and for changes to what the CLI writes or serves. CI runs only
+when a maintainer starts it, so these local checks are the gate for pull requests.
 
 ## Keep in mind
 
@@ -25,9 +27,11 @@ are the gate for pull requests.
 - Files in `docs/` are hand-formatted; keep their existing style.
 - Do not hand-edit `*.explainer.json`. Use `xpl apply` or `xpl change`.
 - A change to code that xpl's own guide (`.explainer/xpl.explainer.json`) links to may need new code links.
-  `packages/cli/test/self-explainer.test.ts` names the links that went stale.
-- Tree-sitter grammar versions must match the pinned `web-tree-sitter` ABI. Playwright is pinned to 1.56.1.
-  Use the browsers of that version. In a sandbox that already has them, do not run `playwright install`.
+  `cargo test -p xpl-cli --test self_explainer` names the links that went stale.
+- Tree-sitter grammar crates are pinned to exact versions in `rust/crates/xpl-indexer/Cargo.toml`. Move a
+  pin only with a reason: the index names the versions, and a new one can parse differently.
+- Playwright is pinned to 1.56.1. Use the browsers of that version. In a sandbox that already has them, do not
+  run `playwright install`.
 
 ## Pull requests
 
@@ -46,4 +50,6 @@ runner. Maintainers review workflow changes before approving it.
 
 - [AGENTS.md](AGENTS.md) has the full commands, invariants and review process.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the package boundaries and system design.
+- [rust/PORTING.md](rust/PORTING.md) holds the rules the Rust code follows to keep the files and output of
+  earlier versions.
 - [SECURITY.md](SECURITY.md) explains how to report a vulnerability.

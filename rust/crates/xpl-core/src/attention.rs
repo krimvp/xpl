@@ -1,4 +1,4 @@
-//! Port of `packages/core/src/attention.ts`.
+//! What a managed service reports as needing attention (its watch and jobs).
 
 use serde::{Deserialize, Serialize};
 

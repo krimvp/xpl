@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/apply-protection.test.ts`.
-
 mod common;
 
 use std::sync::LazyLock;
@@ -50,7 +48,7 @@ static OWNED: LazyLock<String> = LazyLock::new(|| {
     owned
 });
 
-/// `label: undefined` of the TypeScript patch: `JSON.stringify` leaves it out.
+/// A patch without a `label` (`JSON.stringify` leaves out `label: undefined`).
 fn rewrite() -> Value {
     json!({
         "nodes": [{ "id": DISPATCH, "summary": "Claude's rewrite." }],

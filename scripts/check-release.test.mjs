@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import pkg from "../packages/cli/package.json" with { type: "json" };
+import { version } from "../npm/packages.mjs";
 
 const script = new URL("./check-release.mjs", import.meta.url);
 const tools = mkdtempSync(join(tmpdir(), "xpl-release-check-"));
@@ -28,20 +28,20 @@ function check(tag, registryResult) {
 test("a mismatched tag fails before querying npm", () => {
   const result = check("v999.999.999", "offline");
   assert.equal(result.status, 1);
-  assert.match(result.stderr, new RegExp(`v999\\.999\\.999.*${pkg.version}`));
+  assert.match(result.stderr, new RegExp(`v999\\.999\\.999.*${version}`));
   assert.doesNotMatch(result.stderr, /network unavailable/);
 });
 
 test("an existing version cannot be published again", () => {
-  const result = check(`v${pkg.version}`, "duplicate");
+  const result = check(`v${version}`, "duplicate");
   assert.equal(result.status, 1);
   assert.match(result.stderr, /already exists/);
 });
 
 test("only an npm 404 allows a new version", () => {
-  const missing = check(`v${pkg.version}`, "missing");
+  const missing = check(`v${version}`, "missing");
   assert.equal(missing.status, 0, missing.stderr);
-  const offline = check(`v${pkg.version}`, "offline");
+  const offline = check(`v${version}`, "offline");
   assert.equal(offline.status, 1);
   assert.match(offline.stderr, /network unavailable/);
 });

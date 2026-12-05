@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/symbol.ts`.
-//!
 //! Parser for SCIP symbol strings (the grammar in `scip.proto`, message `Symbol`):
 //!
 //!   <symbol>     ::= <scheme> ' ' <manager> ' ' <package-name> ' ' <version> ' ' (<descriptor>)+ | 'local ' <id>
@@ -12,8 +10,8 @@
 //! The importer only needs a few facts (is it local, what is the last descriptor, what would the symbol's path
 //! be in our index), so the parser is lenient: a simple name runs up to the next suffix character.
 //!
-//! Rust: the TypeScript walks UTF-16 units and this walks bytes. Every character the grammar looks for is
-//! ASCII, and an ASCII byte never occurs inside a longer UTF-8 sequence, so both cut at the same places.
+//! The parser walks bytes. Every character the grammar looks for is ASCII, and an ASCII byte never occurs
+//! inside a longer UTF-8 sequence, so it cuts where a walk by UTF-16 units would.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DescriptorSuffix {

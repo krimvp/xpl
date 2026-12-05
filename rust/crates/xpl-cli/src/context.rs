@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/context.ts`.
-//!
 //! What every command gets: where to print, the repository root, and the global options.
 //!
 //! `Io` is the only thing that touches the process, so tests (and `xpl view` in tests) run commands
@@ -185,11 +183,39 @@ mod process_signals {
         }
     }
 
-    // Elsewhere there is no handler: Ctrl+C ends the process, and `xpl view` and `xpl index` stop that way.
-    #[cfg(not(unix))]
+    // Windows sends Ctrl+C and Ctrl+Break to a console handler, on a thread of its own. The first sets the
+    // flag, as on Unix; a second, or closing the console, goes on to the default handler, which ends the process.
+    #[cfg(windows)]
     mod os {
-        pub fn install() {}
-        pub fn remove() {}
+        use super::SIGNALLED;
+        use std::sync::atomic::Ordering;
+
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetConsoleCtrlHandler(
+                handler: Option<extern "system" fn(u32) -> i32>,
+                add: i32,
+            ) -> i32;
+        }
+
+        extern "system" fn on_ctrl(event: u32) -> i32 {
+            const CTRL_BREAK_EVENT: u32 = 1;
+            i32::from(event <= CTRL_BREAK_EVENT && !SIGNALLED.swap(true, Ordering::SeqCst))
+        }
+
+        pub fn install() {
+            // SAFETY: the handler only touches an atomic.
+            unsafe {
+                SetConsoleCtrlHandler(Some(on_ctrl), 1);
+            }
+        }
+
+        pub fn remove() {
+            // SAFETY: removes the handler `install` added.
+            unsafe {
+                SetConsoleCtrlHandler(Some(on_ctrl), 0);
+            }
+        }
     }
 
     pub fn watch() {
@@ -321,14 +347,13 @@ fn write_stdout(text: &str) {
 // ─── Ctx ────────────────────────────────────────────────────────────────────────────────────────
 
 /// The part of the context the repository helpers (index selection, explainer lookup) need: `root`, `cwd`,
-/// `env`, `index_option` and `warn`. Every `RepoEnv` in the TypeScript is a `Ctx` or a copy of one, so it is
-/// the same type here.
+/// `env`, `index_option` and `warn`. Every caller has a `Ctx` or a copy of one, so it is the same type.
 pub type RepoEnv = Ctx;
 
 /// The context of one command. A copy with other fields (`{ ...ctx, indexOption: undefined }`) is a clone
 /// with the field set; a copy that prints elsewhere (`{ ...ctx, json: false, out, emit }`) is
 /// [`with_json`](Self::with_json), [`with_out`](Self::with_out), [`with_emit`](Self::with_emit). Copies share
-/// the list of warnings and the `warn` of the context they come from, as they do in TypeScript.
+/// the list of warnings and the `warn` of the context they come from.
 #[derive(Clone)]
 pub struct Ctx {
     pub io: Io,

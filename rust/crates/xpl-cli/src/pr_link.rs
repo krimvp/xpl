@@ -1,10 +1,8 @@
-//! Port of `packages/cli/src/pr-link.ts`.
-//!
 //! One PR comment links the current staged preview at a team-configured static destination. `link`
 //! points it at the current version after a fresh GitHub check; `checkLink` (run by a PR workflow) marks
 //! it outdated when the PR head or base moves. Neither uploads files: the destination serves `xpl stage`'s folder.
 //!
-//! Rust: a link record and a staged manifest are JSON as GitHub and the file give them (see `stage.rs`).
+//! A link record and a staged manifest are JSON as GitHub and the file give them (see `stage.rs`).
 //! `new URL` is [`Url::parse`], the WHATWG parser for what these checks read; see its notes for the limits.
 
 use std::net::Ipv6Addr;
@@ -169,7 +167,7 @@ fn find_link(ctx: &Ctx, repository: &str, number: &str) -> CliResult<Option<Exis
         let record = match comment.get("body") {
             None | Some(Value::Null) => parse_record(""),
             Some(Value::String(body)) => parse_record(body),
-            // `xpl.mjs`, the build that runs, names the variable `body3`
+            // the message xpl has always printed here: V8's, for a variable its old bundle named `body3`
             Some(_) => return Err(CliError::other("body3.split is not a function")),
         };
         if let Some(record) = record {

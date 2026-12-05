@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/classify.ts`.
-//!
 //! `classify_site` for Python: what kind of reference site does the identifier at a position belong to?
 //! It runs the same shape functions as `extract` (./shapes.rs) on the ancestors of the identifier and keeps
 //! the shape whose `name_node` is that identifier, so kind and span always agree with the extracted sites.
@@ -42,8 +40,7 @@ fn globals_cache(tree: &SyntaxTree<'_>) -> impl Fn(Node<'_>) -> Rc<HashSet<Strin
 }
 
 pub fn classify_python_site(ctx: &FileContext<'_>, line: i64, col: i64) -> Option<ClassifiedSite> {
-    // A position before the first line or column names no node. (TypeScript hands the negative number to
-    // tree-sitter, which finds no identifier there either.)
+    // A position before the first line or column names no node.
     let row = usize::try_from(line - 1).ok()?;
     let column = usize::try_from(col - 1).ok()?;
     let node = ctx

@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/languages/python/scope.ts`.
-//!
 //! Which names are local in Python code: a bare `limit` that is a parameter, is assigned in the function, or is
 //! a comprehension or class-body name around the use is not the module-level variable of the same name, so it is
 //! not a `read` of it. Python's rules, as far as they matter here:
@@ -73,7 +71,7 @@ const BINDING_NODES: [&str; 7] = [
     "class_definition",
 ];
 
-/// The names a function declares `global`: TypeScript's `(fn: Node) => ReadonlySet<string>`.
+/// The names a function declares `global`.
 pub type GlobalsOf<'a> = Box<dyn for<'n> Fn(Node<'n>) -> Rc<HashSet<String>> + 'a>;
 
 pub struct PyScopes<'a> {

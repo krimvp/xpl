@@ -1,14 +1,12 @@
-//! Port of `packages/core/test/short-text.test.ts`, then every export of lint.rs compared with TypeScript
-//! (`tests/golden/lint.cases.json`, and `xpl.lint.json` where `regenerate.sh` wrote it). The lint tests of
-//! `live.test.ts` are at the end of `tests/live.rs`.
+//! The short-text rules, then every export of lint.rs against the recorded answers
+//! (`tests/golden/lint.cases.json`). The lint tests of the design level are at the end of `tests/live.rs`.
 //!
-//! A test of TypeScript's `it.each` is one test here, with its rows in a loop.
+//! A table of cases is one test here, with its rows in a loop.
 
 mod common;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::time::Instant;
 
 use common::{golden_dir, read_index, repo_root, small_index, Differences};
 use serde_json::{json, Value};
@@ -92,7 +90,7 @@ fn quiet_text_the_same_on_a_live_page_where_nobody_writes_no_mark() {
     }
 }
 
-// ─── lint.rs against TypeScript ─────────────────────────────────────────────────────────────────
+// ─── lint.rs against the recorded answers ───────────────────────────────────────────────────────
 
 fn golden(name: &str) -> Value {
     let path = golden_dir().join(name);
@@ -114,7 +112,7 @@ fn index_of(value: &Value) -> IndexModel {
     IndexModel::new(serde_json::from_value::<SymbolIndex>(value.clone()).expect("an index"))
 }
 
-/// `lintAnswer` of golden.mts: `{ result }` or `{ throws }`.
+/// An answer as the golden file records it: `{ result }` or `{ throws }`.
 fn answer(result: &Result<LintResult, Error>) -> Value {
     match result {
         Ok(result) => json!({ "result": serde_json::to_value(result).expect("JSON") }),
@@ -129,10 +127,10 @@ fn lint(explainer: &Explainer, index: Option<&IndexModel>) -> Result<LintResult,
     }
 }
 
-/// The text of a JSON value without U+FFFD and characters past U+FFFF. Where TypeScript cut a quote inside a
-/// surrogate pair, golden.mts made the half a U+FFFD and marked the answer `lossy`; Rust cuts before the pair
-/// (PORTING.md, Decision 4), and so trims a space before the pair that TypeScript keeps before the half. The
-/// space goes with the U+FFFD.
+/// The text of a JSON value without U+FFFD and characters past U+FFFF. Where the recorded answer cut a quote
+/// inside a surrogate pair, the golden holds the half as a U+FFFD and marks the answer `lossy`; Rust cuts
+/// before the pair (PORTING.md, Decision 4), and so trims a space before the pair that the golden keeps
+/// before the half. The space goes with the U+FFFD.
 fn without_pairs(value: &Value) -> String {
     let mut out = String::new();
     for c in json_stringify(value).chars() {
@@ -170,7 +168,7 @@ impl Counts {
     }
 }
 
-/// Compares what Rust answers with what TypeScript answered: the whole answer, its digest (`lintDigest`: the hash
+/// Compares an answer with the recorded one: the whole answer, its digest (`lintDigest`: the hash
 /// of the result's JSON and its findings per rule), or "same" as `plain`.
 fn compare(
     differ: &mut Differences,
@@ -222,7 +220,7 @@ fn compare(
     }
 }
 
-/// `applyEdits` of golden.mts: `["set", path, value]` and `["delete", path]` on a copy, as JavaScript does them
+/// The edits a golden case lists: `["set", path, value]` and `["delete", path]` on a copy, as JavaScript does them
 /// on parsed JSON, then read back through JSON (a set past the end of a list leaves `null`s before it).
 fn apply_edits(base: &Value, edits: &[Value]) -> Value {
     let mut out = base.clone();
@@ -310,7 +308,7 @@ impl Bases {
         assert_eq!(
             Some(hash_text(&text).as_str()),
             base["hash"].as_str(),
-            "{path} changed after lint.cases.json was written: run tests/golden/regenerate.sh --cases"
+            "{path} changed after lint.cases.json was written: update the golden (rust/PORTING.md, \"Tests\")"
         );
         let name = base["index"].as_str().expect("an index file");
         let index = self.indexes.entry(name.to_string()).or_insert_with(|| {
@@ -329,7 +327,7 @@ fn print_counts(what: &str, counts: &Counts) {
 }
 
 #[test]
-fn has_the_constants_of_typescript() {
+fn has_the_recorded_constants() {
     let expected = &golden("lint.cases.json")["constants"][0];
     let rules: serde_json::Map<String, Value> = LINT_RULES
         .iter()
@@ -393,7 +391,7 @@ fn has_the_constants_of_typescript() {
 }
 
 #[test]
-fn lints_the_committed_explainers_and_the_live_guides_as_typescript_does() {
+fn lints_the_committed_explainers_and_the_live_guides_as_recorded() {
     let cases = golden("lint.cases.json");
     let (mut differ, mut counts, mut bases) =
         (Differences::default(), Counts::default(), Bases::new());
@@ -419,7 +417,7 @@ fn lints_the_committed_explainers_and_the_live_guides_as_typescript_does() {
 }
 
 #[test]
-fn lints_seeded_variants_of_them_as_typescript_does() {
+fn lints_seeded_variants_of_them_as_recorded() {
     let cases = golden("lint.cases.json");
     let (mut differ, mut counts, mut bases) =
         (Differences::default(), Counts::default(), Bases::new());
@@ -457,7 +455,7 @@ fn lints_seeded_variants_of_them_as_typescript_does() {
 }
 
 #[test]
-fn lints_explainers_with_malformed_entries_as_typescript_does() {
+fn lints_explainers_with_malformed_entries_as_recorded() {
     let cases = golden("lint.cases.json");
     let live_cases = golden("live.cases.json");
     let small = small_index();
@@ -493,7 +491,7 @@ fn lints_explainers_with_malformed_entries_as_typescript_does() {
 }
 
 #[test]
-fn reads_texts_as_typescript_does() {
+fn reads_texts_as_recorded() {
     let cases = golden("lint.cases.json");
     let mut differ = Differences::default();
     for case in list(&cases, "texts") {
@@ -512,7 +510,7 @@ fn reads_texts_as_typescript_does() {
 }
 
 #[test]
-fn answers_every_call_of_the_cli_lint_test_as_typescript_does() {
+fn answers_every_recorded_call_of_the_cli_lint_test() {
     let cases = golden("lint.cases.json");
     let captured = &list(&cases, "captured")[0];
     let indexes: Vec<IndexModel> = list(captured, "indexes").iter().map(index_of).collect();
@@ -557,53 +555,5 @@ fn answers_every_call_of_the_cli_lint_test_as_typescript_does() {
         }
     }
     print_counts("calls of the CLI lint test", &counts);
-    differ.finish();
-}
-
-/// xpl's own explainer over xpl's own index, with the time each implementation takes (the best of five runs; a
-/// debug build is several times slower than `cargo test --release`). Skipped when `regenerate.sh` did not write
-/// `xpl.lint.json` on this machine (git ignores it).
-#[test]
-fn lints_xpl_s_own_explainer_as_typescript_does() {
-    if !golden_dir().join("xpl.lint.json").exists() {
-        eprintln!("skipped: no tests/golden/xpl.lint.json");
-        return;
-    }
-    let golden = golden("xpl.lint.json");
-    let path = golden["explainer"][0].as_str().expect("a path");
-    let text = fs::read_to_string(repo_root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
-    assert_eq!(
-        Some(hash_text(&text).as_str()),
-        golden["explainer"][1].as_str(),
-        "{path} changed after xpl.lint.json was written: run tests/golden/regenerate.sh --cases"
-    );
-    let explainer = explainer_of(serde_json::from_str(&text).expect("JSON"));
-    let index_text =
-        fs::read_to_string(golden_dir().join("xpl.index.json")).expect("xpl.index.json");
-    let index = IndexModel::new(read_index(&index_text));
-    let model = ExplainerModel::new(&explainer, &index);
-    let (mut differ, mut counts) = (Differences::default(), Counts::default());
-    for (i, model) in [None, Some(&model)].into_iter().enumerate() {
-        let mut best = f64::MAX;
-        let mut result = None;
-        for _ in 0..5 {
-            let start = Instant::now();
-            result = Some(lint_explainer(&explainer, model));
-            best = best.min(start.elapsed().as_secs_f64() * 1000.0);
-        }
-        let result = result.expect("a run");
-        eprintln!(
-            "xpl's explainer, model: {}: rust {best:.1} ms, typescript {:.1} ms",
-            model.is_some(),
-            golden["ms"][i].as_f64().expect("a time")
-        );
-        compare(
-            &mut differ,
-            &mut counts,
-            &|| format!("xpl's explainer (model: {})", model.is_some()),
-            &result,
-            &golden["answers"][i],
-        );
-    }
     differ.finish();
 }

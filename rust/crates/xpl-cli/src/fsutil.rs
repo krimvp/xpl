@@ -1,10 +1,8 @@
-//! Port of `packages/cli/src/fsutil.ts`.
-//!
 //! File-system helpers: atomic writes, tolerant JSON reading, the working-tree reader.
 //!
-//! Two things are here that Node gives the TypeScript for free: [`FsError`], a file error with Node's code
-//! and message (`ENOENT: no such file or directory, open '/x'`), and the message of `JSON.parse` for text
-//! that is not JSON ([`json_parse_message`]). Both are printed, so both are reproduced.
+//! Two things are here that users see in Node's words: [`FsError`], a file error with Node's code and
+//! message (`ENOENT: no such file or directory, open '/x'`), and the message of `JSON.parse` for text that is
+//! not JSON ([`json_parse_message`]). Both are printed, so both keep Node's text.
 
 use std::fmt;
 use std::fs;
@@ -39,7 +37,7 @@ impl fmt::Display for FsError {
 
 impl std::error::Error for FsError {}
 
-/// A file error nobody caught is a plain error in TypeScript: `error: ENOENT: no such file or directory, ...`.
+/// A file error nobody caught prints as `error: ENOENT: no such file or directory, ...`.
 impl From<FsError> for CliError {
     fn from(error: FsError) -> CliError {
         CliError::other(error.message)
@@ -84,6 +82,8 @@ fn uv_error(error: &io::Error) -> Option<(&'static str, &'static str)> {
         io::ErrorKind::NotFound => Some(("ENOENT", "no such file or directory")),
         io::ErrorKind::PermissionDenied => Some(("EPERM", "operation not permitted")),
         io::ErrorKind::AlreadyExists => Some(("EEXIST", "file already exists")),
+        io::ErrorKind::NotADirectory => Some(("ENOTDIR", "not a directory")),
+        io::ErrorKind::IsADirectory => Some(("EISDIR", "illegal operation on a directory")),
         io::ErrorKind::DirectoryNotEmpty => Some(("ENOTEMPTY", "directory not empty")),
         io::ErrorKind::WouldBlock => Some(("EAGAIN", "resource temporarily unavailable")),
         io::ErrorKind::TimedOut => Some(("ETIMEDOUT", "connection timed out")),
@@ -107,15 +107,58 @@ pub fn fs_error(error: &io::Error, syscall: &str, path: &str) -> FsError {
     }
 }
 
+/// `rm(path, { recursive: true })`: a file, a link or a whole directory.
+pub fn remove_tree(path: &str) -> io::Result<()> {
+    let remove = || match fs::symlink_metadata(path) {
+        Ok(stat) if stat.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(error) => Err(error),
+    };
+    match remove() {
+        // Windows refuses to delete a read-only file (a staged version, a git object), as Node's `rm` does
+        // not: it clears the attribute and tries again
+        #[cfg(windows)]
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            clear_read_only(std::path::Path::new(path));
+            remove()
+        }
+        removed => removed,
+    }
+}
+
+// clears one attribute: on Windows `set_readonly(false)` gives no write access to anyone new
+#[cfg(windows)]
+#[allow(clippy::permissions_set_readonly_false)]
+fn clear_read_only(path: &std::path::Path) {
+    let Ok(stat) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if stat.is_dir() {
+        for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+            clear_read_only(&entry.path());
+        }
+    }
+    let mut permissions = stat.permissions();
+    if permissions.readonly() {
+        permissions.set_readonly(false);
+        let _ = fs::set_permissions(path, permissions);
+    }
+}
+
 /// `realpathSync(path)`. Node walks the path with `lstat`, so that is what its error names: the first part
 /// of the path that is not there.
 pub fn realpath(path: &str) -> Result<String, FsError> {
     match fs::canonicalize(path) {
-        Ok(real) => Ok(real.to_string_lossy().into_owned()),
+        Ok(real) => Ok(xpl_indexer::files::path_text(&real)),
         Err(error) => {
             let absolute = crate::node_path::resolve("", path);
-            let mut walked = String::new();
-            for part in absolute.split('/').filter(|part| !part.is_empty()) {
+            // `C:` on Windows
+            let root = xpl_indexer::scip::node::path::root(&absolute);
+            let mut walked = root.trim_end_matches('/').to_string();
+            for part in absolute[root.len()..]
+                .split('/')
+                .filter(|part| !part.is_empty())
+            {
                 walked.push('/');
                 walked.push_str(part);
                 if let Err(inner) = fs::symlink_metadata(&walked) {
@@ -293,6 +336,15 @@ pub fn read_utf8(path: &str) -> Result<String, FsError> {
         Ok(bytes) => Ok(String::from_utf8(bytes)
             .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())),
         Err(error) => {
+            // Windows refuses to open a directory ("access denied"); Node says EISDIR there too
+            #[cfg(windows)]
+            let error = if error.kind() == io::ErrorKind::PermissionDenied
+                && fs::metadata(path).is_ok_and(|stat| stat.is_dir())
+            {
+                io::Error::from(io::ErrorKind::IsADirectory)
+            } else {
+                error
+            };
             // Node opens, then reads: a directory opens and fails at the read
             let syscall = if error.kind() == io::ErrorKind::IsADirectory {
                 "read"
@@ -326,7 +378,7 @@ pub fn read_text_file(path: &str, what: &str) -> CliResult<String> {
 pub fn parse_json(text: &str, what: &str) -> CliResult<Value> {
     serde_json::from_str::<Value>(text).map_err(|error| {
         let message = json_parse_message(text).unwrap_or_else(|| error.to_string());
-        // Node 22 puts the line and the column into its message, so the TypeScript adds no position.
+        // Node 22's message holds the line and the column already, so no position is added.
         CliError::new(format!("{what} is not valid JSON: {message}"))
     })
 }

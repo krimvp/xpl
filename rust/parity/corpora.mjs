@@ -60,7 +60,7 @@ export function commitAll(dir, message, day) {
 
 /**
  * The commit of each real repository that the corpus is cut from. xpl is pinned: this repository is the one
- * under work, so its HEAD grows with the port, and a corpus that moves makes two runs incomparable.
+ * under work, so its HEAD moves on, and a corpus that moves makes two runs incomparable.
  */
 const PIN = { xpl: "569f0b9ad26ed1a332634c5ef751802e7cc7314e" };
 

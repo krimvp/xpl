@@ -1,7 +1,4 @@
-//! Rust port of `packages/indexer` (`@xpl/indexer`). One module per TypeScript source file.
-//!
-//! Two modules have no TypeScript file: `syntax` (the syntax tree, where TypeScript imports
-//! `web-tree-sitter`) and `abort` (JavaScript's `AbortSignal`).
+//! The indexer: file discovery, the language packs, the resolver and SCIP import.
 
 pub mod abort;
 pub mod analysis;
@@ -29,10 +26,8 @@ pub mod tree_sitter;
 pub mod wasm;
 pub mod wasm_files;
 
-// The exports of `index.ts`, in its order. A module that is not ported yet exports nothing, which is what the
-// `allow` is for; its line is here already so that the people porting it do not all have to edit this file.
-// A name `index.ts` exports from such a module must be `pub` in the module; anything else it declares `pub`
-// is exported too, so keep helpers private or `pub(crate)`.
+// The crate's public names. A glob exports everything a module declares `pub`, so keep helpers private or
+// `pub(crate)`.
 #[allow(unused_imports)]
 pub use {
     crate::ast::{node_span, points_to_span, span_between, span_contains, SpanIndex},
@@ -70,6 +65,5 @@ pub use {
     crate::wasm::*,
 };
 
-// Rust only.
 pub use crate::abort::AbortSignal;
 pub use crate::syntax::{Node, Point, Query, SyntaxTree};

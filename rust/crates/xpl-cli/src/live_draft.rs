@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/live-draft.ts`.
-//!
 //! The structure of the guide `xpl live` keeps, drafted from the index on every cycle with no LLM. Top-down:
 //!
 //! 1. `draft repo`: the system map (`view:system`: who uses the project, the project, what it relies on), whose
@@ -15,7 +13,7 @@
 //! their text). Neither ever overwrites written text: both are `llm` patches over drafts that skip stored nodes.
 //! Drafted tours are left out: the explanation of a change is `tour:live`, written by an agent (`reference/live.md`).
 //!
-//! Rust only: the guide is read as JSON (it is the result of `apply_patch`, so it is valid); a list that is missing
+//! The guide is read as JSON (it is the result of `apply_patch`, so it is valid); a list that is missing
 //! reads as empty.
 
 use indexmap::{IndexMap, IndexSet};

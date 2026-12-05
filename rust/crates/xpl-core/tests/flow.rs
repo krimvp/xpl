@@ -1,9 +1,6 @@
-//! `process_flow` and `level_link` (flow.ts).
-//!
-//! `packages/core/test` has no file for flow.ts. Two tests of `recursion-via.test.ts` assert on
-//! `processFlow`; their flow halves are ported here, and their validation halves belong to the port of
-//! `validate.ts`. The rest compares with TypeScript: flow and sequence views of every shape
-//! (`tests/golden/model.cases.json`) and the views of the committed explainers.
+//! `process_flow` and `level_link`: two flows that reach their code through `via` hops, flow and sequence
+//! views of every shape against the recorded answers (`tests/golden/model.cases.json`), and the views of the
+//! committed explainers.
 
 mod common;
 
@@ -17,8 +14,8 @@ use xpl_core::{
 const DISPATCH: &str = "sym:src/runner.ts#Runner.dispatch";
 const QUEUE: &str = "file:src/queue.ts";
 
-/// TypeScript's `flow(steps)` of `recursion-via.test.ts`, as the view: each entry of `steps` is put over a
-/// step `walk:<n>`. The anchors of the steps are left out (only validation reads them).
+/// A flow view: each entry of `steps` is put over a step `walk:<n>`. The anchors of the steps are left out
+/// (only validation reads them).
 fn flow(over: Value) -> Value {
     let steps: Vec<SequenceStep> = (1..=over.as_array().expect("steps").len())
         .map(|n| SequenceStep {
@@ -106,9 +103,9 @@ fn a_return_may_leave_out_its_step_back_to_the_caller() {
     );
 }
 
-// ─── Compared with TypeScript ───────────────────────────────────────────────────────────────────
+// ─── Compared with the recorded answers ─────────────────────────────────────────────────────────
 
-/// `{ throws: message }` when TypeScript threw where this answer would be.
+/// `{ throws: message }` where the recorded answer is an error.
 fn thrown(answer: &Value) -> Option<&str> {
     answer.as_object()?.get("throws")?.as_str()
 }
@@ -116,7 +113,7 @@ fn thrown(answer: &Value) -> Option<&str> {
 fn check_flow(view: &Value, answer: &Value, what: &str) {
     match process_flow(view) {
         Ok(flow) => assert_same_json(&serde_json::to_value(&flow).unwrap(), &answer["flow"], what),
-        // a frame that is `null`: the message of TypeScript's TypeError
+        // a frame that is `null`: V8's `TypeError` message
         Err(error) => assert_eq!(
             Some(error.message.as_str()),
             thrown(&answer["flow"]),
@@ -126,7 +123,7 @@ fn check_flow(view: &Value, answer: &Value, what: &str) {
 }
 
 #[test]
-fn views_of_every_shape_become_the_flow_typescript_makes() {
+fn views_of_every_shape_become_the_recorded_flow() {
     let views = common::model_cases("views");
     let mut stages = 0;
     let mut thrown_for_null = 0;
@@ -143,9 +140,9 @@ fn views_of_every_shape_become_the_flow_typescript_makes() {
 }
 
 /// A sequence view has no links: its flow is its steps in order (`projected`). Each fixture explainer has
-/// one; xpl's own explainer, compared where `regenerate.sh` built its index, has flow views too.
+/// one.
 #[test]
-fn the_views_of_the_committed_explainers_become_the_flow_typescript_makes() {
+fn the_views_of_the_committed_explainers_become_the_recorded_flow() {
     let mut projected = 0;
     for golden in common::golden_models() {
         let model = ExplainerModel::new(&golden.explainer, &golden.index);

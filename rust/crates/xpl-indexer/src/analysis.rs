@@ -1,4 +1,4 @@
-//! Port of `packages/indexer/src/analysis.ts`.
+//! The analysis report of an index: what each pack extracted and which relationships it could resolve.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -246,7 +246,7 @@ fn add_result(
     }
 }
 
-/// `resolver` in TypeScript is anything with an `id` and `capabilities`: an `IndexProvider`, or a plain pair.
+/// `resolver` is anything with an `id` and `capabilities`: an `IndexProvider`, or a plain pair.
 pub fn relationship_report(
     id: &str,
     capabilities: &AnalysisCapabilities,
@@ -362,7 +362,7 @@ pub fn relationship_report(
 
 /// Converts concrete relationship adapters to the same source-backed facts as syntax extraction.
 ///
-/// Fails where TypeScript throws: a reference whose `from` names a file that is not among `input.sources`.
+/// Fails on a reference whose `from` names a file that is not among `input.sources`.
 pub fn relationship_output(
     input: &ProviderInput<'_>,
     id: &str,

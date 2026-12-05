@@ -1,5 +1,3 @@
-//! Port of `packages/indexer/src/scip/artifact.ts`.
-//!
 //! SCIP declarations from an artifact bound to the source snapshot consumed by its producer.
 
 use std::collections::{HashMap, HashSet};
@@ -258,7 +256,7 @@ pub struct ScipArtifactProvider {
 
 /// Independent provider. Existing SCIP tool adapters still upgrade syntax-extracted references.
 ///
-/// Fails, as TypeScript throws, on a manifest that does not fit the artifact and on bytes that are no SCIP index.
+/// Fails on a manifest that does not fit the artifact and on bytes that are no SCIP index.
 pub fn scip_artifact_provider(options: ScipArtifactOptions) -> Result<ScipArtifactProvider, Error> {
     // Copy bytes and manifest: a caller cannot change the attested pair after constructing the provider.
     let bytes = options.artifact;

@@ -1,8 +1,12 @@
 name: Release
 
-# @krimvp/xpl uses npm trusted publishing with provenance. Configure npm's trusted publisher for
-# krimvp/xpl and .github/workflows/release.yml before creating a tag. npm requires GitHub-hosted runners;
-# the owner-only v* tag rule is the release gate, so this workflow has no manual environment approval.
+# A v* tag builds the xpl binary on one native runner per target, then publishes the npm packages and the GitHub
+# release. The npm packages are @krimvp/xpl (a Node launcher) and one @krimvp/xpl-<os>-<cpu> per target (the
+# binary), written by npm/pack.mjs. rust/Cargo.toml holds the version; the tag must match it.
+#
+# npm trusted publishing with provenance: configure npm's trusted publisher for krimvp/xpl and
+# .github/workflows/release.yml on each of the six packages before creating a tag. npm requires GitHub-hosted
+# runners; the owner-only v* tag rule is the release gate, so this workflow has no manual environment approval.
 
 on:
   push:
@@ -16,11 +20,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,8 +30,6 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11.5.1
       - name: Check tag and registry
         run: |
           git merge-base --is-ancestor HEAD origin/main || {
@@ -38,17 +37,116 @@ jobs:
             exit 1
           }
           node scripts/check-release.mjs "$GITHUB_REF_NAME"
-      - run: npm ci
       - run: node --test scripts/check-release.test.mjs
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium
+
+  build:
+    needs: check
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    # The Windows build is checked for x86_64-pc-windows-gnu and run under Wine, not yet built with MSVC. Until
+    # a release proves this entry, a failure here does not stop the release; the release then has no win32-x64
+    # package.
+    continue-on-error: ${{ matrix.target == 'x86_64-pc-windows-msvc' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: macos-15-intel, target: x86_64-apple-darwin }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The binary embeds the viewer page.
+      - run: npm run build -w @xpl/viewer
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master on 2026-12-04
+        with:
+          toolchain: stable
+      - run: cargo build --release --locked -p xpl-cli
+        working-directory: rust
+      - name: Smoke test
+        run: |
+          xpl=rust/target/release/xpl
+          test "$("$xpl" --version)" = "${GITHUB_REF_NAME#v}"
+          "$xpl" __smoke
+      - if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: npx playwright install --with-deps chromium
         working-directory: packages/viewer
-      - run: npm run test:install -- "$RUNNER_TEMP/xpl-install"
-      - run: npm pack --dry-run ./packages/cli/dist
-      - run: npm publish --dry-run ./packages/cli/dist --access public
+      - if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: node scripts/test-install.mjs "$RUNNER_TEMP/xpl-install"
+      - name: Archive
+        run: |
+          name="xpl-${GITHUB_REF_NAME#v}-${{ matrix.target }}"
+          mkdir "$name"
+          cp LICENSE "$name/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp rust/target/release/xpl.exe "$name/"
+            7z a "$name.zip" "$name"
+          else
+            cp rust/target/release/xpl "$name/"
+            tar -czf "$name.tar.gz" "$name"
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: xpl-${{ matrix.target }}
+          path: xpl-*-${{ matrix.target }}.*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.5.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: xpl-*
+          path: dist
+          merge-multiple: true
+      - name: Write the npm packages
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          builds=()
+          for archive in dist/xpl-*; do
+            name=$(basename "$archive")
+            name=${name%.tar.gz}
+            name=${name%.zip}
+            target=${name#"xpl-$version-"}
+            mkdir -p "binaries/$target"
+            case "$archive" in
+              *.zip) unzip -j "$archive" "$name/xpl.exe" -d "binaries/$target"; binary=xpl.exe ;;
+              *) tar -xzf "$archive" -C "binaries/$target" --strip-components=1 "$name/xpl"; binary=xpl ;;
+            esac
+            builds+=("$target=binaries/$target/$binary")
+          done
+          node npm/pack.mjs packages "${builds[@]}"
       - name: Publish to npm
-        run: npm publish ./packages/cli/dist --access public --provenance
+        # the platform packages first: @krimvp/xpl names them as optional dependencies
+        run: |
+          for dir in ./packages/xpl-*/ ./packages/xpl/; do
+            npm publish "$dir" --access public --provenance
+          done
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes dist/*

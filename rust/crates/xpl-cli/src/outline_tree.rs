@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/outline-tree.ts`.
-//!
 //! The tree behind `xpl outline` (and the directory listing of `xpl show`): repo, directories, files
 //! and symbols, each with its kind, line range and fan-in / fan-out.
 //!
@@ -72,7 +70,7 @@ pub struct Fans {
     pub recursive: HashSet<String>,
 }
 
-/// TypeScript's `WeakMap<IndexModel, Fans>`: an entry lives as long as its index does.
+/// The fans of each index: an entry lives as long as its index does.
 static FAN_CACHE: Mutex<Vec<(Weak<SymbolIndex>, Arc<Fans>)>> = Mutex::new(Vec::new());
 
 /// Element ids from a reference endpoint up to the root: symbol, parents, file, directories.

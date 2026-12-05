@@ -1,5 +1,3 @@
-//! Port of `packages/cli/test/index-selection.test.ts`.
-//!
 //! Which index file a command reads, and what it says when that index does not match the working tree.
 
 mod common;

@@ -1,5 +1,5 @@
-//! Port of `packages/indexer/test/java-pack.test.ts`. What the pack extracts is also compared with
-//! TypeScript file by file in tests/go_java_facts.rs.
+//! The Java pack. What it extracts is also compared with the recorded facts, file by file, in
+//! tests/go_java_facts.rs.
 
 mod common;
 
@@ -479,7 +479,7 @@ fn classifies_imported_names_constructors_calls_and_type_positions_for_precise_o
         "}",
     ]);
     with_tree("Runner.java", &source, None, |ctx, pack| {
-        // as in TypeScript, where the helper extracts before the test classifies
+        // extract before classifying, as the build does
         pack.extract(ctx).expect("extracts");
         let kind = |line: i64, col: i64| pack.classify_site(ctx, line, col).map(|c| c.kind);
         assert_eq!(kind(2, 13), Some(SiteKind::Import));

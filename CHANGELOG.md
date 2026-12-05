@@ -4,6 +4,25 @@ User-facing changes are listed here. Versions link to their changes on GitHub.
 
 ## [Unreleased]
 
+Install and runtime:
+
+- The CLI is now one native binary, written in Rust. Its commands, options, output and files are the same as
+  before. It starts in 3.7 ms instead of 135 ms, and indexes a repository of 326 to 775 files 1.7 to 2.1 times
+  faster ([benchmark](docs/rust-benchmark-2026-12.md)).
+- xpl no longer needs Node to run. `npm install --global @krimvp/xpl` still installs it: npm adds a small
+  launcher and one platform package with the binary, `@krimvp/xpl-linux-x64`, `-linux-arm64`, `-darwin-x64`,
+  `-darwin-arm64` or `-win32-x64`. Linux needs glibc 2.34 or newer. The Windows build is new: it is tested
+  under Wine, not yet on Windows itself, so please report problems. Precise indexing of TypeScript and Python
+  still runs its tools with `npx`.
+- Each GitHub release also holds the binaries as archives, `xpl-<version>-<target>.tar.gz` (`.zip` for
+  Windows). To build from source, build the viewer page, then run `cargo install` (README, "Building from
+  source").
+- `xpl doctor` no longer checks Node: its `node` row says `not needed (native binary)`, and `--help` no
+  longer names Node.
+- `XPL_WASM_DIR` has no effect: the grammars are built into the binary.
+- In a source checkout, the skill's `bin/xpl` runs `$XPL_CLI`, else `rust/target/release/xpl`.
+- `xpl skill install` also writes `bin/xpl.cmd`, the skill's launcher for `cmd` and PowerShell on Windows.
+
 New commands and drafts:
 
 - `xpl draft map` drafts a quick map of every code file, one map per folder, with a plain name and one
@@ -285,13 +304,6 @@ Command-line messages:
   type tests, and every file of a used Go package. On vite it lists 34 files instead of 209, and on cobra
   none instead of `command_win.go`.
 - Draft notes say "1 outside system is" and "1 file or folder is".
-
-Rust CLI:
-
-- `rust/` holds a port of the CLI to Rust: one native binary, `xpl`, with the same commands, output and files,
-  and no Node at run time. It carries the viewer page and the skill inside. The TypeScript CLI stays the
-  published one. `rust/PORTING.md` lists the few places where the two answer differently, such as the `node`
-  row of `xpl doctor`. Build it with `cargo build --release` in `rust/` after `npm run build -w @xpl/viewer`.
 
 Docs:
 

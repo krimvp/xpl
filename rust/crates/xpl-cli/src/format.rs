@@ -1,5 +1,3 @@
-//! Port of `packages/cli/src/format.ts`.
-//!
 //! Small text helpers shared by the commands.
 //!
 //! `plural(n, one, many = one + "s")` is two functions here: [`plural`] and [`plural_many`].
@@ -102,7 +100,7 @@ pub fn format_bytes(bytes: i64) -> String {
     format!("{} MB", to_fixed(bytes as f64 / (1024.0 * 1024.0), 1))
 }
 
-/// `text.slice(0, units)` as Node prints it (Rust only): a cut inside a character above U+FFFF leaves half
+/// `text.slice(0, units)` as Node prints it: a cut inside a character above U+FFFF leaves half
 /// of it, which reaches the terminal as U+FFFD.
 pub(crate) fn head_units(text: &str, units: usize) -> Cow<'_, str> {
     let head = utf16_slice(text, 0, units);
@@ -145,7 +143,7 @@ pub fn offset_text(offset: &Span) -> String {
     }
 }
 
-/// Up to `max` items joined by ", ", then an ellipsis. TypeScript's default for `max` is 3.
+/// Up to `max` items joined by ", ", then an ellipsis. Callers with no reason to choose pass 3.
 pub fn list_text<S: AsRef<str>>(items: &[S], max: usize) -> String {
     let join = |items: &[S]| {
         items
