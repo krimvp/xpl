@@ -637,12 +637,7 @@ fn sort_previous(previous: &mut [Value]) -> CliResult<()> {
 
 /// `rm(path, { recursive: true, force: true })`.
 fn remove_all(path: &str) -> CliResult<()> {
-    let removed = match fs::symlink_metadata(path) {
-        Ok(stat) if stat.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(error) => Err(error),
-    };
-    match removed {
+    match crate::fsutil::remove_tree(path) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
             Err(CliError::other(fs_error(&error, "rm", path).message))
         }

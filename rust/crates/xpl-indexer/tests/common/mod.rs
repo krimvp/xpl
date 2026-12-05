@@ -391,10 +391,11 @@ impl LanguagePack for TestPack {
 
 /// The checkout this crate is in: where `fixtures/` and `packages/` are.
 pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .canonicalize()
-        .expect("the repository root")
+        .expect("the repository root");
+    PathBuf::from(xpl_indexer::files::path_text(&root))
 }
 
 /// `tests/golden/`.

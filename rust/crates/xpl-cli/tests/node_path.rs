@@ -1,5 +1,7 @@
 //! `node_path.rs` against `node:path` of Node 22 (POSIX): the recorded paths, with
-//! Node's answers in `tests/golden/node_path.json`.
+//! Node's answers in `tests/golden/node_path.json`. Unix only: on Windows the path functions also read `\`
+//! and a drive root, so some POSIX answers do not hold there.
+#![cfg(unix)]
 
 mod common;
 

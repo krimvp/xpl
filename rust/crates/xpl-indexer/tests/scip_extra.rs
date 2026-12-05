@@ -18,7 +18,9 @@ use sha2::{Digest, Sha256};
 use xpl_core::util::{js_number_to_string, json_stringify};
 use xpl_indexer::languages::types::RepoView;
 use xpl_indexer::repo::SourceRepoView;
-use xpl_indexer::scip::node::{file_url_to_path, js_number, json_parse_string, path};
+#[cfg(unix)]
+use xpl_indexer::scip::node::path;
+use xpl_indexer::scip::node::{file_url_to_path, js_number, json_parse_string};
 use xpl_indexer::scip::proto::decode_index;
 use xpl_indexer::scip::resolvers::{
     scip_go_provider, scip_python_provider, scip_typescript_provider, ScipConfigurationError,
@@ -187,6 +189,8 @@ fn a_string_becomes_the_number_javascript_makes_of_it() {
     }
 }
 
+// Unix only: the golden answers are Node's POSIX ones, and on Windows the path functions also read `\`
+#[cfg(unix)]
 #[test]
 fn paths_are_handled_as_node_path_handles_them() {
     let extra = golden("extra.json");

@@ -416,12 +416,7 @@ pub fn prepare_pr(ctx: &Ctx, pr: &ResolvedPr, cache: &str, precise: &str) -> Cli
 
 /// `rm(path, { recursive: true, force })`.
 fn remove_tree(path: &str, force: bool) -> CliResult<()> {
-    let removed = match fs::symlink_metadata(path) {
-        Ok(stat) if stat.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(error) => Err(error),
-    };
-    match removed {
+    match crate::fsutil::remove_tree(path) {
         Ok(()) => Ok(()),
         Err(error) if force && error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(CliError::other(fs_error(&error, "rm", path).message)),

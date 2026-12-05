@@ -103,10 +103,7 @@ fn apply_stdin(dir: &str, patch: &Value, more: &[&str]) -> common::Invocation {
 }
 
 fn real(dir: &str) -> String {
-    std::fs::canonicalize(dir)
-        .expect("a path")
-        .to_string_lossy()
-        .into_owned()
+    xpl_indexer::files::path_text(&std::fs::canonicalize(dir).expect("a path"))
 }
 
 /// A raw HTTP/1.1 exchange, for what `fetch` will not send: the status code of the answer.

@@ -82,6 +82,8 @@ fn uv_error(error: &io::Error) -> Option<(&'static str, &'static str)> {
         io::ErrorKind::NotFound => Some(("ENOENT", "no such file or directory")),
         io::ErrorKind::PermissionDenied => Some(("EPERM", "operation not permitted")),
         io::ErrorKind::AlreadyExists => Some(("EEXIST", "file already exists")),
+        io::ErrorKind::NotADirectory => Some(("ENOTDIR", "not a directory")),
+        io::ErrorKind::IsADirectory => Some(("EISDIR", "illegal operation on a directory")),
         io::ErrorKind::DirectoryNotEmpty => Some(("ENOTEMPTY", "directory not empty")),
         io::ErrorKind::WouldBlock => Some(("EAGAIN", "resource temporarily unavailable")),
         io::ErrorKind::TimedOut => Some(("ETIMEDOUT", "connection timed out")),
@@ -102,6 +104,44 @@ pub fn fs_error(error: &io::Error, syscall: &str, path: &str) -> FsError {
         code,
         syscall: syscall.to_string(),
         path: path.to_string(),
+    }
+}
+
+/// `rm(path, { recursive: true })`: a file, a link or a whole directory.
+pub fn remove_tree(path: &str) -> io::Result<()> {
+    let remove = || match fs::symlink_metadata(path) {
+        Ok(stat) if stat.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(error) => Err(error),
+    };
+    match remove() {
+        // Windows refuses to delete a read-only file (a staged version, a git object), as Node's `rm` does
+        // not: it clears the attribute and tries again
+        #[cfg(windows)]
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+            clear_read_only(std::path::Path::new(path));
+            remove()
+        }
+        removed => removed,
+    }
+}
+
+// clears one attribute: on Windows `set_readonly(false)` gives no write access to anyone new
+#[cfg(windows)]
+#[allow(clippy::permissions_set_readonly_false)]
+fn clear_read_only(path: &std::path::Path) {
+    let Ok(stat) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if stat.is_dir() {
+        for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+            clear_read_only(&entry.path());
+        }
+    }
+    let mut permissions = stat.permissions();
+    if permissions.readonly() {
+        permissions.set_readonly(false);
+        let _ = fs::set_permissions(path, permissions);
     }
 }
 
@@ -296,6 +336,15 @@ pub fn read_utf8(path: &str) -> Result<String, FsError> {
         Ok(bytes) => Ok(String::from_utf8(bytes)
             .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())),
         Err(error) => {
+            // Windows refuses to open a directory ("access denied"); Node says EISDIR there too
+            #[cfg(windows)]
+            let error = if error.kind() == io::ErrorKind::PermissionDenied
+                && fs::metadata(path).is_ok_and(|stat| stat.is_dir())
+            {
+                io::Error::from(io::ErrorKind::IsADirectory)
+            } else {
+                error
+            };
             // Node opens, then reads: a directory opens and fails at the read
             let syscall = if error.kind() == io::ErrorKind::IsADirectory {
                 "read"
