@@ -290,12 +290,15 @@ fn indexes_an_empty_directory() {
 }
 
 /// `path.relative(process.cwd(), to)` for an absolute `to` (no symbolic links on the way).
+#[cfg(unix)]
 fn relative_to_cwd(to: &str) -> String {
     let cwd = std::env::current_dir().unwrap();
     let ups = cwd.components().count() - 1;
     format!("{}{}", "../".repeat(ups), to.trim_start_matches('/'))
 }
 
+// Unix only: on Windows the temp directory can be on another drive, with no relative path to it
+#[cfg(unix)]
 #[test]
 fn resolves_a_relative_root_against_the_working_directory() {
     let dir = make_dir(&project());
@@ -627,6 +630,8 @@ fn writes_explainer_index_commit_json_as_one_line_of_json_and_a_gitignore_for_in
     );
 }
 
+// Unix only, as `resolves_a_relative_root_against_the_working_directory`
+#[cfg(unix)]
 #[test]
 fn works_for_relative_roots() {
     let dir = make_dir(&project());

@@ -12,16 +12,15 @@
 //! A single candidate is used as it is. Whatever was chosen is compared with the working tree, and a
 //! warning names the files that changed since it was built.
 //!
-//! What differs from TypeScript (PORTING.md, "How a command gets the repository and the index"):
+//! Two choices of shape (PORTING.md, Decision 23):
 //!
-//! - A [`Workspace`] has no `index` and no `texts` field: `ws.index()` is the index inside `ws.model`, and
-//!   `ws.texts()` is the cache of `ws.tree`. [`load_index_file`] returns the model for the same reason.
-//! - The index is read into typed structs (Decision 1). A file with the right `schema` that lacks a field
-//!   xpl always writes is an error here; TypeScript goes on with `undefined`.
+//! - A [`Workspace`] holds the index once: `ws.index()` is the index inside `ws.model`, and `ws.texts()` is
+//!   the cache of `ws.tree`. [`load_index_file`] returns the model for the same reason.
+//! - The index is read into typed structs (Decision 1), so a file with the right `schema` that lacks a field
+//!   xpl always writes is an error at load, not a wrong answer later.
 
 use std::cell::OnceCell;
 use std::collections::HashSet;
-use std::os::unix::fs::MetadataExt;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
@@ -30,6 +29,7 @@ use serde_json::Value;
 use xpl_core::util::cmp;
 use xpl_core::{split_lines, Explainer, IndexModel, SymbolIndex, TextCache, INDEX_SCHEMA};
 use xpl_indexer::commit::PathHash;
+use xpl_indexer::files::stat_version;
 use xpl_indexer::{
     capture_index_inputs, detect_git, discover_files, is_work_tree_clean, resolve_commit_id,
     short_head, CaptureOptions, CommitIdOptions, DiscoverOptions, FileHasher, GitInfo, GitOptions,
@@ -53,7 +53,8 @@ pub const EXPLAINER_SUFFIX: &str = ".explainer.json";
 
 /// The files on disk: their text (cached) and, when needed, their hashes and commit id.
 ///
-/// What TypeScript keeps as a promise is computed on first use and kept, a failure included (its message).
+/// Git info, the commit id and the hashes are computed on first use and kept, a failure included (its
+/// message), so a command pays for them only when it needs them.
 pub struct WorkingTree {
     pub root: String,
     pub texts: TextCache<'static>,
@@ -152,9 +153,15 @@ pub struct IndexFileInfo {
     pub mtime_ms: f64,
 }
 
-/// `stat.mtimeMs`: Node computes it as `sec * 1000 + nsec / 1e6`, in doubles.
+/// `stat.mtimeMs`: Node computes it as `sec * 1000 + nsec / 1e6`, in doubles. xpl writes the index files,
+/// so none is older than 1970.
 fn mtime_ms(stat: &std::fs::Metadata) -> f64 {
-    stat.mtime() as f64 * 1e3 + stat.mtime_nsec() as f64 / 1e6
+    let since = stat
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .unwrap_or_default();
+    since.as_secs() as f64 * 1e3 + f64::from(since.subsec_nanos()) / 1e6
 }
 
 /// `/^index-.+\.json$/.test(name)`, and the part between: the commit.
@@ -197,7 +204,7 @@ pub fn list_index_files(root: &str) -> Vec<IndexFileInfo> {
 }
 
 struct CachedIndex {
-    key: (i64, i64, u64, u64),
+    key: String,
     model: Arc<IndexModel>,
 }
 
@@ -215,7 +222,7 @@ pub fn load_index_file(abs: &str) -> CliResult<Arc<IndexModel>> {
             fs_error(&error, "stat", abs).message
         ))
     })?;
-    let key = (stat.mtime(), stat.mtime_nsec(), stat.size(), stat.ino());
+    let key = stat_version(&stat);
     {
         let cache = INDEX_CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((_, cached)) = cache.iter().find(|(path, _)| path == abs) {
@@ -243,7 +250,7 @@ pub fn load_index_file(abs: &str) -> CliResult<Arc<IndexModel>> {
             if schema != Some(INDEX_SCHEMA) {
                 return Err(not_an_index());
             }
-            // Rust only: TypeScript reads such a file as it is and fails later, or prints `undefined`
+            // fail here, with the cause, rather than on the first missing field in some command
             return Err(CliError::new(format!(
                 "{abs} is not a complete xpl symbol index ({typed}). Build one with `xpl index`."
             )));
@@ -292,7 +299,7 @@ impl Workspace {
     }
 }
 
-/// `Default` is TypeScript's `{}`.
+/// `Default` is no option set.
 #[derive(Clone, Default)]
 pub struct OpenOptions<'a> {
     /// Strict validation/export must check even when XPL_SKIP_STALE_CHECK is set.

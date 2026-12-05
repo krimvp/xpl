@@ -4,6 +4,8 @@
 //! binary with `set_launcher_program`. "bounds attempt cleanup" runs the service as its own process. Its stub
 //! reads `/proc` and starts a detached process with `setsid`, so those cases need Linux.
 
+#![cfg(unix)]
+
 mod common;
 mod service_common;
 

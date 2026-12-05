@@ -24,7 +24,7 @@ use xpl_cli::jobs::{open_jobs, JobRunner, Progress, RepositoryJobs, Started};
 use xpl_cli::requests::{record_outcomes, RequestOutcomeUpdate};
 use xpl_cli::server::{start_view_server, ServiceControl, ViewServerOptions};
 use xpl_core::util::JsonMap;
-use xpl_core::{FeedbackRequest, FeedbackStatus, JobProcess};
+use xpl_core::{FeedbackRequest, FeedbackStatus};
 
 static DEMO: LazyLock<String> = LazyLock::new(demo_with_patch);
 
@@ -495,6 +495,7 @@ fn selects_dispatches_and_retries_with_repository_owned_guide_index_paths_from_a
     jobs.close().expect("closed");
 }
 
+#[cfg(unix)]
 #[test]
 fn recovers_without_killing_a_reused_process_id_replaying_completed_jobs_or_publishing_a_late_result(
 ) {
@@ -521,7 +522,7 @@ fn recovers_without_killing_a_reused_process_id_replaying_completed_jobs_or_publ
         &ctx,
         &instance_id,
         runner(move |_, _, _, started| {
-            started(&JobProcess {
+            started(&xpl_core::JobProcess {
                 group_id: pid,
                 start_time: "00000000-0000-0000-0000-000000000000:0".to_string(),
             })?;
@@ -751,7 +752,7 @@ fn rechecks_after_waiting_for_a_writer_lock_without_changing_ledger_bytes(target
     if target == "storage" {
         std::fs::rename(format!("{root}/{path}"), format!("{root}/{path}.held")).expect("moved");
         let foreign_path = write_file(&foreign, path, &original);
-        std::os::unix::fs::symlink(foreign_path, format!("{root}/{path}")).expect("a link");
+        common::symlink(foreign_path, format!("{root}/{path}")).expect("a link");
     } else {
         let mut record = serde_json::from_str::<Value>(&original_instance).expect("JSON");
         record["instanceId"] = json!(uuid());

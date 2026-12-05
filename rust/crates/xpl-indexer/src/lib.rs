@@ -1,7 +1,4 @@
 //! The indexer: file discovery, the language packs, the resolver and SCIP import.
-//!
-//! Where a comment in `commit`, `snapshot` or `extraction_cache` says "TypeScript" about xpl itself, it means
-//! xpl's Node implementation, removed after merge b1e33af (rust/PORTING.md).
 
 pub mod abort;
 pub mod analysis;

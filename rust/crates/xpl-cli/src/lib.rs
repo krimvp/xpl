@@ -1,7 +1,4 @@
 //! The `xpl` command.
-//!
-//! Where a comment in `repo`, `stage`, `setup` or `claude_runner` says "TypeScript" about xpl itself, it means
-//! xpl's Node implementation, removed after merge b1e33af (rust/PORTING.md).
 
 pub mod answers;
 pub mod args;

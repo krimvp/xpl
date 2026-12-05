@@ -690,7 +690,7 @@ fn refuses_a_journal_directory_alias_into_source_before_writing_generated_artifa
     feedback(&root, "correct-runner", "sym:src/runner.ts#Runner.dispatch");
     let generated = Path::new(&root).join("generated-review");
     fs::create_dir(&generated).unwrap();
-    std::os::unix::fs::symlink(&generated, Path::new(&root).join(".explainer/revisions")).unwrap();
+    common::symlink(&generated, Path::new(&root).join(".explainer/revisions")).unwrap();
     let selection = revise(&root, &["--select", "correct-runner"]);
     assert_eq!(selection.code, 1, "{}", selection.out);
     assert!(is_match(

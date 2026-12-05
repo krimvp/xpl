@@ -22,6 +22,7 @@ sha1.workspace = true
 regex.workspace = true
 fancy-regex.workspace = true
 ureq.workspace = true
+getrandom.workspace = true
 
 [build-dependencies]
 sha2.workspace = true

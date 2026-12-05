@@ -646,6 +646,7 @@ fn refuses_an_attached_pages_different_guide_before_reads_or_writes() {
     refuses_an_attached_pages_different_field_before_reads_or_writes("guide");
 }
 
+#[cfg(unix)]
 #[test]
 fn refuses_an_empty_foreign_service_directory_swapped_while_startup_waits_for_ownership() {
     use std::os::unix::fs::PermissionsExt;
@@ -683,7 +684,7 @@ fn refuses_an_empty_foreign_service_directory_swapped_while_startup_waits_for_ow
     std::thread::sleep(Duration::from_millis(250));
     assert!(!done.is_finished());
     std::fs::rename(&dir, &held).expect("moved");
-    std::os::unix::fs::symlink(&foreign, &dir).expect("a link");
+    common::symlink(&foreign, &dir).expect("a link");
     std::fs::remove_dir(join(&[&held, "instance.json.lock"])).expect("released");
     let result = done.join().expect("the command ends");
     assert_eq!(std::fs::read_dir(&foreign).expect("a directory").count(), 0);
@@ -731,8 +732,7 @@ fn rejects_a_requests_symlink_swapped_while_feedback_waits_for_its_lock(sent: Va
     // Keep the transaction blocked while the POST reaches the existing filesystem lock.
     std::thread::sleep(Duration::from_millis(250));
     assert!(!pending.is_finished());
-    std::os::unix::fs::symlink(&foreign_path, join(&[&root, ".explainer/requests.json"]))
-        .expect("a link");
+    common::symlink(&foreign_path, join(&[&root, ".explainer/requests.json"])).expect("a link");
     std::fs::remove_dir(&lock).expect("released");
     let response = pending.join().expect("an answer");
     assert_eq!(response.status, 403);
@@ -960,7 +960,7 @@ fn reattaches_saved_guide_backend_on_restart_and_keeps_canonical_repository_owne
     let root = clone_dir(&DEMO);
     let other = clone_dir(&DEMO);
     let alias = join(&[&make_temp_dir(), "alias"]);
-    std::os::unix::fs::symlink(&root, &alias).expect("a link");
+    common::symlink(&root, &alias).expect("a link");
     let mut first = start(&root, &["demo", "--backend", "claude"]);
     let mut second = start(&other, &["demo"]);
     assert_matches(
@@ -1024,8 +1024,7 @@ fn refuses_busy_ports_and_missing_or_cross_repository_guide_paths_without_changi
         &error_text(&xpl_json(&root, &["service", "start", &foreign]).json),
         "must stay inside repository"
     ));
-    std::os::unix::fs::symlink(&foreign, join(&[&root, ".explainer/linked.explainer.json"]))
-        .expect("a link");
+    common::symlink(&foreign, join(&[&root, ".explainer/linked.explainer.json"])).expect("a link");
     assert!(is_match(
         &error_text(&xpl_json(&root, &["service", "start", "linked"]).json),
         "must stay inside repository"
@@ -1049,7 +1048,7 @@ fn refuses_a_guide_replaced_with_another_repositorys_symlink_while_serving() {
     let other = clone_dir(&DEMO);
     let mut running = start(&root, &["demo"]);
     std::fs::remove_file(join(&[&root, ".explainer/demo.explainer.json"])).expect("removed");
-    std::os::unix::fs::symlink(
+    common::symlink(
         join(&[&other, ".explainer/demo.explainer.json"]),
         join(&[&root, ".explainer/demo.explainer.json"]),
     )

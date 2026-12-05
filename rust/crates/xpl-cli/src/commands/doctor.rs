@@ -196,7 +196,7 @@ fn execute(
             Ok(Some(status)) => break Some(status),
             Ok(None) if Instant::now() >= deadline => {
                 // Node ends a command that runs too long with SIGTERM
-                terminate(child.id());
+                terminate(&mut child);
                 break child.wait().ok();
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(5)),
@@ -217,19 +217,25 @@ fn execute(
     )))
 }
 
-extern "C" {
-    // `int kill(pid_t pid, int sig)`: std can only send SIGKILL.
-    fn kill(pid: i32, sig: i32) -> i32;
-}
-
-fn terminate(pid: u32) {
+#[cfg(unix)]
+fn terminate(child: &mut std::process::Child) {
+    extern "C" {
+        // `int kill(pid_t pid, int sig)`: std can only send SIGKILL.
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
     const SIGTERM: i32 = 15;
-    if let Ok(pid) = i32::try_from(pid) {
+    if let Ok(pid) = i32::try_from(child.id()) {
         // SAFETY: `kill` only sends a signal to the child this function started.
         unsafe {
             kill(pid, SIGTERM);
         }
     }
+}
+
+/// Node's `kill("SIGTERM")` on Windows is `TerminateProcess`.
+#[cfg(windows)]
+fn terminate(child: &mut std::process::Child) {
+    let _ = child.kill();
 }
 
 /// `${process.platform} ${process.arch}`, in Node's words.
@@ -387,8 +393,9 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
                     ))
                 });
             }
-            // the launcher `xpl setup` installs is an `sh` script: it runs as it is, not with Node
-            let stdout = execute(ctx, &join(&[&skill, "bin/xpl"]), &["--version"], &ctx.env, timeout)?;
+            // the launcher `xpl setup` installs is an `sh` script, or `bin/xpl.cmd` on Windows: it runs as it is
+            let launcher = if cfg!(windows) { "bin/xpl.cmd" } else { "bin/xpl" };
+            let stdout = execute(ctx, &join(&[&skill, launcher]), &["--version"], &ctx.env, timeout)?;
             if js_trim(&stdout) != data.version {
                 return Err(ProbeError::plain(
                     "skill launcher version differs from the installed skill",

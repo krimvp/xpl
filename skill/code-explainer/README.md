@@ -53,6 +53,7 @@ sign-in to its model provider. The skill runs only when you start it, with the t
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `SKILL.md`                    | the skill: hard rules, the decision path, the scopes, the tour spine and budgets, accuracy           |
 | `bin/xpl`                     | launcher bound by the installer to the installed CLI; `XPL_CLI` overrides it                         |
+| `bin/xpl.cmd`                 | the same launcher for `cmd` and PowerShell on Windows                                                |
 | `reference/create.md`         | install, example prompts, new or existing target, the PR handoff and recovery                        |
 | `reference/quick.md`          | what every patch needs, which diagram answers which question, what the index misses                  |
 | `reference/revise.md`         | how to answer saved feedback                                                                         |

@@ -3,6 +3,8 @@
 //! configuration. The link tests use a second `sh` stub, [`GITHUB`], that keeps PR comments. The tests of the
 //! CI script (`scripts/pr-preview.mjs`) need Node and are ignored by default.
 
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;

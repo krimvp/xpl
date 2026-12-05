@@ -1,13 +1,11 @@
 //! Source and local configuration captured for a watched build. Recheck revision before publishing.
 //!
-//! Rust: TypeScript keeps what `indexInputsChanged` compares against in a `WeakMap` keyed by the snapshot;
-//! here the snapshot holds it in a private field. A snapshot built by hand has none, and `index_inputs_changed`
-//! answers `true` for it, as TypeScript does for an object it never saw.
+//! The snapshot holds what `index_inputs_changed` compares against in a private field. A snapshot built by
+//! hand has none, and `index_inputs_changed` answers `true` for it: with nothing to compare, assume a change.
 
 use std::collections::HashSet;
 use std::fs;
 use std::io;
-use std::os::unix::fs::MetadataExt;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use indexmap::IndexMap;
@@ -19,7 +17,8 @@ use xpl_core::Error;
 use crate::build::{build_index, BuildIndexOptions};
 use crate::commit::{work_tree_status, StatusFileCache};
 use crate::files::{
-    detect_git, discover_files, node_fs_error, read_utf8, run_git, DiscoverOptions, GitOptions,
+    detect_git, discover_files, errno, node_fs_error, read_utf8, run_git, stat_version,
+    DiscoverOptions, GitOptions,
 };
 use crate::languages::types::RepoView;
 use crate::providers::{index_providers, IndexProvider, ProviderMode, ProviderSource};
@@ -94,20 +93,8 @@ fn sha256_hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// `${dev}:${ino}:${size}:${mtimeNs}:${ctimeNs}` of a `stat` with `bigint: true`.
-fn signature(s: &fs::Metadata) -> String {
-    format!(
-        "{}:{}:{}:{}:{}",
-        s.dev(),
-        s.ino(),
-        s.size(),
-        i128::from(s.mtime()) * 1_000_000_000 + i128::from(s.mtime_nsec()),
-        i128::from(s.ctime()) * 1_000_000_000 + i128::from(s.ctime_nsec()),
-    )
-}
-
 fn not_found(error: &io::Error) -> bool {
-    error.raw_os_error() == Some(2)
+    errno(error) == Some(2)
 }
 
 /// An error of the capture: a file operation that failed (with Node's `code`), or one of its own.
@@ -221,12 +208,12 @@ pub fn capture_index_inputs(options: CaptureOptions<'_>) -> Result<IndexInputs, 
             }
             let bytes = fs::read(&abs).map_err(|e| CaptureError::fs(&e, "open", &abs))?;
             let after = fs::metadata(&abs).map_err(|e| CaptureError::fs(&e, "stat", &abs))?;
-            if signature(&before) != signature(&after) {
+            if stat_version(&before) != stat_version(&after) {
                 return Err(CaptureError::own(format!(
                     "index input changed during capture: {abs}"
                 )));
             }
-            Ok((bytes, signature(&after)))
+            Ok((bytes, stat_version(&after)))
         })();
         let (bytes, version) = match read {
             Ok((bytes, version)) => (Some(bytes), version),
@@ -280,12 +267,12 @@ pub fn capture_index_inputs(options: CaptureOptions<'_>) -> Result<IndexInputs, 
                 bytes = Some(fs::read(&abs).map_err(|e| CaptureError::fs(&e, "open", &abs))?);
             }
             let after = fs::metadata(&abs).map_err(|e| CaptureError::fs(&e, "stat", &abs))?;
-            if signature(&before) != signature(&after) {
+            if stat_version(&before) != stat_version(&after) {
                 return Err(CaptureError::own(format!(
                     "configuration changed during capture: {abs}"
                 )));
             }
-            version = signature(&after);
+            version = stat_version(&after);
             Ok(())
         })();
         if let Err(error) = read {
@@ -466,7 +453,7 @@ fn observe_inputs(
     let mut versions: IndexMap<String, String> = IndexMap::new();
     for path in &paths {
         let version = match fs::metadata(path) {
-            Ok(s) => signature(&s),
+            Ok(s) => stat_version(&s),
             Err(error) if not_found(&error) => "missing".to_string(),
             Err(error) => return Err(Error::new(node_fs_error(&error, "stat", path))),
         };

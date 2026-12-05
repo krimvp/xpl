@@ -112,7 +112,7 @@ fn writes_through_a_symlink_and_keeps_the_link() {
     let dir = make_temp_dir();
     let target = write_file(&dir, "real.json", "old");
     let link = join(&[&dir, "link.json"]);
-    std::os::unix::fs::symlink(&target, &link).expect("a link");
+    common::symlink(&target, &link).expect("a link");
     atomic_write(&link, "new").expect("a write through the link");
     assert!(fs::symlink_metadata(&link)
         .expect("the link")

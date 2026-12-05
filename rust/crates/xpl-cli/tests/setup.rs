@@ -99,7 +99,7 @@ fn reports_a_mismatch_managed_skill_with_the_right_recovery() {
 /// The launcher `xpl setup` installs runs the CLI it was installed from, with the
 /// same arguments and exit code, and says what to do when that CLI is gone.
 #[test]
-fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
+fn installs_a_launcher_that_runs_the_cli_it_was_installed_from() {
     let root = make_temp_dir();
     let skill = format!("{root}/skill");
     let installed = invoke(
@@ -107,7 +107,8 @@ fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
         InvokeOptions::default(),
     );
     assert_eq!(installed.code, 0, "{}", installed.err);
-    let launcher = format!("{skill}/bin/xpl");
+    // `sh` runs bin/xpl; cmd and PowerShell on Windows run bin/xpl.cmd
+    let launcher = format!("{skill}/bin/xpl{}", if cfg!(windows) { ".cmd" } else { "" });
     let cli = read_json(&skill, "xpl-install.json")["cli"]
         .as_str()
         .expect("the cli")
@@ -127,10 +128,12 @@ fn installs_an_sh_launcher_that_runs_the_cli_it_was_installed_from() {
     assert!(Path::new(&cli).is_file());
     let gone = run(&[("XPL_CLI", "/nonexistent/xpl")]);
     assert_eq!(gone.status.code(), Some(1));
-    assert_eq!(
-        String::from_utf8_lossy(&gone.stderr),
+    let said = if cfg!(windows) {
+        "xpl: the CLI is unavailable: \"/nonexistent/xpl\" does not exist. Reinstall xpl, then run `xpl skill install`.\r\n"
+    } else {
         "xpl: the CLI is unavailable: /nonexistent/xpl does not exist.\nXPL_CLI is set; point it at an xpl binary or unset it.\n"
-    );
+    };
+    assert_eq!(String::from_utf8_lossy(&gone.stderr), said);
 }
 
 #[test]

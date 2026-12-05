@@ -8,8 +8,8 @@
 //!   the skill carries, which finds the CLI from a checkout. The launcher holds the path it runs, which is
 //!   also the `cli` of `xpl-install.json`; `XPL_CLI` overrides it.
 //!
-//! The errors keep what TypeScript's errors carry: the message, and for a file error Node's `code` and `path`
-//! ([`SetupError`]), because `xpl doctor` prints `no such file: <path>` from them.
+//! An error keeps its message, and for a file error Node's `code` and `path` ([`SetupError`]), because
+//! `xpl doctor` prints `no such file: <path>` from them.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -30,8 +30,8 @@ use crate::node_path::{dirname, is_absolute, join, relative};
 /// `skillAgent`: the agents `xpl skill install` and `xpl doctor` know.
 pub const SKILL_AGENTS: [&str; 5] = ["claude", "codex", "pi", "droid", "devin"];
 
-/// `defaultSkillDir(env, agent, root)`. `agent` is one of [`SKILL_AGENTS`]; TypeScript's defaults are
-/// `"claude"` and the working directory of the process.
+/// Where the skill for `agent`, one of [`SKILL_AGENTS`], goes when the user names no directory. Only Devin's is
+/// inside the repository at `root`; the others are under the home directory.
 pub fn default_skill_dir(env: &Env, agent: &str, root: &str) -> String {
     if agent == "devin" {
         return join(&[root, ".agents/skills/code-explainer"]);
@@ -47,7 +47,7 @@ pub fn default_skill_dir(env: &Env, agent: &str, root: &str) -> String {
 #[allow(deprecated)]
 fn homedir() -> String {
     std::env::home_dir()
-        .map(|dir| dir.to_string_lossy().into_owned())
+        .map(|dir| xpl_indexer::files::path_text(&dir))
         .unwrap_or_default()
 }
 
@@ -90,7 +90,7 @@ impl From<FsError> for SetupError {
     }
 }
 
-/// What TypeScript lets through uncaught: a plain error (`error: <message>`).
+/// A setup error reaches the user as a plain error (`error: <message>`).
 impl From<SetupError> for CliError {
     fn from(error: SetupError) -> CliError {
         CliError::other(error.message())
@@ -193,7 +193,7 @@ fn verify_files(root: &str, files: &IndexMap<String, String>) -> Result<(), Setu
 /// Where the artifact is: the path of the running binary.
 pub fn artifact_path() -> String {
     std::env::current_exe()
-        .map(|path| path.to_string_lossy().into_owned())
+        .map(|path| xpl_indexer::files::path_text(&path))
         .unwrap_or_default()
 }
 
@@ -272,6 +272,26 @@ exec "$cli" "$@"
     )
 }
 
+/// The `bin/xpl.cmd` of an installed skill: the same launcher for `cmd` and PowerShell on Windows.
+pub fn cmd_launcher(cli: &str) -> String {
+    [
+        "@echo off",
+        "rem Launcher for the installed CLI, a native xpl binary, for cmd and PowerShell. bin/xpl is the one for sh.",
+        "rem xpl skill install writes this file with the path of the CLI it ran from. XPL_CLI overrides it.",
+        "setlocal",
+        "set \"cli=%XPL_CLI%\"",
+        &format!(
+            "if not defined cli set \"cli={}\"",
+            cli.replace('/', "\\").replace('%', "%%")
+        ),
+        "if not exist \"%cli%\" echo xpl: the CLI is unavailable: \"%cli%\" does not exist. Reinstall xpl, then run `xpl skill install`.>&2",
+        "if not exist \"%cli%\" exit /b 1",
+        "\"%cli%\" %*",
+        "",
+    ]
+    .join("\r\n")
+}
+
 /// `readdirSync(dir, { recursive: true })`: paths relative to `dir`, each folder's entries in the order the
 /// system lists them, the folders read one after the other in the order they were found.
 fn read_dir_recursive(dir: &str) -> Result<Vec<String>, SetupError> {
@@ -310,6 +330,7 @@ fn mkdtemp(prefix: &str) -> Result<String, FsError> {
             })
             .collect();
         let path = format!("{prefix}{suffix}");
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -384,14 +405,15 @@ pub fn install_skill(target: &str) -> CliResult<()> {
         let mut installed = false;
         let result = (|| -> CliResult<()> {
             let script = launcher(&cli);
+            let cmd_script = cmd_launcher(&cli);
             let mut files: IndexMap<String, String> = IndexMap::new();
             for (file, embedded) in embedded::skill_files() {
                 // the repository's `bin/xpl` finds the CLI from the checkout: the installed skill gets one
                 // that runs the binary it was installed from
-                let bytes: &[u8] = if file == "bin/xpl" {
-                    script.as_bytes()
-                } else {
-                    embedded.bytes
+                let bytes: &[u8] = match file {
+                    "bin/xpl" => script.as_bytes(),
+                    "bin/xpl.cmd" => cmd_script.as_bytes(),
+                    _ => embedded.bytes,
                 };
                 files.insert(file.to_string(), sha256(bytes));
                 let path = join(&[&next, file]);

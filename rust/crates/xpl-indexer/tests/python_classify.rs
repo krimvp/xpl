@@ -255,7 +255,7 @@ fn agrees_with_extract_on_every_file_of_the_python_fixture() {
     assert!(files.len() >= 9);
     let mut extras: Vec<String> = Vec::new();
     for file in &files {
-        let relative = file.strip_prefix(&root).unwrap().to_str().unwrap();
+        let relative = &xpl_indexer::files::path_text(file.strip_prefix(&root).unwrap());
         let result = compare(&fs::read_to_string(file).unwrap(), relative);
         assert_eq!(result.missing, NONE, "{relative}");
         extras.extend(result.extra_text.iter().map(|t| format!("{relative}: {t}")));

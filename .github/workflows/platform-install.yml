@@ -18,8 +18,8 @@ jobs:
     name: packed npm packages on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    # The Rust code does not compile for Windows yet (see release.yml); the Windows job reports it without
-    # failing the run.
+    # The MSVC build is not proven yet (see release.yml); the Windows job reports a failure without failing the
+    # run.
     continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false

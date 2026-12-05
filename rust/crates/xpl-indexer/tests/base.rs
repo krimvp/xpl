@@ -4,8 +4,8 @@
 
 mod common;
 
+use common::symlink;
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use common::{empty_dir, git, make_dir, make_repo, repo_root, write_files};
 use xpl_core::{AnalysisCapabilities, Error, ExclusionReason, FileLanguage, FilePath};

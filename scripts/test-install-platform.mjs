@@ -83,7 +83,16 @@ assert.match(xpl(["__smoke"]), /ok\s+toml/);
 assert.equal(JSON.parse(installedXpl(["doctor", "--json"])).ok, true);
 const skill = join(scratch, "code-explainer");
 xpl(["skill", "install", "--agent", "codex", "--dir", skill]);
-assert.equal(command(join(skill, "bin/xpl"), ["--version"]).trim(), version);
+// Windows: the skill's launcher for cmd and PowerShell is bin/xpl.cmd, which Node runs only through a shell
+const skillLauncher = join(skill, windows ? "bin/xpl.cmd" : "bin/xpl");
+assert.equal(
+  execFileSync(skillLauncher, ["--version"], {
+    cwd: scratch,
+    encoding: "utf8",
+    shell: windows,
+  }).trim(),
+  version,
+);
 const fixture = join(scratch, "ts jobrunner");
 cpSync(join(repo, "fixtures/ts-jobrunner"), fixture, {
   recursive: true,

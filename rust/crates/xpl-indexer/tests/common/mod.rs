@@ -92,7 +92,7 @@ pub fn make_dir<C: AsRef<[u8]>>(files: &[(&str, C)]) -> TempDir {
     fs::create_dir_all(&path).expect("create a temp directory");
     let path = fs::canonicalize(&path).expect("resolve the temp directory");
     let dir = TempDir {
-        path: path.to_string_lossy().into_owned(),
+        path: xpl_indexer::files::path_text(&path),
     };
     write_files(dir.path(), files);
     dir
@@ -391,10 +391,11 @@ impl LanguagePack for TestPack {
 
 /// The checkout this crate is in: where `fixtures/` and `packages/` are.
 pub fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .canonicalize()
-        .expect("the repository root")
+        .expect("the repository root");
+    PathBuf::from(xpl_indexer::files::path_text(&root))
 }
 
 /// `tests/golden/`.
@@ -2257,7 +2258,7 @@ pub fn compare_provider_facts(dir: &Path, golden: &Value) -> Compared {
             }
             let warnings: RefCell<Vec<String>> = RefCell::new(Vec::new());
             let input = InputData {
-                root: root.to_string_lossy().into_owned(),
+                root: xpl_indexer::files::path_text(&root),
                 languages: provider.languages().to_vec(),
                 files: Vec::new(),
                 sources: sources.clone(),
@@ -2491,11 +2492,7 @@ pub fn fixture(name: &str) -> &'static Fixture {
     if let Some((_, fixture)) = built.iter().find(|(n, _)| n == name) {
         return fixture;
     }
-    let root = repo_root()
-        .join("fixtures")
-        .join(name)
-        .to_string_lossy()
-        .into_owned();
+    let root = xpl_indexer::files::path_text(&repo_root().join("fixtures").join(name));
     assert!(Path::new(&root).is_dir(), "fixture missing: {root}");
     let (index, warnings) = try_index_dir(&root, |options| xpl_indexer::build::BuildIndexOptions {
         cache: false,
@@ -2760,4 +2757,26 @@ pub fn assert_match(have: &Value, want: Value) {
         match_object(have, &want),
         "{have:#}\ndoes not match\n{want:#}"
     );
+}
+
+/// `fs.symlink(target, link)`.
+#[cfg(unix)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+/// Windows asks whether the target is a folder. A relative target is read from the link's folder.
+#[cfg(windows)]
+pub fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> std::io::Result<()> {
+    let (target, link) = (target.as_ref(), link.as_ref());
+    if link
+        .parent()
+        .unwrap_or(Path::new("."))
+        .join(target)
+        .is_dir()
+    {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    }
 }

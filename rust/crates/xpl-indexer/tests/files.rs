@@ -1,7 +1,7 @@
 mod common;
 
+use common::symlink;
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use common::{empty_dir, git, make_dir, make_repo, write_files};
 use xpl_core::{ExclusionReason, FileLanguage};
