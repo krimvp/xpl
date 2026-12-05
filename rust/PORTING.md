@@ -1,31 +1,34 @@
-# Porting xpl to Rust: the rules
+# xpl in Rust: the rules
 
-`rust/` holds a port of `@xpl/core`, `@xpl/indexer` and `@xpl/cli`. The viewer stays TypeScript: it runs in
-a browser and reads the same files. Until the port replaces the TypeScript CLI, the TypeScript code is **the
-oracle**: where this document, a comment or your reading of the code disagrees with what the TypeScript
-does when you run it, the TypeScript wins.
+`rust/` holds the xpl CLI: the crates `xpl-core`, `xpl-indexer` and `xpl-cli` (binary `xpl`). It began as a
+port of the TypeScript packages `@xpl/core`, `@xpl/indexer` and `@xpl/cli`. Those were removed after merge
+`b1e33af`, the last commit that holds both implementations. The Rust code is now the source of truth. The
+viewer stays TypeScript: it runs in a browser and reads the files the CLI writes.
 
-The goal is that a user cannot tell which implementation ran: the same files on disk, the same output, the
-same exit codes, the same error text.
+The rules and decisions below come from the port, and they still hold: guides, indexes and records that
+the TypeScript CLI wrote must keep working, and the viewer reads what the Rust CLI writes. Where this
+document says "TypeScript" or names a `.ts` file, it means the removed implementation; read it at
+`b1e33af`.
 
 ## Layout
 
-| TypeScript             | Rust                                                                         |
-| ---------------------- | ---------------------------------------------------------------------------- |
-| `packages/core/src`    | `rust/crates/xpl-core/src` (no filesystem, process, clock or network access) |
-| `packages/indexer/src` | `rust/crates/xpl-indexer/src`                                                |
-| `packages/cli/src`     | `rust/crates/xpl-cli/src` (binary `xpl`)                                     |
-| `packages/*/test`      | `rust/crates/*/tests`                                                        |
+| Crate         | Ported from    | Notes                                             |
+| ------------- | -------------- | ------------------------------------------------- |
+| `xpl-core`    | `@xpl/core`    | No filesystem, process, clock or network access   |
+| `xpl-indexer` | `@xpl/indexer` | File discovery, tree-sitter, the resolver, SCIP   |
+| `xpl-cli`     | `@xpl/cli`     | The binary `xpl`; build.rs embeds the viewer page |
 
-One Rust module per TypeScript file, with the same name in snake_case (`index-model.ts` is
-`index_model.rs`; `languages/go.ts` next to `languages/go/` is `languages/go/mod.rs`). Function names are
-the TypeScript names in snake_case, type names are unchanged. Keep the order of items in a file and carry
-over the comments that say why. Someone will read the two files side by side.
+Tests are in `crates/<crate>/tests`. Modules are named after the TypeScript files they came from, in
+snake_case (`index-model.ts` became `index_model.rs`), and functions after the TypeScript functions. Keep
+the comments that say why.
 
 The crate boundaries are the package boundaries of `AGENTS.md`: logic goes in the lowest crate that can own
 it, and `xpl-core` stays pure.
 
 ## What must be identical
+
+These held between the two implementations. Now they say what must not change without a reason: the
+viewer, committed guides and older xpl versions depend on them.
 
 1. **Files on disk.** The index (`index-<commit>.json`), explainers, requests, bundles, job and revision
    records. Same field names, same values, same field order, same indentation and trailing newline. A field
@@ -75,34 +78,37 @@ Use what the workspace `Cargo.toml` declares. A new crate needs a reason in your
 pulls in, and an exact reason the standard library does not do. No `clap`: `args.ts` is ported by hand, its
 help text and error text are part of the output.
 
-Tree-sitter grammars are pinned to the versions of `packages/indexer/package.json`, so both implementations
-parse alike.
+Tree-sitter grammars and the runtime are pinned to exact versions in `crates/xpl-indexer/Cargo.toml`, the
+versions the TypeScript indexer used, so an index built by either parses alike. The index's `tool` string
+names them (Decision 20).
 
 ## Tests
 
-- Port the TypeScript test file of each module you port: `packages/core/test/anchors.test.ts` becomes
-  `rust/crates/xpl-core/tests/anchors.rs`, one `#[test]` per `it(...)`, named after it. Assert the same
-  literals. Shared helpers (`helpers.ts`) go in `tests/common/mod.rs`.
-- A test that only checks TypeScript types has nothing to port. Say so in your report; never drop a
-  behaviour test without saying why.
+- Each module has a test file in `crates/<crate>/tests`. Many were ported from the TypeScript tests, one
+  `#[test]` per `it(...)`, named after it. Shared helpers are in `tests/common/mod.rs`.
 - Fixtures are read from the repository (`fixtures/`, via `env!("CARGO_MANIFEST_DIR")`), never copied and
-  never changed.
-- Where a function takes and returns JSON, also compare against the TypeScript on real data: call it from
-  the main checkout (`cd /home/user/xpl && npx tsx -e '...'`, or
-  `node /home/user/xpl/packages/cli/dist/xpl.mjs`), store the result under `tests/golden/` and commit the
-  script that made it next to it.
-- A test proves something only if it can fail. When you are unsure about an edge case, run the TypeScript.
-  Do not guess.
+  never changed. Data that only one crate's tests read is in its `tests/data/`.
+- **Goldens** (`tests/golden/*.json`) are the recorded expectations. The TypeScript implementation wrote
+  them before it was removed, and the tests check that Rust still gives the same answers. No script writes
+  them now. When a change of behaviour is meant, update a golden by hand: run the test, read each
+  difference it prints, and edit the JSON so it holds the new answer. Where a golden holds the hash of an
+  answer, set `XPL_GOLDEN_DUMP` to a folder: the failing test writes each new answer there under its hash,
+  so you can read it before you put the new hash in the golden. Never update a golden to make a test pass
+  without knowing why it failed.
+- A test proves something only if it can fail.
 
 ## Checks
 
-From `rust/`: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. All three pass
-before you commit. `cargo test` needs neither Node nor the TypeScript CLI.
+From `rust/`: `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`. All
+three pass before you commit. `cargo test` needs no Node. The two tests of `scripts/pr-preview.mjs` in
+`tests/pr.rs` are ignored because that script runs on Node:
+`cargo test -p xpl-cli --test pr -- --ignored` runs them.
 
-The differential tests (`crates/xpl-cli/tests/differential*.rs`) compare the Rust binary with the TypeScript CLI
-and take most of an hour. `cargo test` skips them and says so; `rust/scripts/diff.sh` runs them (it sets
-`XPL_DIFF=1`, which a test that runs Node also needs). Run it before you merge a change to what a command prints
-or writes.
+Before you merge a change to what a command prints or writes, compare the build before it with the build
+after it: `rust/parity/` runs the same command lines on both and reports every difference
+(`rust/parity/README.md`).
+
+The differential tests that compared this CLI with the TypeScript one were removed with it.
 
 ## Decisions
 
@@ -191,8 +197,8 @@ A UTF-16 column costs TypeScript nothing and costs Rust a walk of the line. Wher
 line, measure the line once: `normalize_provider` looks columns up in `LineColumns`, a table per line built
 on first use, because a minified JSON file puts 2000 keys on one 700 KB line.
 
-Each helper is tested against values that Node printed (`tests/golden/cases.json`, section `util`, made by
-`tests/golden/golden.mts`). Add a case there when you add a helper.
+Each helper is tested against values that Node printed (`tests/golden/cases.json`, section `util`). Add a
+case there when you add a helper.
 
 ### 5. Regular expressions: `LazyLock<Regex>` with ASCII classes; glob has its own matcher
 
@@ -225,10 +231,8 @@ too, not as an `Err` of this type. The CLI wraps or converts it as it needs.
   `Default`, named as in TypeScript (`NormalizeIdOptions`, `DescribeCandidateOptions`).
 - A constant record used as a lookup is a function (`ref_to_edge_kind`, `edge_to_ref_kind`,
   `code_language_name`).
-- Goldens: `tests/golden/regenerate.sh` builds a fresh index of each fixture with the TypeScript CLI and
-  runs `golden.mts` for the expected values. xpl's own index is too big to commit: the script writes it,
-  git ignores it, and the tests that need it pass without it. `tests/common/mod.rs` reads all of it
-  (`golden_indexes()`, `expected(name)`, `cases(section)`).
+- Goldens: the TypeScript CLI built an index of each fixture and recorded the expected values (see
+  "Tests"). `tests/common/mod.rs` reads them (`golden_indexes()`, `expected(name)`, `cases(section)`).
 
 ### 7. Deep recursion must not abort the process
 
@@ -357,16 +361,16 @@ A closed stdout pipe (`xpl ... | head`) ends the process with exit code 0, as `m
 
 ### 12. What the binary carries, and where a Rust build answers differently
 
-`packages/cli/build.ts` copies files next to `xpl.mjs`. `crates/xpl-cli/build.rs` compiles them in
+The TypeScript build copied files next to `xpl.mjs`. `crates/xpl-cli/build.rs` compiles them in
 (`include_bytes!`), each with its SHA-256, and `embedded.rs` hands them out:
 
-| TypeScript                               | Rust                                                                              |
-| ---------------------------------------- | --------------------------------------------------------------------------------- |
-| `version` of `packages/cli/package.json` | `embedded::VERSION`, read by `build.rs` from the same file                        |
-| `dist/viewer.html`                       | `embedded::viewer_html()`, from `packages/viewer/dist/index.html`                 |
-| `dist/skill/code-explainer/**`           | `embedded::skill_files()`, byte for byte                                          |
-| `dist/integrity.json`                    | `embedded::files()`: path, SHA-256 and bytes of every file above                  |
-| `dist/wasm/*.wasm`, `*-tags.scm`         | Nothing here: `xpl-indexer` compiles its grammars and embeds its own `.scm` files |
+| TypeScript                            | Rust                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| `version` of the CLI's `package.json` | `embedded::VERSION`: the workspace version in `rust/Cargo.toml` (`CARGO_PKG_VERSION`) |
+| `dist/viewer.html`                    | `embedded::viewer_html()`, from `packages/viewer/dist/index.html`                     |
+| `dist/skill/code-explainer/**`        | `embedded::skill_files()`, byte for byte                                              |
+| `dist/integrity.json`                 | `embedded::files()`: path, SHA-256 and bytes of every file above                      |
+| `dist/wasm/*.wasm`, `*-tags.scm`      | Nothing here: `xpl-indexer` compiles its grammars and embeds its own `.scm` files     |
 
 The viewer page is the one file that is not in git. `XPL_BUILD_VIEWER_HTML=<file>` names a page built
 elsewhere (in a worktree: the one of the main checkout). A **release** build without the page fails with
@@ -377,7 +381,7 @@ time `XPL_VIEWER_HTML` wins; else the page inside is used; `viewerHtmlCandidates
 no port.
 
 A user can tell a Rust build from the TypeScript one in these places, and nowhere else. `--help` of every
-command, `--version` (`0.3.0`) and every error text of the shell are the same bytes (`tests/differential.rs`).
+command, `--version` (`0.3.0`) and every error text of the shell were the same bytes.
 
 - **`xpl doctor`, the `node` row.** TypeScript prints the Node version. Rust keeps the row and its place:
   `ok required node: not needed (native binary)`, with an empty `recovery`.
@@ -389,9 +393,9 @@ command, `--version` (`0.3.0`) and every error text of the shell are the same by
 - **`xpl doctor`, the platform.** The same names as Node: `linux`, `darwin`, `win32`, and `x64`, `arm64`.
 - **`xpl doctor`, the `update` check.** The same request and row. It trusts the system's certificates, where
   Node trusts its own list and `NODE_EXTRA_CA_CERTS` (decision 30).
-- **`xpl doctor --help`** still says it checks Node. The text changes when a Rust build ships, in both.
-- **`xpl skill install`.** The installed `bin/xpl` is a Node script that imports `xpl.mjs`. It cannot start
-  a binary. A Rust build writes an `sh` launcher there that runs the binary recorded as `cli` in
+- **`xpl doctor --help`** no longer says it checks Node.
+- **`xpl skill install`.** The TypeScript CLI installed a `bin/xpl` that was a Node script importing
+  `xpl.mjs`. It cannot start a binary. A Rust build writes an `sh` launcher there that runs the binary recorded as `cli` in
   `xpl-install.json` (the running binary), or `XPL_CLI`. `doctor` runs that launcher directly, not with Node.
 - **`xpl __smoke`.** The first line is `wasm dir: (built in)`.
 - **No viewer page.** A build without one says `the viewer is unavailable: this xpl was built without the
@@ -441,17 +445,16 @@ types only error nodes come back.
 
 The runtime is pinned to `tree-sitter = "=0.27.0"`, the release web-tree-sitter 0.27.0 is built from. A
 later patch release already answers differently (`has_error` of an `ERROR` leaf). The grammar crates are
-pinned to the versions of `packages/indexer/package.json`. Move a pin only together with the npm package,
-and run the comparison below.
+pinned to the versions the TypeScript indexer used. Move a pin only with a reason, and expect the syntax
+goldens to change.
 
-Proof. `tests/golden/syntax-dump.mts` writes one line per node with what the indexer reads from it: type,
+Proof. The TypeScript side wrote one line per node with what the indexer reads from it: type,
 offsets, points, flags, a hash of the text, parent, child counts, siblings, and the answers of
 `childForFieldName`, `childrenForFieldName`, `descendantForPosition` and `descendantsOfType`; for Rust,
 Ruby and PHP also the matches of the tags query. `tests/syntax.rs` writes the same text with the Rust
 layer and compares the SHA-256 per file. Equal on 29 sample files with every grammar and with non-ASCII
 text, CRLF, a BOM and syntax errors (1,321 nodes), on the 69 source files of the fixtures (47,198 nodes),
-and on 884 files of this repository (3,263,381 nodes; `cargo test -p xpl-indexer --test syntax --
---ignored`, after `regenerate.sh` wrote the list; the test skips a file that changed since).
+and, before the TypeScript side was removed, on 884 files of this repository (3,263,381 nodes).
 
 ### 15. A language pack is a `static` that implements `LanguagePack`
 
@@ -478,7 +481,7 @@ and on 884 files of this repository (3,263,381 nodes; `cargo test -p xpl-indexer
 Proof that the types hold what the packs produce: `tests/golden/facts.json` is the output of TypeScript's
 `extract` and `classifySite` for 34 files of all seven packs (147 symbols, 129 sites, 106 classified
 sites). `tests/golden.rs` reads each into the Rust type and writes it back unchanged. The same holds for
-every ts, py, go and java fixture file (72 files, 2,193 sites; `XPL_FACTS_DIR`).
+every ts, py, go and java fixture file (72 files, 2,193 sites; `XPL_FACTS_DIR` adds more such files).
 
 To port a pack on this base:
 
@@ -493,10 +496,10 @@ To port a pack on this base:
    from `crate::ast` (`node_span`, `span_between`), never from your own arithmetic.
 4. Port the pack's TypeScript tests with `common::extract(path, source)`, `common::symbols_of` and
    `common::symbol_lines` (TypeScript's `extract` and `symbolLines` of `helpers.ts`).
-5. Compare with TypeScript on real files: `tests/golden/regenerate.sh --facts <dir> <out.json> <pack id>`
-   writes, per file, the facts and a `classified` row (`classifySite` at the start of each site). Assert
+5. Check it on real files: record, per file, the facts and a `classified` row (`classifySite` at the start
+   of each site) in a golden, as the other packs do. Assert
    `serde_json::to_value(&common::extract(path, source))` equals `common::ts_facts(row["facts"])`, and
-   `classify_site` against the rows. Commit the output and the command next to your tests.
+   `classify_site` against the rows.
 6. If your walks recurse once per level of the tree, keep the default `max_tree_depth()` and run deep
    tests with `common::on_big_stack` (Decision 19).
 
@@ -531,9 +534,8 @@ File system paths are `&str`, and a failed file operation carries the message No
 
 Compared with TypeScript: the files, languages, exclusion reports, hashes and commit ids of the seven
 fixtures and of this repository at a pinned commit, by walk (964 files) and through git (992 files, and
-the 120 files of the `packages/indexer` subtree). The repository's HEAD moves, so `regenerate.sh` pins the
-commit (`XPL_GOLDEN_COMMIT`), `cases.json` records it, and the test checks that commit out of git into a
-temporary directory.
+the 120 files of the indexer's subtree). The repository's HEAD moves, so `cases.json` records the commit,
+and the test checks that commit out of git into a temporary directory.
 
 ### 18. The extraction cache shares the directory with TypeScript and no entry
 
@@ -587,9 +589,9 @@ file is near either.
 
 An index names what made it (`tool`, the versions of providers). The Rust indexer writes the strings
 TypeScript writes, so an index does not differ by who built it: `wasm_files::INDEXER_VERSION`,
-`package_version("web-tree-sitter")`, `grammar_wasm(id)` and `RUNTIME_WASM` repeat
-`packages/indexer/package.json` (the npm package, its version, the `.wasm` file name). A test compares
-them with what TypeScript reads from `package.json`. `grammar_crate(id)` and `RUNTIME_CRATE` name the
+`package_version("web-tree-sitter")`, `grammar_wasm(id)` and `RUNTIME_WASM` repeat what the TypeScript
+indexer's `package.json` said (the npm package, its version, the `.wasm` file name). `tests/build.rs` checks
+the versions in the `tool` string. Keep these strings as they are: an index records them. `grammar_crate(id)` and `RUNTIME_CRATE` name the
 Rust crates and are used only in the extraction cache key (Decision 18).
 
 `resolvePackageWasm`, `setWasmDir`, `getWasmDir`, `resolveWasmFile`, `initParser` and `loadedWasmMatches`
@@ -634,8 +636,7 @@ rules.
 - **`util::js_integer`** reads a whole number from loose JSON as `Number.isInteger` sees it (`2.0` is 2).
 - **Goldens of these modules.** `regexp.cases.json` (2234 patterns against V8), `source.cases.json` (small
   worlds, with loose input) and `<name>.source.json` (every fixture index, and the committed explainers of
-  the ts, py and go fixtures). `common::golden_sources()` reads the last kind with the texts of the files;
-  set `XPL_REPO` to the checkout `regenerate.sh` read to compare xpl's own index as well.
+  the ts, py and go fixtures). `common::golden_sources()` reads the last kind with the texts of the files.
 
 ### 22. A graph view is JSON in, a typed graph out; `derive_graph` returns `Result`
 
@@ -712,9 +713,7 @@ pub fn run(ctx: &Ctx, args: &Args) -> CliResult {
   `capture_index_inputs` (indexer) and `scip_artifact_provider` are signatures that return an error until
   the index build is ported; `staleness_of` reaches the first one only while a watch service is running.
 - **Tests** start from an index the Rust CLI builds: `common::indexed_copy(fixture)`, `index_dir(dir)`,
-  `build_index(dir, more)`. `xpl_ts(dir, argv)` runs the TypeScript CLI, for the differential tests only.
-  `tests/differential_commands.rs` compares the two binaries on command lines it derives from each index:
-  add the command lines of a new read-only command there (`XPL_DIFF_ONLY=ts-jobrunner` runs one directory).
+  `build_index(dir, more)`.
 
 ### 24. Focus, related files, source files and pruning take the model and return `Result`
 
@@ -754,7 +753,7 @@ their callers (validate, lint, bundle, the viewer's data) pass and get.
 - **Issues are typed and serialise to TypeScript's objects**, keys in its order (`severity`, `path`,
   `elementId`, `message`, `code`, `userLocked`). Print or write them with `serde_json`.
 - **Comparison with TypeScript.** `tests/golden/validate.cases.json` records every call of
-  `validateExplainer` that the unit tests of core make (golden.mts runs them with the function wrapped), with
+  `validateExplainer` that the unit tests of core made (recorded with the function wrapped), with
   the index, options and texts it read, so the port of a test that validates through `applyPatch` can check
   the issues of each call (`tests/validate_waiting.rs`). `<name>.validate.json` holds the committed
   explainers and thousands of one-field mutations of them.
@@ -799,8 +798,7 @@ the server) and `user_edits.rs` need to know:
   `util::json_stringify_pretty(&result.explainer.into_value())` followed by `"\n"`: TypeScript's
   `jsonFile`, byte for byte, keys in the order TypeScript creates them.
 - **Comparison with TypeScript.** `tests/golden/apply.cases.json` records every call of `applyPatch` and
-  `applyUserEdits` that the unit tests of core make and a sample of those of the CLI and the viewer
-  (`apply.all.json`, git-ignored, holds them all), each with the explainer, the input, the index, the actor
+  `applyUserEdits` that the unit tests of core made and a sample of those of the CLI and the viewer, each with the explainer, the input, the index, the actor
   and the texts it read, and the result; `<name>.apply.json` holds patches of every kind on the committed
   explainers. A port of a CLI test that applies a patch can replay its calls with `recorded_applies` and
   `apply_answer` (tests/common).
@@ -834,9 +832,9 @@ source_warning, decision_note, require_review })` returns `Result<ReadinessRepor
 &SnapshotOptions { draft, choice, index_choice, boundary_max, note, require_review })` returns the
   snapshot or the `CliError` with `readiness` in its extra fields. `LIBRARY_MAX_GUIDES` and
   `LIBRARY_MAX_BYTES` are `usize`; count a snapshot's bytes with `json_stringify(..).len()`.
-- **Comparison with TypeScript.** `tests/differential_ready.rs` (xpl-cli) builds each guide's bundle the way
-  bundle.ts does and compares its script text with the page of TypeScript's `xpl bundle --draft`, byte for
-  byte: copy its `rust_bundle` when porting the command.
+- **Comparison with TypeScript.** A differential test built each guide's bundle and compared its script
+  text with the page of TypeScript's `xpl bundle --draft`, byte for byte. It was removed with the
+  TypeScript CLI.
 
 ### 29. A draft's patch is a `serde_json::Value` in TypeScript's key order
 
@@ -850,8 +848,8 @@ entry }`. `Err` is what TypeScript throws (a `null` view, `draftPath` with no en
 - **Anchors are `AnchorInput` while they are worked on**, and `anchor_value` writes them (`file, symbol, at,
 span, role`, the keys that are set). Tour steps come from `tour_step`, new ids from `FreeIds`, notes from
   `note`, `todo` and `tick`: they hold the texts TypeScript prints.
-- **Comparison with TypeScript.** `tests/golden/draft.mts` records the calls and answers per corpus, and
-  `tests/draft_golden.rs` replays them and compares the printed patches as text.
+- **Comparison with TypeScript.** `tests/golden/draft/` holds the calls and answers TypeScript recorded per
+  fixture, and `tests/draft_golden.rs` replays them and compares the printed patches as text.
 
 ### 30. doctor's update check uses `ureq` with rustls and the system's certificates
 
@@ -897,13 +895,13 @@ run_id)` is the status of a run, or `None`.
 - **Answers.** `select_answer(ctx, name, request_id)` returns the `AnswerInput` the answer job reads
   (`to_value()` is its JSON), and `answer_context_reason` says why a stored answer no longer fits its guide.
 - **Time and ids.** `iso_now()`, `iso_string(millis)` and `random_uuid()` give `Date.toISOString` and
-  `crypto.randomUUID` text. The differential tests replace v4 UUIDs and today's times before they compare.
+  `crypto.randomUUID` text. The parity harness replaces v4 UUIDs and today's times before it compares.
 
 ### 32. `xpl pr create` and `finish` run the installed launcher directly
 
 Decision 12 makes `bin/xpl` of a Rust build an `sh` launcher. `pr-creation.ts` runs that file with
 `process.execPath`, so a Rust build runs it directly (`pr_creation::installed_command`), as `doctor` does. A
-user sees it in two places, and the differential test (`tests/differential_stage_pr.rs`) replaces both:
+user sees it in two places:
 
 - **The handoff.** `command` in `handoff.json` and the printed `invocation` start with the launcher, with no
   Node path before it.
