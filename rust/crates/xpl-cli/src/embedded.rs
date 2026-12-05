@@ -10,8 +10,8 @@
 //! | `xpl.mjs`, `package.json`       | the executable itself (`std::env::current_exe()`)           |
 //! | `wasm/*.wasm`, `wasm/*-tags.scm`| linked and embedded by `xpl-indexer`                        |
 
-/// `pkg.version`: the version in `packages/cli/package.json` when the binary was built.
-pub const VERSION: &str = env!("XPL_VERSION");
+/// The workspace version in `rust/Cargo.toml` when the binary was built.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// One file of the artifact, with the path `integrity.json` gives it (`viewer.html`,
 /// `skill/code-explainer/SKILL.md`).

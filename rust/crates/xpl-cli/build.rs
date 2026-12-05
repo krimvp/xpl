@@ -1,7 +1,6 @@
 //! What `packages/cli/build.ts` copies into `dist/`, compiled into the binary (PORTING.md, "What the binary
 //! carries"):
 //!
-//!   the version         `version` of packages/cli/package.json
 //!   the viewer page     packages/viewer/dist/index.html (made by `npm run build`), as `viewer.html`
 //!   the product skill   skill/code-explainer/**, as `skill/code-explainer/**`
 //!   the inventory       the SHA-256 of each of those files, as `integrity.json` has them
@@ -59,18 +58,6 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=XPL_BUILD_VIEWER_HTML");
     println!("cargo:rerun-if-env-changed=XPL_BUILD_WITHOUT_VIEWER");
-
-    // The version.
-    let package_json = repo.join("packages/cli/package.json");
-    println!("cargo:rerun-if-changed={}", package_json.display());
-    let package: serde_json::Value = fs::read_to_string(&package_json)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_else(|| panic!("xpl-cli: cannot read {}", package_json.display()));
-    let version = package["version"]
-        .as_str()
-        .unwrap_or_else(|| panic!("xpl-cli: {} has no version", package_json.display()));
-    println!("cargo:rustc-env=XPL_VERSION={version}");
 
     // (served path, file on disk), in the order of the inventory
     let mut files: Vec<(String, PathBuf)> = Vec::new();
