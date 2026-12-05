@@ -1,11 +1,20 @@
-// What the npm packages are made of. rust/Cargo.toml holds the one version: the binary prints it and every
-// package carries it.
+// What the npm packages are made of. Cargo holds the one version: the version of the xpl-cli crate, which the
+// binary prints and every package carries.
 import { readFileSync } from "node:fs";
 
-const cargo = readFileSync(new URL("../rust/Cargo.toml", import.meta.url), "utf8");
-const found = /^\[workspace\.package\]\n(?:[^[].*\n)*?version = "([^"]+)"/m.exec(cargo);
-if (!found) throw new Error("rust/Cargo.toml has no version under [workspace.package]");
-export const version = found[1];
+// (a Windows checkout may have CRLF line ends)
+const read = (path) =>
+  readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+// `version = "x"` in a table, or undefined (`version.workspace = true` has no quoted value)
+const versionIn = (toml, table) =>
+  new RegExp(`^\\[${table}\\]\\n(?:[^[\\n].*\\n|\\n)*?version\\s*=\\s*"([^"]+)"`, "m").exec(
+    toml,
+  )?.[1];
+
+export const version =
+  versionIn(read("../rust/crates/xpl-cli/Cargo.toml"), "package") ??
+  versionIn(read("../rust/Cargo.toml"), "workspace\\.package");
+if (!version) throw new Error("no version in rust/crates/xpl-cli/Cargo.toml or rust/Cargo.toml");
 
 // Rust target -> the platform package @krimvp/xpl-<os>-<cpu>. os and cpu are Node's process.platform and
 // process.arch, which npm matches when it installs optional dependencies.
